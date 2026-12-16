@@ -94,12 +94,13 @@ jobs:
           name: nimbra-fedora-aarch64-rpm
           path: packages
       - name: Check install and linked libraries
+        shell: bash
         run: |
           set -euo pipefail
-          dnf install -y --disablerepo=nimbra ./packages/nimbra-*.aarch64.rpm
+          dnf install -y ./packages/nimbra-*.aarch64.rpm
           test "$(rpm -q --qf '%{ARCH}' nimbra)" = aarch64
           test -x /usr/bin/nimbra
           ldd /usr/bin/nimbra > /tmp/nimbra-ldd
           cat /tmp/nimbra-ldd
-          ! grep -F 'not found' /tmp/nimbra-ldd
+          if grep -Fq 'not found' /tmp/nimbra-ldd; then exit 1; fi
           grep -Fx 'enabled=0' /etc/yum.repos.d/nimbra.repo
