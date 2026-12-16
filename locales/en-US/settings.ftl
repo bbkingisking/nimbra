@@ -193,6 +193,8 @@ settings-row-button-trash = Move to trash
 settings-row-button-spam = Report spam
 settings-newest-first = Newest message first
 settings-newest-first-detail = Conversations open with the latest message at the top.
+settings-conversations = Group messages into conversations
+settings-conversations-detail = Replies sit together in one row. Off, the list shows each email on its own.
 settings-pictures = Profile Pictures
 
 # The mail text size's names, in Settings and over each message.

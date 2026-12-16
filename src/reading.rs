@@ -933,11 +933,11 @@ impl Nimbra {
     }
 
     /// Whether the open thread is read in its original formatting (its messages with HTML
-    /// as web views), shown or not.
+    /// as web views), shown or not. A draft too, so its signature shows as it will be sent:
+    /// Edit draft and O open it in the editor.
     pub(super) fn original_on(&self) -> bool {
         self.original
             && matches!(self.status, Status::Demo | Status::Ready)
-            && self.mailbox.base() != View::Drafts
             && self.mails.get(self.selected).is_some_and(Mail::has_html)
     }
 
@@ -1090,8 +1090,9 @@ impl Nimbra {
         self.reader_scrolled.note(self.reader_scroll.offset());
         let scrolling = self.reader_scrolled.moving();
         if scrolling {
-            // Once it holds still, a frame gives the emails their views back.
-            window.request_animation_frame();
+            // Once it holds still, a frame gives the emails their views back. Only the
+            // reading pane's: the scroll moved nothing else.
+            self.reader_frame(window);
         }
         self.mail_views
             .take_snapshots(self.folds_moving() || scrolling);
@@ -1739,7 +1740,7 @@ impl Nimbra {
         let offset = handle.offset();
         let y = (f32::from(offset.y) + if down { -page } else { page }).clamp(-max, 0.);
         handle.set_offset(gpui::point(offset.x, px(y)));
-        cx.notify();
+        self.notify_reader(cx);
     }
 
     /// One message drawn natively from its blocks. `base` keeps element ids unique when
@@ -2123,77 +2124,58 @@ impl Nimbra {
                 .child(div().flex_1().child(text.to_string()))
                 .child(mono(due.to_string(), t.amber))
         };
-        // GPUI has no gradient strokes, so the border is a 1px gradient frame around the card.
-        div()
-            .p(dp(1.))
-            .rounded(dp(14.))
-            .bg(gradient(
-                100.,
-                c(crate::theme::primary().0, 0.75),
-                c(0xffb86b, 0.3),
-            ))
-            .shadow(vec![shadow(
-                c(crate::theme::primary().0, 0.16),
-                12.,
-                40.,
-                -12.,
-            )])
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(dp(12.))
-                    .px(dp(20.))
-                    .pt(dp(16.))
-                    .pb(dp(18.))
-                    .rounded(dp(13.))
-                    .bg(t.raised)
-                    .child(
+        brief_frame(
+            t,
+            div()
+                .flex()
+                .flex_col()
+                .gap(dp(12.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(dp(8.))
+                        .child(icon("sparkles", 16., t.mint))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(t!("reading-brief")),
+                        )
+                        .child(
+                            meta(
+                                match m.thread.as_deref().map(str::parse::<u64>) {
+                                    Some(Ok(n)) => t!("reading-brief-from", n = n),
+                                    Some(Err(_)) => t!(
+                                        "reading-brief-from",
+                                        n = m.thread.as_deref().unwrap_or_default()
+                                    ),
+                                    None => t!("reading-brief-from", n = 1),
+                                },
+                                t.text3,
+                            )
+                            .flex_1(),
+                        )
+                        .child(kbd(t, "⌘"))
+                        .child(kbd(t, "J")),
+                )
+                .child(
+                    div()
+                        .text_size(dp(15.))
+                        .line_height(dp(26.))
+                        .text_color(t.text2)
+                        .child(m.brief.clone()),
+                )
+                .when(m.rich, |d| {
+                    d.child(
                         div()
                             .flex()
-                            .items_center()
+                            .flex_col()
                             .gap(dp(8.))
-                            .child(icon("sparkles", 16., t.mint))
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(t!("reading-brief")),
-                            )
-                            .child(
-                                meta(
-                                    match m.thread.as_deref().map(str::parse::<u64>) {
-                                        Some(Ok(n)) => t!("reading-brief-from", n = n),
-                                        Some(Err(_)) => t!(
-                                            "reading-brief-from",
-                                            n = m.thread.as_deref().unwrap_or_default()
-                                        ),
-                                        None => t!("reading-brief-from", n = 1),
-                                    },
-                                    t.text3,
-                                )
-                                .flex_1(),
-                            )
-                            .child(kbd(t, "⌘"))
-                            .child(kbd(t, "J")),
+                            .child(todo("Confirm pricing tiers on slide 14", "Fri"))
+                            .child(todo("Sign off on the press embargo date", "Fri")),
                     )
-                    .child(
-                        div()
-                            .text_size(dp(15.))
-                            .line_height(dp(26.))
-                            .text_color(t.text2)
-                            .child(m.brief.clone()),
-                    )
-                    .when(m.rich, |d| {
-                        d.child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap(dp(8.))
-                                .child(todo("Confirm pricing tiers on slide 14", "Fri"))
-                                .child(todo("Sign off on the press embargo date", "Fri")),
-                        )
-                    }),
-            )
+                }),
+        )
     }
 
     /// A message folded to one line, as in a thread: avatar, sender, the start of its text,
@@ -2452,8 +2434,6 @@ impl Nimbra {
             .position(|i| *i == self.selected)
             .unwrap_or(0)
             + 1;
-        // Only switch panes when this thread really has HTML to show.
-        // Drafts always use the reader, so a click on the text can open the editor.
         let is_draft = self.mailbox.base() == View::Drafts && !self.is_demo();
         let scheduled = self.in_scheduled() && self.open_waiting().is_some();
         let original = self.original_on();
@@ -2468,7 +2448,7 @@ impl Nimbra {
         let column = widest.map_or(pane_w, |widest| pane_w.min(widest));
         // Until the message has been fetched we cannot know whether it has an original
         // (HTML) version, so show a loader, not the reader view that would flash by first.
-        let loading = self.original && !is_draft && !m.loaded;
+        let loading = self.original && !m.loaded;
 
         // The text blocks drawn this time, for selecting (`selection.rs`).
         self.reader_layouts.borrow_mut().clear();
@@ -2541,9 +2521,15 @@ impl Nimbra {
                     .child(mono(m.time.clone(), t.text3))
                     .into_any_element(),
             );
-            if !m.brief.is_empty() {
+            // The writing help's card takes the Brief's place while it shows.
+            if !self.ai_card_shows(m, None) && !m.brief.is_empty() {
                 under.push(self.brief(t, m).into_any_element());
             }
+        }
+        // The writing help's card, in either view: an email in its own formatting has it
+        // over its first message as the reader has it under the subject.
+        if let Some(card) = self.ai_card_view(t, m, None, cx) {
+            under.push(card);
         }
         // In its own formatting, with remote images held back: the button that loads them
         // for this conversation (the next one starts held back again), and the ones that
@@ -2785,7 +2771,8 @@ impl Nimbra {
                                 }
                             }))
                         })
-                        // Clicking a draft's text opens it in the editor.
+                        // Clicking a draft's text opens it in the editor (in the reader: a
+                        // web view keeps its clicks).
                         .when(is_draft, |d| {
                             d.cursor_pointer().on_click(cx.listener(|this, _, _, cx| {
                                 this.open_draft(this.selected, false, cx)
@@ -5532,6 +5519,29 @@ pub(super) type FoldLead = std::rc::Rc<std::cell::Cell<Option<(f32, f32)>>>;
 pub(super) type FoldHeights =
     std::cell::RefCell<HashMap<(ThreadKey, usize), std::rc::Rc<std::cell::Cell<f32>>>>;
 
+/// The Brief's card: a 1px gradient frame (GPUI has no gradient strokes) round the raised
+/// card that holds `inner`. The writing help's card has it too (`ai_ui`).
+pub(super) fn brief_frame(t: &Theme, inner: Div) -> Div {
+    div()
+        .p(dp(1.))
+        .rounded(dp(14.))
+        .bg(gradient(
+            100.,
+            c(crate::theme::primary().0, 0.75),
+            c(0xffb86b, 0.3),
+        ))
+        .shadow(vec![shadow(
+            c(crate::theme::primary().0, 0.16),
+            12.,
+            40.,
+            -12.,
+        )])
+        .child(
+            // The same room on every side.
+            div().p(dp(20.)).rounded(dp(13.)).bg(t.raised).child(inner),
+        )
+}
+
 /// A conversation where it is drawn (`Nimbra::conversation`): the main window's reading
 /// pane, or a window of its own.
 pub(super) struct Conversation<'a> {
@@ -6083,6 +6093,7 @@ pub(super) fn action_button(t: &Theme, name: &str, label: &str, worded: bool) ->
         .px(dp(if worded { 9. } else { 7. }))
         .rounded(dp(8.))
         .cursor_pointer()
+        .own_press()
         .text_color(t.text2)
         .hover(move |s| s.bg(hover))
         .child(icon(name, 16., t.text2))

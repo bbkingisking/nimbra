@@ -21,6 +21,7 @@ app-store-unavailable = この{ -device }に保存されたデータを開けま
         [windows] 資格情報マネージャー
        *[linux] キーリング
     }へのアクセスを許可して、Nimbraを開き直してください。
+app-keyring-unavailable = サインイン情報を保存または読み取れません。キーリングが起動しませんでした。GNOME Keyring、KWallet、KeePassXC など Secret Service を提供するキーリングをインストールまたは起動してから、もう一度お試しください。
 
 ## Mailbox names, as titles.
 

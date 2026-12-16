@@ -370,12 +370,24 @@ fn anchor_for(current: f32, seen: Bounds, full: Bounds, view: f32) -> f32 {
 /// x, y, width and height, in window points.
 type Bounds = (f32, f32, f32, f32);
 
+/// Where `hole` (window points) is in a view placed at `frame`, from the view's top-left
+/// corner; `None` for no hole, an empty one or one wholly outside the view. A view that
+/// scrolls keeps the same answer while the hole stays put over the same part of the email,
+/// so it only has to cut the hole again when the answer changes.
+#[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+fn hole_within(frame: Bounds, hole: Option<Bounds>) -> Option<Bounds> {
+    let (x, y, w, h) = hole?;
+    let (x, y) = (x - frame.0, y - frame.1);
+    (w > 0. && h > 0. && x < frame.2 && y < frame.3 && x + w > 0. && y + h > 0.)
+        .then_some((x, y, w, h))
+}
+
 /// Whether a scrolling email's view reaches the screen a frame ahead of the app's drawing
 /// around it, so its picture stands in while the conversation scrolls
-/// (`reading::emails_moving`). No platform's does now: the Mac's and Windows' views move
-/// with the window's own frame, and Linux's is drawn in it.
+/// (`reading::emails_moving`). Each platform's view says so itself
+/// (`MOVES_AHEAD_WHILE_SCROLLING`): Linux's is drawn in the app's frame, so never.
 pub fn moves_ahead_while_scrolling() -> bool {
-    false
+    MOVES_AHEAD_WHILE_SCROLLING
 }
 
 // Tests run GPUI's test app off the main thread, where WebKit stops the process: there the
@@ -383,17 +395,17 @@ pub fn moves_ahead_while_scrolling() -> bool {
 #[cfg(all(target_os = "macos", not(test)))]
 mod macos;
 #[cfg(all(target_os = "macos", not(test)))]
-pub use macos::{HtmlView, SNAPSHOT_FORMAT};
+pub use macos::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
 
 #[cfg(target_os = "windows")]
 mod windows;
 #[cfg(target_os = "windows")]
-pub use windows::{HtmlView, SNAPSHOT_FORMAT};
+pub use windows::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
 
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
-pub use linux::{HtmlView, SNAPSHOT_FORMAT};
+pub use linux::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
 #[cfg(target_os = "linux")]
 pub mod wpe;
 
@@ -406,11 +418,23 @@ mod other;
     all(target_os = "macos", test),
     not(any(target_os = "macos", target_os = "windows", target_os = "linux"))
 ))]
-pub use other::{HtmlView, SNAPSHOT_FORMAT};
+pub use other::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_hole_is_found_in_the_view_from_its_corner() {
+        let frame = (100., -500., 600., 2000.);
+        assert_eq!(
+            hole_within(frame, Some((120., 300., 200., 80.))),
+            Some((20., 800., 200., 80.))
+        );
+        assert_eq!(hole_within(frame, None), None);
+        assert_eq!(hole_within(frame, Some((120., 300., 0., 80.))), None);
+        assert_eq!(hole_within(frame, Some((0., 300., 50., 80.))), None);
+    }
 
     #[test]
     fn the_email_is_clipped_short_of_what_floats_in_from_the_left() {

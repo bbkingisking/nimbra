@@ -200,6 +200,8 @@ settings-row-button-trash = Přesunout do koše
 settings-row-button-spam = Nahlásit spam
 settings-newest-first = Nejnovější zpráva nahoře
 settings-newest-first-detail = Konverzace se otevírají s nejnovější zprávou nahoře.
+settings-conversations = Seskupovat zprávy do konverzací
+settings-conversations-detail = Odpovědi jsou spolu v jednom řádku. Když je vypnuto, seznam ukazuje každý e-mail zvlášť.
 settings-pictures = Profilové obrázky
 
 # The mail text size's names, in Settings and over each message.

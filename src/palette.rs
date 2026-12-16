@@ -68,6 +68,9 @@ const COMMANDS: &[(&str, &str, bool)] = &[
     ("trash", "trash", true),
     ("report-spam", "ban", true),
     ("toggle-original", "eye", true),
+    ("ai-summarize", "sparkles", true),
+    ("ai-translate", "languages", true),
+    ("ai-translate-to", "languages", true),
     ("open-in-window", "detach", true),
     ("print", "printer", true),
     ("find-from", "search", true),
@@ -288,6 +291,7 @@ impl Nimbra {
     fn command_rows(&self, query: &str) -> Vec<PaletteRow> {
         let open = !self.targets().is_empty() && !self.in_scheduled();
         let folders = self.targets_in_folders();
+        let ai_on = crate::ai::settings::load().ready();
         let row = |icon: &'static str, label: String, key: SharedString, run| PaletteRow {
             head: None,
             icon,
@@ -313,6 +317,8 @@ impl Nimbra {
                 };
                 self.related_query_at(self.selected, related).is_some()
             })
+            // Writing help only while it's on: off, none of it shows.
+            .filter(|(id, _, _)| !id.starts_with("ai-") || ai_on)
             // Images in the reader: only where the reader is what is shown.
             .filter(|(id, _, _)| *id != "reader-images" || !self.original_on())
             .filter_map(|&(id, icon, conversation)| {

@@ -21,6 +21,7 @@ app-store-unavailable = Nimbra kunde inte öppna det som sparas på din { -devic
         [windows] Autentiseringshanteraren
        *[linux] nyckelringen
     } och öppna Nimbra igen.
+app-keyring-unavailable = Nimbra kan inte spara eller läsa din inloggning: nyckelringen startade inte. Installera eller starta en som erbjuder Secret Service, till exempel GNOME Keyring, KWallet eller KeePassXC, och försök igen.
 
 ## Mailbox names, as titles.
 

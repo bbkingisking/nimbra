@@ -21,6 +21,7 @@ app-store-unavailable = 이 { -device }에 보관된 데이터를 열 수 없습
         [windows] 자격 증명 관리자
        *[linux] 키링
     } 접근을 허용하고 Nimbra를 다시 여십시오.
+app-keyring-unavailable = 로그인 정보를 저장하거나 읽을 수 없습니다. 키링이 시작되지 않았습니다. GNOME Keyring, KWallet, KeePassXC처럼 Secret Service를 제공하는 키링을 설치하거나 시작한 후 다시 시도하십시오.
 
 ## Mailbox names, as titles.
 

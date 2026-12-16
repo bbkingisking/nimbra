@@ -407,17 +407,31 @@ impl Nimbra {
             cx.notify();
             return;
         }
-        let targets = self.targets();
+        // A message listed on its own is snoozed with its conversation: waking reads and
+        // brings back a conversation (`snooze::wake`), so the conversation's other
+        // messages listed here go with it, and its snooze is the conversation's.
+        let targets = self.with_their_conversations(self.targets());
+        if targets.len() >= 2 {
+            self.picked = targets.iter().copied().collect();
+        }
         let mut new: Vec<(String, Snooze)> = Vec::new();
         for &index in &targets {
             let mail = &self.mails[index];
-            if mail.id.is_none() {
+            let Some(id) = mail.id.as_deref() else {
+                continue;
+            };
+            let account = self.account_of(mail).to_string();
+            let thread = mail::thread_of_row(id);
+            if new
+                .iter()
+                .any(|(a, s)| *a == account && s.thread_id == thread)
+            {
                 continue;
             }
-            new.push((
-                self.account_of(mail).to_string(),
-                Snooze::new(&mail.row, choice.until_ms, choice.no_reply),
-            ));
+            let mut row = mail.row.clone();
+            row.id = Some(thread.to_string());
+            row.message = None;
+            new.push((account, Snooze::new(&row, choice.until_ms, choice.no_reply)));
         }
         let owners: std::collections::BTreeSet<String> =
             new.iter().map(|(owner, _)| owner.clone()).collect();
@@ -497,7 +511,7 @@ impl Nimbra {
     fn undo_snooze_in_place(&mut self, list: Vec<InPlace>, cx: &mut Context<Self>) {
         let threads: Vec<(String, String)> = list
             .iter()
-            .map(|t| (t.account.clone(), t.id.clone()))
+            .map(|t| (t.account.clone(), mail::thread_of_row(&t.id).to_string()))
             .collect();
         self.forget_snoozes_of(&threads);
         self.watch_schedule(cx);
@@ -1230,10 +1244,45 @@ impl Nimbra {
             .iter()
             .filter_map(|i| {
                 let mail = &self.mails[*i];
-                Some((self.account_of(mail).to_string(), mail.id.clone()?))
+                let id = mail::thread_of_row(mail.id.as_deref()?).to_string();
+                Some((self.account_of(mail).to_string(), id))
             })
             .collect();
         self.forget_snoozes_of(&threads);
+    }
+
+    /// These rows, and for each message listed on its own (`mail::message_row_id`) the other
+    /// visible rows of its conversation, of its account, in the list's order.
+    fn with_their_conversations(&self, rows: Vec<usize>) -> Vec<usize> {
+        let threads: Vec<(String, String)> = rows
+            .iter()
+            .filter_map(|&i| {
+                let mail = &self.mails[i];
+                let id = mail.id.as_deref().filter(|id| mail::is_message_row(id))?;
+                Some((
+                    self.account_of(mail).to_string(),
+                    mail::thread_of_row(id).to_string(),
+                ))
+            })
+            .collect();
+        if threads.is_empty() {
+            return rows;
+        }
+        self.visible()
+            .into_iter()
+            .filter(|i| {
+                rows.contains(i) || {
+                    let mail = &self.mails[*i];
+                    mail.id.as_deref().is_some_and(|id| {
+                        mail::is_message_row(id)
+                            && threads.iter().any(|(account, thread)| {
+                                account == self.account_of(mail)
+                                    && thread == mail::thread_of_row(id)
+                            })
+                    })
+                }
+            })
+            .collect()
     }
 
     /// Trash from a message window (in Trash: asks before deleting forever). Whether it

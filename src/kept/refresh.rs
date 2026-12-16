@@ -13,6 +13,8 @@ pub(super) struct Refresh {
     /// The mailbox shown, and its label's id for a label.
     pub view: View,
     pub label: Option<String>,
+    /// It lists messages one by one (`Nimbra::messages_in`), not conversations.
+    pub messages: bool,
     /// How many rows to list: as many as are shown, a page at least.
     pub depth: usize,
     /// The mailbox's first listing this session: the account's address comes with it.
@@ -56,7 +58,9 @@ impl Refresh {
     /// is left for next time. Blocking (network).
     pub fn load(self, client: &Client, db: &MailStore) -> Result<Refreshed> {
         let label = self.label.as_deref();
+        // A first JMAP page lists conversations: not when messages are listed.
         if self.jmap
+            && !self.messages
             && self.first
             && self.need_labels
             && let Some((snapshot, page)) = nimbra_core::quota::interactive(|| {
@@ -92,7 +96,15 @@ impl Refresh {
         let after = !self.jmap && listing::counts_due(client, &ids);
         let wanted: &[String] = if after { &[] } else { &ids };
         let synced = mailstore::sync(client, db, wanted)?;
-        let page = mailstore::page(client, db, self.view, label, None, self.depth)?;
+        let page = super::page_of(
+            client,
+            db,
+            self.view,
+            label,
+            None,
+            self.depth,
+            self.messages,
+        )?;
         let counts = match synced.counts {
             Some(counts) => counts,
             None if !after && self.count && (self.need_labels || page.fetched) => {
@@ -122,6 +134,7 @@ mod tests {
         Refresh {
             view: View::Inbox,
             label: None,
+            messages: false,
             depth: listing::PAGE,
             first,
             jmap: true,

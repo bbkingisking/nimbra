@@ -29,6 +29,9 @@ mod settings_smime;
 
 #[path = "settings_assistants.rs"]
 mod settings_assistants;
+// Settings › AI: writing help and where its requests go (`crate::ai`).
+#[path = "settings_ai.rs"]
+pub(super) mod settings_ai;
 
 /// The app's icon on About, in points.
 const ABOUT_ICON: f32 = 96.;
@@ -78,6 +81,7 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-appearance", Tab::Appearance),
     ("settings-privacy", Tab::Privacy),
     ("settings-assistants", Tab::Assistants),
+    ("settings-ai", Tab::Ai),
     ("settings-shortcuts", Tab::Shortcuts),
     ("settings-shortcuts-record", Tab::Shortcuts),
     ("settings-shortcuts-replace", Tab::Shortcuts),
@@ -130,12 +134,14 @@ pub(super) enum Tab {
     Privacy,
     Assistants,
     Shortcuts,
+    // After Shortcuts, so ⌘1 to ⌘9 keep going to the sections they did.
+    Ai,
     About,
     Diagnostics,
 }
 
 impl Tab {
-    const ALL: [Tab; 11] = [
+    const ALL: [Tab; 12] = [
         Tab::General,
         Tab::Accounts,
         Tab::Appearance,
@@ -145,6 +151,7 @@ impl Tab {
         Tab::Privacy,
         Tab::Assistants,
         Tab::Shortcuts,
+        Tab::Ai,
         Tab::About,
         Tab::Diagnostics,
     ];
@@ -159,6 +166,7 @@ impl Tab {
             Tab::Notifications => t!("settings-tab-notifications"),
             Tab::Privacy => t!("settings-tab-privacy"),
             Tab::Assistants => t!("settings-tab-assistants"),
+            Tab::Ai => t!("settings-tab-ai"),
             Tab::Shortcuts => t!("settings-tab-shortcuts"),
             Tab::About => t!("settings-tab-about"),
             Tab::Diagnostics => t!("settings-tab-diagnostics"),
@@ -175,6 +183,7 @@ impl Tab {
             Tab::Notifications => "bell",
             Tab::Privacy => "lock",
             Tab::Assistants => "link",
+            Tab::Ai => "wand-sparkles",
             Tab::Shortcuts => "list",
             Tab::About => "sparkles",
             Tab::Diagnostics => "pulse",
@@ -308,6 +317,8 @@ pub(super) struct SettingsWindow {
     /// Settings › Assistants, once read (`settings_assistants`), and whether it is being.
     assistants: Option<settings_assistants::Assistants>,
     assistants_loading: bool,
+    /// Settings › AI's fields and what it read (`settings_ai`).
+    ai: settings_ai::AiPane,
     /// Privacy & Security › Blocked senders: each account's blocked addresses (account id,
     /// address, its senders), read from the account's store when the section shows (and
     /// again whenever this window is brought forward); `None` until read.
@@ -434,6 +445,9 @@ impl SettingsWindow {
         let alias_address = field(cx, || "name@domain".into());
         let alias_name = field(cx, || t!("settings-alias-name-placeholder"));
         let custom_hex = field(cx, || "#6e5cf6".into());
+        let ai_base = field(cx, || crate::ai::settings::OLLAMA.into());
+        let ai_key = field(cx, || t!("settings-ai-key-placeholder"));
+        ai_key.update(cx, |input, _| input.set_secret(true));
         let sidebar_focus = cx.focus_handle().tab_stop(true);
         let mut subscriptions = subscriptions;
         let record_focus = cx.focus_handle();
@@ -489,6 +503,16 @@ impl SettingsWindow {
                 }
             }),
         );
+        subscriptions.push(cx.subscribe(&ai_base, |this, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Changed) {
+                this.ai_field_changed(cx);
+            }
+        }));
+        subscriptions.push(cx.subscribe(&ai_key, |this, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Enter) {
+                this.ai_save_key(cx);
+            }
+        }));
         subscriptions.push(cx.subscribe(&own_name, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 this.own_name_changed(cx);
@@ -566,6 +590,7 @@ impl SettingsWindow {
             armed: None,
             assistants: None,
             assistants_loading: false,
+            ai: settings_ai::AiPane::new(ai_base, ai_key),
             confirm_remove: asking,
             dialog_focus,
             dialog_buttons: [cx.focus_handle(), cx.focus_handle()],
@@ -1239,7 +1264,7 @@ impl SettingsWindow {
                             60.,
                             -10.,
                         )])
-                        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .own_press()
                         .child(
                             div()
                                 .text_size(dp(15.))
@@ -1345,6 +1370,7 @@ impl Render for SettingsWindow {
             Tab::Notifications => self.notifications(&t, cx),
             Tab::Privacy => self.privacy(&t, cx),
             Tab::Assistants => self.assistants(&t, cx),
+            Tab::Ai => self.ai(&t, cx),
             Tab::Shortcuts => self.shortcuts(&t, window, cx),
             Tab::About => self.about(&t, cx),
             Tab::Diagnostics => self.diagnostics(&t, cx),
@@ -1870,15 +1896,21 @@ fn kept_status(t: &Theme, hint: &str, bar: Option<(f32, f32)>) -> Div {
 fn row_with(t: &Theme, label: AnyElement, detail: &str, control: impl IntoElement) -> AnyElement {
     div()
         .flex()
+        // When the text would get narrower than it reads well beside the control (a narrow
+        // window, a wide Select or field), the control goes under it and the text takes the
+        // whole width. Switches and small Selects stay beside it.
+        .flex_wrap()
         .items_center()
-        .gap(dp(16.))
+        .gap_x(dp(16.))
+        .gap_y(dp(10.))
         // One height for every row of a card, whatever its control.
         .min_h(dp(48.))
         .px(dp(16.))
         .py(dp(10.))
         .child(
             div()
-                .flex_1()
+                .flex_grow(1.)
+                .flex_basis(dp(ROW_TEXT_MIN))
                 .min_w(dp(0.))
                 .flex()
                 .flex_col()
@@ -1891,6 +1923,9 @@ fn row_with(t: &Theme, label: AnyElement, detail: &str, control: impl IntoElemen
         .child(control)
         .into_any_element()
 }
+
+/// The narrowest a row's text gets beside its control before the control goes under it.
+const ROW_TEXT_MIN: f32 = 240.;
 
 /// An on/off switch.
 pub(super) fn switch(t: &Theme, on: bool) -> Div {
@@ -3302,6 +3337,7 @@ impl SettingsWindow {
 
     fn appearance(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
+        let conversations = n.settings.conversations;
         let (theme, colors, size, zoom, newest_first, subject_own_line, look) = (
             n.settings.theme,
             n.settings.theme_colors,
@@ -3591,6 +3627,19 @@ impl SettingsWindow {
                 |n| n.settings.subject_own_line = !n.settings.subject_own_line,
             )
         });
+        // The mail list is listed again the other way at once (`Nimbra::set_conversations`).
+        let conversations_row = row(
+            t,
+            &t!("settings-conversations"),
+            &t!("settings-conversations-detail"),
+            switch(t, conversations)
+                .id("conversations")
+                .stop(self.stops.get("conversations", cx).round(10.5), t)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.owner
+                        .update(cx, |n, cx| n.set_conversations(!conversations, cx));
+                })),
+        );
         let row_buttons = self.row_buttons(t, cx);
         let pictures = self.profile_pictures(t, cx);
         // Only the Mac's Dock takes another icon from a running app: Windows' shortcuts and a
@@ -3624,7 +3673,14 @@ impl SettingsWindow {
             group(t, Some(&t!("settings-inbox-type")), vec![inbox_tiles]),
             group(t, Some(&t!("settings-reading-pane")), vec![pane_tiles]),
             group(t, Some(&t!("settings-density")), vec![density_tiles]),
-            group(t, None, lines_row.into_iter().chain([order_row]).collect()),
+            group(
+                t,
+                None,
+                lines_row
+                    .into_iter()
+                    .chain([order_row, conversations_row])
+                    .collect(),
+            ),
             group(t, Some(&t!("settings-row-buttons")), row_buttons),
             group_divided(t, Some(&t!("settings-pictures")), pictures),
         ])
@@ -6880,7 +6936,7 @@ impl SettingsWindow {
                             60.,
                             -10.,
                         )])
-                        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .own_press()
                         .child(
                             div()
                                 .text_size(dp(15.))
@@ -7019,7 +7075,7 @@ impl SettingsWindow {
                             60.,
                             -10.,
                         )])
-                        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .own_press()
                         .child(
                             div()
                                 .text_size(dp(15.))

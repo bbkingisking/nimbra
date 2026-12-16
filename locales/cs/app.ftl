@@ -29,6 +29,7 @@ app-store-unavailable = Nimbra nemohla otevřít data uložená na { $os ->
         [windows] ke Správci pověření
        *[linux] ke klíčence
     } a znovu otevři Nimbru.
+app-keyring-unavailable = Nimbra nemůže uložit ani přečíst tvé přihlášení: klíčenka se nespustila. Nainstaluj nebo spusť takovou, která nabízí Secret Service, třeba GNOME Keyring, KWallet nebo KeePassXC, a zkus to znovu.
 
 ## Mailbox names, as titles.
 

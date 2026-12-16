@@ -192,6 +192,8 @@ settings-row-button-trash = Placer dans la corbeille
 settings-row-button-spam = Signaler comme spam
 settings-newest-first = Message le plus récent en premier
 settings-newest-first-detail = Les conversations s’ouvrent avec le dernier message en haut.
+settings-conversations = Regrouper les messages en conversations
+settings-conversations-detail = Les réponses sont réunies sur une seule ligne. Désactivé, la liste affiche chaque e-mail séparément.
 settings-pictures = Photos de profil
 
 # The mail text size's names, in Settings and over each message.

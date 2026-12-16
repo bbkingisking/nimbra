@@ -95,6 +95,12 @@ impl Access {
             .find(|c| c.name == client)
             .map(|c| c.allowed)
     }
+
+    /// Forgets the user's answer for this assistant: they are asked again when it next
+    /// connects.
+    pub fn forget_client(&mut self, client: &Client) {
+        self.clients.retain(|c| c.name != client.name);
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -318,6 +324,23 @@ mod tests {
         access.levels.insert("".into(), Level::Drafts);
         assert_eq!(access.highest(), Level::Drafts);
         assert_eq!(access.level("other"), Level::Off);
+    }
+
+    #[test]
+    fn an_assistant_forgotten_is_asked_about_again() {
+        let client = |name: &str| Client {
+            name: name.into(),
+            allowed: true,
+            answered_ms: 1,
+            seen_ms: 0,
+        };
+        let mut access = Access {
+            clients: vec![client("claude-code"), client("cursor-vscode")],
+            ..Access::default()
+        };
+        access.forget_client(&client("claude-code"));
+        assert_eq!(access.allowed("claude-code"), None);
+        assert_eq!(access.allowed("cursor-vscode"), Some(true));
     }
 
     #[test]

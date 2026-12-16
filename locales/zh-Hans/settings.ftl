@@ -192,6 +192,8 @@ settings-row-button-trash = 移到废纸篓
 settings-row-button-spam = 举报垃圾邮件
 settings-newest-first = 最新邮件在前
 settings-newest-first-detail = 打开对话时，最新的邮件显示在顶部。
+settings-conversations = 将邮件分组为对话
+settings-conversations-detail = 回复合并在同一行。关闭后，列表会单独显示每封邮件。
 settings-pictures = 头像
 
 # The mail text size's names, in Settings and over each message.

@@ -192,6 +192,8 @@ settings-row-button-trash = Siirrä roskakoriin
 settings-row-button-spam = Ilmoita roskapostiksi
 settings-newest-first = Uusin viesti ensin
 settings-newest-first-detail = Keskustelut avautuvat uusin viesti ylimpänä.
+settings-conversations = Ryhmittele viestit keskusteluiksi
+settings-conversations-detail = Vastaukset ovat yhdessä samalla rivillä. Pois päältä lista näyttää jokaisen viestin erikseen.
 settings-pictures = Profiilikuvat
 
 # The mail text size's names, in Settings and over each message.

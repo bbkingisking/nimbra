@@ -192,6 +192,8 @@ settings-row-button-trash = ゴミ箱に移動
 settings-row-button-spam = 迷惑メールを報告
 settings-newest-first = 新しいメッセージを先頭に
 settings-newest-first-detail = 会話を開くと、最新のメッセージがいちばん上に表示されます。
+settings-conversations = メッセージを会話にまとめる
+settings-conversations-detail = 返信を1行にまとめて表示します。オフにすると、メールを1通ずつ表示します。
 settings-pictures = プロフィール画像
 
 # The mail text size's names, in Settings and over each message.

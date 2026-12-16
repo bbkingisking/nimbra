@@ -21,7 +21,8 @@ pub mod place;
 pub mod relay;
 #[cfg(test)]
 mod tests;
-mod text;
+// Also how the writing help (`ai::context`) reads mail.
+pub(crate) mod text;
 mod tools;
 mod write;
 

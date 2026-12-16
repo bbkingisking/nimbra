@@ -90,6 +90,14 @@ pub enum EditorEvent {
     Pointer(bool),
     /// Go to link, in the pop-up under a link: an http, https or mailto address.
     OpenLink(String),
+    /// What is selected in composer `session`'s message (empty: nothing), a moment after
+    /// it settles: what writing help works on (`ai_compose.rs`).
+    Selection {
+        session: u64,
+        text: String,
+    },
+    /// ⌘J in the editor (or the key Settings gives it): writing help's menu.
+    Ai,
 }
 
 /// The largest message the page may send back (HTML of what the user wrote).
@@ -155,6 +163,10 @@ enum Raw {
     Paste {
         s: u64,
     },
+    Sel {
+        s: u64,
+        text: String,
+    },
 }
 
 /// Turns a message from the page into an event; anything unexpected is dropped.
@@ -202,6 +214,7 @@ fn parse(body: &str) -> Option<EditorEvent> {
             "attach" => EditorEvent::Attach,
             "full" => EditorEvent::ToggleFull,
             "plain" => EditorEvent::PastePlain,
+            "ai" => EditorEvent::Ai,
             _ => return None,
         },
         Raw::Sig { s, x, y } => {
@@ -229,6 +242,7 @@ fn parse(body: &str) -> Option<EditorEvent> {
             (web && url.len() <= 8192).then_some(EditorEvent::OpenLink(url))?
         }
         Raw::Paste { s } => EditorEvent::Paste { session: s },
+        Raw::Sel { s, text } => EditorEvent::Selection { session: s, text },
     })
 }
 
@@ -465,6 +479,24 @@ mod platform {
             self.call("placeholder", &[text.into()]);
         }
 
+        /// Keeps the selection as it is now (writing help's menu opening) for
+        /// `replace_selection`, whatever the selection does while the menu and the card are up.
+        pub fn pin_selection(&self) {
+            self.call("pinSelection", &[]);
+        }
+
+        /// Puts `html` (made from plain text, `text_to_html`) in place of the selection
+        /// pinned when writing help's menu opened (`pin_selection`); nothing changes if that
+        /// text is gone. One step Undo takes back; the signature and the quote stay.
+        pub fn replace_selection(&self, html: &str) {
+            self.call("replaceSelection", &[html.into()]);
+        }
+
+        /// Puts `html` in place of everything written (not the signature or the quote).
+        pub fn replace_body(&self, html: &str) {
+            self.call("replaceBody", &[html.into()]);
+        }
+
         /// Inserts `text` at the cursor as plain text, with no formatting.
         pub fn insert_plain(&self, text: &str) {
             self.call("insertPlain", &[text.into()]);
@@ -595,6 +627,9 @@ mod platform {
         pub fn placeholder(&self, _: &str) {}
         pub fn exec(&self, _: &str) {}
         pub fn insert_plain(&self, _: &str) {}
+        pub fn pin_selection(&self) {}
+        pub fn replace_selection(&self, _: &str) {}
+        pub fn replace_body(&self, _: &str) {}
         pub fn allow_images(&self, _: bool) {}
         pub fn clear_images(&self) {}
         pub fn put_image(&self, _: &str, _: &str) {}
@@ -688,6 +723,18 @@ mod drawn {
 
         pub fn placeholder(&self, text: &str) {
             self.call("placeholder", &[text.into()]);
+        }
+
+        pub fn pin_selection(&self) {
+            self.call("pinSelection", &[]);
+        }
+
+        pub fn replace_selection(&self, html: &str) {
+            self.call("replaceSelection", &[html.into()]);
+        }
+
+        pub fn replace_body(&self, html: &str) {
+            self.call("replaceBody", &[html.into()]);
         }
 
         pub fn insert_plain(&self, text: &str) {

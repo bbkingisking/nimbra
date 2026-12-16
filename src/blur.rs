@@ -145,7 +145,35 @@ pub fn mouse_pressed_outside(window: &gpui::Window, margin: f64) -> bool {
     !inside
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(target_os = "windows")]
+pub fn mouse_pressed_outside(window: &gpui::Window, margin: f64) -> bool {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows::Win32::Foundation::{HWND, POINT, RECT};
+    use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowRect};
+
+    if !mouse_down() {
+        return false;
+    }
+    let Ok(handle) = HasWindowHandle::window_handle(window) else {
+        return false;
+    };
+    let RawWindowHandle::Win32(handle) = handle.as_raw() else {
+        return false;
+    };
+    let hwnd = HWND(handle.hwnd.get() as *mut _);
+    let (mut mouse, mut frame) = (POINT::default(), RECT::default());
+    // SAFETY: the live window's own handle; both calls only fill the values given.
+    if unsafe { GetCursorPos(&mut mouse).and_then(|()| GetWindowRect(hwnd, &mut frame)) }.is_err() {
+        return false;
+    }
+    // The margin is in points; the frame in the screen's pixels.
+    let m = (margin * f64::from(window.scale_factor())).round() as i32;
+    let inside = (frame.left + m..=frame.right - m).contains(&mouse.x)
+        && (frame.top + m..=frame.bottom - m).contains(&mouse.y);
+    !inside
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
 pub fn mouse_pressed_outside(_window: &gpui::Window, _margin: f64) -> bool {
     false
 }

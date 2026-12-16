@@ -192,6 +192,8 @@ settings-row-button-trash = Flytt til papirkurven
 settings-row-button-spam = Rapporter søppelpost
 settings-newest-first = Nyeste melding først
 settings-newest-first-detail = Samtaler åpnes med den nyeste meldingen øverst.
+settings-conversations = Grupper meldinger i samtaler
+settings-conversations-detail = Svar står samlet på én rad. Slått av viser listen hver e-post for seg.
 settings-pictures = Profilbilder
 
 # The mail text size's names, in Settings and over each message.

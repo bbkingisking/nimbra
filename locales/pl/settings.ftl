@@ -192,6 +192,8 @@ settings-row-button-trash = Przenieś do kosza
 settings-row-button-spam = Zgłoś spam
 settings-newest-first = Najnowsza wiadomość na górze
 settings-newest-first-detail = Wątki otwierają się z najnowszą wiadomością na górze.
+settings-conversations = Grupuj wiadomości w wątki
+settings-conversations-detail = Odpowiedzi są razem w jednym wierszu. Po wyłączeniu lista pokazuje każdą wiadomość osobno.
 settings-pictures = Zdjęcia profilowe
 
 # The mail text size's names, in Settings and over each message.

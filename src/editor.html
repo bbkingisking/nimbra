@@ -170,7 +170,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     send: ['cmd-enter', 'ctrl-enter'], save: ['cmd-s', 'ctrl-s'],
     full: ['cmd-shift-f', 'ctrl-shift-f'], bold: ['cmd-b', 'ctrl-b'],
     italic: ['cmd-i', 'ctrl-i'], underline: ['cmd-u', 'ctrl-u'], link: ['cmd-k', 'ctrl-k'],
-    plain: ['cmd-shift-v', 'alt-cmd-shift-v', 'ctrl-shift-v'],
+    plain: ['cmd-shift-v', 'alt-cmd-shift-v', 'ctrl-shift-v'], ai: ['cmd-j', 'ctrl-j'],
   };
   const NAMES = {
     enter: 'enter', backspace: 'backspace', delete: 'delete', tab: 'tab', ' ': 'space',
@@ -1018,6 +1018,55 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       }
       readable();
     },
+    // Writing help's answer (the app's own HTML, made from plain text and escaped) in
+    // place of the selection it worked on. One step: Undo takes back exactly this.
+    pinSelection() {
+      aiPinned = aiRange ? aiRange.cloneRange() : null;
+      aiPinnedText = aiPinned ? aiPinned.toString() : '';
+    },
+    // Never the whole message in its place: a range the message lost (edited since) is
+    // looked for again as that text, in one piece; not found, nothing changes.
+    replaceSelection(html) {
+      let range = aiPinned;
+      if (!range || !editor.contains(range.commonAncestorContainer) || range.toString() !== aiPinnedText) {
+        range = null;
+        const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node && aiPinnedText; node = walker.nextNode()) {
+          const at = node.data.indexOf(aiPinnedText);
+          if (at >= 0) {
+            range = document.createRange();
+            range.setStart(node, at);
+            range.setEnd(node, at + aiPinnedText.length);
+            break;
+          }
+        }
+      }
+      if (!range) return;
+      editor.focus();
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.execCommand('insertHTML', false, String(html));
+      aiRange = null;
+      aiPinned = null;
+      aiPinnedText = '';
+      changed();
+      state();
+    },
+    // In place of everything written: only the message, never the signature or the quote
+    // (they are fields of their own). One step, as above.
+    replaceBody(html) {
+      editor.focus();
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.execCommand('insertHTML', false, String(html));
+      aiRange = null;
+      changed();
+      state();
+    },
     // The clipboard's text, from the app, pasted without any formatting (⇧⌘V, ⌥⇧⌘V).
     insertPlain(text) {
       restore();
@@ -1068,7 +1117,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   // it, as in the message.
   sig.addEventListener('focus', () => post({ t: 'focus', s: session }));
   const appKey = (event) => {
-    for (const key of ['send', 'later', 'save', 'attach', 'full']) {
+    for (const key of ['send', 'later', 'save', 'attach', 'full', 'ai']) {
       if (is(event, key)) { event.preventDefault(); post({ t: 'key', k: key }); return true; }
     }
     if (event.key === 'Escape') { event.preventDefault(); post({ t: 'key', k: 'esc' }); return true; }
@@ -1090,6 +1139,29 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   });
   quote.addEventListener('paste', pasteText);
   quote.addEventListener('input', () => { quoteChanged(); state(); });
+  // What is selected in the message (never the signature or the quote), for writing help:
+  // told to the app a moment after it settles, and kept as the range an answer replaces.
+  let aiRange = null;
+  // The selection as it was when writing help's menu opened (`pinSelection`): what an
+  // answer replaces, whatever the selection did since (menus and the card take the focus).
+  let aiPinned = null;
+  let aiPinnedText = '';
+  let aiSent = '';
+  let aiTimer = null;
+  function reportSelection() {
+    const selection = window.getSelection();
+    const range = selection.rangeCount ? selection.getRangeAt(0) : null;
+    const inside = range && !range.collapsed && editor.contains(range.commonAncestorContainer);
+    // A click on the app's own menu takes the focus but leaves the range: kept until the
+    // selection moves somewhere else in the page.
+    if (inside) aiRange = range.cloneRange();
+    else if (range && [editor, sig, quote].some((f) => f.contains(range.commonAncestorContainer))) aiRange = null;
+    const text = aiRange ? aiRange.toString() : '';
+    if (text !== aiSent) {
+      aiSent = text;
+      post({ t: 'sel', s: session, text });
+    }
+  }
   document.addEventListener('selectionchange', () => {
     showPop();
     const selection = window.getSelection();
@@ -1100,6 +1172,8 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       saved = selection.getRangeAt(0).cloneRange();
       state();
     }
+    clearTimeout(aiTimer);
+    aiTimer = setTimeout(reportSelection, 150);
   });
   more.addEventListener('click', () => quote.classList.toggle('open'));
   // Over a button the app shows the pointing hand: on the Mac the app's window sets the
@@ -1185,6 +1259,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     else if (is(event, 'save')) { event.preventDefault(); post({ t: 'key', k: 'save' }); }
     else if (is(event, 'attach')) { event.preventDefault(); post({ t: 'key', k: 'attach' }); }
     else if (is(event, 'full')) { event.preventDefault(); post({ t: 'key', k: 'full' }); }
+    else if (is(event, 'ai')) { event.preventDefault(); post({ t: 'key', k: 'ai' }); }
     else if (is(event, 'bold')) run('bold');
     else if (is(event, 'italic')) run('italic');
     else if (is(event, 'underline')) run('underline');

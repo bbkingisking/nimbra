@@ -5,7 +5,8 @@
 //! (GNOME, KDE, Cinnamon, Xfce), and inside Flatpak through its portals.
 //!
 //! Every call that goes to D-Bus is made on a thread of its own: a desktop without one of
-//! these services answers late or never, and the app's window never waits for it.
+//! these services answers late or never, and the app's window never waits for it. zbus's API
+//! is async: each of those threads drives its calls with `zbus::block_on`.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -13,8 +14,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
-use zbus::blocking::{Connection, MessageIterator};
-use zbus::zvariant::{OwnedValue, Value};
+use futures::StreamExt as _;
+use zbus::{Connection, MessageStream, OwnedVariant, Variant};
 
 use crate::integration::{DisplayOptions, Event, MailApp, post};
 
@@ -58,7 +59,7 @@ fn cached<T>(cell: &OnceLock<T>, read: impl FnOnce() -> Option<T>) -> Option<&T>
 fn session() -> Option<&'static Connection> {
     static SESSION: OnceLock<Connection> = OnceLock::new();
     cached(&SESSION, || {
-        Connection::session()
+        zbus::block_on(Connection::session())
             .map_err(|error| log::warn!("no D-Bus session bus: {error}"))
             .ok()
     })
@@ -97,17 +98,17 @@ fn send(job: impl FnOnce(&Connection) + Send + 'static) {
 /// no permission inside Flatpak either.
 pub fn set_badge(count: u32) {
     send(move |bus| {
-        let mut properties: HashMap<&str, Value<'_>> = HashMap::new();
-        properties.insert("count", Value::I64(i64::from(count)));
-        properties.insert("count-visible", Value::Bool(count > 0));
+        let mut properties: HashMap<&str, Variant<'_>> = HashMap::new();
+        properties.insert("count", Variant::I64(i64::from(count)));
+        properties.insert("count-visible", Variant::Bool(count > 0));
         let app = format!("application://{DESKTOP_FILE}");
-        bus.emit_signal(
+        zbus::block_on(bus.emit_signal(
             None::<zbus::names::BusName<'_>>,
             "/com/riangle/nimbra",
             "com.canonical.Unity.LauncherEntry",
             "Update",
             &(app, properties),
-        )
+        ))
         .map_err(|error| log::info!("the unread count was not sent: {error}"))
         .ok();
     });
@@ -190,24 +191,24 @@ fn autostart_entry(exe: &str) -> String {
 /// The Background portal adds (or takes away) Nimbra's autostart entry for it.
 fn set_open_at_login_portal(on: bool) -> Result<(), String> {
     let bus = session().ok_or_else(|| t!("system-login-item-no-desktop").to_string())?;
-    let mut options: HashMap<&str, Value<'_>> = HashMap::new();
+    let mut options: HashMap<&str, Variant<'_>> = HashMap::new();
     options.insert(
         "reason",
-        Value::from(t!("system-login-item-reason").to_string()),
+        Variant::from(t!("system-login-item-reason").to_string()),
     );
-    options.insert("autostart", Value::Bool(on));
+    options.insert("autostart", Variant::Bool(on));
     options.insert(
         "commandline",
-        Value::from(vec!["nimbra", crate::tray::AT_LOGIN]),
+        Variant::from(vec!["nimbra", crate::tray::AT_LOGIN]),
     );
-    options.insert("dbus-activatable", Value::Bool(false));
-    bus.call_method(
+    options.insert("dbus-activatable", Variant::Bool(false));
+    zbus::block_on(bus.call_method(
         Some("org.freedesktop.portal.Desktop"),
         "/org/freedesktop/portal/desktop",
         Some("org.freedesktop.portal.Background"),
         "RequestBackground",
         &("", options),
-    )
+    ))
     .map_err(|_| t!("system-login-item-refused-desktop").to_string())?;
     let file =
         login_choice_file().ok_or_else(|| t!("system-login-item-choice-failed").to_string())?;
@@ -280,16 +281,16 @@ pub fn make_default_mail_app() -> futures::channel::oneshot::Receiver<Result<(),
 /// Waking from sleep (logind) and the network coming back (NetworkManager), on the system
 /// bus. Either one ends the app's waits, so mail is checked at once.
 fn watch_system() {
-    let Ok(bus) = Connection::system() else {
+    let Ok(bus) = zbus::block_on(Connection::system()) else {
         return;
     };
     let rule = |sender: &'static str, interface: &'static str, member: &'static str| {
         zbus::MatchRule::builder()
             .msg_type(zbus::message::Type::Signal)
             .sender(sender)
-            .and_then(|b| b.interface(interface))
-            .and_then(|b| b.member(member))
-            .map(|b| b.build())
+            .interface(interface)
+            .member(member)
+            .build()
     };
     let (Ok(sleep), Ok(network)) = (
         rule(
@@ -305,36 +306,43 @@ fn watch_system() {
     ) else {
         return;
     };
-    // Two iterators on one connection, each on its own thread.
+    // Two streams on one connection, each on its own thread.
     let network_bus = bus.clone();
     std::thread::spawn(move || {
-        let Ok(messages) = MessageIterator::for_match_rule(network, &network_bus, None) else {
+        zbus::block_on(async {
+            let Ok(mut messages) = MessageStream::for_match_rule(network, &network_bus, None).await
+            else {
+                return;
+            };
+            while let Some(message) = messages.next().await {
+                // NM_STATE_CONNECTED_GLOBAL
+                if message.is_ok_and(|message| {
+                    message
+                        .body()
+                        .deserialize::<u32>()
+                        .is_ok_and(|state| state == 70)
+                }) {
+                    post(Event::Online);
+                }
+            }
+        });
+    });
+    zbus::block_on(async {
+        let Ok(mut messages) = MessageStream::for_match_rule(sleep, &bus, None).await else {
             return;
         };
-        for message in messages.flatten() {
-            // NM_STATE_CONNECTED_GLOBAL
-            if message
-                .body()
-                .deserialize::<u32>()
-                .is_ok_and(|state| state == 70)
-            {
-                post(Event::Online);
+        while let Some(message) = messages.next().await {
+            // False: the machine has woken.
+            if message.is_ok_and(|message| {
+                message
+                    .body()
+                    .deserialize::<bool>()
+                    .is_ok_and(|going| !going)
+            }) {
+                post(Event::Woke);
             }
         }
     });
-    let Ok(messages) = MessageIterator::for_match_rule(sleep, &bus, None) else {
-        return;
-    };
-    for message in messages.flatten() {
-        // False: the machine has woken.
-        if message
-            .body()
-            .deserialize::<bool>()
-            .is_ok_and(|going| !going)
-        {
-            post(Event::Woke);
-        }
-    }
 }
 
 // ---- Display options ----
@@ -360,64 +368,71 @@ fn watch_settings() {
     let Some(bus) = session() else {
         return;
     };
-    let read = |(namespace, key): (&str, &str)| -> Option<OwnedValue> {
-        let reply = bus
-            .call_method(
-                Some("org.freedesktop.portal.Desktop"),
-                "/org/freedesktop/portal/desktop",
-                Some(SETTINGS),
-                "Read",
-                &(namespace, key),
-            )
-            .ok()?;
-        reply.body().deserialize::<OwnedValue>().ok()
-    };
-    if let Some(value) = read(ANIMATIONS) {
-        apply_setting(ANIMATIONS, &value);
-    }
-    if let Some(value) = read(CONTRAST) {
-        apply_setting(CONTRAST, &value);
-    }
-    post(Event::DisplayOptions);
-    let Ok(rule) = zbus::MatchRule::builder()
-        .msg_type(zbus::message::Type::Signal)
-        .interface(SETTINGS)
-        .and_then(|b| b.member("SettingChanged"))
-        .map(|b| b.build())
-    else {
-        return;
-    };
-    let Ok(messages) = MessageIterator::for_match_rule(rule, bus, None) else {
-        return;
-    };
-    for message in messages.flatten() {
-        let Ok((namespace, key, value)) =
-            message.body().deserialize::<(String, String, OwnedValue)>()
-        else {
-            continue;
+    zbus::block_on(async {
+        let read = async |(namespace, key): (&str, &str)| -> Option<OwnedVariant> {
+            let reply = bus
+                .call_method(
+                    Some("org.freedesktop.portal.Desktop"),
+                    "/org/freedesktop/portal/desktop",
+                    Some(SETTINGS),
+                    "Read",
+                    &(namespace, key),
+                )
+                .await
+                .ok()?;
+            reply.body().deserialize::<OwnedVariant>().ok()
         };
-        let setting = (namespace.as_str(), key.as_str());
-        if (setting == ANIMATIONS || setting == CONTRAST) && apply_setting(setting, &value) {
-            post(Event::DisplayOptions);
+        if let Some(value) = read(ANIMATIONS).await {
+            apply_setting(ANIMATIONS, &value);
         }
-    }
+        if let Some(value) = read(CONTRAST).await {
+            apply_setting(CONTRAST, &value);
+        }
+        post(Event::DisplayOptions);
+        let Ok(rule) = zbus::MatchRule::builder()
+            .msg_type(zbus::message::Type::Signal)
+            .interface(SETTINGS)
+            .member("SettingChanged")
+            .build()
+        else {
+            return;
+        };
+        let Ok(mut messages) = MessageStream::for_match_rule(rule, bus, None).await else {
+            return;
+        };
+        while let Some(message) = messages.next().await {
+            let Ok(message) = message else {
+                continue;
+            };
+            let Ok((namespace, key, value)) = message
+                .body()
+                .deserialize::<(String, String, OwnedVariant)>()
+            else {
+                continue;
+            };
+            let setting = (namespace.as_str(), key.as_str());
+            if (setting == ANIMATIONS || setting == CONTRAST) && apply_setting(setting, &value) {
+                post(Event::DisplayOptions);
+            }
+        }
+    });
 }
 
 /// Takes in one setting's value (the portal's Read wraps it in a second variant). Whether
 /// it changed.
-fn apply_setting(setting: (&str, &str), value: &Value<'_>) -> bool {
+fn apply_setting(setting: (&str, &str), value: &Variant<'_>) -> bool {
     let value = match value {
-        Value::Value(inner) => inner.as_ref(),
+        Variant::Variant(inner) => inner.as_ref(),
         value => value,
     };
     if setting == ANIMATIONS {
-        let Value::Bool(animations) = value else {
+        let Variant::Bool(animations) = value else {
             return false;
         };
         REDUCE_MOTION.swap(!animations, Ordering::Relaxed) != !animations
     } else {
         // 1: higher contrast.
-        let Value::U32(contrast) = value else {
+        let Variant::U32(contrast) = value else {
             return false;
         };
         let high = *contrast == 1;
@@ -456,52 +471,57 @@ pub mod notifications {
                 let Some(bus) = session() else {
                     return;
                 };
-                let Ok(rule) = zbus::MatchRule::builder()
-                    .msg_type(zbus::message::Type::Signal)
-                    .interface(NOTIFICATIONS)
-                    .and_then(|b| b.path(PATH))
-                    .map(|b| b.build())
-                else {
-                    return;
-                };
-                let Ok(messages) = MessageIterator::for_match_rule(rule, bus, None) else {
-                    return;
-                };
-                for message in messages.flatten() {
-                    let header = message.header();
-                    let Some(member) = header.member() else {
-                        continue;
+                zbus::block_on(async {
+                    let Ok(rule) = zbus::MatchRule::builder()
+                        .msg_type(zbus::message::Type::Signal)
+                        .interface(NOTIFICATIONS)
+                        .path(PATH)
+                        .build()
+                    else {
+                        return;
                     };
-                    match member.as_str() {
-                        // Sent just before the click it is for (the specification's 1.2):
-                        // what lets the window come forward on Wayland (`activation`).
-                        "ActivationToken" => {
-                            if let Ok((server, token)) =
-                                message.body().deserialize::<(u32, String)>()
-                                && ours(server)
-                            {
-                                crate::activation::offer(&token);
-                            }
+                    let Ok(mut messages) = MessageStream::for_match_rule(rule, bus, None).await
+                    else {
+                        return;
+                    };
+                    while let Some(message) = messages.next().await {
+                        if let Ok(message) = message {
+                            heard(&message);
                         }
-                        "ActionInvoked" => {
-                            if let Ok((server, action)) =
-                                message.body().deserialize::<(u32, String)>()
-                            {
-                                answered(server, &action);
-                            }
-                        }
-                        "NotificationClosed" => {
-                            if let Ok((server, _reason)) =
-                                message.body().deserialize::<(u32, u32)>()
-                            {
-                                forget(server);
-                            }
-                        }
-                        _ => {}
                     }
-                }
+                });
             })
             .ok();
+    }
+
+    /// One signal from the notification server.
+    fn heard(message: &zbus::Message) {
+        let header = message.header();
+        let Some(member) = header.member() else {
+            return;
+        };
+        match member.as_str() {
+            // Sent just before the click it is for (the specification's 1.2):
+            // what lets the window come forward on Wayland (`activation`).
+            "ActivationToken" => {
+                if let Ok((server, token)) = message.body().deserialize::<(u32, String)>()
+                    && ours(server)
+                {
+                    crate::activation::offer(&token);
+                }
+            }
+            "ActionInvoked" => {
+                if let Ok((server, action)) = message.body().deserialize::<(u32, String)>() {
+                    answered(server, &action);
+                }
+            }
+            "NotificationClosed" => {
+                if let Ok((server, _reason)) = message.body().deserialize::<(u32, u32)>() {
+                    forget(server);
+                }
+            }
+            _ => {}
+        }
     }
 
     /// An action on one of Nimbra's notifications, as the app's event.
@@ -571,15 +591,15 @@ pub mod notifications {
             for (id, label) in &buttons {
                 list.extend([*id, label.as_str()]);
             }
-            let mut hints: HashMap<&str, Value<'_>> = HashMap::new();
-            hints.insert("desktop-entry", Value::from(APP_ID));
-            hints.insert("category", Value::from("email.arrived"));
+            let mut hints: HashMap<&str, Variant<'_>> = HashMap::new();
+            hints.insert("desktop-entry", Variant::from(APP_ID));
+            hints.insert("category", Variant::from("email.arrived"));
             if let Some(picture) = picture.as_ref().and_then(|p| p.to_str()) {
-                hints.insert("image-path", Value::from(picture.to_string()));
+                hints.insert("image-path", Variant::from(picture.to_string()));
             }
             // The sound is the app's own (`notify::play`), not the server's.
-            hints.insert("suppress-sound", Value::Bool(true));
-            let reply = bus.call_method(
+            hints.insert("suppress-sound", Variant::Bool(true));
+            let reply = zbus::block_on(bus.call_method(
                 Some(NOTIFICATIONS),
                 PATH,
                 Some(NOTIFICATIONS),
@@ -594,7 +614,7 @@ pub mod notifications {
                     hints,
                     -1i32,
                 ),
-            );
+            ));
             let server = match reply.and_then(|reply| reply.body().deserialize::<u32>()) {
                 Ok(server) => server,
                 // Never the content: only that it failed.
@@ -629,13 +649,13 @@ pub mod notifications {
                 shown.by_server.remove(&server);
                 server
             };
-            bus.call_method(
+            zbus::block_on(bus.call_method(
                 Some(NOTIFICATIONS),
                 PATH,
                 Some(NOTIFICATIONS),
                 "CloseNotification",
                 &(server,),
-            )
+            ))
             .ok();
         });
     }
@@ -644,13 +664,13 @@ pub mod notifications {
     fn capabilities(bus: &Connection) -> Option<&'static [String]> {
         static CAPABILITIES: OnceLock<Vec<String>> = OnceLock::new();
         cached(&CAPABILITIES, || {
-            bus.call_method(
+            zbus::block_on(bus.call_method(
                 Some(NOTIFICATIONS),
                 PATH,
                 Some(NOTIFICATIONS),
                 "GetCapabilities",
                 &(),
-            )
+            ))
             .and_then(|reply| reply.body().deserialize::<Vec<String>>())
             .ok()
         })
@@ -708,13 +728,13 @@ mod tests {
 
     #[test]
     fn display_settings_are_read_through_the_portals_variant() {
-        let off = Value::Value(Box::new(Value::Bool(false)));
+        let off = Variant::Variant(Box::new(Variant::Bool(false)));
         apply_setting(ANIMATIONS, &off);
         assert!(display_options().reduce_motion);
-        assert!(apply_setting(ANIMATIONS, &Value::Bool(true)));
+        assert!(apply_setting(ANIMATIONS, &Variant::Bool(true)));
         assert!(!display_options().reduce_motion);
-        assert!(!apply_setting(CONTRAST, &Value::U32(0)));
-        assert!(apply_setting(CONTRAST, &Value::U32(1)));
+        assert!(!apply_setting(CONTRAST, &Variant::U32(0)));
+        assert!(apply_setting(CONTRAST, &Variant::U32(1)));
         assert!(display_options().increase_contrast);
     }
 }

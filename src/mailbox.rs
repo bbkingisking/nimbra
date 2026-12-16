@@ -139,6 +139,7 @@ impl Nimbra {
             .iter()
             .map(|a| a.id.clone())
             .collect();
+        let inbox_record = record(View::Inbox, self.messages_in(View::Inbox));
         for account in accounts {
             let left = |(mail, done): &(&Mail, &bool)| !**done && self.account_of(mail) == account;
             let empty = !self.mails.iter().zip(&self.done).any(|row| left(&row));
@@ -171,7 +172,7 @@ impl Nimbra {
                 self.next_pages.remove(&View::Inbox);
             }
             self.inboxes_saved_empty.insert(account, empty);
-            store.save_soon(&record(View::Inbox), stored(&rows));
+            store.save_soon(&inbox_record, stored(&rows));
         }
     }
 
@@ -277,7 +278,8 @@ impl Nimbra {
             }
             // Not visited this session: start from what is stored on disk.
             None if !sources.is_empty() => {
-                let serial = self.open_stored(view, sources, cx);
+                let messages = self.messages_in(view);
+                let serial = self.open_stored(view, sources, messages, cx);
                 if now {
                     self.stored_slow(serial, cx);
                 }
@@ -287,6 +289,63 @@ impl Nimbra {
                 self.show_listed(view, None, cx);
             }
         }
+    }
+
+    /// Settings › Appearance › Group messages into conversations: the open mailbox is
+    /// listed again the other way, from the top, and every list kept this session (of the
+    /// other kind) is let go; the open conversation closes. Changes waiting to be sent stay
+    /// (`pending`). Back to conversations, the kept lists of messages go too, so syncs stop
+    /// reading messages for them.
+    pub(super) fn set_conversations(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.settings.conversations == on {
+            return;
+        }
+        self.settings.conversations = on;
+        self.save_settings(cx);
+        if on {
+            for db in self.dbs.values() {
+                let db = db.clone();
+                cx.background_spawn(async move {
+                    if db.forget_messages().is_err() {
+                        eprintln!("nimbra: could not drop the kept lists of messages");
+                    }
+                })
+                .detach();
+            }
+        }
+        // Answers on their way are of the other kind: none of them lands.
+        self.checks.forget();
+        self.opening = None;
+        self.cache.clear();
+        self.next_pages.clear();
+        self.forget_checked();
+        self.more_failed.clear();
+        self.server_search = None;
+        self.open_when_listed = None;
+        self.undo_in_place = None;
+        self.picked.clear();
+        self.reader_idle = true;
+        if self.is_demo() || matches!(self.status, Status::SignedOut | Status::SigningIn) {
+            cx.notify();
+            return;
+        }
+        let view = self.mailbox;
+        self.mails.clear();
+        self.done.clear();
+        self.history.clear();
+        self.history_groups.clear();
+        self.selected = 0;
+        self.status = Status::Loading;
+        let sources = self.stored_sources(view);
+        if view.base() == View::Scheduled {
+            self.show_listed(view, Some(self.scheduled_rows()), cx);
+        } else if sources.is_empty() {
+            self.show_listed(view, None, cx);
+        } else {
+            let messages = self.messages_in(view);
+            self.open_stored(view, sources, messages, cx);
+        }
+        cx.notify();
     }
 
     /// Goes to a mailbox, leaving the list of the one before for a later return.
@@ -354,6 +413,7 @@ impl Nimbra {
     /// mailbox (All inboxes, every account's Sent…), each account's own list of it, whose
     /// rows are then marked with their account. Empty when none is open.
     fn stored_sources(&self, view: View) -> Vec<StoredSource> {
+        let messages = self.messages_in(view);
         if !view.is_every() {
             let kept = self
                 .kept_label(view)
@@ -386,9 +446,12 @@ impl Nimbra {
                             .find(|(id, _)| *id == account.id)?
                             .1
                             .clone();
-                        (listing::record(View::Label(0), Some(&label)), Some(label))
+                        (
+                            super::record_of(View::Label(0), Some(&label), messages),
+                            Some(label),
+                        )
                     }
-                    base => (listing::record(base, None), None),
+                    base => (super::record_of(base, None, messages), None),
                 };
                 let base = match view.base() {
                     View::Label(_) => View::Label(0),
@@ -413,6 +476,7 @@ impl Nimbra {
         &mut self,
         view: View,
         sources: Vec<StoredSource>,
+        messages: bool,
         cx: &mut Context<Self>,
     ) -> u64 {
         static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -435,7 +499,8 @@ impl Nimbra {
                         // The kept mail first; a mailbox it has nothing of yet, its record.
                         let page = kept
                             .and_then(|(db, view, label)| {
-                                db.page(view, label.as_deref(), None, listing::PAGE).ok()
+                                db.page_of(view, label.as_deref(), None, listing::PAGE, messages)
+                                    .ok()
                             })
                             .filter(|page| !page.rows.is_empty() || page.end);
                         if let Some(mut page) = page {
@@ -646,7 +711,8 @@ impl Nimbra {
             View::Label(index) => self.labels.get(index).map(|label| label.id.clone()),
             _ => None,
         };
-        if !view.syncs(label_id.as_deref()) || self.mails.is_empty() {
+        // The feed names conversations: a list of messages is listed again instead.
+        if !view.syncs(label_id.as_deref()) || self.mails.is_empty() || self.messages_in(view) {
             return false;
         }
         let Some(start) = self.synced_to.get(&self.record_for(view)).cloned() else {
@@ -837,7 +903,9 @@ impl Nimbra {
                         scope.spawn(move || {
                             for ((id, client), slot) in ids.iter().zip(clients).zip(out) {
                                 // Ahead of being asked for: it gives way to the list.
-                                *slot = Some(nimbra_core::quota::background(|| client.thread(id)));
+                                *slot = Some(nimbra_core::quota::background(|| {
+                                    read_row(&**client, id)
+                                }));
                             }
                         });
                     }
@@ -937,6 +1005,7 @@ impl Nimbra {
             view,
             view_record: self.record_for(view),
             kept_label: self.kept_label(view),
+            messages: self.messages_in(view),
             window: kept::window_of(&self.settings, &self.account_id),
             client: self.connection.clone(),
         };
@@ -1115,16 +1184,15 @@ impl Nimbra {
         }
         // Bring it up to date: only what changed, when the store knows from where.
         self.refresh(cx);
-        self.go_back_to_place(false, cx);
+        self.go_back_to_place(cx);
         cx.notify();
     }
 
     /// Once the account's store is open at launch: the mailbox it was left in, if it was
     /// this account and nothing else was asked for meanwhile (a notification's message).
-    /// Every account's mailbox waits for every account's store (what each kept, to show at
-    /// once), up to `PLACE_WAIT`; `now` is that wait running out.
-    pub(super) fn go_back_to_place(&mut self, now: bool, cx: &mut Context<Self>) {
-        const PLACE_WAIT: Duration = Duration::from_secs(5);
+    /// Every account's mailbox opens at once too, with what the stores open so far keep:
+    /// each other account's fills in as its store opens (`other_store_opened`).
+    fn go_back_to_place(&mut self, cx: &mut Context<Self>) {
         let Some(place) = self.restore_place.as_ref() else {
             return;
         };
@@ -1133,23 +1201,6 @@ impl Nimbra {
         }
         if place.account != self.account_id || self.open_when_listed.is_some() {
             self.restore_place = None;
-            return;
-        }
-        let every = place.every_label.is_some() || place.plain_view().is_some_and(View::is_every);
-        let others_open = self
-            .settings
-            .accounts
-            .iter()
-            .all(|a| a.id == self.account_id || self.other_stores.contains_key(&a.id));
-        if every && !others_open && !now {
-            if !std::mem::replace(&mut self.place_waiting, true) {
-                cx.spawn(async move |this, cx| {
-                    cx.background_executor().timer(PLACE_WAIT).await;
-                    this.update(cx, |this, cx| this.go_back_to_place(true, cx))
-                        .ok();
-                })
-                .detach();
-            }
             return;
         }
         let Some(place) = self.restore_place.take() else {
@@ -1173,6 +1224,23 @@ impl Nimbra {
         };
         if let Some(view) = view.filter(|view| *view != self.mailbox) {
             self.select_mailbox(view, cx);
+        }
+    }
+
+    /// Another account's store opened (at launch, or once it signed in): every account's
+    /// mailbox on screen that it takes part in lists again, now with its mail. Listed before
+    /// it was open, that mailbox went without it.
+    pub(super) fn other_store_opened(&mut self, account: &str, cx: &mut Context<Self>) {
+        let view = self.mailbox;
+        if !view.is_every() || view.base() == View::Search || self.status == Status::SignedOut {
+            return;
+        }
+        if self
+            .every_accounts(view)
+            .iter()
+            .any(|(id, ..)| id == account)
+        {
+            self.refresh(cx);
         }
     }
 
@@ -1306,9 +1374,14 @@ impl Nimbra {
             .values()
             .flatten()
             .map(|m| (m, m.account.as_deref().unwrap_or(shown)));
-        on_screen
+        let found: Vec<(&Mail, &str)> = on_screen
             .chain(kept)
-            .find(|(m, whose)| m.id.as_deref() == Some(id) && *whose == account)
+            .filter(|(_, whose)| *whose == account)
+            .collect();
+        found
+            .iter()
+            .find(|(m, _)| m.id.as_deref() == Some(id))
+            .or_else(|| found.iter().find(|(m, _)| same_conversation(m, id)))
             .map(|(m, _)| m.labels.clone())
     }
 
@@ -1354,6 +1427,12 @@ impl Nimbra {
     /// the next listing: on screen if one of those is, and kept (`pending`) for when one is
     /// opened, from memory or the store.
     pub(super) fn arrived(&mut self, account: &str, rows: Vec<Mail>, cx: &mut Context<Self>) {
+        let mut rows = rows;
+        // The change feed's arrivals are conversations: a list of messages is never given
+        // one; the check that follows the feed lists the new messages instead.
+        if self.messages_in(View::Inbox) {
+            rows.retain(|m| m.id.as_deref().is_some_and(mail::is_message_row));
+        }
         if rows.is_empty() {
             return;
         }
@@ -1479,6 +1558,33 @@ impl Nimbra {
             self.mails[index].unread = true;
             self.mails[index].labels = mail.labels.clone();
         }
+        // Listing messages one by one: its messages hidden here since it was snoozed show
+        // again, and the next check lists them (never the conversation's row among them).
+        let messages = self.messages_in(View::Inbox);
+        if messages && !matches!(self.mailbox.base(), View::Snoozed | View::Reminders) {
+            let of_it = |m: &Mail| {
+                m.id.as_deref().is_some_and(|id| {
+                    mail::is_message_row(id) && mail::thread_of_row(id) == item.thread_id
+                }) && m.account.as_deref().unwrap_or(&shown) == account
+            };
+            while let Some(index) = (0..self.mails.len())
+                .find(|&i| self.done.get(i) == Some(&true) && of_it(&self.mails[i]))
+            {
+                if let Some(position) = self.history.iter().position(|&row| row == index) {
+                    self.forget_cleared(position, cx);
+                }
+                if let Some(id) = self.mails[index].id.clone() {
+                    self.removed_by.remove(&id);
+                }
+                self.done[index] = false;
+                self.mails[index].unread = true;
+                for label in ["INBOX", "UNREAD"] {
+                    if !self.mails[index].labels.iter().any(|l| l == label) {
+                        self.mails[index].labels.push(label.into());
+                    }
+                }
+            }
+        }
         self.tally.touch(account);
         if account == shown {
             counted(&mut self.counts);
@@ -1490,16 +1596,28 @@ impl Nimbra {
                 counted(counts);
             }
         }
-        self.arrived(account, vec![mail], cx);
+        if !messages {
+            self.arrived(account, vec![mail], cx);
+        }
     }
 
     /// Opens the thread with this id of `account` if it is in the list. Returns whether it
     /// was. By both: two accounts' threads can have the same id.
+    /// A thread's id finds, in a list of messages, its newest message listed (the list is
+    /// newest first); a message's (`mail::message_row_id`), in a list of conversations, its
+    /// conversation: a notification opens what it is about in either.
     pub(super) fn open_listed(&mut self, account: &str, id: &str, cx: &mut Context<Self>) -> bool {
+        let theirs = |m: &Mail| self.account_of(m) == account;
         let Some(index) = self
             .mails
             .iter()
-            .position(|m| m.id.as_deref() == Some(id) && self.account_of(m) == account)
+            .position(|m| m.id.as_deref() == Some(id) && theirs(m))
+            .or_else(|| {
+                self.mails
+                    .iter()
+                    .zip(&self.done)
+                    .position(|(m, done)| !done && same_conversation(m, id) && theirs(m))
+            })
         else {
             return false;
         };
@@ -2076,15 +2194,22 @@ impl Nimbra {
             || self
                 .counted
                 .is_none_or(|at| !at.stands(self.changes_seen()));
-        // A label is only known to hold by its id.
-        let syncs = view.syncs(label_id.as_deref());
+        // A label is only known to hold by its id. A list of messages is listed again
+        // each time: the change feed names conversations.
+        let messages = self.messages_in(view);
+        let syncs = view.syncs(label_id.as_deref()) && !messages;
         let generation = self.account_gen;
         let stamp = self.tally.stamp();
         let store = self.store.clone();
         cx.spawn(async move |this, cx| {
             let result = within(cx.background_executor(), async move {
                 let mut page = crate::checking::interactive_if(interactive, || {
-                    listing::first_page(
+                    let first = if messages {
+                        first_messages_page
+                    } else {
+                        listing::first_page
+                    };
+                    first(
                         &*client,
                         view,
                         label_id.as_deref(),
@@ -2303,12 +2428,14 @@ impl Nimbra {
         let inbox = view == View::ALL_INBOXES;
         if self.mails.is_empty() && !self.cache.contains_key(&view) {
             self.status = Status::Loading;
+            let inbox_record = record(View::Inbox, self.messages_in(View::Inbox));
             // As when Nimbra opens: what was saved picks what to draw until Gmail answers.
-            self.all_inboxes_saved_empty = inbox
-                && !self.inbox_has_mail()
-                && self.settings.accounts.iter().all(|account| {
-                    crate::store::Store::saved_empty(&account.id, &record(View::Inbox))
-                });
+            self.all_inboxes_saved_empty =
+                inbox
+                    && !self.inbox_has_mail()
+                    && self.settings.accounts.iter().all(|account| {
+                        crate::store::Store::saved_empty(&account.id, &inbox_record)
+                    });
         }
         let check = self.checks.start(view, &self.query);
         let seen = Asked::now(self.changes_seen());
@@ -2319,6 +2446,7 @@ impl Nimbra {
         cx.notify();
         let generation = self.account_gen;
         let counted = self.every_count_ids();
+        let messages = self.messages_in(view);
         let mut listing = EveryListing {
             view,
             check,
@@ -2351,8 +2479,19 @@ impl Nimbra {
                                 )
                                 .is_some() =>
                             {
-                                every_kept(&*client, &db, &account, view, label.as_deref(), count)?
+                                every_kept(
+                                    &*client,
+                                    &db,
+                                    &account,
+                                    view,
+                                    label.as_deref(),
+                                    count,
+                                    messages,
+                                )?
                             }
+                            _ if messages => crate::checking::searching(view, || {
+                                account_messages(&*client, &account, view, label.as_deref(), count)
+                            })?,
                             _ => crate::checking::searching(view, || {
                                 listing::account_view::<Mail>(
                                     &*client,
@@ -3030,7 +3169,8 @@ impl Nimbra {
                     return Ok(Opened::Kept(Box::new(row)));
                 }
                 // A draft just saved has a new message: asked for once more if not found.
-                let read = || crate::checking::interactive_if(jmap, || client.thread(&thread_id));
+                let read =
+                    || crate::checking::interactive_if(jmap, || read_row(&*client, &thread_id));
                 let fetched = if draft {
                     super::composer::once_more(read, mail::is_gone, || {
                         std::thread::sleep(std::time::Duration::from_millis(1500))
@@ -3610,6 +3750,7 @@ impl Nimbra {
         let count = if from_top { self.mails.len() + 30 } else { 30 };
         let query = self.query.clone();
         let started = pages.clone();
+        let messages = self.messages_in(view);
         cx.spawn(async move |this, cx| {
             let executor = cx.background_executor();
             let results = futures::future::join_all(asked.into_iter().map(
@@ -3626,6 +3767,7 @@ impl Nimbra {
                             label.as_deref(),
                             count,
                             from.as_deref(),
+                            messages,
                         )
                     });
                     async move { (id, page, listing.await) }
@@ -3755,12 +3897,13 @@ impl Nimbra {
         let asked = page.clone();
         let interactive = view.base() == View::Search
             || self.kind_of(&self.account_id) == Some(AccountKind::Jmap);
+        let messages = self.messages_in(view);
         let store = self.store.clone();
         cx.spawn(async move |this, cx| {
             let result = within(cx.background_executor(), async move {
                 let page = (!from_top).then_some(page.as_str());
                 let (mut threads, next) = crate::checking::interactive_if(interactive, || {
-                    client.threads_page(view, label_id.as_deref(), count, page)
+                    list_page(&*client, view, label_id.as_deref(), count, page, messages)
                 })?;
                 if let Some(store) = &store {
                     crate::blocking::Screen::load(store).drop_threads(view, &mut threads);
@@ -3919,10 +4062,11 @@ fn every_kept(
     view: View,
     label_id: Option<&str>,
     count: usize,
+    messages: bool,
 ) -> anyhow::Result<EveryPart> {
     let view = view.base();
     nimbra_core::mailstore::sync(client, db, &[])?;
-    let page = nimbra_core::mailstore::page(client, db, view, label_id, None, count)?;
+    let page = kept::page_of(client, db, view, label_id, None, count, messages)?;
     let unread = listing::mailbox_count(client, view, label_id);
     let rows = page
         .rows
@@ -3945,12 +4089,13 @@ fn more_of_account(
     label_id: Option<&str>,
     count: usize,
     from: Option<&str>,
+    messages: bool,
 ) -> anyhow::Result<(Vec<Mail>, Option<String>)> {
     let kept = from.map_or(Some(None), |from| kept::as_kept(from).map(Some));
     if let (Some(db), Some(cursor)) = (db, kept)
         && nimbra_core::mailstore::stored_name(view, label_id).is_some()
     {
-        let mut page = nimbra_core::mailstore::page(client, db, view, label_id, cursor, count)?;
+        let mut page = kept::page_of(client, db, view, label_id, cursor, count, messages)?;
         screened(store, view, &mut page.rows);
         let rows = page
             .rows
@@ -3963,13 +4108,104 @@ fn more_of_account(
     if from.is_some_and(|from| kept::as_kept(from).is_some()) {
         anyhow::bail!("the kept mail is not open");
     }
-    let (threads, next) = client.threads_page(view, label_id, count, from)?;
+    let (threads, next) = list_page(client, view, label_id, count, from, messages)?;
     let mut rows = threads
         .into_iter()
         .map(|summary| listing::of_account::<Mail>(summary, account))
         .collect();
     screened(store, view, &mut rows);
     Ok((rows, next))
+}
+
+/// Whether a row is of the conversation `id` names (a thread's id, or one of its messages'
+/// rows): a message's row of that thread, or that thread's row.
+fn same_conversation(mail: &Mail, id: &str) -> bool {
+    mail.id
+        .as_deref()
+        .is_some_and(|own| mail::thread_of_row(own) == mail::thread_of_row(id))
+}
+
+/// What a row opens to: a conversation's messages, or for a message listed on its own
+/// (`mail::message_row_id`) that message alone, with none of its conversation's before it.
+/// Blocking (network).
+pub(super) fn read_row(client: &mail::Client, id: &str) -> anyhow::Result<Vec<mail::Message>> {
+    if mail::is_message_row(id) {
+        Ok(vec![client.message(id)?])
+    } else {
+        client.thread(id)
+    }
+}
+
+/// A page of a mailbox from the server: its messages one by one with `messages`
+/// (`Provider::messages_page`), else its conversations. Blocking (network).
+pub(super) fn list_page(
+    client: &mail::Client,
+    view: View,
+    label_id: Option<&str>,
+    count: usize,
+    from: Option<&str>,
+    messages: bool,
+) -> anyhow::Result<(Vec<mail::Summary>, Option<String>)> {
+    if messages {
+        client.messages_page(view, label_id, count, from)
+    } else {
+        client.threads_page(view, label_id, count, from)
+    }
+}
+
+/// `listing::account_view` of a mailbox's messages one by one: an account's first page of
+/// them in every account's `view`, marked with the account, where its next page starts,
+/// and its count (of conversations). Blocking (network).
+fn account_messages(
+    client: &mail::Client,
+    account: &str,
+    view: View,
+    label_id: Option<&str>,
+    count: usize,
+) -> anyhow::Result<EveryPart> {
+    let view = view.base();
+    let (messages, next) = client.messages_page(view, label_id, count, None)?;
+    let unread = listing::mailbox_count(client, view, label_id);
+    let rows = messages
+        .into_iter()
+        .map(|summary| listing::of_account(summary, account))
+        .collect();
+    Ok((rows, next, unread))
+}
+
+/// `listing::first_page` of a mailbox's messages one by one (`Provider::messages_page`):
+/// the account's address and feed point, the first messages, and the labels and counts
+/// when asked for. Blocking (network).
+fn first_messages_page(
+    client: &mail::Client,
+    view: View,
+    label_id: Option<&str>,
+    count: usize,
+    need_labels: bool,
+    known_labels: &[String],
+    counts_wanted: bool,
+) -> anyhow::Result<listing::FirstPage> {
+    let (email, history_id) = client.profile()?;
+    let (threads, next_page) = client.messages_page(view, label_id, count, None)?;
+    // Labels are a nicety; the mailbox still loads without them.
+    let labels = need_labels.then(|| client.labels().unwrap_or_default());
+    let ids = match &labels {
+        Some(labels) => listing::count_ids(labels.iter().map(|l| l.id.as_str())),
+        None => listing::count_ids(known_labels.iter().map(String::as_str)),
+    };
+    let counts = if counts_wanted || need_labels {
+        client.counts(&ids)
+    } else {
+        HashMap::new()
+    };
+    Ok(listing::FirstPage {
+        email,
+        history_id,
+        threads,
+        labels,
+        counts,
+        next_page,
+    })
 }
 
 /// Where notification pictures are looked up, and the sources to ask.
@@ -4132,6 +4368,8 @@ pub(super) struct StoreRead {
     pub(super) view: View,
     pub(super) view_record: String,
     pub(super) kept_label: Option<Option<String>>,
+    /// The mailbox lists messages one by one (`Nimbra::messages_in`).
+    pub(super) messages: bool,
     pub(super) window: nimbra_core::mailstore::Window,
     pub(super) client: Option<Arc<mail::Client>>,
 }
@@ -4162,6 +4400,7 @@ impl StoreRead {
             view,
             view_record,
             kept_label,
+            messages,
             window,
             client,
         } = self;
@@ -4173,7 +4412,9 @@ impl StoreRead {
         // database, or a mailbox it does not keep) its record.
         let db = Nimbra::open_db(&store, window);
         let kept = match (&db, &kept_label) {
-            (Some(db), Some(label)) => db.page(view, label.as_deref(), None, listing::PAGE).ok(),
+            (Some(db), Some(label)) => db
+                .page_of(view, label.as_deref(), None, listing::PAGE, messages)
+                .ok(),
             _ => None,
         }
         .filter(|page| !page.rows.is_empty() || page.end);
@@ -4843,6 +5084,13 @@ fn batches(gathered: Vec<Gathered>) -> Vec<Vec<Gathered>> {
 
 /// Work that other work waits for (`gather_after`): over when its sender is used or dropped.
 pub(super) type Over = futures::future::Shared<futures::channel::oneshot::Receiver<()>>;
+
+/// A new piece of such work: the sender that ends it, and what waits for it. Dropping the
+/// sender at once makes work that is already over.
+pub(super) fn over() -> (futures::channel::oneshot::Sender<()>, Over) {
+    let (end, over) = futures::channel::oneshot::channel();
+    (end, futures::FutureExt::shared(over))
+}
 
 #[cfg(test)]
 mod batch_tests {

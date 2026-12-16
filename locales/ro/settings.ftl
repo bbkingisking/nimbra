@@ -192,6 +192,8 @@ settings-row-button-trash = Mută în coșul de gunoi
 settings-row-button-spam = Raportează spam
 settings-newest-first = Cel mai nou mesaj primul
 settings-newest-first-detail = Conversațiile se deschid cu ultimul mesaj sus.
+settings-conversations = Grupează mesajele în conversații
+settings-conversations-detail = Răspunsurile stau împreună pe un rând. Dezactivat, lista arată fiecare e-mail separat.
 settings-pictures = Poze de profil
 
 # The mail text size's names, in Settings and over each message.

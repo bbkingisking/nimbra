@@ -25,7 +25,7 @@ use gpui::{
 };
 
 use crate::theme::Theme;
-use crate::ui::{dp, icon};
+use crate::ui::{OwnPress, dp, icon};
 
 /// How far in from the window's edge a press resizes it (points); twice that at a corner.
 const EDGE: f32 = 6.;
@@ -240,7 +240,7 @@ pub fn frame(
             .cursor_pointer()
             .hover(move |s| s.bg(hover))
             .tooltip(crate::ui::tip(t.dark, t!("menu-window-close-window"), ""))
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .own_press()
             .on_click(move |_, window, cx| close(window, cx))
             .child(icon("x", 15., t.text2))
     });

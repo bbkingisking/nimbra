@@ -21,6 +21,7 @@ app-store-unavailable = Nimbra no pudo abrir lo que guarda en este { -device }. 
         [windows] al Administrador de credenciales
        *[linux] al anillo de claves
     } y vuelve a abrir Nimbra.
+app-keyring-unavailable = Nimbra no puede guardar ni leer tu inicio de sesión: el anillo de claves no se inició. Instala o inicia uno que ofrezca Secret Service, como GNOME Keyring, KWallet o KeePassXC, y vuelve a intentarlo.
 
 ## Mailbox names, as titles.
 

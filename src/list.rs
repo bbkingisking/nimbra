@@ -674,19 +674,22 @@ impl Nimbra {
 
     /// The message list in a wrapper whose width slides open or shut after a toggle, the
     /// same way the sidebar does. Once it has finished closing it is not drawn at all.
-    pub(super) fn list_slot(
-        &self,
-        t: &Theme,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
+    pub(super) fn list_slot(&self, pane: &Entity<super::panes::PaneView>) -> Option<AnyElement> {
         const SLIDE: Duration = Duration::from_millis((PANEL_SLIDE_SECONDS * 1000.) as u64);
         let moving = self.list_toggled.is_some_and(|at| at.elapsed() < SLIDE);
         if !self.list_open && !moving {
             return None;
         }
+        let list = super::panes::embed(pane);
         if self.list_fills() {
-            return Some(self.list(t, window, cx).into_any_element());
+            return Some(
+                div()
+                    .flex_none()
+                    .w(dp(self.list_w()))
+                    .h_full()
+                    .child(list)
+                    .into_any_element(),
+            );
         }
         let width = self.list_shown();
         // The list keeps its width while the slot around it grows or shrinks, so its rows
@@ -697,13 +700,7 @@ impl Nimbra {
             .flex_none()
             .h_full()
             .overflow_hidden()
-            .child(
-                div()
-                    .flex_none()
-                    .w(dp(width))
-                    .h_full()
-                    .child(self.list(t, window, cx)),
-            );
+            .child(div().flex_none().w(dp(width)).h_full().child(list));
         if !moving {
             return Some(slot.w(dp(width)).into_any_element());
         }
@@ -1371,7 +1368,12 @@ impl Nimbra {
         });
     }
 
-    fn list(&self, t: &Theme, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn list(
+        &self,
+        t: &Theme,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let unread = self.unread_shown();
         if unread == 0 {
             self.leave_empty_unread(false, cx);
@@ -1437,6 +1439,7 @@ impl Nimbra {
                 .text_size(dp(13.5))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(color)
+                .own_press()
                 .when(!active && !off, |d| d.hover(move |s| s.bg(hover)))
                 .child(icon(name, 16., color))
                 .child(label.to_string())

@@ -21,6 +21,7 @@ app-store-unavailable = Nimbra 無法打開保存在這部{ -device }上的資�
         [windows] 認證管理員
        *[linux] 金鑰圈
     }，然後重新打開 Nimbra。
+app-keyring-unavailable = Nimbra 無法儲存或讀取你的登入資訊：金鑰圈沒有啟動。請安裝或啟動提供 Secret Service 的金鑰圈，例如 GNOME Keyring、KWallet 或 KeePassXC，然後再試一次。
 
 ## Mailbox names, as titles.
 

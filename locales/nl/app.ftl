@@ -21,6 +21,7 @@ app-store-unavailable = Nimbra kon niet openen wat het op deze { -device } bewaa
         [windows] Referentiebeheer
        *[linux] de sleutelbos
     } toe en open Nimbra opnieuw.
+app-keyring-unavailable = Nimbra kan je aanmelding niet bewaren of lezen: de sleutelbos is niet gestart. Installeer of start er een die de Secret Service biedt, zoals GNOME Keyring, KWallet of KeePassXC, en probeer het opnieuw.
 
 ## Mailbox names, as titles.
 

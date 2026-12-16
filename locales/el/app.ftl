@@ -21,6 +21,7 @@ app-store-unavailable = Το Nimbra δεν μπόρεσε να ανοίξει ό
         [windows] στη Διαχείριση διαπιστευτηρίων
        *[linux] στην κλειδοθήκη
     } και ανοίξτε ξανά το Nimbra.
+app-keyring-unavailable = Το Nimbra δεν μπορεί να αποθηκεύσει ή να διαβάσει τη σύνδεσή σας: η κλειδοθήκη δεν ξεκίνησε. Εγκαταστήστε ή ξεκινήστε μία που προσφέρει το Secret Service, όπως GNOME Keyring, KWallet ή KeePassXC, και δοκιμάστε ξανά.
 
 ## Mailbox names, as titles.
 

@@ -192,6 +192,8 @@ settings-row-button-trash = Flytta till papperskorgen
 settings-row-button-spam = Rapportera skräppost
 settings-newest-first = Senaste meddelandet först
 settings-newest-first-detail = Konversationer öppnas med det senaste meddelandet överst.
+settings-conversations = Gruppera meddelanden i konversationer
+settings-conversations-detail = Svar hamnar tillsammans på en rad. Avstängt visar listan varje mejl för sig.
 settings-pictures = Profilbilder
 
 # The mail text size's names, in Settings and over each message.

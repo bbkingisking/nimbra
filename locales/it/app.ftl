@@ -25,6 +25,7 @@ app-store-unavailable = Nimbra non è riuscito ad aprire ciò che conserva su qu
         [windows] a Gestione credenziali
        *[linux] al portachiavi
     } e riapri Nimbra.
+app-keyring-unavailable = Nimbra non può salvare né leggere il tuo accesso: il portachiavi non si è avviato. Installa o avvia un portachiavi che offra il Secret Service, come GNOME Keyring, KWallet o KeePassXC, poi riprova.
 
 ## Mailbox names, as titles.
 

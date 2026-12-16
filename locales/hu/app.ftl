@@ -21,6 +21,7 @@ app-store-unavailable = A Nimbra nem tudta megnyitni az ezen a { -device } táro
         [windows] a Hitelesítőadat-kezelőhöz
        *[linux] a kulcstartóhoz
     }, és nyissa meg újra a Nimbrát.
+app-keyring-unavailable = A Nimbra nem tudja menteni vagy olvasni a bejelentkezését: a kulcstartó nem indult el. Telepítsen vagy indítson el egyet, amely Secret Service-t kínál, például a GNOME Keyringet, a KWalletet vagy a KeePassXC-t, majd próbálja újra.
 
 ## Mailbox names, as titles.
 

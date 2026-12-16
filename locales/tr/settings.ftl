@@ -192,6 +192,8 @@ settings-row-button-trash = Çöp kutusuna taşı
 settings-row-button-spam = Spam bildir
 settings-newest-first = Önce en yeni ileti
 settings-newest-first-detail = Görüşmeler en son ileti en üstte olacak şekilde açılır.
+settings-conversations = İletileri görüşmeler halinde grupla
+settings-conversations-detail = Yanıtlar tek bir satırda bir arada durur. Kapalıyken liste her e-postayı ayrı gösterir.
 settings-pictures = Profil Resimleri
 
 # The mail text size's names, in Settings and over each message.

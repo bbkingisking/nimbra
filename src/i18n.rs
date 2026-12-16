@@ -160,6 +160,37 @@ impl Language {
         }
     }
 
+    /// Its name in English, which writing help's list of languages is also searched by.
+    pub fn english(self) -> &'static str {
+        match self {
+            Language::English => "English",
+            Language::German => "German",
+            Language::French => "French",
+            Language::Spanish => "Spanish",
+            Language::PortugueseBrazil => "Portuguese (Brazil)",
+            Language::PortuguesePortugal => "Portuguese (Portugal)",
+            Language::Albanian => "Albanian",
+            Language::Italian => "Italian",
+            Language::Dutch => "Dutch",
+            Language::Danish => "Danish",
+            Language::Swedish => "Swedish",
+            Language::Norwegian => "Norwegian Bokmål",
+            Language::Polish => "Polish",
+            Language::Czech => "Czech",
+            Language::Turkish => "Turkish",
+            Language::Russian => "Russian",
+            Language::Ukrainian => "Ukrainian",
+            Language::Japanese => "Japanese",
+            Language::Korean => "Korean",
+            Language::ChineseSimplified => "Chinese (Simplified)",
+            Language::ChineseTraditional => "Chinese (Traditional)",
+            Language::Finnish => "Finnish",
+            Language::Hungarian => "Hungarian",
+            Language::Romanian => "Romanian",
+            Language::Greek => "Greek",
+        }
+    }
+
     /// Its locale, for plurals and for dates (`when.rs`).
     pub fn tag(self) -> LanguageIdentifier {
         match self {

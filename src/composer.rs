@@ -173,6 +173,8 @@ pub(super) struct Composer {
     pub(super) error: Option<SharedString>,
     /// The message window it was discarded in, for Undo to bring it back there.
     pub(super) discarded_in: Option<gpui::AnyWindowHandle>,
+    /// Writing help on it: the selection, and the card above the message (`ai_compose.rs`).
+    pub(super) ai: super::ai_compose::ComposeAi,
     pub(super) _subscriptions: Vec<gpui::Subscription>,
 }
 
@@ -529,7 +531,7 @@ impl Composer {
     }
 
     /// What was typed, without the signature or the quoted earlier message.
-    fn typed(&self, cx: &App) -> String {
+    pub(super) fn typed(&self, cx: &App) -> String {
         if self.rich {
             self.text.trim_end().to_string()
         } else {
@@ -666,7 +668,7 @@ impl Stop {
 }
 
 impl Nimbra {
-    fn new_field(
+    pub(super) fn new_field(
         &mut self,
         field: Field,
         placeholder: &str,
@@ -800,6 +802,7 @@ impl Nimbra {
             sending: false,
             error: None,
             discarded_in: None,
+            ai: Default::default(),
             _subscriptions: vec![s1, s2, s3, s4, s5],
         };
         let mut focus = composer.to.read(cx).focus_handle(cx);
@@ -1242,7 +1245,18 @@ impl Nimbra {
             EditorEvent::Up => self.focus_field(Field::Subject, None, cx),
             // Only Settings' signature editor asks for it (`tab_leaves`).
             EditorEvent::Down => {}
-            EditorEvent::Escape => self.request_close_compose(cx),
+            // Writing help's card goes first, then the message.
+            EditorEvent::Escape => {
+                if !self.review_discard(cx) {
+                    self.request_close_compose(cx)
+                }
+            }
+            EditorEvent::Selection { session, text } => {
+                if let Some(composer) = self.composer_mut(session) {
+                    composer.ai.selection = text;
+                }
+            }
+            EditorEvent::Ai => self.ai_menu_from_editor(cx),
             EditorEvent::Send => self.send_mail(cx),
             EditorEvent::Attach => self.pick_files(cx),
             // The menu opens in the window, which this event does not come with.
@@ -1513,6 +1527,9 @@ impl Nimbra {
                 .on_action(cx.listener(|this, _: &SendMail, _, cx| this.send_mail(cx)))
                 .on_action(cx.listener(|this, _: &SaveDraft, _, cx| this.save_draft(cx)))
                 .on_action(cx.listener(|this, _: &AttachFiles, _, cx| this.pick_files(cx)))
+                .on_action(
+                    cx.listener(|this, _: &AiCompose, window, cx| this.toggle_ai_menu(window, cx)),
+                )
                 .on_action(cx.listener(|this, _: &SendLaterMenu, window, cx| {
                     this.open_send_later(window, cx)
                 }))
@@ -1525,6 +1542,7 @@ impl Nimbra {
                         && composer.suggest.take().is_some()
                     {
                         cx.notify();
+                    } else if this.review_discard(cx) {
                     } else {
                         this.request_close_compose(cx);
                     }
@@ -2649,7 +2667,7 @@ impl Nimbra {
     }
 
     /// Something in the composer changed: save the draft once typing pauses.
-    fn composer_changed(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn composer_changed(&mut self, cx: &mut Context<Self>) {
         let Some(composer) = &mut self.compose else {
             return;
         };
@@ -4235,6 +4253,22 @@ impl Nimbra {
                 && !self.sidebar_sliding()
         });
         let icons = side - 6.;
+        // Writing help's card, above the message: under the toolbar, or over the plain lines.
+        let ai_card = self.review_card_view(t, cx).map(|card| {
+            div().flex().justify_center().child(
+                column(div())
+                    .px(dp(side))
+                    .pt(dp(10.))
+                    .pb(dp(2.))
+                    .child(card),
+            )
+        });
+        let (card_rich, card_plain) = if composer.rich {
+            (ai_card, None)
+        } else {
+            (None, ai_card)
+        };
+        let ai_on = crate::ai::settings::load().ready();
         let field = |label: &str,
                      input: &Entity<TextInput>,
                      lead: Vec<AnyElement>,
@@ -5166,9 +5200,44 @@ impl Nimbra {
                                         false,
                                     )
                                     .when(!f[7], dim),
-                                ),
+                                )
+                                // Writing help's menu, when it's on (⌘J either way).
+                                .when(ai_on, |d| {
+                                    let hover = t.hover;
+                                    d.child(gap()).child(
+                                        div()
+                                            .id(("format", 19u32))
+                                            .press(t)
+                                            .flex()
+                                            .flex_none()
+                                            .items_center()
+                                            .justify_center()
+                                            .size(dp(28.))
+                                            .rounded(dp(7.))
+                                            .cursor_pointer()
+                                            .hover(move |s| s.bg(hover))
+                                            .child(icon("sparkles", 15., t.mint))
+                                            .tooltip(tip(
+                                                t.dark,
+                                                t!("ai-compose-tip"),
+                                                crate::shortcuts::label("ai-compose"),
+                                            ))
+                                            .on_click(cx.listener(
+                                                |this, event: &gpui::ClickEvent, window, cx| {
+                                                    let at = event.position();
+                                                    this.menu_at = (
+                                                        from_screen(at.x) - 12.,
+                                                        from_screen(at.y) + 18.,
+                                                    );
+                                                    this.ai_menu_from_button = true;
+                                                    this.toggle_ai_menu(window, cx);
+                                                },
+                                            )),
+                                    )
+                                }),
                         ),
                 )
+                .children(card_rich)
                 // The editor is a web view: this element reserves its space and tells it
                 // where that space is each frame. A native one draws itself there; on Linux
                 // the app draws it (`EditorView::paint`).
@@ -5222,7 +5291,7 @@ impl Nimbra {
                 )
             })
             .when(!composer.rich, |d| {
-                d.child(
+                d.children(card_plain).child(
                     div()
                         .id("compose-body")
                         .flex()

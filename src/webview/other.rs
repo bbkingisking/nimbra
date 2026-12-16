@@ -7,6 +7,13 @@ pub struct HtmlView;
 /// What `snapshot` answers in (it never does).
 pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Png;
 
+/// No view, so nothing to run ahead.
+pub const MOVES_AHEAD_WHILE_SCROLLING: bool = false;
+
+/// The tallest email (points) a picture is taken of (`MailViews::take_snapshots`): short
+/// ones only, for memory; they only stand in while a message opens or folds.
+pub const TALLEST_PICTURE: f32 = 1500.;
+
 impl HtmlView {
     pub fn show(&self, _body: &str, _images: bool, _account: Option<&str>) {}
     pub fn show_page(&self, _page: &str) {}

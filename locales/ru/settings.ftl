@@ -192,6 +192,8 @@ settings-row-button-trash = Переместить в корзину
 settings-row-button-spam = Сообщить о спаме
 settings-newest-first = Сначала новые письма
 settings-newest-first-detail = Цепочки открываются с последним письмом вверху.
+settings-conversations = Группировать письма в цепочки
+settings-conversations-detail = Ответы собраны в одной строке. Если выключено, список показывает каждое письмо отдельно.
 settings-pictures = Фото профилей
 
 # The mail text size's names, in Settings and over each message.

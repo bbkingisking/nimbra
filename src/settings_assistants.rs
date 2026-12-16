@@ -422,9 +422,10 @@ impl SettingsWindow {
                 } else {
                     t!("settings-assistants-refused")
                 };
+                let client = client.clone();
                 row(
                     t,
-                    &client.name,
+                    &name,
                     &detail,
                     button(
                         t,
@@ -435,13 +436,11 @@ impl SettingsWindow {
                     .id(("mcp-forget", i))
                     .press_soft()
                     .on_click(cx.listener(move |_, _, _, cx| {
-                        let name = name.clone();
+                        let client = client.clone();
                         cx.spawn(async move |this, cx| {
                             let _ = cx
                                 .background_executor()
-                                .spawn(async move {
-                                    access::change(|a| a.clients.retain(|c| c.name != name))
-                                })
+                                .spawn(async move { access::change(|a| a.forget_client(&client)) })
                                 .await;
                             this.update(cx, |this, cx| this.reload_assistants(None, cx))
                                 .ok();

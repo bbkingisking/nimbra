@@ -38,9 +38,12 @@ pub fn opened(enabled: bool) {
         };
         let event = event(&key, &distinct_id, first_today, OS, &system_version());
         // Best effort: offline or refused, the launch is simply not counted.
-        let _ = ureq::post(ENDPOINT)
-            .timeout(Duration::from_secs(5))
-            .send_json(event);
+        let agent = crate::http::agent(
+            crate::http::settings()
+                .timeout_global(Some(Duration::from_secs(5)))
+                .build(),
+        );
+        let _ = agent.post(ENDPOINT).send_json(event);
     });
 }
 

@@ -21,6 +21,7 @@ app-store-unavailable = Nimbra nie mogła otworzyć danych zapisanych na tym { -
         [windows] Menedżera poświadczeń
        *[linux] bazy kluczy
     } i otwórz Nimbrę ponownie.
+app-keyring-unavailable = Nimbra nie może zapisać ani odczytać Twojego logowania: baza kluczy nie uruchomiła się. Zainstaluj lub uruchom taką, która udostępnia Secret Service, na przykład GNOME Keyring, KWallet lub KeePassXC, i spróbuj ponownie.
 
 ## Mailbox names, as titles.
 

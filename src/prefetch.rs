@@ -5,7 +5,7 @@
 
 use super::*;
 use mailbox::{StoreOpened, StoreRead};
-use nimbra_core::{listing, mailstore};
+use nimbra_core::mailstore;
 use std::sync::{Condvar, Mutex};
 
 enum State {
@@ -115,11 +115,14 @@ fn read() -> Option<Read> {
     let view = crate::place::load()
         .and_then(|place| mailbox::first_view(&place, &account.id))
         .unwrap_or(View::Inbox);
+    // As `Nimbra::messages_in`.
+    let messages = !settings.conversations && crate::app::can_list_messages(view);
     let opened = StoreRead {
         account: account.id.clone(),
         view,
-        view_record: listing::record(view, None),
+        view_record: crate::app::record_of(view, None, messages),
         kept_label: mailstore::stored_name(view, None).map(|_| None),
+        messages,
         window: kept::window_of(&settings, &account.id),
         client: client.clone(),
     }
