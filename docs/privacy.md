@@ -3,6 +3,7 @@
 What Nimbra keeps, where it keeps it, what it sends, and to whom.
 
 - [Your mail and your Mac](#your-mail-and-your-mac)
+- [Writing help](#writing-help)
 - [Assistants](#assistants)
 - [Telemetry](#telemetry)
 
@@ -21,6 +22,16 @@ What Nimbra keeps, where it keeps it, what it sends, and to whom.
 - **TLS everywhere.** IMAP and SMTP use rustls with certificates always checked.
 - **Updates.** Downloaded builds look for a new version at `nimbra.me/releases/latest.json` a minute after opening and every six hours after that; that request carries nothing about you or your mail. A new version is downloaded from GitHub and only kept if its checksum matches, it is signed with Nimbra's Developer ID (Team 62TSR9B3L6) and notarized by Apple, and it is the version it says. Then the sidebar offers **Restart**, and it replaces the old app when Nimbra quits. Turn it off in **Settings › General › Update automatically**; builds you make yourself never update.
 - **Telemetry: two anonymous counts, nothing else.** See [Telemetry](#telemetry) for exactly what is sent and how to turn it off.
+
+## Writing help
+
+Writing help is off until you turn it on, and is covered in full in [Writing help](ai.md).
+
+- **Your choice of model, and nobody else's.** It uses a model on your own computer (Ollama, LM Studio), your own API key (Anthropic, OpenAI, another service), or the Claude Code or Codex you installed. Nimbra has no server in between and never sees what is sent or answered.
+- **Mail leaves your computer only if you choose a provider that isn't on it.** Then the text an action needs goes to that provider, under its terms, and Nimbra asks the first time. With a model on your computer, nothing is sent anywhere.
+- **Only what's needed, only when asked.** Text you change, or the conversation you reply to or summarize: sender names, dates and text, without addresses, attachments or quoted history. Nothing is sent in the background, and nothing is kept.
+- **Keys stay encrypted.** API keys are kept encrypted like your mail, with the key in the system keychain, and never written to a settings file or the log. Nimbra never reads Claude Code's or Codex's sign-in.
+- **The model can only write.** No tools, no files, no other mail, and nothing changes in your message until you put the answer in.
 
 ## Assistants
 

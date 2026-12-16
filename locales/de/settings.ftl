@@ -192,6 +192,8 @@ settings-row-button-trash = In den Papierkorb
 settings-row-button-spam = Spam melden
 settings-newest-first = Neueste Nachricht zuerst
 settings-newest-first-detail = Konversationen öffnen mit der neuesten Nachricht oben.
+settings-conversations = Nachrichten zu Konversationen gruppieren
+settings-conversations-detail = Antworten stehen zusammen in einer Zeile. Aus, zeigt die Liste jede E-Mail einzeln.
 settings-pictures = Profilbilder
 
 # The mail text size's names, in Settings and over each message.

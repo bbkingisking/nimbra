@@ -21,6 +21,9 @@ pub(super) enum MoreAction {
     OpenInGmail,
     Spam,
     Block,
+    /// Writing help's summary and translation of the conversation (`ai_ui`).
+    AiSummarize,
+    AiTranslate,
 }
 
 /// What a row's right-click menu can do.
@@ -96,6 +99,8 @@ pub(super) enum Menu {
     /// Right-click in an email the app draws (Linux's WPE views): Copy, its link's items,
     /// Select all (`email_menu`).
     Email,
+    /// Writing help: the composer's menu, the tones, or the languages (`ai_compose.rs`).
+    Ai(super::ai_compose::AiPage),
 }
 
 /// What an item of the signature menu does.
@@ -666,7 +671,23 @@ pub(super) struct Picker {
     pub(super) scroll: gpui::ScrollHandle,
     /// The menu's width, which its rows' names are cut to.
     pub(super) width: f32,
+    /// Writing help's languages: the item that takes what was typed as the language, shown
+    /// last while the search names none of those listed.
+    pub(super) free: Option<usize>,
     pub(super) _typing: gpui::Subscription,
+}
+
+impl Picker {
+    /// The typed row's item, while it shows: something typed that is not exactly a listed
+    /// name (its own, or its English one).
+    fn free_row(&self, cx: &App) -> Option<usize> {
+        let free = self.free?;
+        let query = labels::search_fold(&self.search.read(cx).text());
+        let listed = self.tree.iter().any(|l| {
+            labels::search_fold(&l.whole) == query || labels::search_fold(&l.also) == query
+        });
+        (!query.is_empty() && !listed).then_some(free)
+    }
 }
 
 /// How many labels the picker shows before its list scrolls.
@@ -1343,6 +1364,7 @@ impl MenuPopup {
                 pick_rows(&picker.tree, &picker.open, &query)
                     .iter()
                     .map(|l| l.item)
+                    .chain(picker.free_row(cx))
                     .chain(picker.rest..self.items.len())
                     .collect()
             }
@@ -1372,9 +1394,20 @@ impl MenuPopup {
     /// Picks row `index`, as a click on it does.
     fn choose(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let menu = self.menu;
+        // Writing help's languages: what was typed, for the row that takes it.
+        let typed = self
+            .picker
+            .as_ref()
+            .filter(|p| p.free.is_some())
+            .map(|p| p.search.read(cx).text());
         self.close(window, cx);
         self.owner
-            .update(cx, |owner, cx| owner.menu_choice(menu, index, cx))
+            .update(cx, |owner, cx| {
+                if let Some(typed) = typed {
+                    owner.ai_typed = typed;
+                }
+                owner.menu_choice(menu, index, cx)
+            })
             .ok();
     }
 
@@ -1636,7 +1669,7 @@ impl MenuPopup {
                             None,
                         ))
                         // Not a click on the row, which picks it.
-                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .own_press()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             this.toggle_open(item, cx)
@@ -1696,6 +1729,19 @@ impl MenuPopup {
                 }
             })
             .collect::<Vec<_>>();
+        // Writing help's languages: what was typed, as a language of its own.
+        let free = picker.free_row(cx).map(|item| {
+            let typed = query.split_whitespace().collect::<Vec<_>>().join(" ");
+            let name = t!("ai-menu-translate-typed", language = typed).to_string();
+            let room = picker.width - MENU_ROW_CHROME;
+            self.row(
+                item,
+                Some(sidebar::fit_at(&name, room, 13., cx)),
+                None,
+                t,
+                cx,
+            )
+        });
         card.child(
             div()
                 .flex()
@@ -1717,7 +1763,7 @@ impl MenuPopup {
                 .h(dp(MENU_ROW * picker.tree.len().min(PICK_ROWS) as f32))
                 .overflow_y_scroll()
                 .track_scroll(&picker.scroll)
-                .when(labels.is_empty(), |d| {
+                .when(labels.is_empty() && free.is_none(), |d| {
                     d.child(
                         div()
                             .px(dp(10.))
@@ -1726,7 +1772,8 @@ impl MenuPopup {
                             .child(t!("actions-menu-no-matches")),
                     )
                 })
-                .children(labels),
+                .children(labels)
+                .children(free),
         )
         .when(picker.rest < self.items.len(), |d| d.child(line()))
         .children((picker.rest..self.items.len()).map(|index| self.row(index, None, None, t, cx)))
@@ -1861,6 +1908,10 @@ impl Nimbra {
             // Drawn from `accounts` below, with their photos.
             Menu::From => Vec::new(),
             Menu::Copy => vec![("copy", t!("actions-menu-copy"), t.text2)],
+            Menu::Ai(page) => {
+                self.ai_menu_window = Some(window.window_handle());
+                self.ai_menu_items(page, &t)
+            }
             Menu::Email => self.email_menu_items(&t),
             Menu::Signature => {
                 let from = self.compose_from().unwrap_or_default();
@@ -2139,8 +2190,13 @@ impl Nimbra {
         };
         let enabled = !(menu == Menu::Labels && self.is_demo()) && !nowhere;
         // The labels the menu lists first, as a tree with a search.
-        let picking = (matches!(menu, Menu::Labels | Menu::MoveTo) && enabled && !tree.is_empty())
-            .then_some((tree, account_labels.len()));
+        let picking = if let Menu::Ai(super::ai_compose::AiPage::Translate(_)) = menu {
+            // Writing help's languages, with the row for a typed one last.
+            Some((self.ai_language_tree(), items.len(), Some(items.len() - 1)))
+        } else {
+            (matches!(menu, Menu::Labels | Menu::MoveTo) && enabled && !tree.is_empty())
+                .then_some((tree, account_labels.len(), None))
+        };
 
         // Where the menu goes, in window coordinates: under its button.
         let viewport = window.viewport_size();
@@ -2191,7 +2247,7 @@ impl Nimbra {
                 width
             }
         };
-        let height = if let Some((tree, rest)) = &picking {
+        let height = if let Some((tree, rest, _)) = &picking {
             // Its search, the labels it shows before scrolling, and the rest after a line.
             let lines = if *rest < items.len() { 2. } else { 1. };
             (1 + tree.len().min(PICK_ROWS) + items.len() - rest) as f32 * MENU_ROW
@@ -2234,7 +2290,8 @@ impl Nimbra {
             | Menu::Hidden(_)
             | Menu::Signature
             | Menu::Copy
-            | Menu::Email => (
+            | Menu::Email
+            | Menu::Ai(_) => (
                 self.menu_at.0.min(from_screen(viewport.width) - width - 8.),
                 self.menu_at
                     .1
@@ -2277,15 +2334,15 @@ impl Nimbra {
                         MenuPopup::dismiss,
                     );
                 }
-                let picker = picking.map(|(tree, rest)| {
+                let picker = picking.map(|(tree, rest, free)| {
                     let t = Theme::of(dark);
+                    let placeholder = if free.is_some() {
+                        t!("ai-language-search")
+                    } else {
+                        t!("actions-menu-search")
+                    };
                     let search = cx.new(|cx| {
-                        crate::input::TextInput::new(
-                            cx,
-                            &t!("actions-menu-search"),
-                            t.faint,
-                            t.violet,
-                        )
+                        crate::input::TextInput::new(cx, &placeholder, t.faint, t.violet)
                     });
                     window.focus(&search.focus_handle(cx), cx);
                     let _typing = cx.subscribe(&search, |this: &mut MenuPopup, _, event, cx| {
@@ -2300,6 +2357,7 @@ impl Nimbra {
                         open: HashSet::new(),
                         scroll: gpui::ScrollHandle::new(),
                         width,
+                        free,
                         _typing,
                     }
                 });
@@ -2327,8 +2385,19 @@ impl Nimbra {
                                     .unwrap_or(false)
                             } else {
                                 own.update(cx, |_, window, cx| {
-                                    this.update(cx, |this, cx| this.key_down(key, window, cx))
-                                        .unwrap_or(false)
+                                    let taken = this
+                                        .update(cx, |this, cx| this.key_down(key, window, cx))
+                                        .unwrap_or(false);
+                                    // A search takes what is typed wherever it lands: on a
+                                    // Mac the window it opened from can keep the keyboard
+                                    // (the ⋯ menu closing as it opens hands it back).
+                                    taken
+                                        || (this
+                                            .read_with(cx, |this, _| this.picker.is_some())
+                                            .unwrap_or(false)
+                                            && !key.modifiers.control
+                                            && !key.modifiers.platform
+                                            && window.dispatch_keystroke(key.clone(), cx))
                                 })
                                 .unwrap_or(false)
                             };
@@ -2517,6 +2586,19 @@ impl Nimbra {
             };
             items.push((MoreAction::ToggleImages, "image", label));
         }
+        // Writing help on the conversation, where it has been fetched (not a draft's).
+        // Only while it's on: off, nothing of it shows.
+        if !draft
+            && crate::ai::settings::load().ready()
+            && self.mails.get(self.selected).is_some_and(|m| m.loaded)
+        {
+            items.push((MoreAction::AiSummarize, "sparkles", t!("ai-menu-summarize")));
+            items.push((
+                MoreAction::AiTranslate,
+                "languages",
+                t!("ai-menu-translate-to"),
+            ));
+        }
         // As the thread is now: read on opening, or still unread (Settings › Mark as read).
         items.push(read_item(
             self.mails.get(self.selected).is_some_and(|m| m.unread),
@@ -2674,6 +2756,8 @@ impl Nimbra {
                 Some(MoreAction::OpenInGmail) => self.open_in_gmail(cx),
                 Some(MoreAction::Spam) => self.remove_selected(mail::Change::Spam, cx),
                 Some(MoreAction::Block) => self.toggle_block(cx),
+                Some(MoreAction::AiSummarize) => self.ai_summarize(self.more_from, cx),
+                Some(MoreAction::AiTranslate) => self.ai_translate_menu_from_more(cx),
                 None => {}
             },
             // The same list the menu showed (`toggle_menu`).
@@ -2703,6 +2787,7 @@ impl Nimbra {
             // Only Linux draws emails itself and opens this menu.
             #[cfg(not(target_os = "linux"))]
             (Menu::Email, _) => {}
+            (Menu::Ai(_), index) => self.ai_menu_choice(index, cx),
             (Menu::Signature, index) => match self.signature_choices.get(index).cloned() {
                 Some(SignatureChoice::Use(id) | SignatureChoice::Reset(id)) => {
                     self.set_compose_signature(Some(id), cx)
@@ -2909,7 +2994,7 @@ impl Nimbra {
         // On the display of the window it is placed by: a message window may be on another
         // screen than the main one.
         let Some((frame, display)) =
-            over.or_else(|| self.frame.map(|f| (self.popup_frame(f), self.display)))
+            over.or_else(|| self.frame.map(|f| (self.popup_frame(f, cx), self.display)))
         else {
             return;
         };
@@ -3004,7 +3089,8 @@ impl Nimbra {
         }
         // The time to read it counts only while it is on screen.
         self.notice_gen += 1;
-        let (Some(toast), Some(frame)) = (toast, self.frame.map(|f| self.popup_frame(f))) else {
+        let (Some(toast), Some(frame)) = (toast, self.frame.map(|f| self.popup_frame(f, cx)))
+        else {
             return;
         };
         let (width, height) = (toast.width, toast.height);
@@ -3116,19 +3202,35 @@ impl Nimbra {
     }
 
     /// The part of the main window (`frame`) the bottom popups centre in: the mail, right
-    /// of the sidebar while it is fixed; the whole window while it hides.
+    /// of the sidebar while it is fixed; the whole window while it hides. Only what is on
+    /// the screen, above the taskbar, on Windows: a window reaching past the bottom of a
+    /// small screen would have put them out of sight.
     pub(super) fn popup_frame(
         &self,
         frame: gpui::Bounds<gpui::Pixels>,
+        cx: &App,
     ) -> gpui::Bounds<gpui::Pixels> {
-        if !self.sidebar_open {
+        let frame = if self.sidebar_open {
+            let side = to_screen(self.side_w());
+            gpui::Bounds::new(
+                gpui::point(frame.origin.x + side, frame.origin.y),
+                gpui::size(frame.size.width - side, frame.size.height),
+            )
+        } else {
+            frame
+        };
+        if !cfg!(target_os = "windows") {
             return frame;
         }
-        let side = to_screen(self.side_w());
-        gpui::Bounds::new(
-            gpui::point(frame.origin.x + side, frame.origin.y),
-            gpui::size(frame.size.width - side, frame.size.height),
-        )
+        // GPUI's display bounds are true screen places only on Windows.
+        let screen = self
+            .display
+            .and_then(|id| cx.find_display(id))
+            .map(|display| display.visible_bounds());
+        match screen.map(|screen| frame.intersect(&screen)) {
+            Some(seen) if seen.size.width > gpui::px(0.) && seen.size.height > gpui::px(0.) => seen,
+            _ => frame,
+        }
     }
 
     /// Shows `progress` in its window at the bottom of the main window (`placed`: its frame
@@ -3313,6 +3415,7 @@ impl Nimbra {
             | Menu::Signature
             | Menu::Copy
             | Menu::Email
+            | Menu::Ai(_)
             | Menu::Mailbox(_)
             | Menu::Hidden(_) => {
                 return None;

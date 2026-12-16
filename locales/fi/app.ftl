@@ -21,6 +21,7 @@ app-store-unavailable = Nimbra ei voinut avata tietoja, joita se s채ilytt채채 t�
         [windows] Tunnistetietojen hallintaan
        *[linux] avainnippuun
     } ja avaa Nimbra uudelleen.
+app-keyring-unavailable = Nimbra ei voi tallentaa eik채 lukea kirjautumistasi: avainnippu ei k채ynnistynyt. Asenna tai k채ynnist채 sellainen, joka tarjoaa Secret Servicen, kuten GNOME Keyring, KWallet tai KeePassXC, ja yrit채 uudelleen.
 
 ## Mailbox names, as titles.
 

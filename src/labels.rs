@@ -1130,7 +1130,7 @@ impl Nimbra {
                         80.,
                         -10.,
                     )])
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .own_press()
                     .child(serif(
                         &match (self.label_sheet.edits(), folders) {
                             (true, true) => t!("labels-edit-folder"),
@@ -1563,20 +1563,14 @@ impl Nimbra {
                     .iter()
                     .filter_map(|&row| self.mails[row].id.clone())
                     .collect();
-                // A selection: its label goes first, and the threads leave after it, so
-                // none is archived before it is in the label.
-                let after = if self.picked.len() >= 2 {
-                    self.menu = None;
-                    Some(self.label_picked(label_id.clone(), cx))
-                } else {
-                    self.apply_label(label_id.clone(), cx);
-                    None
-                };
+                // The label goes first, and the threads leave after it, so none is
+                // archived before it is in the label.
+                let after = self.labelled(label_id.clone(), cx);
                 if leaves {
                     for thread in threads {
                         self.moved.insert(thread, label_id.clone());
                     }
-                    self.gather_after(after, cx, |this, cx| {
+                    self.gather_after(Some(after), cx, |this, cx| {
                         this.remove_selected(mail::Change::Archive, cx)
                     });
                 }
@@ -1886,10 +1880,13 @@ impl Nimbra {
         let Some(thread) = self.mails.get(index).and_then(|m| m.id.clone()) else {
             return;
         };
-        self.label_row(index, label.clone(), None, cx);
+        let after = self.label_row(index, label.clone(), None, cx);
         if leaves {
+            // Archived once it is in Blocked, as a move is (`move_selected`).
             self.moved.insert(thread, label);
-            self.remove_selected(mail::Change::Archive, cx);
+            self.gather_after(Some(after), cx, |this, cx| {
+                this.remove_selected(mail::Change::Archive, cx)
+            });
             self.offer_undo(t!("labels-blocked", name = name), cx);
         } else {
             self.notice = Some(t!("labels-blocked", name = name));
@@ -1898,17 +1895,19 @@ impl Nimbra {
 
     /// Puts the label with this id (of the thread's own account) on the thread in that
     /// row, in its account. Shows in the shown account's label mailbox at once. With the
-    /// label's name, says "Labelled" once it is done.
+    /// label's name, says "Labelled" once it is done. Over once the server has answered
+    /// (at once when nothing was sent, or when a selection's batch sends it: `label_picked`).
     pub(super) fn label_row(
         &mut self,
         index: usize,
         label_id: String,
         labelled: Option<String>,
         cx: &mut Context<Self>,
-    ) {
+    ) -> super::mailbox::Over {
+        let (end, over) = super::mailbox::over();
         let client = self.client_at(index);
         let Some(mail) = self.mails.get_mut(index) else {
-            return;
+            return over;
         };
         // An unread thread in the inbox counts in its labels' unread counts.
         let counted = !mail.labels.contains(&label_id)
@@ -1918,7 +1917,7 @@ impl Nimbra {
             mail.labels.push(label_id.clone());
         }
         let (Some(client), Some(id)) = (client, mail.id.clone()) else {
-            return;
+            return over;
         };
         let (account, now) = (
             self.account_of(&self.mails[index]).to_string(),
@@ -1934,7 +1933,7 @@ impl Nimbra {
         }
         if let Some(labelling) = &mut self.labelling {
             labelling.push((client, account, id));
-            return;
+            return over;
         }
         let working = self.writes.begin();
         let turn = self.turns.wait();
@@ -1958,8 +1957,10 @@ impl Nimbra {
                 Err(error) => this.fail(error, cx),
             })
             .ok();
+            end.send(()).ok();
         })
         .detach();
+        over
     }
 
     /// Undoing a move to Blocked takes the sender off the list again.
@@ -2030,8 +2031,7 @@ impl Nimbra {
         label_id: String,
         cx: &mut Context<Self>,
     ) -> super::mailbox::Over {
-        let (over, done) = futures::channel::oneshot::channel::<()>();
-        let done = futures::FutureExt::shared(done);
+        let (over, done) = super::mailbox::over();
         let selected = self.selected;
         let targets = self.targets();
         let picked = std::mem::take(&mut self.picked);
@@ -2046,7 +2046,8 @@ impl Nimbra {
                     .map(|l| l.name.clone())
             });
             if name.is_some() {
-                self.label_row(index, label_id.clone(), None, cx);
+                // Sent with the batches below, which `done` waits for.
+                drop(self.label_row(index, label_id.clone(), None, cx));
             }
         }
         let sends = std::mem::replace(&mut self.labelling, outer).unwrap_or_default();
@@ -2112,11 +2113,19 @@ impl Nimbra {
 
     /// Adds a label of the open thread's own account to it (to each picked one).
     pub(super) fn apply_label(&mut self, label_id: String, cx: &mut Context<Self>) {
+        // Nothing waits for it here: a move (`move_selected`) does.
+        drop(self.labelled(label_id, cx));
+    }
+
+    /// `apply_label`, over once the server has the label on every thread (`gather_after`).
+    pub(super) fn labelled(
+        &mut self,
+        label_id: String,
+        cx: &mut Context<Self>,
+    ) -> super::mailbox::Over {
         self.menu = None;
         if self.picked.len() >= 2 {
-            // Nothing waits for it here: a move (`move_selected`) does.
-            drop(self.label_picked(label_id, cx));
-            return;
+            return self.label_picked(label_id, cx);
         }
         let index = self.selected;
         let Some(name) = self.mails.get(index).and_then(|mail| {
@@ -2125,10 +2134,11 @@ impl Nimbra {
                 .find(|l| l.id == label_id)
                 .map(|l| l.name.clone())
         }) else {
-            return;
+            return super::mailbox::over().1;
         };
-        self.label_row(index, label_id, Some(name), cx);
+        let over = self.label_row(index, label_id, Some(name), cx);
         cx.notify();
+        over
     }
 }
 
@@ -2295,6 +2305,8 @@ pub(super) struct PickLabel {
     /// Kept inside the inbox, at the top of its branch: the menu says so after its name,
     /// as the inbox is not a label to pick.
     pub(super) inbox: bool,
+    /// Another name the search finds it by (a language's English name); empty for labels.
+    pub(super) also: String,
 }
 
 /// An account's labels as a tree, as the sidebar has them: each parent just before the
@@ -2330,6 +2342,7 @@ pub(super) fn pick_tree(labels: &[mail::Label], inbox: &str) -> Vec<PickLabel> {
             above,
             parent: false,
             inbox: under_inbox.is_some() && depth == 0,
+            also: String::new(),
         });
     }
     tree
@@ -2342,16 +2355,28 @@ pub(super) fn pick_rows<'a>(
     open: &std::collections::HashSet<usize>,
     query: &str,
 ) -> Vec<&'a PickLabel> {
-    let query = query.trim().to_lowercase();
+    let query = search_fold(query);
     tree.iter()
         .filter(|l| {
             if query.is_empty() {
                 l.above.iter().all(|a| open.contains(a))
             } else {
-                l.whole.to_lowercase().contains(&query)
+                search_fold(&l.whole).contains(&query)
+                    || (!l.also.is_empty() && search_fold(&l.also).contains(&query))
             }
         })
         .collect()
+}
+
+/// `text` as the pickers' search compares it: trimmed, lowercase, without accents
+/// ("Français" is found by "francais").
+pub(super) fn search_fold(text: &str) -> String {
+    use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
+    text.trim()
+        .nfd()
+        .filter(|c| !is_combining_mark(*c))
+        .collect::<String>()
+        .to_lowercase()
 }
 
 /// `name` once `old` is `new`: itself or a label inside it, moved along; `None` for any

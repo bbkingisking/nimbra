@@ -454,6 +454,7 @@ pub fn icon_button(t: &Theme, name: &str) -> Div {
         .size(dp(30.))
         .rounded(dp(8.))
         .cursor_pointer()
+        .own_press()
         .hover(move |s| s.bg(hover))
         .child(icon(name, 16., t.text2).group_hover("icon-button", move |s| s.text_color(bright)))
 }
@@ -470,6 +471,18 @@ pub fn keyboard_focus() -> bool {
 pub fn set_keyboard_focus(on: bool) -> bool {
     KEYBOARD_FOCUS.swap(on, std::sync::atomic::Ordering::Relaxed) != on
 }
+
+/// A control keeps a left press to itself: it never reaches what holds the control. Two
+/// quick clicks on a button in a top bar are not a double-click on the title bar
+/// (`app::drag_or_zoom`, which would zoom the window), and a press on a button in a row
+/// neither picks nor drags the row.
+pub trait OwnPress: InteractiveElement + Sized {
+    fn own_press(self) -> Self {
+        self.on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+    }
+}
+
+impl<E: InteractiveElement> OwnPress for E {}
 
 /// The pressed look for anything clickable, so a click is felt the moment it lands.
 pub trait Press {
@@ -543,6 +556,7 @@ pub fn button(t: &Theme, kind: ButtonKind, label: &str, key: Option<&str>) -> Di
         .py(dp(6.))
         .rounded(dp(9.))
         .cursor_pointer()
+        .own_press()
         .font_weight(FontWeight::SEMIBOLD);
     let (hover, strong, selected) = (t.hover, t.border_strong, t.selected);
     match kind {

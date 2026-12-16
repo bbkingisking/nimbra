@@ -21,6 +21,7 @@ app-store-unavailable = Nimbra could not open what it keeps on this { -device }.
         [windows] Credential Manager
        *[linux] keyring
     } access and reopen Nimbra.
+app-keyring-unavailable = Nimbra can’t keep or read your sign-in: the keyring didn’t start. Install or start one that offers the Secret Service, such as GNOME Keyring, KWallet or KeePassXC, then try again.
 
 ## Mailbox names, as titles.
 

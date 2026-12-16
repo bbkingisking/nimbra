@@ -192,6 +192,8 @@ settings-row-button-trash = Mover para o lixo
 settings-row-button-spam = Denunciar spam
 settings-newest-first = Mensagem mais recente primeiro
 settings-newest-first-detail = As conversas abrem com a mensagem mais recente no topo.
+settings-conversations = Agrupar mensagens em conversas
+settings-conversations-detail = As respostas ficam juntas numa linha. Desativado, a lista mostra cada e-mail em separado.
 settings-pictures = Imagens de perfil
 
 # The mail text size's names, in Settings and over each message.

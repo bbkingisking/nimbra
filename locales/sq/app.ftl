@@ -21,6 +21,7 @@ app-store-unavailable = Nimbra nuk mundi të hapë atë që ruan në këtë { -d
         [windows] te Menaxheri i kredencialeve
        *[linux] te unaza e çelësave
     } dhe rihapni Nimbra-n.
+app-keyring-unavailable = Nimbra nuk mund ta ruajë ose ta lexojë hyrjen tuaj: unaza e çelësave nuk u nis. Instaloni ose nisni një që ofron Secret Service, si GNOME Keyring, KWallet ose KeePassXC, dhe provoni përsëri.
 
 ## Mailbox names, as titles.
 

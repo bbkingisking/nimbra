@@ -1,0 +1,149 @@
+# Writing help: the user's own model (on this computer, their API key, or their installed
+# Claude Code or Codex) summarizing, translating and editing mail. Settings › AI, the
+# reader's card, and what went wrong.
+
+## Where requests go
+
+ai-provider-local = Pe acest { -device }
+ai-provider-anthropic = API Anthropic
+ai-provider-openai = API OpenAI
+ai-provider-custom = Alt serviciu
+ai-provider-claude-code = Claude Code
+ai-provider-codex = Codex
+# The card's line naming where it ran, before the model: "On this Mac · qwen3.5:9b".
+ai-source-local = Pe acest { -device }
+
+## Settings › AI
+
+settings-tab-ai = AI
+settings-ai-on = Ajutor la scriere
+settings-ai-on-detail = Rezumate, traduceri și modificări de la un model ales de dumneavoastră. Nimbra nu are un server propriu: cererile merg doar unde alegeți mai jos.
+settings-ai-missing-model = Alegeți un model mai jos. Până atunci, Ajutorul la scriere rămâne ascuns în e-mailurile dvs.
+settings-ai-missing-key = Adăugați cheia API mai jos. Până atunci, Ajutorul la scriere rămâne ascuns în e-mailurile dvs.
+settings-ai-missing-program = Programul nu este instalat unde îl caută Nimbra. Instalați-l și conectați-vă sau alegeți alt furnizor. Până atunci, Ajutorul la scriere rămâne ascuns în e-mailurile dvs.
+settings-ai-missing-address = Această adresă nu poate fi folosită: are nevoie de https sau de http simplu către localhost. Până la corectare, Ajutorul la scriere rămâne ascuns în e-mailurile dvs.
+settings-ai-provider = Unde merg cererile
+settings-ai-provider-label = Furnizor
+settings-ai-stays-local = Rămâne pe acest { -device }: e-mailurile dumneavoastră nu sunt trimise nicăieri.
+# { $provider }: a company ("Anthropic") or a service's address.
+settings-ai-sends-to = Trimite e-mailurile despre care întrebați către { $provider }, conform condițiilor sale.
+settings-ai-address = Adresă
+settings-ai-address-local-detail = Unde ascultă Ollama, LM Studio, llama.cpp sau Jan pe acest { -device }.
+settings-ai-address-detail = Adresa compatibilă OpenAI a serviciului, care începe cu https://.
+settings-ai-address-invalid = Folosiți o adresă https:// sau una http:// pe acest { -device }.
+settings-ai-detecting = Se caută Ollama și LM Studio…
+# { $runtimes }: the names of what answered, "Ollama, LM Studio".
+settings-ai-detected = Rulează acum: { $runtimes }
+settings-ai-detected-none = Nu rulează nimic la adresele obișnuite.
+settings-ai-install-hint = Instalați Ollama sau LM Studio, apoi descărcați un model precum qwen3.5:9b sau gemma4:12b.
+settings-ai-key = Cheie API
+settings-ai-key-placeholder = Lipiți cheia API
+settings-ai-key-detail = Păstrată în { -secrets }, nu mai este afișată niciodată.
+settings-ai-key-optional = Doar dacă serviciul cere una. Păstrată în { -secrets }.
+settings-ai-key-saved = Salvată în { -secrets }.
+settings-ai-key-save = Salvează
+settings-ai-key-forget = Uită
+settings-ai-model = Model
+settings-ai-model-default = Implicit
+settings-ai-model-detail = Modelele pe care vi le oferă acest furnizor.
+settings-ai-models-loading = Se încarcă modelele…
+settings-ai-models-unavailable = Niciun model
+settings-ai-models-none = Nu oferă niciun model.
+settings-ai-models-none-local = Încă nu există modele. Descărcați unul, apoi apăsați Reîmprospătează.
+settings-ai-models-no-runtime = Nu rulează nimic. Porniți Ollama sau LM Studio, apoi apăsați Reîmprospătează.
+settings-ai-models-no-key = Mai întâi salvați cheia API.
+settings-ai-models-refused = Cheia a fost refuzată.
+settings-ai-refresh = Reîmprospătează
+settings-ai-cli-program = Program
+settings-ai-cli-missing = Nu a fost găsit. Instalați-l și conectați-vă, apoi deschideți din nou această pagină.
+settings-ai-cli-flatpak = Indisponibil în Flatpak. Folosiți un model pe acest { -device } sau o cheie API.
+settings-ai-cli-model-detail = Implicit este modelul ales de Claude Code. Celelalte sunt mereu cel mai recent model al său de acel tip.
+settings-ai-codex-model-detail = Modelul pe care Codex îl alege pentru dumneavoastră.
+settings-ai-claude-code-note = Rulează prin propriul Claude Code, pe planul dumneavoastră Claude și conform condițiilor Anthropic. Nimbra nu vă citește niciodată datele de conectare și nu îi oferă niciun instrument.
+settings-ai-codex-note = Rulează prin propriul Codex, pe planul dumneavoastră ChatGPT sau cu cheia dumneavoastră și conform condițiilor OpenAI. Nimbra nu vă citește niciodată datele de conectare și îl oprește dacă încearcă să folosească un instrument.
+settings-ai-try = Testare
+settings-ai-try-detail = Corectează o propoziție scurtă, pentru a verifica dacă răspunde.
+settings-ai-try-button = Testează
+settings-ai-try-running = Se întreabă…
+# { $answer }: the model's answer.
+settings-ai-try-worked = Funcționează: „{ $answer }”
+settings-ai-facts = Cum funcționează
+settings-ai-fact-server = Nimbra nu are un serviciu AI și niciun server intermediar: comunică direct cu furnizorul ales de dumneavoastră, cu propria cheie sau conectare.
+settings-ai-fact-review = Niciun model nu trimite, nu mută și nu modifică nimic. Vedeți mai întâi fiecare răspuns și alegeți ce păstrați.
+settings-ai-fact-tools = Modelele primesc textul despre care întrebați și nimic altceva: niciun instrument, niciun fișier, niciun alt e-mail.
+
+## The reader's card
+
+ai-card-summary = Rezumat
+# { $language }: the language's own name, "Deutsch".
+ai-card-translation = Traducere · { $language }
+ai-card-thinking = Se gândește…
+ai-card-copy = Copiază
+ai-card-again = Încearcă din nou
+ai-card-close = Închide
+ai-card-open-settings = Deschide Setări
+# { $provider }: a company ("Anthropic") or a service's address.
+ai-card-notice = Conversația va fi trimisă către { $provider }, conform condițiilor sale. Veți fi întrebat o singură dată.
+ai-card-continue = Continuă
+ai-card-cancel = Anulează
+ai-menu-summarize = Rezumă
+ai-menu-translate = Traduce mesajul
+ai-menu-translate-to = Traduce în…
+ai-language-search = Caută limbi
+# The last row of the list of languages while the search names none of them:
+# { $language } is what was typed, used as the language.
+ai-menu-translate-typed = Traduce în „{ $language }”
+ai-review-go = Generează
+
+## The composer's writing help: ⌘J's menu and the card above the message
+
+ai-compose-tip = Ajutor la scriere
+ai-menu-write = Scrie…
+ai-menu-reply = Răspunde…
+ai-menu-tone = Schimbă tonul…
+ai-menu-ask = Cere…
+ai-menu-back = Înapoi
+ai-action-write = Scrie
+ai-action-reply = Răspunde
+ai-action-improve = Îmbunătățește
+ai-action-fix-grammar = Corectează gramatica
+ai-action-shorten = Scurtează
+ai-action-expand = Extinde
+ai-action-ask = Cere
+ai-tone-friendlier = Mai prietenos
+ai-tone-more-formal = Mai formal
+ai-tone-more-direct = Mai direct
+ai-tone-more-confident = Mai sigur pe sine
+ai-card-title = Ajutor la scriere
+ai-ask-write = Ce ar trebui să spună?
+ai-ask-reply = Ce ar trebui să spună răspunsul? (opțional)
+ai-ask-ask = Ce ar trebui schimbat?
+# Quick answers for a reply: each is also what the model is told the reply should say.
+ai-chip-accept = Acceptă
+ai-chip-decline = Refuză politicos
+ai-chip-more-time = Cere mai mult timp
+# { $provider }: a company ("Anthropic") or a service's address.
+ai-review-notice = Ce ați scris, împreună cu conversația la care răspundeți, va fi trimis către { $provider }, conform condițiilor sale. Veți fi întrebat o singură dată.
+ai-review-nothing = Scrieți mai întâi ceva sau selectați textul de modificat.
+ai-review-replace = Înlocuiește
+ai-review-insert = Inserează
+ai-review-apply-tip = Pune în mesaj
+ai-review-stop = Oprește
+ai-review-discard = Renunță
+
+## What went wrong (`AiError`)
+
+ai-error-not-set-up = Ajutorul la scriere nu este încă configurat: alegeți un furnizor și un model în Setări › AI.
+ai-error-bad-endpoint = Adresa nu poate fi folosită. Folosiți https:// sau http:// doar pe acest { -device }.
+ai-error-unreachable = Nu a răspuns nimic. Rulează modelul și sunteți online?
+ai-error-unauthorized = Cheia sau conectarea a fost refuzată.
+ai-error-rate-limited = Furnizorul este ocupat sau ați atins limita planului. Încercați din nou mai târziu.
+ai-error-no-such-model = Modelul nu este disponibil. Alegeți altul în Setări › AI.
+ai-error-too-long = Este prea lung pentru acest model.
+ai-error-provider = Furnizorul nu a putut răspunde de data aceasta.
+ai-error-bad-answer = Răspunsul nu a putut fi citit.
+ai-error-cli-missing = Programul nu este instalat unde îl caută Nimbra.
+ai-error-cli-signed-out = Nu este conectat. Deschideți-l într-un terminal și conectați-vă mai întâi.
+ai-error-tool-refused = A încercat să folosească un instrument, așa că Nimbra l-a oprit.
+ai-error-timed-out = Niciun răspuns la timp.
+ai-error-cancelled = Oprit.

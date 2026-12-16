@@ -192,6 +192,8 @@ settings-row-button-trash = Naar prullenbak
 settings-row-button-spam = Spam melden
 settings-newest-first = Nieuwste bericht eerst
 settings-newest-first-detail = Gesprekken openen met het nieuwste bericht bovenaan.
+settings-conversations = Berichten groeperen in gesprekken
+settings-conversations-detail = Antwoorden staan samen op één rij. Uit, toont de lijst elke e-mail apart.
 settings-pictures = Profielfoto’s
 
 # The mail text size's names, in Settings and over each message.

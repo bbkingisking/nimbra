@@ -19,14 +19,14 @@ use gpui::{
 };
 
 use crate::app::{
-    AttachFiles, Back, Compose, Confirm, FindFromSender, FindSameSubject, FindWithSender, First,
-    FocusSearch, FocusSidebar, Forward, ForwardMessage, GoAllMail, GoDrafts, GoInbox, GoScheduled,
-    GoSent, GoSnoozed, GoStarred, HideApp, HideWindow, Last, MarkDone, MarkUnread, Minimize,
-    MoveTo, Next, OpenInWindow, OpenSettings, OpenSnooze, PageDown, PageUp, PickDown, PickThread,
-    PickUp, Prev, Print, PrintMessage, Reload, Reply, ReplyAll, ReportSpam, SaveDraft,
-    SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow, ToggleFullCompose, ToggleList,
-    ToggleOriginal, TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar,
-    ToggleTheme, Trash, Undo,
+    AiCompose, AiSummarize, AiTranslateMessage, AiTranslateTo, AttachFiles, Back, Compose, Confirm,
+    FindFromSender, FindSameSubject, FindWithSender, First, FocusSearch, FocusSidebar, Forward,
+    ForwardMessage, GoAllMail, GoDrafts, GoInbox, GoScheduled, GoSent, GoSnoozed, GoStarred,
+    HideApp, HideWindow, Last, MarkDone, MarkUnread, Minimize, MoveTo, Next, OpenInWindow,
+    OpenSettings, OpenSnooze, PageDown, PageUp, PickDown, PickThread, PickUp, Prev, Print,
+    PrintMessage, Reload, Reply, ReplyAll, ReportSpam, SaveDraft, SelectAllThreads, SendLaterMenu,
+    SendMail, SendScheduledNow, ToggleFullCompose, ToggleList, ToggleOriginal, TogglePalette,
+    ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme, Trash, Undo,
 };
 
 /// The operating system key bindings are read and written for: GPUI spells the platform
@@ -135,6 +135,15 @@ pub static TABLE: &[Shortcut] = {
             M,
             boxed::<ToggleOriginal>,
         ),
+        s(
+            "ai-summarize",
+            Reading,
+            &["cmd-j", "ctrl-j"],
+            M,
+            boxed::<AiSummarize>,
+        ),
+        s("ai-translate", Reading, &[], M, boxed::<AiTranslateMessage>),
+        s("ai-translate-to", Reading, &[], M, boxed::<AiTranslateTo>),
         s("back", Reading, &["cmd-["], None, boxed::<Back>),
         s("forward", Reading, &["cmd-]"], None, boxed::<Forward>),
         s("first", Reading, &["home", "cmd-up"], M, boxed::<First>),
@@ -236,6 +245,13 @@ pub static TABLE: &[Shortcut] = {
             &["f"],
             M,
             boxed::<ForwardMessage>,
+        ),
+        s(
+            "ai-compose",
+            Writing,
+            &["cmd-j", "ctrl-j"],
+            C,
+            boxed::<AiCompose>,
         ),
         s(
             "send",
@@ -541,6 +557,7 @@ pub fn editor_keys() -> serde_json::Value {
         "underline": of("underline"),
         "link": of("link"),
         "plain": of("paste-plain"),
+        "ai": of("ai-compose"),
     })
 }
 
@@ -787,7 +804,17 @@ pub fn taken(
 /// Whether two actions' keys can meet: the message editor's formatting is only ever pressed
 /// in the editor, where it wins, so it shares keys with the app's (⌘B is Bold there and the
 /// sidebar everywhere else). The composer's keys run in the editor too, so they meet both.
+/// Writing help is one key in two places: in the composer it opens its menu (the
+/// composer's is the deeper context, so it wins there), and the reader's never runs while
+/// typing.
 fn meet(a: &Shortcut, b: &Shortcut) -> bool {
+    const ONE_KEY: [(&str, &str); 1] = [("ai-summarize", "ai-compose")];
+    if ONE_KEY
+        .iter()
+        .any(|&(x, y)| (a.id, b.id) == (x, y) || (a.id, b.id) == (y, x))
+    {
+        return false;
+    }
     let editor = |s: &Shortcut| s.chord == Some(EDITOR);
     let app = |s: &Shortcut| !editor(s) && s.chord != Some(COMPOSER);
     !(editor(a) && app(b) || editor(b) && app(a))
@@ -1221,6 +1248,11 @@ mod tests {
         ("delete", M, "Trash"),
         ("ctrl-backspace", M, "Trash"),
         ("cmd-k", None, "TogglePalette"),
+        // Writing help, added with the table.
+        ("cmd-j", M, "AiSummarize"),
+        ("ctrl-j", M, "AiSummarize"),
+        ("cmd-j", Some("Composer"), "AiCompose"),
+        ("ctrl-j", Some("Composer"), "AiCompose"),
         ("ctrl-k", None, "TogglePalette"),
         ("h", M, "OpenSnooze"),
         // Added since: V moves (Show original went to ⇧V).
@@ -1344,6 +1376,8 @@ mod tests {
             "ctrl-shift-a",
             "cmd-shift-enter",
             "ctrl-shift-enter",
+            "cmd-j",
+            "ctrl-j",
         ] {
             expected.push((
                 spelled(key),

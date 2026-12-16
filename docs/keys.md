@@ -43,6 +43,8 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `/` or `⌘F` | Search (`↵` runs it, `esc` clears it) |
 | `⌘K` | Command palette: run any action, open a mailbox or label, or search, by typing |
 | `⇧V` | Switch between the reader view and the email's original formatting |
+| `⌘J` | Summarize the open thread with writing help (once it is set up in **Settings › AI**); again closes the summary |
+| No key | **Translate message** puts the newest message in the language you last chose (or the app's); **Translate message to…** picks the language first. Both are in `⌘K` and the **More** menu, and can be given a key |
 | Right-click a thread | More actions: mark read or unread, star, mark done, trash, report spam, open in Gmail |
 
 ## Write
@@ -65,6 +67,7 @@ The keys for writing, in the composer.
 | `⇧⌘↵` | Send later: opens its menu of times and Pick a date |
 | `⌘S` | Save the draft now (drafts also save themselves) |
 | `⇧⌘A` | Attach files |
+| `⌘J` | Writing help: write, reply, improve, fix grammar, shorten, expand, change the tone, translate or ask, on the selection or else the whole message. The answer shows on a card above the message: `↵` replaces (one step `⌘Z` undoes), `esc` discards |
 | `Tab` / `⇧Tab` | Move through the composer: From (with two or more accounts), To, the **Cc Bcc** pill, Cc, Bcc, Subject and the message, wrapping around; `⇧Tab` from the message goes back to Subject |
 | `⇧⌘F` | Full-page composer on or off |
 | `⌘B` / `⌘I` / `⌘U` | Bold / italic / underline (in the message) |
@@ -72,8 +75,8 @@ The keys for writing, in the composer.
 | `⇧⌘V` or `⌥⇧⌘V` | Paste without formatting (in the message) |
 
 Closing a composer that has something in it asks **Save this draft?**: `↵` saves it to Drafts, `⌘⌫` discards it, and
-`esc` goes back to the field you were in. The composer's menus (From, Send later) answer to `↑` `↓`, `↵` or `Space`,
-and `esc`.
+`esc` goes back to the field you were in. The composer's menus (From, Send later, writing help) answer to `↑` `↓`, `↵`
+or `Space`, and `esc`.
 
 ## Window
 

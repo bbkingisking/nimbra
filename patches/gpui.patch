@@ -27,6 +27,11 @@ gpui_platform_windows:
   pop-up keeps DirectComposition (Nimbra turns it off for windows, so WebView2 draws), so
   its clear corners stay see-through, and Windows 11 neither rounds it nor puts its frame's
   shadow around it.
+- Text with CJK characters is laid out in a CJK locale: kana makes a line Japanese, Hangul
+  Korean, and Han alone takes the user's CJK language (their locale, else the first in their
+  Windows language list), else Simplified Chinese. GPUI used the user's locale for every
+  line, so on an English Windows DirectWrite drew Simplified Chinese in Japanese or
+  Traditional glyph forms.
 
 gpui (app_menu.rs) and gpui_platform_macos: Menu::windows_menu marks the menu AppKit makes
 its Window menu (setWindowsMenu), which GPUI found by the English name "Window": Nimbra's
@@ -78,8 +83,16 @@ input of its own when the app is in the background, and most compositors then on
 window as wanting attention. PlatformWindow::activate_with_token is activate elsewhere.
 
 gpui_platform_apple and gpui_platform_macos (memory): the renderer keeps three drawables
-while frames come one after another and two once the window is at rest, when it also trims
-its pool of instance buffers (at most two pooled, back to the default size).
+while the window draws and two once it is at rest (30 refreshes with nothing drawn, or its
+display link paused), when it also trims its pool of instance buffers (at most two pooled,
+back to the default size). The first frame after rest takes the third back at once, so the
+first frames of a scroll never wait in nextDrawable for one of two; a third is only made
+when two are still on their way to the screen, so a window that draws now and then holds no
+more than before.
+
+gpui_platform_linux (dependencies): ashpd 0.14, on zbus 6, so the portals and the app's own
+D-Bus share one zbus. Its flags are bitflags now (InhibitFlags::SUSPEND, no BitFlags), and
+zbus 6's proxy builder setters return the builder, their errors kept for build() (power.rs).
 
 Send these upstream (github.com/zed-industries/gpui); remove each part once a release has
 it, and this patch, scripts/gpui-patch.sh and [patch.crates-io] once none is left.
@@ -339,7 +352,7 @@ index 1e993e6493892a51fa90956743cc259efdbeb32e..5418f277b5a71149fb4b8b6b80acd642
      pub fn request_attention(&self) {
          self.platform_window.request_attention();
 diff --git a/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs b/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
-index 72f4643735e328de3c14b7de7143b794fe757399..bdfc548d0ffb5501a35a4d7bd225f1387ef6c473 100644
+index 72f4643735e328de3c14b7de7143b794fe757399..cf0d5a9a0f3f332c5e2bee0e5b2dde247ccf4848 100644
 --- a/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
 +++ b/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
 @@ -62,10 +62,14 @@ pub struct InstanceBufferPool {
@@ -358,7 +371,7 @@ index 72f4643735e328de3c14b7de7143b794fe757399..bdfc548d0ffb5501a35a4d7bd225f138
              buffers: Vec::new(),
          }
      }
-@@ -111,12 +115,30 @@ impl InstanceBufferPool {
+@@ -111,12 +115,29 @@ impl InstanceBufferPool {
      }
  
      fn release(&mut self, buffer: InstanceBuffer) {
@@ -378,52 +391,49 @@ index 72f4643735e328de3c14b7de7143b794fe757399..bdfc548d0ffb5501a35a4d7bd225f138
 +    }
  }
  
-+/// Nimbra: the drawables a window keeps while frames are drawn one after another, and once
-+/// it is at rest: after `REST_FRAMES` refreshes with nothing drawn, or when its display link
-+/// pauses for want of frames.
++/// Nimbra: the drawables a window keeps while it draws, and once it is at rest: after
++/// `REST_FRAMES` refreshes with nothing drawn, or when its display link pauses for want of
++/// frames. A third one is only made when two are still on their way to the screen, so
++/// allowing it costs nothing to a window that draws now and then.
 +const BUSY_DRAWABLES: usize = 3;
 +const RESTING_DRAWABLES: usize = 2;
 +const REST_FRAMES: u32 = 30;
-+/// Nimbra: a frame drawn this soon after the last one is part of a run of them.
-+const RUN_OF_FRAMES: std::time::Duration = std::time::Duration::from_millis(100);
 +
  pub struct MetalRenderer {
      device: Retained<ProtocolObject<dyn MTLDevice>>,
      layer: Option<Retained<CAMetalLayer>>,
-@@ -147,6 +169,13 @@ pub struct MetalRenderer {
+@@ -147,6 +168,12 @@ pub struct MetalRenderer {
      /// rendering headlessly without reading pixels back.
      #[cfg(any(test, feature = "bench-support", feature = "test-support"))]
      headless_render_target: Option<Retained<ProtocolObject<dyn MTLTexture>>>,
 +    /// Nimbra: the drawables the layer keeps now (`BUSY_DRAWABLES` or `RESTING_DRAWABLES`).
 +    drawables: usize,
-+    /// Nimbra: whether a frame was drawn since the window last completed one, the frames
-+    /// completed in a row without drawing, and when one was last drawn.
++    /// Nimbra: whether a frame was drawn since the window last completed one, and the
++    /// frames completed in a row without drawing.
 +    drew: bool,
 +    frames_at_rest: u32,
-+    last_drawn: Option<std::time::Instant>,
  }
  
  impl MetalRenderer {
-@@ -196,7 +225,10 @@ impl MetalRenderer {
+@@ -196,7 +223,10 @@ impl MetalRenderer {
          // Support direct-to-display rendering if the window is not transparent
          // https://developer.apple.com/documentation/metal/managing-your-game-window-for-metal-in-macos
          layer.setOpaque(!transparent);
 -        layer.setMaximumDrawableCount(3);
-+        // Nimbra: three window-sized drawables while frames come one after another (a launch,
-+        // an animation), two once the window is at rest (`completed_frame`, `at_rest`): a
-+        // third only holds memory then, and without it a busy window waits for one.
++        // Nimbra: three window-sized drawables while the window draws (a launch, a scroll, an
++        // animation), two once it is at rest (`completed_frame`, `at_rest`): a third only
++        // holds memory then, and without it a busy window waits for one.
 +        layer.setMaximumDrawableCount(BUSY_DRAWABLES);
          // Allow texture reading for visual tests and UI automation screenshots
          // (captures without ScreenCaptureKit). Only debug builds pay the
          // presentation cost, even when `test-support` is compiled in.
-@@ -412,9 +444,40 @@ impl MetalRenderer {
+@@ -412,9 +442,39 @@ impl MetalRenderer {
              core_video_texture_cache,
              #[cfg(any(test, feature = "bench-support", feature = "test-support"))]
              headless_render_target: None,
 +            drawables: BUSY_DRAWABLES,
 +            drew: false,
 +            frames_at_rest: 0,
-+            last_drawn: None,
          })
      }
  
@@ -457,28 +467,23 @@ index 72f4643735e328de3c14b7de7143b794fe757399..bdfc548d0ffb5501a35a4d7bd225f138
      pub fn layer(&self) -> Option<&CAMetalLayer> {
          self.layer.as_deref()
      }
-@@ -475,6 +538,19 @@ impl MetalRenderer {
+@@ -475,6 +535,14 @@ impl MetalRenderer {
              self.shows_native_views = shows_native_views;
              layer.setOpaque(self.opaque && !shows_native_views);
          }
-+        // Nimbra: a run of frames, after rest: the third drawable back, before waiting for
-+        // one of two.
-+        let now = std::time::Instant::now();
-+        if self.drawables != BUSY_DRAWABLES
-+            && self
-+                .last_drawn
-+                .is_some_and(|last| now - last < RUN_OF_FRAMES)
-+        {
++        // Nimbra: the first frame after rest takes the third drawable back at once. Waiting
++        // for a second frame to tell a run of them from a lone one, the first frames of a
++        // scroll or an animation waited in `nextDrawable` for one of two.
++        if self.drawables != BUSY_DRAWABLES {
 +            self.drawables = BUSY_DRAWABLES;
 +            layer.setMaximumDrawableCount(BUSY_DRAWABLES);
 +        }
 +        self.drew = true;
-+        self.last_drawn = Some(now);
          let Some(drawable) = layer.nextDrawable() else {
              log::error!(
                  "failed to retrieve next drawable, drawable size: {:?}",
 diff --git a/third_party/gpui/gpui_platform_linux/Cargo.toml b/third_party/gpui/gpui_platform_linux/Cargo.toml
-index 58286d27e63ce8c3de2c679a4a2631d0fc942797..2e99e51f3567d68c18b4dfffbe0fef4d1c5c1d5e 100644
+index 58286d27e63ce8c3de2c679a4a2631d0fc942797..03c2335954ff81943af4bed7fdb9a9f13db080e1 100644
 --- a/third_party/gpui/gpui_platform_linux/Cargo.toml
 +++ b/third_party/gpui/gpui_platform_linux/Cargo.toml
 @@ -62,6 +62,9 @@ x11 = [
@@ -491,6 +496,69 @@ index 58286d27e63ce8c3de2c679a4a2631d0fc942797..2e99e51f3567d68c18b4dfffbe0fef4d
      "xkbcommon/x11",
      "xim",
      "open",
+@@ -89,7 +92,7 @@ version = "1"
+ optional = true
+ 
+ [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies.ashpd]
+-version = "0.13"
++version = "0.14"
+ features = [
+     "async-io",
+     "inhibit",
+diff --git a/third_party/gpui/gpui_platform_linux/src/linux/platform.rs b/third_party/gpui/gpui_platform_linux/src/linux/platform.rs
+index f5d8bcccb0aec7895d5322220b81195c3c71081e..a29a4d6cac8d9585ae7762c85e581946e8cc124c 100644
+--- a/third_party/gpui/gpui_platform_linux/src/linux/platform.rs
++++ b/third_party/gpui/gpui_platform_linux/src/linux/platform.rs
+@@ -14,12 +14,9 @@ use std::{io::Read as _, os::fd::AsRawFd};
+ use anyhow::ensure;
+ use anyhow::{Context as _, anyhow};
+ #[cfg(any(feature = "wayland", feature = "x11"))]
+-use ashpd::{
+-    desktop::{
+-        Request,
+-        inhibit::{InhibitFlags, InhibitOptions, InhibitProxy},
+-    },
+-    enumflags2::BitFlags,
++use ashpd::desktop::{
++    Request,
++    inhibit::{InhibitFlags, InhibitOptions, InhibitProxy},
+ };
+ use calloop::{EventLoop, LoopHandle, LoopSignal, channel::Sender};
+ use futures::channel::oneshot;
+@@ -1720,7 +1717,7 @@ async fn inhibit_idle_sleep(reason: String, executor: BackgroundExecutor) -> Res
+     let request = proxy
+         .inhibit(
+             None,
+-            BitFlags::from(InhibitFlags::Suspend),
++            InhibitFlags::SUSPEND,
+             InhibitOptions::default().set_reason(reason.as_str()),
+         )
+         .await
+diff --git a/third_party/gpui/gpui_platform_linux/src/linux/power.rs b/third_party/gpui/gpui_platform_linux/src/linux/power.rs
+index 2f0fa227a7b637b50e67ea2c6e9b3d281a72f755..c9b93ac82e17d26be742b57b8023d45b6fc1ebf6 100644
+--- a/third_party/gpui/gpui_platform_linux/src/linux/power.rs
++++ b/third_party/gpui/gpui_platform_linux/src/linux/power.rs
+@@ -35,15 +35,15 @@ pub(super) async fn monitor_power_mode(
+     let mut changes = Vec::new();
+     for (service, path) in POWER_PROFILES_SERVICES {
+         let proxy = Builder::<Proxy<'_>>::new(connection)
+-            .destination(service)?
+-            .path(path)?
+-            .interface(service)?
++            .destination(service)
++            .path(path)
++            .interface(service)
+             .cache_properties(CacheProperties::No)
+             .build()
+             .await?;
+         let properties = PropertiesProxy::builder(connection)
+-            .destination(service)?
+-            .path(path)?
++            .destination(service)
++            .path(path)
+             .build()
+             .await?;
+         changes.push(
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/wayland/client.rs b/third_party/gpui/gpui_platform_linux/src/linux/wayland/client.rs
 index 8b509e8b720b6b2123fba80b026cec869d9d013a..c7395aeb5fd50bd784ad4abd09e62d1c9c92a14d 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/wayland/client.rs
@@ -2246,6 +2314,192 @@ index 17d89dfcf9384fa5c9766ab9f4b1bc1dadb5fe0c..88b5ed2397250e269e03514f9a6c7514
      native_views::check_pointer_after_frame(window_state);
  }
  
+diff --git a/third_party/gpui/gpui_platform_windows/src/direct_write.rs b/third_party/gpui/gpui_platform_windows/src/direct_write.rs
+index 9c55262ce920a58b6c395b9528460abd9e7a2073..cb471f1ab8d9c463d983310357b008312f977a7c 100644
+--- a/third_party/gpui/gpui_platform_windows/src/direct_write.rs
++++ b/third_party/gpui/gpui_platform_windows/src/direct_write.rs
+@@ -84,6 +84,7 @@ pub(crate) struct DirectWriteTextSystem {
+ 
+ struct DirectWriteComponents {
+     locale: HSTRING,
++    cjk_locales: CjkLocales,
+     factory: IDWriteFactory5,
+     in_memory_loader: IDWriteInMemoryFontFileLoader,
+     builder: IDWriteFontSetBuilder1,
+@@ -126,6 +127,7 @@ impl DirectWriteTextSystem {
+         let builder = unsafe { factory.CreateFontSetBuilder()? };
+         let mut locale = [0u16; LOCALE_NAME_MAX_LENGTH as usize];
+         unsafe { GetUserDefaultLocaleName(&mut locale) };
++        let cjk_locales = CjkLocales::new(&String::from_utf16_lossy(&locale));
+         let locale = HSTRING::from_wide(&locale);
+         let text_renderer = TextRendererWrapper::new(locale.clone());
+ 
+@@ -133,6 +135,7 @@ impl DirectWriteTextSystem {
+         let system_ui_font_name = get_system_ui_font_name();
+         let components = DirectWriteComponents {
+             locale,
++            cjk_locales,
+             factory,
+             in_memory_loader,
+             builder,
+@@ -614,6 +617,15 @@ impl DirectWriteState {
+                 };
+                 layout.SetTypography(&font_info.features, text_range)?;
+                 utf16_offset += current_text_utf16_length;
++                if let Some(cjk_locale) = components.cjk_locales.for_text(text) {
++                    layout.SetLocaleName(
++                        cjk_locale,
++                        DWRITE_TEXT_RANGE {
++                            startPosition: 0,
++                            length: text_wide.len() as u32,
++                        },
++                    )?;
++                }
+ 
+                 layout
+             };
+@@ -1916,6 +1928,106 @@ fn is_line_separator(character: char) -> bool {
+     matches!(character, '\u{2028}' | '\u{2029}')
+ }
+ 
++/// Which language CJK text is laid out in. DirectWrite picks the fallback font for Han
++/// characters, and their glyph forms, from the text's locale; GPUI gave every line the
++/// user's locale, so on an English Windows Simplified Chinese came out in Japanese or
++/// Traditional forms. A line with kana is Japanese and one with Hangul is Korean; Han
++/// alone takes the user's own CJK language (their locale, else the first one in their
++/// Windows language list), else Simplified Chinese.
++struct CjkLocales {
++    han: HSTRING,
++    japanese: HSTRING,
++    korean: HSTRING,
++}
++
++impl CjkLocales {
++    fn new(user_locale: &str) -> Self {
++        let languages = windows_registry::CURRENT_USER
++            .open(r"Control Panel\International\User Profile")
++            .and_then(|key| key.get_multi_string("Languages"))
++            .unwrap_or_default();
++        let han = std::iter::once(user_locale.trim_end_matches('\0'))
++            .chain(languages.iter().map(String::as_str))
++            .find_map(cjk_locale_for_language)
++            .unwrap_or("zh-CN");
++        Self {
++            han: HSTRING::from(han),
++            japanese: HSTRING::from("ja-JP"),
++            korean: HSTRING::from("ko-KR"),
++        }
++    }
++
++    fn for_text(&self, text: &str) -> Option<&HSTRING> {
++        match cjk_script(text)? {
++            CjkScript::Japanese => Some(&self.japanese),
++            CjkScript::Korean => Some(&self.korean),
++            CjkScript::Han => Some(&self.han),
++        }
++    }
++}
++
++/// The locale Han characters take for a language tag (`zh-Hant-TW`, `ja`), when it is a
++/// CJK language.
++fn cjk_locale_for_language(language: &str) -> Option<&'static str> {
++    let tag = language.to_ascii_lowercase();
++    let mut parts = tag.split(['-', '_']);
++    match parts.next()? {
++        "ja" => Some("ja-JP"),
++        "ko" => Some("ko-KR"),
++        "zh" => {
++            let rest = parts.collect::<Vec<_>>();
++            if rest.contains(&"hk") || rest.contains(&"mo") {
++                Some("zh-HK")
++            } else if rest.contains(&"hant") || rest.contains(&"tw") {
++                Some("zh-TW")
++            } else {
++                Some("zh-CN")
++            }
++        }
++        _ => None,
++    }
++}
++
++#[derive(Debug, PartialEq)]
++enum CjkScript {
++    Japanese,
++    Korean,
++    Han,
++}
++
++fn cjk_script(text: &str) -> Option<CjkScript> {
++    if text.is_ascii() {
++        return None;
++    }
++    let (mut han, mut hangul) = (false, false);
++    for c in text.chars() {
++        match c as u32 {
++            // Hiragana, Katakana, their phonetic extensions, halfwidth Katakana.
++            0x3040..=0x30FF | 0x31F0..=0x31FF | 0xFF66..=0xFF9F => {
++                return Some(CjkScript::Japanese);
++            }
++            // Hangul syllables and jamo.
++            0x1100..=0x11FF | 0x3130..=0x318F | 0xAC00..=0xD7AF => hangul = true,
++            // CJK punctuation, ideographs (with extensions and compatibility forms),
++            // fullwidth forms.
++            0x3000..=0x303F
++            | 0x3400..=0x4DBF
++            | 0x4E00..=0x9FFF
++            | 0xF900..=0xFAFF
++            | 0xFF00..=0xFF65
++            | 0x20000..=0x3134F => han = true,
++            _ => {}
++        }
++    }
++    if hangul {
++        Some(CjkScript::Korean)
++    } else if han {
++        Some(CjkScript::Han)
++    } else {
++        None
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::DirectWriteTextSystem;
+@@ -1927,6 +2039,34 @@ mod tests {
+     use std::sync::Arc;
+     use windows::Win32::Graphics::DirectWrite::{DWRITE_FONT_STRETCH_NORMAL, DWRITE_TEXT_METRICS};
+ 
++    #[test]
++    fn cjk_script_follows_the_text() {
++        use super::{CjkScript, cjk_script};
++        assert_eq!(cjk_script("Weekly report"), None);
++        assert_eq!(cjk_script("Café, naïve — ok"), None);
++        assert_eq!(cjk_script("您的订单已发货"), Some(CjkScript::Han));
++        assert_eq!(cjk_script("Re: 会议纪要（第三季度）"), Some(CjkScript::Han));
++        assert_eq!(cjk_script("ご注文の商品を発送しました"), Some(CjkScript::Japanese));
++        assert_eq!(cjk_script("ｶﾀｶﾅ"), Some(CjkScript::Japanese));
++        assert_eq!(cjk_script("주문이 발송되었습니다"), Some(CjkScript::Korean));
++        assert_eq!(cjk_script("𠀀"), Some(CjkScript::Han));
++    }
++
++    #[test]
++    fn cjk_locale_for_language_tags() {
++        use super::cjk_locale_for_language;
++        assert_eq!(cjk_locale_for_language("en-US"), None);
++        assert_eq!(cjk_locale_for_language("zh-Hans-CN"), Some("zh-CN"));
++        assert_eq!(cjk_locale_for_language("zh-CN"), Some("zh-CN"));
++        assert_eq!(cjk_locale_for_language("zh-SG"), Some("zh-CN"));
++        assert_eq!(cjk_locale_for_language("zh-Hant-TW"), Some("zh-TW"));
++        assert_eq!(cjk_locale_for_language("zh-TW"), Some("zh-TW"));
++        assert_eq!(cjk_locale_for_language("zh-Hant-HK"), Some("zh-HK"));
++        assert_eq!(cjk_locale_for_language("zh-MO"), Some("zh-HK"));
++        assert_eq!(cjk_locale_for_language("ja"), Some("ja-JP"));
++        assert_eq!(cjk_locale_for_language("ko-KR"), Some("ko-KR"));
++    }
++
+     #[test]
+     fn tab_intervals_are_cached_by_font_and_size() -> Result<()> {
+         let fonts = DirectWriteTextSystem::new()?;
 diff --git a/third_party/gpui/gpui_platform_windows/src/events.rs b/third_party/gpui/gpui_platform_windows/src/events.rs
 index b28715e329040cff78bad8f03e398da0d3976041..b8c9eed4282ddc959846949b4e4fb1664950c8ac 100644
 --- a/third_party/gpui/gpui_platform_windows/src/events.rs
@@ -2388,7 +2642,7 @@ index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..4acce817a900e043cb41559c6eb50859
  
          let start = std::time::Instant::now();
 diff --git a/third_party/gpui/gpui_platform_windows/src/window.rs b/third_party/gpui/gpui_platform_windows/src/window.rs
-index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..223cd1c4b8d7f77afd3f8a57c530d1a7a72b87da 100644
+index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..5e2198e8f71ec8117ecebab9ad4dc9164626dfaf 100644
 --- a/third_party/gpui/gpui_platform_windows/src/window.rs
 +++ b/third_party/gpui/gpui_platform_windows/src/window.rs
 @@ -147,7 +147,10 @@ impl WindowsWindowState {
@@ -2419,15 +2673,26 @@ index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..223cd1c4b8d7f77afd3f8a57c530d1a7
              dwexstyle |= WS_EX_NOREDIRECTIONBITMAP;
          }
  
-@@ -583,6 +593,7 @@ impl WindowsWindow {
+@@ -583,10 +593,16 @@ impl WindowsWindow {
          configure_dwm_dark_mode(hwnd, appearance);
          if params.kind == WindowKind::PopUp {
              hide_dwm_border(hwnd, windows_build_number);
 +            plain_pop_up(hwnd);
          }
          this.state.border_offset.update(hwnd)?;
-         let placement =
-@@ -944,6 +955,11 @@ impl PlatformWindow for WindowsWindow {
+-        let placement =
+-            retrieve_window_placement(hwnd, display, params.bounds, &this.state.border_offset)?;
++        let placement = retrieve_window_placement(
++            hwnd,
++            display,
++            params.bounds,
++            params.kind == WindowKind::PopUp,
++            &this.state.border_offset,
++        )?;
+         if params.show {
+             let mut placement = placement;
+             if !params.focus {
+@@ -944,6 +960,11 @@ impl PlatformWindow for WindowsWindow {
              WindowBackgroundAppearance::Opaque => {
                  set_window_composition_attribute(hwnd, build_number, None, 0);
              }
@@ -2439,7 +2704,27 @@ index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..223cd1c4b8d7f77afd3f8a57c530d1a7
              WindowBackgroundAppearance::Transparent => {
                  set_window_composition_attribute(hwnd, build_number, None, 2);
              }
-@@ -1651,6 +1667,35 @@ fn dwm_set_window_composition_attribute(hwnd: HWND, windows_build_number: u32, b
+@@ -1605,6 +1626,7 @@ fn retrieve_window_placement(
+     hwnd: HWND,
+     display: WindowsDisplay,
+     initial_bounds: Bounds<Pixels>,
++    exact: bool,
+     border_offset: &WindowBorderOffset,
+ ) -> Result<WINDOWPLACEMENT> {
+     let mut placement = WINDOWPLACEMENT {
+@@ -1613,7 +1635,10 @@ fn retrieve_window_placement(
+     };
+     unsafe { GetWindowPlacement(hwnd, &mut placement)? };
+     // the bounds may be not inside the display
+-    let bounds = if display.check_given_bounds(initial_bounds) {
++    // Nimbra: a pop-up (`exact`) opens where it is asked, even partly off the screen. The
++    // default bounds are for a saved window whose monitor has gone: given to the Undo pill
++    // of a main window reaching below the screen, they made it a card the size of the screen.
++    let bounds = if exact || display.check_given_bounds(initial_bounds) {
+         initial_bounds
+     } else {
+         display.default_bounds()
+@@ -1651,6 +1676,35 @@ fn dwm_set_window_composition_attribute(hwnd: HWND, windows_build_number: u32, b
      }
  }
  

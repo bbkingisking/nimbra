@@ -105,6 +105,25 @@ pub(super) fn relabeling(
     }
 }
 
+/// A page of a mailbox from its account's kept mail (the server past what it holds): of its
+/// messages one by one with `messages` (`mailstore::messages_page`), else of its
+/// conversations (`mailstore::page`). Blocking (network, unless the store has the page).
+pub(super) fn page_of(
+    client: &mail::Client,
+    db: &MailStore,
+    view: View,
+    label_id: Option<&str>,
+    cursor: Option<&str>,
+    count: usize,
+    messages: bool,
+) -> anyhow::Result<mailstore::Page> {
+    if messages {
+        mailstore::messages_page(client, db, view, label_id, cursor, count)
+    } else {
+        mailstore::page(client, db, view, label_id, cursor, count)
+    }
+}
+
 /// A row read from the store, ready to draw (and marked with its account when the list
 /// mixes accounts).
 pub(super) fn kept_mail(row: crate::data::Row, account: Option<&str>) -> Mail {
@@ -779,6 +798,7 @@ impl Nimbra {
         let request = refresh::Refresh {
             view,
             label,
+            messages: self.messages_in(view),
             depth,
             first,
             jmap,
@@ -884,18 +904,20 @@ impl Nimbra {
         self.pause_fills();
         cx.notify();
         let jmap = self.kind_of(&self.account_id) == Some(AccountKind::Jmap);
+        let messages = self.messages_in(view);
         let generation = self.account_gen;
         let store = self.store.clone();
         cx.spawn(async move |this, cx| {
             let result = within(cx.background_executor(), async move {
                 let mut page = crate::checking::interactive_if(jmap, || {
-                    mailstore::page(
+                    page_of(
                         &*client,
                         &db,
                         view,
                         label.as_deref(),
                         Some(&cursor),
                         KEPT_PAGE,
+                        messages,
                     )
                 })?;
                 super::mailbox::screened(store.as_deref(), view, &mut page.rows);
@@ -951,6 +973,10 @@ impl Nimbra {
     /// The finder's results from every kept mail in scope, put in at their dates (`add_hits`):
     /// what was kept months ago is found offline too.
     pub(super) fn kept_hits(&mut self, query: &str, generation: u64, cx: &mut Context<Self>) {
+        // As `search_kept_first`: conversations, so not beside the servers' messages.
+        if self.messages_in(View::Search) && !self.offline {
+            return;
+        }
         let Some(query) = finder::read_query(query).filter(mailstore::can_search) else {
             return;
         };
@@ -1035,7 +1061,8 @@ impl Nimbra {
     /// Whether it was listed so.
     pub(super) fn search_kept_only(&mut self, cx: &mut Context<Self>) -> bool {
         let query = self.query.clone();
-        if self.server_search.as_ref() == Some(&query) {
+        // The kept mail finds conversations: a list of messages asks the servers.
+        if self.server_search.as_ref() == Some(&query) || self.messages_in(self.mailbox) {
             return false;
         }
         let Some(request) = finder::read_query(&query).filter(mailstore::answers_whole) else {
@@ -1109,6 +1136,11 @@ impl Nimbra {
     /// Only what the kept mail surely finds (`MailStore::search`).
     /// Nothing when no account searched keeps mail.
     pub(super) fn search_kept_first(&mut self, check: u64, cx: &mut Context<Self>) {
+        // The kept mail finds conversations, never mixed with a list of messages: only
+        // offline, when the servers cannot answer, does it stand in for them.
+        if self.messages_in(self.mailbox) && !self.offline {
+            return;
+        }
         let query = self.query.clone();
         let Some(request) = finder::read_query(&query).filter(mailstore::can_search) else {
             return;

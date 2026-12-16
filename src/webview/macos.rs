@@ -64,12 +64,23 @@ fn configuration() -> objc2::rc::Retained<objc2_web_kit::WKWebViewConfiguration>
 /// What `snapshot` answers in.
 pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Tiff;
 
+/// Whether the view reaches the screen ahead of the app's frame around it while the
+/// conversation scrolls (`super::moves_ahead_while_scrolling`). It does: Core Animation
+/// shows a view's new frame at the end of the run loop, while GPUI presents its Metal frame
+/// on its own, a frame or two later, so a moved email ran ahead of the conversation around
+/// it, over the toolbar and a docked reply. Its picture stands in instead, drawn in step.
+pub const MOVES_AHEAD_WHILE_SCROLLING: bool = true;
+
+/// The tallest email (points) a picture is taken of (`MailViews::take_snapshots`): as tall
+/// as Metal draws one texture at one pixel per point, since it stands in while scrolling.
+pub const TALLEST_PICTURE: f32 = 16384.;
+
 pub struct HtmlView {
     view: WebView,
-    /// Where the view is (window points), and the hole cut in it, as last applied.
-    frame: std::cell::Cell<Bounds>,
+    /// The hole asked for (window points), and the one cut now (`apply_hole`): the size of
+    /// the clipping view it is cut in and the hole in it, from its top-left corner.
     hole: std::cell::Cell<Option<Bounds>>,
-    applied: std::cell::Cell<Option<(Bounds, Option<Bounds>)>>,
+    applied: std::cell::Cell<Option<((f32, f32), Bounds)>>,
     /// How far from the window's left edge the app draws over the view (`set_left`),
     /// and where the view was last placed (full, clip), to place it again when that
     /// changes.
@@ -161,7 +172,6 @@ impl HtmlView {
         }
         Some(Self {
             view,
-            frame: std::cell::Cell::new((0., 0., 0., 0.)),
             shown: std::cell::Cell::new(false),
             placed: std::cell::Cell::new(false),
             zoom: std::cell::Cell::new(1.),
@@ -183,14 +193,15 @@ impl HtmlView {
     /// and clicks there reach the app. `None` closes it.
     pub fn set_hole(&self, hole: Option<(f32, f32, f32, f32)>) {
         self.hole.set(hole);
-        self.apply_hole();
+        if let Some((full, clip)) = self.last.get() {
+            self.apply_hole(super::visible_part(full, clip, self.left.get()));
+        }
     }
 
     /// Something of the app's own floats over the window from its left edge to `left`
     /// (window points; 0 for nothing), such as the hidden sidebar sliding in: the view is
     /// clipped short of it, so the app shows there in full and takes the clicks. Only
-    /// the clip moves, never the page, so the email is not laid out again. (A hole's
-    /// mask is not kept on an email taller than what of it is on screen.)
+    /// the clip moves, never the page, so the email is not laid out again.
     pub fn set_left(&self, left: f32) {
         if (self.left.replace(left) - left).abs() < 0.01 {
             return;
@@ -200,23 +211,28 @@ impl HtmlView {
         }
     }
 
-    fn apply_hole(&self) {
-        use wry::WebViewExtMacOS as _;
-        let state = (self.frame.get(), self.hole.get());
-        if self.applied.get() == Some(state) {
+    /// Cuts the hole in the view that clips the email to `seen` (`clip`), in that view's
+    /// own coordinates. It holds what of the email is on screen, so while a tall email
+    /// scrolls under a hole that stays put, neither moves and the mask is not cut again;
+    /// it is only when the hole or that view's size changes. The mask is also no taller
+    /// than the window, where on the web view it was as tall as the email, and a mask has
+    /// its layer drawn offscreen. Nothing is cut while nothing of the email shows
+    /// (scrolled away, or set aside while its picture stands in): the `place` that shows
+    /// it again cuts what is wanted then.
+    fn apply_hole(&self, seen: Bounds) {
+        let Some(container) = self.clip.get() else {
+            return;
+        };
+        if seen.2 <= 0. || seen.3 <= 0. {
             return;
         }
-        self.applied.set(Some(state));
-        let (frame, hole) = state;
-        // In the view's own coordinates, from its top-left corner.
-        let local = hole.and_then(|(x, y, w, h)| {
-            let (x, y) = (x - frame.0, y - frame.1);
-            (w > 0. && h > 0. && x < frame.2 && y < frame.3 && x + w > 0. && y + h > 0.)
-                .then_some((x as f64, y as f64, w as f64, h as f64))
-        });
-        let webview = self.view.webview();
-        // SAFETY: main thread, live WKWebView; see `hole::set`.
-        unsafe { hole::set(&*webview as *const _ as *mut objc::runtime::Object, local) };
+        let cut = super::hole_within(seen, self.hole.get()).map(|hole| ((seen.2, seen.3), hole));
+        if self.applied.replace(cut) == cut {
+            return;
+        }
+        let hole = cut.map(|(_, (x, y, w, h))| (x as f64, y as f64, w as f64, h as f64));
+        // SAFETY: main thread, the live container `place` made; see `hole::set`.
+        unsafe { hole::set(container as *mut objc::runtime::Object, hole) };
     }
 
     /// Loads a mail of `account` (its id; `None` for a page that is not one).
@@ -247,10 +263,6 @@ impl HtmlView {
 
     /// Position and size in window points.
     pub fn set_bounds(&self, x: f32, y: f32, width: f32, height: f32) {
-        self.frame.set((x, y, width, height));
-        if self.hole.get().is_some() || self.applied.get().is_some_and(|(_, h)| h.is_some()) {
-            self.apply_hole();
-        }
         let _ = self.view.set_bounds(Rect {
             position: LogicalPosition::new(x as f64, y as f64).into(),
             size: LogicalSize::new(width.max(1.) as f64, height.max(1.) as f64).into(),
@@ -259,13 +271,15 @@ impl HtmlView {
 
     /// Places the whole email at `full` (window points) and shows only the part of it
     /// inside `clip`, such as the scrolling column it is in: nothing outside `clip` is
-    /// drawn or takes a click. Hidden when nothing of it is inside.
+    /// drawn or takes a click. When nothing of it is inside (scrolled away, or set aside
+    /// while its picture stands in, `reading::email_frame`), it is clipped to nothing but
+    /// not hidden: WebKit may let a hidden page's tiles go, and the email would come back
+    /// blank for a moment when a scroll ends.
     pub fn place(&self, full: (f32, f32, f32, f32), clip: (f32, f32, f32, f32)) {
         use objc::runtime::Object;
         use wry::WebViewExtMacOS as _;
         let seen = super::visible_part(full, clip, self.left.get());
         self.last.set(Some((full, clip)));
-        self.frame.set(full);
         let webview = self.view.webview();
         let webview = &*webview as *const _ as *mut Object;
         // SAFETY: main thread, a live WKWebView inside the app's view; see `clip`.
@@ -281,12 +295,10 @@ impl HtmlView {
                 }
             };
             clip::place(container, webview, full, seen);
-            clip::show(container, self.shown.get() && seen.2 > 0. && seen.3 > 0.);
+            clip::show(container, self.shown.get());
         }
         self.now_placed();
-        if self.hole.get().is_some() || self.applied.get().is_some_and(|(_, h)| h.is_some()) {
-            self.apply_hole();
-        }
+        self.apply_hole(seen);
     }
 
     /// The first time it is in place: shown now if it was asked to be meanwhile.
@@ -299,25 +311,32 @@ impl HtmlView {
     /// A picture of the whole email as it is drawn now (TIFF), for `answer`; `None` when
     /// WebKit made none. The app draws it in the email's place while things move
     /// (`reading::email_frame`), as the app's drawing and the web view's reach the
-    /// screen at different times.
-    #[allow(unexpected_cfgs)]
+    /// screen at different times. Made at one pixel per point, as the app keeps it
+    /// (`mail_views::picture`): WebKit draws it that small, where at the screen's pixels
+    /// a tall email's picture took four times the memory on its way to being shrunk.
+    #[allow(unexpected_cfgs)] // emitted by the objc crate's macros
     pub fn snapshot(&self, answer: impl Fn(Option<Vec<u8>>) + 'static) {
         use objc::runtime::Object;
-        use objc::{msg_send, sel, sel_impl};
+        use objc::{class, msg_send, sel, sel_impl};
         use wry::WebViewExtMacOS as _;
         let webview = self.view.webview();
         let webview = &*webview as *const _ as *mut Object;
-        let handler = block2::RcBlock::new(
-            move |image: *mut objc2::runtime::AnyObject, _: *mut objc2::runtime::AnyObject| {
-                // SAFETY: WebKit calls this on the main thread with an NSImage or nil.
-                answer(unsafe { tiff_of(image.cast()) });
-            },
-        );
-        let none: *mut Object = std::ptr::null_mut();
-        // SAFETY: main thread, a live WKWebView; the block is copied to the heap and
-        // WebKit keeps it until it has called it.
+        // SAFETY: main thread, a live WKWebView; the configuration is owned (+1) and
+        // handed over as such.
         unsafe {
-            let _: () = msg_send![webview, takeSnapshotWithConfiguration: none completionHandler: &*handler];
+            let bounds: crate::appkit::NSRect = msg_send![webview, bounds];
+            let window: *mut Object = msg_send![webview, window];
+            let scale: f64 = if window.is_null() {
+                1.
+            } else {
+                msg_send![window, backingScaleFactor]
+            };
+            let config: *mut Object = msg_send![class!(WKSnapshotConfiguration), new];
+            // The picture's width in points, which WebKit draws at the screen's pixels.
+            let points = bounds.size.width / scale.max(1.);
+            let width: *mut Object = msg_send![class!(NSNumber), numberWithDouble: points];
+            let _: () = msg_send![config, setSnapshotWidth: width];
+            take_snapshot(webview, config, answer);
         }
     }
 
@@ -346,14 +365,8 @@ impl HtmlView {
         use wry::WebViewExtMacOS as _;
         let webview = self.view.webview();
         let webview = &*webview as *const _ as *mut Object;
-        let handler = block2::RcBlock::new(
-            move |image: *mut objc2::runtime::AnyObject, _: *mut objc2::runtime::AnyObject| {
-                // SAFETY: WebKit calls this on the main thread with an NSImage or nil.
-                answer(unsafe { tiff_of(image.cast()) });
-            },
-        );
-        // SAFETY: main thread, a live WKWebView; the configuration is released once WebKit
-        // has it, and the block is copied to the heap and kept until it is called.
+        // SAFETY: main thread, a live WKWebView; the configuration is owned (+1) and
+        // handed over as such.
         unsafe {
             let bounds: crate::appkit::NSRect = msg_send![webview, bounds];
             let config: *mut Object = msg_send![class!(WKSnapshotConfiguration), new];
@@ -367,8 +380,7 @@ impl HtmlView {
             };
             let rect = crate::appkit::NSRect::new(0., top, bounds.size.width, height);
             let _: () = msg_send![config, setRect: rect];
-            let _: () = msg_send![webview, takeSnapshotWithConfiguration: config completionHandler: &*handler];
-            let _: () = msg_send![config, release];
+            take_snapshot(webview, config, answer);
         }
     }
 
@@ -440,13 +452,9 @@ impl HtmlView {
         self.shown.set(visible);
         let _ = self.view.set_visible(visible && self.placed.get());
         if let Some(container) = self.clip.get() {
-            // SAFETY: main thread, the live container `place` made.
+            // SAFETY: main thread, the live container `place` made. Its hole's
+            // click-through view is inside it, hidden with it.
             unsafe { clip::show(container as *mut objc::runtime::Object, visible) };
-        }
-        // A hidden view keeps no hole (its click-through view would block the app).
-        if !visible && self.applied.get().is_some_and(|(_, hole)| hole.is_some()) {
-            self.hole.set(None);
-            self.apply_hole();
         }
     }
 
@@ -894,7 +902,9 @@ mod clip {
     }
 
     /// The container at `seen` and the web view at `full` in it, both in window points
-    /// from the top left.
+    /// from the top left. With nothing of it to see, the container is clipped to nothing
+    /// and the web view only kept at its size (its page is laid out at its width), not
+    /// moved: WebKit hears of every move, at each step of a scroll.
     ///
     /// # Safety
     /// Main thread only, with the container `wrap` made and its web view.
@@ -929,8 +939,12 @@ mod clip {
                 let _: () = msg_send![container, setFrame: outer];
             }
             let old: Rect = msg_send![webview, frame];
-            if old != inner {
-                let _: () = msg_send![webview, setFrame: inner];
+            if w > 0. && h > 0. {
+                if old != inner {
+                    let _: () = msg_send![webview, setFrame: inner];
+                }
+            } else if old.size != inner.size {
+                let _: () = msg_send![webview, setFrameSize: inner.size];
             }
         }
     }
@@ -954,9 +968,9 @@ mod clip {
     }
 }
 
-/// The hole: a mask on the web view's layer (even-odd, so the rounded rectangle is left
-/// out), and an empty view laid over it. That view handles no events itself, so AppKit
-/// passes clicks and scrolls there up to its superview, the app's own view.
+/// The hole: a mask on the layer of the view that clips the web view (`clip`; even-odd, so
+/// the rounded rectangle is left out), and an empty view laid over it. That view handles
+/// no events itself, so AppKit passes clicks and scrolls there up to the app's own view.
 #[allow(unexpected_cfgs)]
 mod hole {
     use std::cell::RefCell;
@@ -983,13 +997,13 @@ mod hole {
     }
 
     thread_local! {
-        /// The empty view over each web view's hole (retained by its superview).
+        /// The empty view over each container's hole (retained by the container).
         static SHIELDS: RefCell<HashMap<usize, usize>> = RefCell::new(HashMap::new());
     }
 
-    /// An empty view whose hit test answers with its superview (the app's own view), so
-    /// every mouse event over it goes straight to the app, as if the web view under it
-    /// were not there.
+    /// An empty view whose hit test answers with the app's own view (its container's
+    /// superview), so every mouse event over it goes straight to the app, as if the web
+    /// view under it were not there.
     fn pass_through_class() -> &'static Class {
         if let Some(class) = Class::get("NimbraPassThroughView") {
             return class;
@@ -1004,10 +1018,11 @@ mod hole {
                     && point.x < frame.origin.x + frame.size.width
                     && point.y >= frame.origin.y
                     && point.y < frame.origin.y + frame.size.height;
-                if hidden || !inside {
+                let container: *mut Object = msg_send![this, superview];
+                if hidden || !inside || container.is_null() {
                     return std::ptr::null_mut();
                 }
-                msg_send![this, superview]
+                msg_send![container, superview]
             }
         }
         let mut decl =
@@ -1026,28 +1041,27 @@ mod hole {
         CgRect::new(x, y, width, height)
     }
 
-    /// Takes the view's click-through view away (when the web view goes).
+    /// Takes the container's click-through view away (when the web view goes).
     ///
     /// # Safety
     /// Main thread only.
-    pub(super) unsafe fn remove(view: *mut Object) {
-        if let Some(shield) = SHIELDS.with(|s| s.borrow_mut().remove(&(view as usize))) {
+    pub(super) unsafe fn remove(container: *mut Object) {
+        if let Some(shield) = SHIELDS.with(|s| s.borrow_mut().remove(&(container as usize))) {
             unsafe {
                 let _: () = msg_send![shield as *mut Object, removeFromSuperview];
             }
         }
     }
 
-    /// Opens (`Some`, top-left-origin view coordinates) or closes the hole.
+    /// Opens (`Some`, from the container's top-left corner) or closes the hole.
     ///
     /// # Safety
-    /// Main thread only, with a live WKWebView inside the app's view.
-    pub(super) unsafe fn set(view: *mut Object, hole: Option<(f64, f64, f64, f64)>) {
+    /// Main thread only, with the live container `clip::wrap` made.
+    pub(super) unsafe fn set(container: *mut Object, hole: Option<(f64, f64, f64, f64)>) {
         unsafe {
-            let key = view as usize;
-            let _: () = msg_send![view, setWantsLayer: true];
-            let layer: *mut Object = msg_send![view, layer];
-            let superview: *mut Object = msg_send![view, superview];
+            let key = container as usize;
+            let _: () = msg_send![container, setWantsLayer: true];
+            let layer: *mut Object = msg_send![container, layer];
             let shield = SHIELDS
                 .with(|s| s.borrow().get(&key).copied())
                 .map(|p| p as *mut Object);
@@ -1061,12 +1075,13 @@ mod hole {
                 }
                 return;
             };
-            // The mask, in the layer's coordinates: from the top in a flipped view (a web
-            // view is), whatever its layer says. (The layer's `isGeometryFlipped` says no,
-            // and taken at its word the hole moved twice as far as the email scrolled.)
-            let bounds: CgRect = msg_send![view, bounds];
+            // The mask, in the layer's coordinates: from the top in a flipped view (the
+            // container is), whatever its layer says. (On the web view, where it was cut
+            // before, the layer's `isGeometryFlipped` said no, and taken at its word the
+            // hole moved twice as far as the email scrolled.)
+            let bounds: CgRect = msg_send![container, bounds];
+            let flipped: bool = msg_send![container, isFlipped];
             if !layer.is_null() {
-                let flipped: bool = msg_send![view, isFlipped];
                 let my = if flipped {
                     y
                 } else {
@@ -1086,40 +1101,24 @@ mod hole {
                 let _: () = msg_send![layer, setMask: mask];
                 CGPathRelease(path);
             }
-            // The empty view over the hole, in the superview's coordinates.
-            if superview.is_null() {
-                return;
-            }
-            let frame: CgRect = msg_send![view, frame];
-            let parent_flipped: bool = msg_send![superview, isFlipped];
-            let view_flipped: bool = msg_send![view, isFlipped];
-            // Top-left of the hole within the superview.
-            let top = if view_flipped || !parent_flipped {
-                // Convert from the view's top-left space to the superview's.
-                if parent_flipped {
-                    frame.origin.y + y
-                } else {
-                    frame.origin.y + frame.size.height - y - h
-                }
-            } else {
-                frame.origin.y + y
-            };
-            // A little wider than the hole, so whatever sits on top can be grabbed at its
-            // very edge (the email still shows there; only the mouse goes to the app).
+            // The empty view over the hole, in the container over the web view, so it moves
+            // and hides with it. A little wider than the hole, so whatever sits on top can
+            // be grabbed at its very edge (the email still shows there; only the mouse goes
+            // to the app).
             const REACH: f64 = 8.;
-            let target = rect(
-                frame.origin.x + x - REACH,
-                top - REACH,
-                w + 2. * REACH,
-                h + 2. * REACH,
-            );
+            let top = if flipped {
+                y - REACH
+            } else {
+                bounds.size.height - y - h - REACH
+            };
+            let target = rect(x - REACH, top, w + 2. * REACH, h + 2. * REACH);
             let shield = match shield {
                 Some(shield) => shield,
                 None => {
                     let shield: *mut Object = msg_send![pass_through_class(), alloc];
                     let shield: *mut Object = msg_send![shield, initWithFrame: target];
-                    // NSWindowAbove = 1: just above the web view.
-                    let _: () = msg_send![superview, addSubview: shield positioned: 1isize relativeTo: view];
+                    // On top of the container's subviews: over the web view.
+                    let _: () = msg_send![container, addSubview: shield];
                     let _: () = msg_send![shield, release];
                     SHIELDS.with(|s| s.borrow_mut().insert(key, shield as usize));
                     shield
@@ -1140,13 +1139,42 @@ impl Drop for HtmlView {
         let webview = self.view.webview();
         let webview = &*webview as *const _ as *mut objc::runtime::Object;
         hover::forget(webview);
-        // SAFETY: main thread, live WKWebView; see `hole::remove`.
-        unsafe { hole::remove(webview) };
         if let Some(container) = self.clip.get() {
+            let container = container as *mut objc::runtime::Object;
             // SAFETY: main thread, the container `place` made, which wry's web view
-            // leaves with (its own drop takes it out of the container).
-            unsafe { clip::remove(container as *mut objc::runtime::Object) };
+            // leaves with (its own drop takes it out of the container); see `hole::remove`.
+            unsafe {
+                hole::remove(container);
+                clip::remove(container);
+            }
         }
+    }
+}
+
+/// Has WebKit take a picture of `webview` as `config` (a WKSnapshotConfiguration, owned
+/// and released here once WebKit has it) says, and gives it to `answer` as TIFF.
+///
+/// # Safety
+/// Main thread, with a live WKWebView and an owned configuration.
+#[allow(unexpected_cfgs)] // emitted by the objc crate's macros
+unsafe fn take_snapshot(
+    webview: *mut objc::runtime::Object,
+    config: *mut objc::runtime::Object,
+    answer: impl Fn(Option<Vec<u8>>) + 'static,
+) {
+    use objc::{msg_send, sel, sel_impl};
+    let handler = block2::RcBlock::new(
+        move |image: *mut objc2::runtime::AnyObject, _: *mut objc2::runtime::AnyObject| {
+            // SAFETY: WebKit calls this on the main thread with an NSImage or nil.
+            answer(unsafe { tiff_of(image.cast()) });
+        },
+    );
+    // SAFETY: as the caller promises; the block is copied to the heap and kept until it is
+    // called.
+    unsafe {
+        let _: () =
+            msg_send![webview, takeSnapshotWithConfiguration: config completionHandler: &*handler];
+        let _: () = msg_send![config, release];
     }
 }
 

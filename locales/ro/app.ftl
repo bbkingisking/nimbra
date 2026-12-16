@@ -21,6 +21,7 @@ app-store-unavailable = Nimbra nu a putut deschide ce păstrează pe acest { -de
         [windows] Managerul de acreditări
        *[linux] inelul de chei
     } și redeschideți Nimbra.
+app-keyring-unavailable = Nimbra nu poate păstra sau citi autentificarea dumneavoastră: inelul de chei nu a pornit. Instalați sau porniți unul care oferă Secret Service, de exemplu GNOME Keyring, KWallet sau KeePassXC, apoi încercați din nou.
 
 ## Mailbox names, as titles.
 

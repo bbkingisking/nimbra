@@ -192,6 +192,8 @@ settings-row-button-trash = 휴지통으로 이동
 settings-row-button-spam = 스팸 신고
 settings-newest-first = 최신 메시지 먼저
 settings-newest-first-detail = 대화를 열면 최신 메시지가 맨 위에 표시됩니다.
+settings-conversations = 메시지를 대화로 묶기
+settings-conversations-detail = 답장이 한 줄에 함께 표시됩니다. 끄면 목록에 이메일이 하나씩 따로 표시됩니다.
 settings-pictures = 프로필 사진
 
 # The mail text size's names, in Settings and over each message.

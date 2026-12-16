@@ -389,10 +389,14 @@ impl Nimbra {
             Keychain::SignIn => self.sign_in(cx),
             Keychain::SignedOut => self.status = Status::SignedOut,
             Keychain::Refused => {
-                if let Err(error) = &connection {
-                    eprintln!("nimbra: {error:#}");
-                }
-                self.status = Status::Failed(keychain_refused());
+                let why = match &connection {
+                    Err(error) => {
+                        eprintln!("nimbra: {error:#}");
+                        crate::app::keyring_unavailable(error)
+                    }
+                    Ok(_) => None,
+                };
+                self.status = Status::Failed(why.unwrap_or_else(keychain_refused));
             }
         }
         cx.notify();
@@ -531,6 +535,7 @@ impl Nimbra {
             return;
         };
         let window = super::kept::window_of(&self.settings, &account);
+        let inbox_record = super::record(View::Inbox, self.messages_in(View::Inbox));
         cx.spawn(async move |this, cx| {
             let key = account.clone();
             let opened = cx
@@ -543,7 +548,7 @@ impl Nimbra {
                         .is_some_and(|outbox| !outbox.changes.is_empty());
                     let snoozed: Vec<Snooze> =
                         store.load(nimbra_core::snooze::LIST).unwrap_or_default();
-                    let inbox_empty = crate::store::Store::saved_empty(&key, &record(View::Inbox));
+                    let inbox_empty = crate::store::Store::saved_empty(&key, &inbox_record);
                     let db = Self::open_db(&store, window);
                     let tally = store.load::<crate::tally::Kept>(crate::tally::RECORD);
                     anyhow::Ok((store, waiting, snoozed, inbox_empty, db, tally))
@@ -577,9 +582,9 @@ impl Nimbra {
                     // Snoozes kept elsewhere for this account move to its own list.
                     this.refile_snoozes();
                     this.scan_contacts(account.clone(), cx);
+                    // Every account's mailbox on screen lists again, with this one's mail.
+                    this.other_store_opened(&account, cx);
                     this.load_photo(account, cx);
-                    // Every account's mailbox to open again may have waited for this one.
-                    this.go_back_to_place(false, cx);
                 }
             })
             .ok();
@@ -755,7 +760,10 @@ impl Nimbra {
         // would take it back to that mailbox (its Drafts, say) once its store opens.
         self.restore_place = None;
         let left = self.account_id.clone();
-        self.inbox_saved_empty = crate::store::Store::saved_empty(&id, &record(View::Inbox));
+        self.inbox_saved_empty = crate::store::Store::saved_empty(
+            &id,
+            &record(View::Inbox, self.messages_in(View::Inbox)),
+        );
         self.account_id = id.clone();
         self.settings.active = id;
         self.save_settings(cx);

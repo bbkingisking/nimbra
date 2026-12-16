@@ -891,7 +891,7 @@ impl Nimbra {
                 .right(dp((-offset).max(0.)))
                 .block_mouse_except_scroll()
                 .cursor_pointer()
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .own_press()
                 .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
                 // Over the row, it takes the press `under` would hear.
                 .when(mouse, |d| d.capture_any_mouse_down(cx.listener(press)))
@@ -1020,7 +1020,7 @@ impl Nimbra {
                         button.name,
                         crate::shortcuts::label(button.shortcut),
                     ))
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .own_press()
                     .on_click(
                         cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
                             cx.stop_propagation();

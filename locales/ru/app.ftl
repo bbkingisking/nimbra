@@ -21,6 +21,7 @@ app-store-unavailable = Nimbra не удалось открыть данные, 
         [windows] к диспетчеру учетных данных
        *[linux] к связке ключей
     } и откройте Nimbra снова.
+app-keyring-unavailable = Nimbra не может сохранить или прочитать ваш вход: связка ключей не запустилась. Установите или запустите связку, поддерживающую Secret Service, например GNOME Keyring, KWallet или KeePassXC, и попробуйте ещё раз.
 
 ## Mailbox names, as titles.
 

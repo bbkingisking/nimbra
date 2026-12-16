@@ -21,6 +21,7 @@ app-store-unavailable = Nimbra bu { -device } üzerinde tuttuklarını açamadı
         [windows] Kimlik Bilgileri Yöneticisi’ne
        *[linux] Anahtarlığa
     } erişime izin verin ve Nimbra’yı yeniden açın.
+app-keyring-unavailable = Nimbra oturum açma bilgilerinizi saklayamıyor veya okuyamıyor: anahtarlık başlamadı. GNOME Keyring, KWallet ya da KeePassXC gibi Secret Service sunan bir anahtarlık kurun veya başlatın, sonra yeniden deneyin.
 
 ## Mailbox names, as titles.
 

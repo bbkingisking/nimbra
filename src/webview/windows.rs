@@ -5,7 +5,10 @@
 //! a window's:
 //! - What of the email shows (the column, short of the sidebar, around a hole for what the
 //!   app draws on top) is the view window's region (`region::set`). Outside it the window is
-//!   neither drawn nor clicked, so the app shows there and takes the clicks.
+//!   neither drawn nor clicked, so the app shows there and takes the clicks. It is set again
+//!   only when it changes in the window's own pixels, not at every step of a scroll.
+//! - The window is moved outside the app's frames, so it would run ahead of them while the
+//!   conversation scrolls: its picture (`snapshot`) stands in, and nothing of it shows.
 //! - WebView2 draws all of its view, however little of it is on screen. So the view is never
 //!   taller than `TALLEST`: a taller email is shown through a view that tall, its page
 //!   scrolled to the part on screen (`anchor_for`).
@@ -46,8 +49,19 @@ use super::{
 /// What `snapshot` answers in.
 pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Png;
 
-/// The tallest the view is made (points): taller emails are shown through it, scrolled.
-/// As tall as `mail_views` takes pictures of, so a picture is always of the whole email.
+/// Whether the view reaches the screen ahead of the app's frame around it while the
+/// conversation scrolls (`super::moves_ahead_while_scrolling`): it does, as its window is
+/// moved at once (`apply`) and the app's frame is presented later.
+pub const MOVES_AHEAD_WHILE_SCROLLING: bool = true;
+
+/// The tallest email (points) a picture is taken of (`MailViews::take_snapshots`): as
+/// tall as the view (`TALLEST`), so a picture is always of the whole email and long ones
+/// stand in while the conversation scrolls too. Kept at one pixel per point, the tallest
+/// is about 12 MB at a usual column's width.
+pub const TALLEST_PICTURE: f32 = TALLEST;
+
+/// The tallest the view is made (points): taller emails are shown through it, scrolled,
+/// and have no picture (`TALLEST_PICTURE`).
 const TALLEST: f32 = 4000.;
 
 const WHITE: wry::RGBA = (255, 255, 255, 255);
@@ -142,10 +156,71 @@ fn wheel_units(message: &str, zoom: f32, lines: u32) -> Option<i16> {
     (units != 0.).then(|| units.clamp(f64::from(i16::MIN), f64::from(i16::MAX)) as i16)
 }
 
-/// The view window's frame and region, as last set (physical pixels).
-type Applied = (Px, Option<Px>, Option<Px>);
-/// Left, top, right and bottom.
+/// Left, top, right and bottom, in physical pixels.
 type Px = (i32, i32, i32, i32);
+
+/// Where the view window is: left, top, width and height, in physical pixels.
+type At = (i32, i32, i32, i32);
+
+/// What of the view window shows and takes clicks (its region), in its own pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Shown {
+    All,
+    /// Nothing: its picture stands in for it, or it is out of its column.
+    Nothing,
+    /// Only this, less a hole with rounded corners.
+    Part(Px, Option<Px>),
+}
+
+/// Where the view window goes for `frame` (window points) at `scale`, and what of it shows
+/// for `seen`, less `hole` (`HtmlView::apply`). Both stay the same while the window moves
+/// with the column, as long as nothing cuts into it differently: its size comes from the
+/// frame's, not from its rounded edges, and an edge the column does not cut is the
+/// window's own.
+fn placement(frame: Bounds, seen: Option<Bounds>, hole: Option<Bounds>, scale: f32) -> (At, Shown) {
+    /// Closer than this (points) is the same edge, whatever the sums before it rounded to.
+    const SAME: f32 = 0.01;
+    let px = |v: f32| (v * scale).round() as i32;
+    let (width, height) = (px(frame.2).max(1), px(frame.3).max(1));
+    let at = (px(frame.0), px(frame.1), width, height);
+    let Some(seen) = seen else {
+        return (at, Shown::All);
+    };
+    // An edge the column cuts is where the cut is on screen, as the app draws it; one it
+    // does not cut is the window's own.
+    let edge = |cuts: bool, edge: f32, from: i32, own: i32, most: i32| {
+        if cuts {
+            (px(edge) - from).clamp(0, most)
+        } else {
+            own
+        }
+    };
+    let (right, bottom) = (seen.0 + seen.2, seen.1 + seen.3);
+    let part = (
+        edge(seen.0 > frame.0 + SAME, seen.0, at.0, 0, width),
+        edge(seen.1 > frame.1 + SAME, seen.1, at.1, 0, height),
+        edge(right < frame.0 + frame.2 - SAME, right, at.0, width, width),
+        edge(
+            bottom < frame.1 + frame.3 - SAME,
+            bottom,
+            at.1,
+            height,
+            height,
+        ),
+    );
+    if seen.2 <= 0. || seen.3 <= 0. || part.2 <= part.0 || part.3 <= part.1 {
+        return (at, Shown::Nothing);
+    }
+    // Where the hole is over the email, which is all that matters while it scrolls with it;
+    // none when it is wholly outside what shows.
+    let hole = super::hole_within(frame, hole)
+        .map(|(x, y, w, h)| (px(x), px(y), px(x + w), px(y + h)))
+        .filter(|h| h.0 < part.2 && h.2 > part.0 && h.1 < part.3 && h.3 > part.1);
+    if part == (0, 0, width, height) && hole.is_none() {
+        return (at, Shown::All);
+    }
+    (at, Shown::Part(part, hole))
+}
 
 pub struct HtmlView {
     view: WebView,
@@ -173,7 +248,9 @@ pub struct HtmlView {
     last: Cell<Option<(Bounds, Bounds)>>,
     /// How far down the email its page is scrolled (points; `anchor_for`).
     anchor: Cell<f32>,
-    applied: Cell<Option<Applied>>,
+    /// Where the view window was last put, and its region as last set (`apply`).
+    at: Cell<Option<At>>,
+    region: Cell<Option<Shown>>,
     /// The page served at the app's own address (`serve`), and the last one's number.
     served: Served,
     pages: Cell<u64>,
@@ -259,7 +336,8 @@ impl HtmlView {
             left: Cell::new(0.),
             last: Cell::new(None),
             anchor: Cell::new(0.),
-            applied: Cell::new(None),
+            at: Cell::new(None),
+            region: Cell::new(None),
             served,
             pages: Cell::new(0),
         })
@@ -314,7 +392,8 @@ impl HtmlView {
     fn load(&self, html: &str) {
         // A new page starts at its top.
         self.anchor.set(0.);
-        self.applied.set(None);
+        self.at.set(None);
+        self.region.set(None);
         self.loads.set(self.loads.get() + 1);
         // The last page served goes, with any large picture in it.
         if let Ok(mut page) = self.served.lock() {
@@ -400,43 +479,36 @@ impl HtmlView {
     }
 
     /// Puts the view window at `frame` (window points) with only `seen` of it showing,
-    /// less `hole`; all of it with `seen` `None`.
+    /// less `hole`; all of it with `seen` `None`. Only what changed is done: while the
+    /// conversation scrolls that is the move alone, and while nothing of it shows (its
+    /// picture standing in) not even that.
     fn apply(&self, frame: Bounds, seen: Option<Bounds>, hole: Option<Bounds>) {
         let hwnd = self.view.hwnd();
         // SAFETY: the live window wry made.
         let scale = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) } as f32 / 96.;
         let scale = if scale > 0. { scale } else { 1. };
-        let px = |v: f32| (v * scale).round() as i32;
-        let (left, top) = (px(frame.0), px(frame.1));
-        let at = (
-            left,
-            top,
-            px(frame.0 + frame.2).max(left + 1),
-            px(frame.1 + frame.3).max(top + 1),
-        );
-        let local = |b: Bounds| {
-            (
-                px(b.0) - left,
-                px(b.1) - top,
-                px(b.0 + b.2) - left,
-                px(b.1 + b.3) - top,
-            )
-        };
-        let seen = seen.map(local);
-        let hole = hole.filter(|h| h.2 > 0. && h.3 > 0.).map(local);
-        let state = (at, seen, hole);
-        let before = self.applied.replace(Some(state));
-        if before == Some(state) {
-            return;
+        let (at, shown) = placement(frame, seen, hole, scale);
+        // Hidden where it is: it is not moved until something of it shows again.
+        let moves = shown != Shown::Nothing && self.at.get() != Some(at);
+        if self.region.replace(Some(shown)) != Some(shown) {
+            // Not redrawn for itself when the window moves too: the move redraws it all.
+            // SAFETY: the live window wry made.
+            unsafe {
+                region::set(
+                    hwnd,
+                    shown,
+                    (HOLE_RADIUS * 2. * scale).round() as i32,
+                    !moves,
+                )
+            };
         }
-        if before.map(|(at, _, _)| at) != Some(at) {
+        if moves {
+            self.at.set(Some(at));
             let _ = self.view.set_bounds(Rect {
                 position: PhysicalPosition::new(at.0, at.1).into(),
-                size: PhysicalSize::new(at.2 - at.0, at.3 - at.1).into(),
+                size: PhysicalSize::new(at.2, at.3).into(),
             });
         }
-        // SAFETY: the live window wry made.
-        unsafe { region::set(hwnd, seen, hole, px(HOLE_RADIUS * 2.)) };
     }
 
     /// Clear or as it is: only the Mac's web view can be drawn clear while it paints, to
@@ -453,7 +525,7 @@ impl HtmlView {
     /// A picture of the whole email as it is drawn now (PNG), for `answer`; `None` when
     /// WebView2 made none. The app draws it in the email's place while things move
     /// (`reading::email_frame`), as the app's drawing and the web view's reach the screen
-    /// at different times. Only asked of emails no taller than the view (`TALLEST`).
+    /// at different times. Only asked of emails no taller than the view (`TALLEST_PICTURE`).
     pub fn snapshot(&self, answer: impl Fn(Option<Vec<u8>>) + 'static) {
         let answer = Rc::new(answer);
         let webview = self.view.webview();
@@ -746,21 +818,29 @@ mod region {
         CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, RGN_DIFF, SetWindowRgn,
     };
 
-    use super::Px;
+    use super::Shown;
 
-    /// Only `seen` (the window's own pixels), less a hole with rounded corners `round`
-    /// across; all of the window with `seen` `None`.
+    /// Sets what of the window shows (`Shown`), a hole's corners rounded `round` across;
+    /// with `redraw`, the window and what it uncovers are drawn again at once.
+    ///
+    /// Nothing showing is an empty region rather than a hidden window: WebView2 goes on
+    /// drawing the page, so it is there the moment it shows again.
     ///
     /// # Safety
     /// Main thread, with a live window of the app's.
-    pub(super) unsafe fn set(hwnd: HWND, seen: Option<Px>, hole: Option<Px>, round: i32) {
+    pub(super) unsafe fn set(hwnd: HWND, shown: Shown, round: i32, redraw: bool) {
         unsafe {
-            let Some((left, top, right, bottom)) = seen else {
-                SetWindowRgn(hwnd, None, true);
-                return;
+            let (seen, hole) = match shown {
+                Shown::All => {
+                    SetWindowRgn(hwnd, None, redraw);
+                    return;
+                }
+                Shown::Nothing => ((0, 0, 0, 0), None),
+                Shown::Part(seen, hole) => (seen, hole),
             };
-            let shown = CreateRectRgn(left, top, right.max(left), bottom.max(top));
-            if shown.is_invalid() {
+            let (left, top, right, bottom) = seen;
+            let region = CreateRectRgn(left, top, right.max(left), bottom.max(top));
+            if region.is_invalid() {
                 return;
             }
             if let Some((left, top, right, bottom)) = hole {
@@ -769,12 +849,12 @@ mod region {
                 // The rounded rectangle leaves out its right and bottom edges.
                 let cut = CreateRoundRectRgn(left, top, right + 1, bottom + 1, round, round);
                 if !cut.is_invalid() {
-                    CombineRgn(Some(shown), Some(shown), Some(cut), RGN_DIFF);
+                    CombineRgn(Some(region), Some(region), Some(cut), RGN_DIFF);
                     let _ = DeleteObject(cut.into());
                 }
             }
             // The window owns the region from here on.
-            SetWindowRgn(hwnd, Some(shown), true);
+            SetWindowRgn(hwnd, Some(region), redraw);
         }
     }
 }
@@ -898,5 +978,41 @@ mod tests {
         }
         // Huge ones are held to what a message can carry.
         assert_eq!(wheel_units("wheel -1e12 0", 1., 3), Some(i16::MAX));
+    }
+
+    #[test]
+    fn the_region_changes_only_when_what_shows_does() {
+        let full = (10.3, 40.7, 600., 300.4);
+        let clip = (0., 100., 800., 500.);
+        let seen = |y: f32| visible_part((full.0, y, full.2, full.3), clip, 0.);
+        let at = |y: f32| placement((full.0, y, full.2, full.3), Some(seen(y)), None, 1.5);
+        // Wholly in the column: all of it shows at every step, at the same size.
+        for y in [120.3, 121.1, 133.65, 150.] {
+            let (place, shown) = at(y);
+            assert_eq!(shown, Shown::All, "{y}");
+            assert_eq!((place.2, place.3), (900, 451), "{y}");
+        }
+        // Cut by the column's top: only the part below it, its top where the column's is.
+        let (place, shown) = at(80.);
+        assert_eq!(shown, Shown::Part((0, 150 - place.1, 900, 451), None));
+        // Out of the column, or aside (nothing of it inside its clip): nothing.
+        assert_eq!(at(700.).1, Shown::Nothing);
+        let aside = placement(full, Some((full.0, full.1, 0., 0.)), None, 1.5);
+        assert_eq!(aside.1, Shown::Nothing);
+        // A hole over the email moves with it; one outside what shows is none.
+        let hole =
+            |y: f32, hole| placement((full.0, y, full.2, full.3), Some(seen(y)), Some(hole), 1.);
+        for y in [120., 140.5] {
+            let (_, shown) = hole(y, (100., y + 50., 200., 80.));
+            let (x, top) = ((100f32 - full.0).round() as i32, 50);
+            assert_eq!(
+                shown,
+                Shown::Part((0, 0, 600, 300), Some((x, top, x + 200, top + 80))),
+                "{y}"
+            );
+        }
+        assert_eq!(hole(120., (100., 700., 200., 80.)).1, Shown::All);
+        // Set where it is, all of it.
+        assert_eq!(placement(full, None, None, 2.).1, Shown::All);
     }
 }

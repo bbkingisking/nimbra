@@ -21,6 +21,7 @@ app-store-unavailable = Nimbra n’a pas pu ouvrir ce qu’il conserve sur votre
         [windows] au Gestionnaire d’identification
        *[linux] au trousseau de connexion
     } et rouvrez Nimbra.
+app-keyring-unavailable = Nimbra ne peut ni enregistrer ni lire votre connexion : le trousseau de connexion n’a pas démarré. Installez ou démarrez un trousseau qui offre le Secret Service, comme GNOME Keyring, KWallet ou KeePassXC, puis réessayez.
 
 ## Mailbox names, as titles.
 

@@ -21,6 +21,7 @@ app-store-unavailable = O Nimbra não conseguiu abrir o que guarda neste { -devi
         [windows] ao Gestor de Credenciais
        *[linux] ao porta-chaves
     } e volte a abrir o Nimbra.
+app-keyring-unavailable = O Nimbra não consegue guardar nem ler o seu início de sessão: o porta-chaves não arrancou. Instale ou inicie um que ofereça o Secret Service, como GNOME Keyring, KWallet ou KeePassXC, e tente novamente.
 
 ## Mailbox names, as titles.
 

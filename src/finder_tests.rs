@@ -87,3 +87,80 @@ fn escape_leaves_the_results_for_the_inbox() {
     assert!(mailbox == View::Inbox);
     assert_eq!(rows(&nimbra, cx), ["w1"]);
 }
+
+/// An account whose inbox has a conversation of two messages, `lunch` (`a`, then `b`),
+/// from the last few seconds: inside the window of mail kept on this computer.
+fn lunch() -> Arc<Fake> {
+    let now = chrono::Utc::now().timestamp_millis();
+    let fake = Fake::new("me@work.example");
+    fake.add_message("lunch", "a", &["INBOX"], now - 2_000);
+    fake.add_message("lunch", "b", &["INBOX"], now - 1_000);
+    fake
+}
+
+/// The app launched on `lunch`, its conversation opened once (so the kept mail has it, and
+/// finds it in a search), then conversations turned off.
+fn lunch_as_messages(
+    app: &mut gpui::TestAppContext,
+    fake: Arc<Fake>,
+) -> (
+    crate::app::app_tests::OneApp,
+    Entity<Nimbra>,
+    &mut VisualTestContext,
+) {
+    let (one, _, nimbra, cx) = launched_with(app, &[fake]);
+    assert_eq!(rows(&nimbra, cx), ["lunch"]);
+    crate::app::app_tests::open_the_top(cx);
+    let found = nimbra.read_with(cx, |n, _| {
+        let db = n.db_of(&n.account_id).expect("the kept mail");
+        db.flush(std::time::Instant::now() + Duration::from_secs(3));
+        let query = read_query("lunch").expect("a query");
+        db.search(&query, 10, |_| None).expect("searched").len()
+    });
+    assert_eq!(found, 1, "the kept mail finds the conversation");
+    nimbra.update(cx, |nimbra, cx| nimbra.set_conversations(false, cx));
+    cx.run_until_parked();
+    (one, nimbra, cx)
+}
+
+#[test]
+fn with_conversations_off_search_lists_messages_never_the_kept_conversations() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = lunch_as_messages(&mut app, lunch());
+    let (b, a) = (
+        nimbra_core::mail::message_row_id("lunch", "b"),
+        nimbra_core::mail::message_row_id("lunch", "a"),
+    );
+    // Before the servers answer, nothing of the kept mail's.
+    cx.simulate_keystrokes("/");
+    cx.simulate_input("lunch");
+    cx.run_until_parked();
+    assert!(!hits(&nimbra, cx).contains(&"lunch".to_string()));
+    wait(cx, Duration::from_secs(2));
+    assert_eq!(hits(&nimbra, cx), [b.as_str(), &a]);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(!rows(&nimbra, cx).contains(&"lunch".to_string()));
+    wait(cx, Duration::from_secs(1));
+    assert_eq!(rows(&nimbra, cx), [b.as_str(), &a]);
+}
+
+#[test]
+fn with_conversations_off_offline_search_falls_back_to_the_kept_conversations() {
+    let fake = lunch();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = lunch_as_messages(&mut app, fake.clone());
+    fake.offline
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    nimbra.update(cx, |nimbra, cx| nimbra.refresh(cx));
+    wait(cx, Duration::from_secs(1));
+    assert!(
+        nimbra.read_with(cx, |n, _| n.offline),
+        "the app knows it is offline"
+    );
+    search(cx, "lunch");
+    assert_eq!(hits(&nimbra, cx), ["lunch"]);
+    cx.simulate_keystrokes("enter");
+    wait(cx, Duration::from_secs(1));
+    assert_eq!(rows(&nimbra, cx), ["lunch"]);
+}

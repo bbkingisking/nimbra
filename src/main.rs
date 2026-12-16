@@ -7,6 +7,7 @@
 mod i18n;
 mod about;
 mod activation;
+mod ai;
 mod app;
 mod app_icon;
 #[cfg(target_os = "macos")]
@@ -23,10 +24,12 @@ mod drag_scroll;
 mod editor;
 mod erase;
 mod folders;
+mod frames;
 #[cfg(target_os = "linux")]
 mod freedesktop;
 mod glide;
 mod help;
+mod http;
 mod input;
 mod inspiration;
 mod integration;
@@ -156,6 +159,8 @@ static ICONS: &[(&str, &[u8])] = icons![
     "up",
     "down",
     "sparkles",
+    "languages",
+    "wand-sparkles",
     "clip",
     "grip",
     "play",

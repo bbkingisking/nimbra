@@ -1,0 +1,793 @@
+//! Settings › AI: whether writing help is on, where its requests go (a model on this
+//! computer, the user's own API key, or their installed Claude Code or Codex), and a quick
+//! check that it answers. Keys are read and saved off the main thread (`ai::settings`), and
+//! never shown again once saved.
+
+use super::*;
+use crate::ai::{
+    self, StopOnDrop, Update,
+    actions::Action,
+    http, locate,
+    model::AiError,
+    prompt::{self, Job},
+    providers::{Key, claude_cli, codex_cli},
+    settings::{self as ai_settings, Provider},
+};
+
+/// A tiny text with mistakes, for Try it.
+const TRY_TEXT: &str = "i can definately come tomorow";
+
+/// What the tab shows beyond the saved settings, read off the main thread.
+pub(super) struct AiPane {
+    /// The local runtime's or the other service's address.
+    pub(super) base: Entity<TextInput>,
+    /// A key being typed; emptied once saved.
+    pub(super) key: Entity<TextInput>,
+    /// The provider whose values the fields hold.
+    filled_for: Option<Provider>,
+    /// The local runtimes that answered, once asked.
+    detected: Option<Vec<&'static str>>,
+    detecting: bool,
+    /// The models the provider listed, or why it couldn't.
+    models: Option<(Provider, Result<Vec<String>, AiError>)>,
+    models_loading: bool,
+    /// Whether the provider has a saved key, once read.
+    key_saved: Option<(Provider, bool)>,
+    key_busy: bool,
+    trying: Option<Trying>,
+}
+
+enum Trying {
+    Running(#[allow(dead_code)] StopOnDrop),
+    Worked(String),
+    Failed(AiError),
+}
+
+impl AiPane {
+    pub(super) fn new(base: Entity<TextInput>, key: Entity<TextInput>) -> Self {
+        Self {
+            base,
+            key,
+            filled_for: None,
+            detected: None,
+            detecting: false,
+            models: None,
+            models_loading: false,
+            key_saved: None,
+            key_busy: false,
+            trying: None,
+        }
+    }
+}
+
+/// The provider's name.
+pub(crate) fn provider_name(provider: Provider) -> SharedString {
+    match provider {
+        Provider::Local => t!("ai-provider-local"),
+        Provider::Anthropic => t!("ai-provider-anthropic"),
+        Provider::OpenAi => t!("ai-provider-openai"),
+        Provider::Custom => t!("ai-provider-custom"),
+        Provider::ClaudeCode => t!("ai-provider-claude-code"),
+        Provider::Codex => t!("ai-provider-codex"),
+    }
+}
+
+/// An error, as shown.
+pub(crate) fn error_text(error: AiError) -> SharedString {
+    crate::i18n::lookup(error.message_key(), None)
+}
+
+impl SettingsWindow {
+    pub(super) fn ai(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let settings = ai_settings::load();
+        let mut out = vec![group(
+            t,
+            None,
+            vec![row(
+                t,
+                &t!("settings-ai-on"),
+                &t!("settings-ai-on-detail"),
+                switch(t, settings.on)
+                    .id("ai-on")
+                    .stop(self.stops.get("ai-on", cx).round(10.5), t)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        ai_settings::change(|s| s.on = !s.on);
+                        this.ai.trying = None;
+                        cx.notify();
+                    })),
+            )],
+        )];
+        if !settings.on {
+            out.push(self.ai_facts(t));
+            return out;
+        }
+        let provider = settings.provider;
+        // On, but it can't answer yet: say what's missing. Until it's fixed, none of it shows
+        // in the mail.
+        if let Some(missing) = settings.missing() {
+            out.push(
+                div()
+                    .child(crate::ui::warning_callout(
+                        t,
+                        &crate::i18n::lookup(missing.message_key(), None),
+                        None,
+                    ))
+                    .into_any_element(),
+            );
+        }
+        self.fill_ai_fields(&settings, cx);
+
+        // Where requests go.
+        let names: Vec<SharedString> = Provider::ALL.iter().map(|p| provider_name(*p)).collect();
+        let options: Vec<&str> = names.iter().map(|n| n.as_ref()).collect();
+        let selected = Provider::ALL
+            .iter()
+            .position(|p| *p == provider)
+            .unwrap_or(0);
+        let choice = self.choice_with(
+            t,
+            "ai-provider",
+            "",
+            &options,
+            selected,
+            cx,
+            |this, i, cx| {
+                ai_settings::change(|s| s.switch_to(Provider::ALL[i]));
+                this.ai.trying = None;
+                cx.notify();
+            },
+        );
+        let (where_text, where_color) = if settings.stays_local() {
+            (t!("settings-ai-stays-local"), t.mint)
+        } else {
+            (
+                t!("settings-ai-sends-to", provider = where_to(&settings)),
+                t.amber,
+            )
+        };
+        let title = t!("settings-ai-provider");
+        out.push(group(
+            t,
+            Some(&title),
+            vec![
+                stacked_row(t, &t!("settings-ai-provider-label"), "", choice),
+                div()
+                    .px(dp(16.))
+                    .py(dp(12.))
+                    .child(meta(where_text, where_color))
+                    .into_any_element(),
+            ],
+        ));
+
+        let rows = match provider {
+            Provider::Local => self.ai_local_rows(t, &settings, cx),
+            Provider::Anthropic | Provider::OpenAi => self.ai_key_rows(t, &settings, cx),
+            Provider::Custom => {
+                let mut rows = vec![self.ai_base_row(t, &settings.custom_base, false, cx)];
+                rows.extend(self.ai_key_rows(t, &settings, cx));
+                rows
+            }
+            Provider::ClaudeCode | Provider::Codex => self.ai_cli_rows(t, &settings, cx),
+        };
+        let title = provider_name(provider);
+        out.push(group(t, Some(&title), rows));
+        out.push(self.ai_try_group(t, cx));
+        out.push(self.ai_facts(t));
+        out
+    }
+
+    /// Fills the fields from the settings when the provider shown changes.
+    fn fill_ai_fields(&mut self, settings: &ai_settings::Settings, cx: &mut Context<Self>) {
+        let provider = settings.provider;
+        if self.ai.filled_for == Some(provider) {
+            return;
+        }
+        self.ai.filled_for = Some(provider);
+        let base = match provider {
+            Provider::Local => settings.local_base.clone(),
+            Provider::Custom => settings.custom_base.clone(),
+            _ => String::new(),
+        };
+        self.ai.base.update(cx, |i, cx| i.set(base, usize::MAX, cx));
+        self.ai.key.update(cx, |i, cx| i.set(String::new(), 0, cx));
+        self.ai.models = None;
+        self.ai.key_saved = None;
+    }
+
+    /// A field was typed in: what it holds is saved for the provider shown.
+    pub(super) fn ai_field_changed(&mut self, cx: &mut Context<Self>) {
+        let Some(provider) = self.ai.filled_for else {
+            return;
+        };
+        let base = self.ai.base.read(cx).text();
+        ai_settings::change(|s| match provider {
+            Provider::Local => s.local_base = base,
+            Provider::Custom => s.custom_base = base,
+            _ => {}
+        });
+        // Another address offers other models.
+        self.ai.models = None;
+        self.ai.trying = None;
+        cx.notify();
+    }
+
+    fn ai_local_rows(
+        &mut self,
+        t: &Theme,
+        settings: &ai_settings::Settings,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        if self.ai.detected.is_none() && !self.ai.detecting {
+            self.ai.detecting = true;
+            cx.spawn(async move |this, cx| {
+                let found = cx
+                    .background_executor()
+                    .spawn(async move { ai_settings::detect_local() })
+                    .await;
+                this.update(cx, |this, cx| {
+                    this.ai.detecting = false;
+                    this.ai.detected = Some(found);
+                    cx.notify();
+                })
+                .ok();
+            })
+            .detach();
+        }
+        let mut rows = vec![self.ai_base_row(t, &settings.local_base, true, cx)];
+        let detected = match &self.ai.detected {
+            None => t!("settings-ai-detecting"),
+            Some(found) if found.is_empty() => t!("settings-ai-detected-none"),
+            Some(found) => {
+                let names: Vec<&str> = found
+                    .iter()
+                    .map(|base| {
+                        if *base == ai_settings::OLLAMA {
+                            "Ollama"
+                        } else {
+                            "LM Studio"
+                        }
+                    })
+                    .collect();
+                t!("settings-ai-detected", runtimes = names.join(", "))
+            }
+        };
+        let none = self.ai.detected.as_ref().is_some_and(|f| f.is_empty());
+        rows.push(
+            div()
+                .flex()
+                .flex_col()
+                .gap(dp(4.))
+                .px(dp(16.))
+                .py(dp(12.))
+                .child(meta(detected, t.text3))
+                .when(none, |d| {
+                    d.child(meta(t!("settings-ai-install-hint"), t.text3))
+                })
+                .into_any_element(),
+        );
+        rows.push(self.ai_model_row(t, settings, cx));
+        rows
+    }
+
+    /// The address field: the local runtime's (`local`: only this computer) or a service's.
+    fn ai_base_row(
+        &mut self,
+        t: &Theme,
+        base: &str,
+        local: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let valid = match http::endpoint(base) {
+            Ok(url) => !local || http::is_local(&url),
+            Err(_) => base.trim().is_empty() && !local,
+        };
+        let focus = self.ai.base.read(cx).focus_handle(cx);
+        let detail = if local {
+            t!("settings-ai-address-local-detail")
+        } else {
+            t!("settings-ai-address-detail")
+        };
+        stacked_row(
+            t,
+            &t!("settings-ai-address"),
+            &detail,
+            div()
+                .flex()
+                .flex_col()
+                .gap(dp(6.))
+                .w_full()
+                .child(
+                    field_box(t, !valid)
+                        .child(self.ai.base.clone())
+                        .child(self.stops.reveal_for(&focus)),
+                )
+                .when(!valid, |d| {
+                    d.child(meta(t!("settings-ai-address-invalid"), t.rose))
+                }),
+        )
+    }
+
+    fn ai_key_rows(
+        &mut self,
+        t: &Theme,
+        settings: &ai_settings::Settings,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let provider = settings.provider;
+        if self.ai.key_saved.is_none_or(|(p, _)| p != provider) && !self.ai.key_busy {
+            self.ai.key_busy = true;
+            cx.spawn(async move |this, cx| {
+                let saved = cx
+                    .background_executor()
+                    .spawn(async move { ai_settings::key(provider).ok().flatten().is_some() })
+                    .await;
+                this.update(cx, |this, cx| {
+                    this.ai.key_busy = false;
+                    this.ai.key_saved = Some((provider, saved));
+                    // Menus tell whether a key is saved from the settings, never the keychain.
+                    if ai_settings::load().keys.contains(&provider) != saved {
+                        ai_settings::change(|s| s.set_has_key(provider, saved));
+                    }
+                    cx.notify();
+                })
+                .ok();
+            })
+            .detach();
+        }
+        let saved = self.ai.key_saved.is_some_and(|(p, s)| p == provider && s);
+        let detail = match (provider, saved) {
+            (_, true) => t!("settings-ai-key-saved"),
+            (Provider::Custom, false) => t!("settings-ai-key-optional"),
+            _ => t!("settings-ai-key-detail"),
+        };
+        let focus = self.ai.key.read(cx).focus_handle(cx);
+        let key_row = stacked_row(
+            t,
+            &t!("settings-ai-key"),
+            &detail,
+            div()
+                .flex()
+                .items_center()
+                .gap(dp(8.))
+                .w_full()
+                .child(
+                    field_box(t, false)
+                        .flex_1()
+                        .min_w(dp(0.))
+                        .child(self.ai.key.clone())
+                        .child(self.stops.reveal_for(&focus)),
+                )
+                .child(
+                    button(t, ButtonKind::Secondary, &t!("settings-ai-key-save"), None)
+                        .id("ai-key-save")
+                        .stop(self.stops.get("ai-key-save", cx), t)
+                        .h(dp(34.))
+                        .press_soft()
+                        .on_click(cx.listener(|this, _, _, cx| this.ai_save_key(cx))),
+                )
+                .when(saved, |d| {
+                    d.child(
+                        button(t, ButtonKind::Ghost, &t!("settings-ai-key-forget"), None)
+                            .id("ai-key-forget")
+                            .stop(self.stops.get("ai-key-forget", cx), t)
+                            .h(dp(34.))
+                            .on_click(cx.listener(|this, _, _, cx| this.ai_forget_key(cx))),
+                    )
+                }),
+        );
+        vec![key_row, self.ai_model_row(t, settings, cx)]
+    }
+
+    /// Saves the key typed, off the main thread, then empties the field.
+    pub(super) fn ai_save_key(&mut self, cx: &mut Context<Self>) {
+        let Some(provider) = self.ai.filled_for.filter(|p| p.takes_key()) else {
+            return;
+        };
+        let key = Key::new(self.ai.key.read(cx).text());
+        if key.is_empty() {
+            return;
+        }
+        self.ai.key.update(cx, |i, cx| i.set(String::new(), 0, cx));
+        self.store_key(provider, key, cx);
+    }
+
+    fn ai_forget_key(&mut self, cx: &mut Context<Self>) {
+        if let Some(provider) = self.ai.filled_for.filter(|p| p.takes_key()) {
+            self.store_key(provider, Key::default(), cx);
+        }
+    }
+
+    fn store_key(&mut self, provider: Provider, key: Key, cx: &mut Context<Self>) {
+        self.ai.key_busy = true;
+        let saving = !key.is_empty();
+        cx.spawn(async move |this, cx| {
+            let done = cx
+                .background_executor()
+                .spawn(async move { ai_settings::set_key(provider, &key) })
+                .await;
+            this.update(cx, |this, cx| {
+                this.ai.key_busy = false;
+                this.ai.key_saved = Some((provider, done.is_ok() && saving));
+                this.ai.models = None;
+                this.ai.trying = done.err().map(Trying::Failed);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// The model, picked from those the provider lists. A saved model it doesn't list stays
+    /// first, so nothing changes by itself; while listing, or when it can't, the Select is
+    /// greyed and says why.
+    fn ai_model_row(
+        &mut self,
+        t: &Theme,
+        settings: &ai_settings::Settings,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let provider = settings.provider;
+        let listed = self
+            .ai
+            .models
+            .as_ref()
+            .filter(|(p, _)| *p == provider)
+            .map(|(_, r)| r.clone());
+        if listed.is_none() && !self.ai.models_loading {
+            self.ai_list_models(cx);
+        }
+        let current = settings.model_name().to_string();
+        let control = match listed {
+            Some(Ok(mut models)) if !models.is_empty() => {
+                if !current.is_empty() && !models.contains(&current) {
+                    models.insert(0, current.clone());
+                }
+                let selected = models.iter().position(|m| *m == current).unwrap_or(0);
+                let refs: Vec<&str> = models.iter().map(String::as_str).collect();
+                let picked = models.clone();
+                self.choice_list(t, "ai-model", &refs, selected, cx, move |this, i, cx| {
+                    if let Some(model) = picked.get(i) {
+                        let model = model.clone();
+                        ai_settings::change(|s| s.choose_model(provider, model));
+                        this.ai.trying = None;
+                        cx.notify();
+                    }
+                })
+            }
+            None => greyed_select(t, t!("settings-ai-models-loading")),
+            Some(_) => greyed_select(t, t!("settings-ai-models-unavailable")),
+        };
+        // Why there's nothing to pick, under the Select, where it can wrap: the Select keeps a
+        // short label so the row never runs past the card.
+        let reason: Option<SharedString> = match self
+            .ai
+            .models
+            .as_ref()
+            .filter(|(p, _)| *p == provider)
+            .map(|(_, r)| r)
+        {
+            Some(Ok(models)) if models.is_empty() && provider == Provider::Local => {
+                Some(t!("settings-ai-models-none-local"))
+            }
+            Some(Ok(models)) if models.is_empty() => Some(t!("settings-ai-models-none")),
+            Some(Err(e)) => Some(models_failed(*e, provider)),
+            _ => None,
+        };
+        let refresh = button(t, ButtonKind::Ghost, &t!("settings-ai-refresh"), None)
+            .id("ai-refresh")
+            .stop(self.stops.get("ai-refresh", cx), t)
+            .h(dp(30.))
+            .on_click(cx.listener(|this, _, _, cx| this.ai_list_models(cx)));
+        stacked_row(
+            t,
+            &t!("settings-ai-model"),
+            &t!("settings-ai-model-detail"),
+            div()
+                .flex()
+                .flex_col()
+                .gap(dp(8.))
+                .w_full()
+                .min_w(dp(0.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(dp(8.))
+                        .w_full()
+                        .min_w(dp(0.))
+                        .child(div().flex_shrink(1.).min_w(dp(0.)).child(control))
+                        .child(div().flex_none().child(refresh)),
+                )
+                .when_some(reason, |d, reason| d.child(meta(reason, t.text3))),
+        )
+    }
+
+    fn ai_list_models(&mut self, cx: &mut Context<Self>) {
+        let settings = ai_settings::load();
+        let provider = settings.provider;
+        if provider.is_cli() {
+            self.ai.models = Some((provider, Ok(Vec::new())));
+            return;
+        }
+        self.ai.models_loading = true;
+        cx.spawn(async move |this, cx| {
+            let listed = cx
+                .background_executor()
+                .spawn(async move { settings.models() })
+                .await;
+            this.update(cx, |this, cx| {
+                this.ai.models_loading = false;
+                if ai_settings::load().provider == provider {
+                    // Until the user chooses, the cheapest listed (`ai::cheapest`), so a
+                    // fresh setup works at once and costs the least.
+                    if let Ok(models) = &listed
+                        && ai_settings::load().pick_cheapest(provider, models)
+                    {
+                        ai_settings::change(|s| {
+                            s.pick_cheapest(provider, models);
+                        });
+                    }
+                    let ids = listed.map(|models| models.into_iter().map(|m| m.id).collect());
+                    this.ai.models = Some((provider, ids));
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn ai_cli_rows(
+        &mut self,
+        t: &Theme,
+        settings: &ai_settings::Settings,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let provider = settings.provider;
+        let found = match provider {
+            Provider::ClaudeCode => claude_cli::find(settings.claude_path.as_deref()),
+            _ => codex_cli::find(settings.codex_path.as_deref()),
+        };
+        let program = match &found {
+            // One unbroken line: cut with an ellipsis rather than run past the card.
+            Some(path) => mono(path.display().to_string(), t.text2)
+                .flex_shrink(1.)
+                .w_full()
+                .min_w(dp(0.))
+                .truncate()
+                .into_any_element(),
+            None if !locate::cli_allowed() => {
+                meta(t!("settings-ai-cli-flatpak"), t.amber).into_any_element()
+            }
+            None => meta(t!("settings-ai-cli-missing"), t.amber).into_any_element(),
+        };
+        // The CLI's own names, which stay right as its models change; Codex has no list
+        // Nimbra can read without signing in to its app server, so it uses its default.
+        let mut options: Vec<(SharedString, String)> =
+            vec![(t!("settings-ai-model-default"), String::new())];
+        if provider == Provider::ClaudeCode {
+            for alias in CLAUDE_ALIASES {
+                options.push((SharedString::from(alias_name(alias)), alias.to_string()));
+            }
+        }
+        let current = settings.model_name().to_string();
+        if !options.iter().any(|(_, v)| *v == current) {
+            options.insert(0, (SharedString::from(current.clone()), current.clone()));
+        }
+        let selected = options.iter().position(|(_, v)| *v == current).unwrap_or(0);
+        let labels: Vec<&str> = options.iter().map(|(l, _)| l.as_ref()).collect();
+        let values: Vec<String> = options.iter().map(|(_, v)| v.clone()).collect();
+        let select = self.choice_list(
+            t,
+            "ai-cli-model",
+            &labels,
+            selected,
+            cx,
+            move |this, i, cx| {
+                if let Some(model) = values.get(i) {
+                    let model = model.clone();
+                    ai_settings::change(|s| s.choose_model(provider, model));
+                    this.ai.trying = None;
+                    cx.notify();
+                }
+            },
+        );
+        let detail = match provider {
+            Provider::ClaudeCode => t!("settings-ai-cli-model-detail"),
+            _ => t!("settings-ai-codex-model-detail"),
+        };
+        let note = match provider {
+            Provider::ClaudeCode => t!("settings-ai-claude-code-note"),
+            _ => t!("settings-ai-codex-note"),
+        };
+        vec![
+            stacked_row(t, &t!("settings-ai-cli-program"), "", program),
+            stacked_row(t, &t!("settings-ai-model"), &detail, select),
+            div()
+                .px(dp(16.))
+                .py(dp(12.))
+                .child(meta(note, t.text3))
+                .into_any_element(),
+        ]
+    }
+
+    fn ai_try_group(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let running = matches!(self.ai.trying, Some(Trying::Running(_)));
+        let said = match &self.ai.trying {
+            None => None,
+            Some(Trying::Running(_)) => Some(meta(t!("settings-ai-try-running"), t.text3)),
+            Some(Trying::Worked(text)) => Some(meta(
+                t!("settings-ai-try-worked", answer = text.clone()),
+                t.mint,
+            )),
+            Some(Trying::Failed(e)) => Some(meta(error_text(*e), t.rose)),
+        };
+        group(
+            t,
+            None,
+            vec![row(
+                t,
+                &t!("settings-ai-try"),
+                &t!("settings-ai-try-detail"),
+                button(
+                    t,
+                    ButtonKind::Secondary,
+                    &t!("settings-ai-try-button"),
+                    None,
+                )
+                .id("ai-try")
+                .stop(self.stops.get("ai-try", cx), t)
+                .press_soft()
+                .when(running, |b| b.opacity(0.5))
+                .on_click(cx.listener(|this, _, _, cx| this.ai_try(cx))),
+            )]
+            .into_iter()
+            .chain(said.map(|s| div().px(dp(16.)).py(dp(12.)).child(s).into_any_element()))
+            .collect(),
+        )
+    }
+
+    /// Fixes a tiny text through the provider, to show it answers.
+    fn ai_try(&mut self, cx: &mut Context<Self>) {
+        if matches!(self.ai.trying, Some(Trying::Running(_))) {
+            return;
+        }
+        let settings = ai_settings::load();
+        let job = Job {
+            text: TRY_TEXT.into(),
+            budget: settings.budget(),
+            ..Default::default()
+        };
+        let mut running = ai::start(Action::FixGrammar, job, settings);
+        let stop = StopOnDrop(running.cancel.clone());
+        self.ai.trying = Some(Trying::Running(stop));
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            use futures::StreamExt as _;
+            let mut text = String::new();
+            let mut outcome = Trying::Failed(AiError::BadAnswer);
+            while let Some(update) = running.updates.next().await {
+                match update {
+                    Update::Text(t) => text.push_str(&t),
+                    Update::Done => {
+                        outcome = Trying::Worked(prompt::tidy(&text));
+                        break;
+                    }
+                    Update::Failed(e) => {
+                        outcome = Trying::Failed(e);
+                        break;
+                    }
+                }
+            }
+            this.update(cx, |this, cx| {
+                if matches!(this.ai.trying, Some(Trying::Running(_))) {
+                    this.ai.trying = Some(outcome);
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// What writing help is and where mail goes, under the tab.
+    fn ai_facts(&self, t: &Theme) -> AnyElement {
+        let title = t!("settings-ai-facts");
+        group(
+            t,
+            Some(&title),
+            [
+                t!("settings-ai-fact-server"),
+                t!("settings-ai-fact-review"),
+                t!("settings-ai-fact-tools"),
+            ]
+            .into_iter()
+            .map(|fact| {
+                div()
+                    .px(dp(16.))
+                    .py(dp(12.))
+                    .child(meta(fact, t.text2))
+                    .into_any_element()
+            })
+            .collect(),
+        )
+    }
+}
+
+/// Where a provider's requests go, by name: the company, or the service's host.
+pub(crate) fn where_to(settings: &ai_settings::Settings) -> String {
+    match settings.provider {
+        Provider::Anthropic | Provider::ClaudeCode => "Anthropic".into(),
+        Provider::OpenAi | Provider::Codex => "OpenAI".into(),
+        Provider::Custom => http::endpoint(&settings.custom_base)
+            .ok()
+            .and_then(|u| u.host_str().map(str::to_string))
+            .unwrap_or_else(|| t!("ai-provider-custom").to_string()),
+        Provider::Local => t!("ai-provider-local").to_string(),
+    }
+}
+
+/// Claude Code's model aliases (`claude --help`): each the latest of its kind.
+const CLAUDE_ALIASES: [&str; 4] = ["fable", "opus", "sonnet", "haiku"];
+
+/// An alias as shown: "Sonnet". Model names aren't translated.
+fn alias_name(alias: &str) -> String {
+    let mut chars = alias.chars();
+    chars
+        .next()
+        .map(|c| c.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
+}
+
+/// Why the models couldn't be listed, in the provider's terms.
+fn models_failed(error: AiError, provider: Provider) -> SharedString {
+    match (error, provider) {
+        (AiError::Unreachable, Provider::Local) => t!("settings-ai-models-no-runtime"),
+        (AiError::NotSetUp, _) if provider.takes_key() => t!("settings-ai-models-no-key"),
+        (AiError::Unauthorized, _) => t!("settings-ai-models-refused"),
+        (e, _) => error_text(e),
+    }
+}
+
+/// A Select that can't be opened, saying why (loading, or what's missing).
+fn greyed_select(t: &Theme, text: SharedString) -> AnyElement {
+    div()
+        .flex()
+        .flex_shrink(1.)
+        .min_w(dp(0.))
+        .items_center()
+        .gap(dp(8.))
+        .min_h(dp(30.))
+        .py(dp(5.))
+        .pl(dp(12.))
+        .pr(dp(10.))
+        .rounded(dp(8.))
+        .bg(t.hover)
+        .border_1()
+        .border_color(t.border)
+        .opacity(0.7)
+        .text_size(dp(12.5))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(t.text3)
+        .child(div().min_w(dp(0.)).truncate().child(text))
+        .child(div().flex_none().child(icon("down", 14., t.text3)))
+        .into_any_element()
+}
+
+/// A text field's frame, as Settings' other fields have it.
+fn field_box(t: &Theme, invalid: bool) -> Div {
+    div()
+        .relative()
+        .flex()
+        .items_center()
+        .h(dp(34.))
+        .px(dp(12.))
+        .rounded(dp(9.))
+        .bg(t.hover)
+        .border_1()
+        .border_color(if invalid {
+            t.rose.opacity(0.4)
+        } else {
+            t.border
+        })
+}

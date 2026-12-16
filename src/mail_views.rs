@@ -1014,11 +1014,10 @@ impl MailViews {
 
     /// Takes a picture of each open email that has loaded and holds still, unless it has
     /// one of it as it is: the app draws it in the email's place while things move
-    /// (`reading::email_frame`). Not while they move, nor of very tall emails (memory);
-    /// at one pixel per point (`picture`).
+    /// (`reading::email_frame`). Not while they move, nor of emails too large to keep
+    /// (`pictured`); at one pixel per point (`picture`).
     pub fn take_snapshots(&self, moving: bool) {
         const STEADY: std::time::Duration = std::time::Duration::from_millis(250);
-        const TALLEST: f32 = 1500.;
         if moving || !self.shown {
             return;
         }
@@ -1029,7 +1028,7 @@ impl MailViews {
                 || !slot.loaded.get()
                 || slot.snapping.get()
                 || height <= 0.
-                || height > TALLEST
+                || !pictured(slot.width.get(), height)
                 || slot.steady_since.get().elapsed() < STEADY
                 || slot.snapshot().is_some()
             {
@@ -1297,6 +1296,15 @@ pub fn history_key(key: &str) -> String {
     format!("{key} history")
 }
 
+/// Whether a picture is taken of an email `width` by `height` points (one pixel each,
+/// `picture`): no taller than the platform's view can picture
+/// (`webview::TALLEST_PICTURE`), and some 24 MB at most (a newsletter of about 8000
+/// points, where a platform pictures long emails). A larger one moves itself.
+fn pictured(width: f32, height: f32) -> bool {
+    const MOST_PIXELS: f32 = 6_000_000.;
+    height <= crate::webview::TALLEST_PICTURE && width * height <= MOST_PIXELS
+}
+
 /// A message's key among the views: its thread's, and its own Message-ID, or else its
 /// place in the thread (sample mail has no ids).
 pub fn message_key(thread: &str, message_id: &str, index: usize) -> String {
@@ -1310,6 +1318,17 @@ pub fn message_key(thread: &str, message_id: &str, index: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pictures_are_kept_within_the_platforms_limit_and_memory() {
+        let tallest = crate::webview::TALLEST_PICTURE;
+        assert!(pictured(300., tallest));
+        assert!(!pictured(300., tallest + 1.));
+        // Some 24 MB at most, however tall the platform pictures: a very wide pane's
+        // email is left out at a height a narrower one's is taken at.
+        assert!(pictured(760., 1500.));
+        assert!(!pictured(4100., 1500.));
+    }
 
     #[test]
     fn found_words_are_marked_in_an_emails_text_only() {

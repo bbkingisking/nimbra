@@ -494,6 +494,12 @@ impl Nimbra {
         })
     }
 
+    /// Whether the sidebar floats over the content (or is on its way to docking), rather
+    /// than docked beside it.
+    pub(super) fn sidebar_floats(&self) -> bool {
+        self.sidebar_place(0.).is_some_and(|place| place.inset > 0.)
+    }
+
     /// The room the panes leave for the sidebar, following its slide.
     pub(super) fn sidebar_width(&self, ahead: f32) -> f32 {
         let to = if self.sidebar_open { 1. } else { 0. };
@@ -809,7 +815,7 @@ impl Nimbra {
                 "",
             ))
             // Not a press on the row (which opens it, or drags it).
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .own_press()
             .on_click(cx.listener(move |this, _, _, cx| {
                 cx.stop_propagation();
                 this.toggle_label_fold(&toggled, cx);
@@ -1568,7 +1574,7 @@ impl Nimbra {
                             .hover(move |s| s.bg(hover))
                             .tooltip(tip(t.dark, t!("sidebar-clear-search"), "Esc"))
                             .child(icon("x", 13., t.text3))
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                            .own_press()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 cx.stop_propagation();
                                 this.clear_search(cx);

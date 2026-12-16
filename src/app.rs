@@ -24,8 +24,8 @@ use crate::settings::AliasSource;
 use crate::theme::{Theme, Tone, c, fade, gradient};
 use crate::toast::{self, Toast};
 use crate::ui::{
-    ATTACHMENT_PILL_WIDTH, ButtonKind, Press, attachment_pill, avatar, button, dp, from_screen,
-    icon, icon_button, kbd, meta, mono, overline, pill, shadow, tip, to_screen, zoom,
+    ATTACHMENT_PILL_WIDTH, ButtonKind, OwnPress, Press, attachment_pill, avatar, button, dp,
+    from_screen, icon, icon_button, kbd, meta, mono, overline, pill, shadow, tip, to_screen, zoom,
 };
 use crate::webview::HtmlView;
 use nimbra_core::accounts::Kind as AccountKind;
@@ -132,6 +132,11 @@ mod swiping;
 #[path = "desk.rs"]
 mod desk;
 
+// Writing help in the reader: the summary and translation card (`crate::ai`).
+#[path = "ai_compose.rs"]
+mod ai_compose;
+#[path = "ai_ui.rs"]
+mod ai_ui;
 #[path = "reading.rs"]
 pub(crate) mod reading;
 pub(crate) use reading::file_size;
@@ -139,6 +144,10 @@ use reading::*;
 
 #[path = "palette.rs"]
 mod palette;
+
+// The sidebar, the list and the reading pane, each a view of its own (`panes.rs`).
+#[path = "panes.rs"]
+mod panes;
 
 #[path = "pictures.rs"]
 mod pictures;
@@ -198,6 +207,14 @@ actions!(
         AttachFiles,
         SendLaterMenu,
         ToggleOriginal,
+        /// A summary of the open conversation from the user's own model (`ai_ui`).
+        AiSummarize,
+        /// The newest message in the app's language (`ai_ui`).
+        AiTranslateMessage,
+        /// The newest message in a language picked from a list (`ai_ui`).
+        AiTranslateTo,
+        /// Writing help's menu in the composer (`ai_compose`).
+        AiCompose,
         /// Turns images in the reader off, or on again (`Settings::reader_images`).
         ToggleReaderImages,
         FocusSearch,
@@ -434,6 +451,13 @@ pub(crate) fn keychain_waiting() -> SharedString {
     t!("app-keychain-waiting")
 }
 
+/// What to say when the keychain failed because the system's keyring never started (on
+/// Linux: `secret_store::Unavailable`), rather than refused: there is nothing to allow,
+/// one has to be installed or started. `None` for any other failure.
+pub(crate) fn keyring_unavailable(error: &anyhow::Error) -> Option<SharedString> {
+    nimbra_core::secret_store::unavailable(error).then(|| t!("app-keyring-unavailable"))
+}
+
 pub(crate) fn store_unavailable() -> SharedString {
     t!("app-store-unavailable")
 }
@@ -494,9 +518,29 @@ pub(crate) fn error_text(error: &anyhow::Error) -> String {
 /// The account and sidebar state saved alongside the mailboxes (the engine's record).
 type Saved = nimbra_core::listing::Meta;
 
-/// The store record a mailbox is saved under.
-fn record(view: View) -> String {
-    nimbra_core::listing::record(view, None)
+/// The store record a mailbox is saved under: listing messages one by one (`messages`,
+/// conversations off in Settings), its own, beside its conversations'.
+fn record(view: View, messages: bool) -> String {
+    record_of(view, None, messages)
+}
+
+/// `record`, of a label too (by its id).
+pub(crate) fn record_of(view: View, label_id: Option<&str>, messages: bool) -> String {
+    let record = nimbra_core::listing::record(view, label_id);
+    if messages {
+        format!("messages-{record}")
+    } else {
+        record
+    }
+}
+
+/// Whether `view` can list messages one by one: Snoozed, Reminders and Scheduled are lists
+/// of conversations whatever Settings say.
+pub(crate) fn can_list_messages(view: View) -> bool {
+    !matches!(
+        view.base(),
+        View::Snoozed | View::Reminders | View::Scheduled
+    )
 }
 
 /// A thread, wherever it is in a list: its key and its account.
@@ -732,8 +776,6 @@ pub struct Nimbra {
     restore_place: Option<crate::place::Place>,
     /// Where the window is, as last saved.
     place_saved: Option<crate::place::Place>,
-    /// Opening last time's place again waits for the other accounts' stores (once).
-    place_waiting: bool,
     /// The other accounts' sidebar counts by label id, as the last listing of every
     /// account's mailboxes found them (the account shown has `counts`).
     account_counts: HashMap<String, HashMap<String, (u32, u32)>>,
@@ -1213,6 +1255,16 @@ pub struct Nimbra {
     leaving: HashSet<String>,
     /// A question waiting for a yes (delete forever, delete a label).
     confirm: Option<Ask>,
+    /// The writing help's card for the open conversation (`ai_ui`).
+    ai_card: Option<ai_ui::AiCard>,
+    /// What the items of writing help's open menu do, as it showed them (`ai_compose`).
+    ai_choices: Vec<ai_compose::AiChoice>,
+    /// The window writing help's menu last opened in, for its next page.
+    ai_menu_window: Option<gpui::AnyWindowHandle>,
+    /// The sparkles button placed the menu (`menu_at`); ⌘J places it over the message.
+    ai_menu_from_button: bool,
+    /// What was typed in the list of languages' search, for its "Translate to" row.
+    ai_typed: String,
     /// What the label sheet is for.
     label_sheet: LabelSheet,
     /// The New label sheet's name field, while it is open.
@@ -1445,6 +1497,9 @@ pub struct Nimbra {
     /// Keeps `frame` and `display` current as the window moves (set up with the first
     /// frame): a move alone draws nothing, and the notices are placed by them.
     _placement: Option<gpui::Subscription>,
+    /// The sidebar, the list and the reading pane, drawn as views of their own so that a
+    /// scroll in one draws only that one (`panes.rs`). Made with the first frame.
+    panes: Option<panes::Panes>,
     /// The accounts with a picture the user chose (Settings › Accounts, the × on a chosen
     /// picture removes it).
     chosen_photos: HashSet<String>,
@@ -1889,6 +1944,11 @@ impl Nimbra {
             left_label: HashMap::new(),
             leaving: HashSet::new(),
             confirm: None,
+            ai_card: None,
+            ai_choices: Vec::new(),
+            ai_menu_window: None,
+            ai_menu_from_button: false,
+            ai_typed: String::new(),
             label_sheet: LabelSheet::New { apply: true },
             new_label: None,
             label_parent: None,
@@ -1919,7 +1979,6 @@ impl Nimbra {
             account_labels: HashMap::new(),
             restore_place: crate::place::load(),
             place_saved: None,
-            place_waiting: false,
             account_counts: HashMap::new(),
             compose_host: None,
             desk_at: None,
@@ -2073,6 +2132,7 @@ impl Nimbra {
             apple_watch: None,
             _activation: None,
             _placement: None,
+            panes: None,
             chosen_photos: HashSet::new(),
             picture_error: None,
             account_hint: None,
@@ -2483,8 +2543,10 @@ impl Nimbra {
         }
         if this.config.is_some() || (!this.is_demo() && this.own_servers()) {
             this.status = Status::Loading;
-            this.inbox_saved_empty =
-                crate::store::Store::saved_empty(&this.account_id, &record(View::Inbox));
+            this.inbox_saved_empty = crate::store::Store::saved_empty(
+                &this.account_id,
+                &record(View::Inbox, this.messages_in(View::Inbox)),
+            );
             if this.opening_to_zero() && !crate::system::reduces_motion() {
                 this.arrival = Some(Arrival::START);
             }
@@ -2657,7 +2719,13 @@ impl Nimbra {
             View::Label(index) => self.labels.get(index).map(|label| label.id.as_str()),
             _ => None,
         };
-        nimbra_core::listing::record(view, label_id)
+        record_of(view, label_id, self.messages_in(view))
+    }
+
+    /// Whether `view` lists each message on its own (Settings › Appearance, conversations
+    /// off), rather than conversations.
+    pub(super) fn messages_in(&self, view: View) -> bool {
+        !self.settings.conversations && can_list_messages(view)
     }
 
     /// The yes-or-no sheet for permanent actions.
@@ -2788,7 +2856,7 @@ impl Nimbra {
                         80.,
                         -10.,
                     )])
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .own_press()
                     .child(serif(&title, 28., t.text))
                     .child(div().text_color(t.text2).child(body))
                     .children(picker)
@@ -4099,10 +4167,14 @@ fn welcome_icon(t: &Theme, motion: bool) -> AnyElement {
 
 impl Render for Nimbra {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // How long frames take, with `NIMBRA_FRAMES=1` (`frames.rs`).
+        crate::frames::begin();
+        // A reader card left behind by another thread or a new message stops its request.
+        self.ai_card_follow(cx);
         // The main window's own composer (`desk.rs`), whichever window has the keyboard.
         let main = self.on_desk(None, cx, |this, cx| this.render_main(window, cx));
         // A dragged card lands or flies back over everything once let go (`glide.rs`).
-        div()
+        let root = div()
             .size_full()
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(self.theme().surface))
@@ -4115,6 +4187,9 @@ impl Render for Nimbra {
                 false,
                 crate::close_main_window,
             ))
+            .children(crate::frames::marker());
+        crate::frames::built();
+        root
     }
 }
 
@@ -4145,6 +4220,12 @@ impl Nimbra {
                 this.display = display;
             }));
         }
+        // Its panes, as views of their own (`panes.rs`): before anything below asks for a
+        // frame for one of them.
+        let panes = self
+            .panes
+            .get_or_insert_with(|| panes::Panes::new(cx))
+            .clone();
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
         self.fit_panes(window, cx);
@@ -4394,7 +4475,7 @@ impl Nimbra {
             };
             let ready = Toast::new(&ready, room, window.text_system());
             UpdatePlace {
-                frame: self.popup_frame(window.bounds()),
+                frame: self.popup_frame(window.bounds(), cx),
                 dark: self.dark,
                 size: (ready.width, ready.height),
             }
@@ -4591,6 +4672,17 @@ impl Nimbra {
                     this.find_related(this.selected, finder::Related::Subject, cx)
                 }
             }))
+            .on_action(cx.listener(|this, _: &AiSummarize, window, cx| {
+                this.ai_summarize(Some(window.window_handle()), cx)
+            }))
+            .on_action(cx.listener(|this, _: &AiTranslateMessage, window, cx| {
+                this.ai_translate_message(Some(window.window_handle()), cx)
+            }))
+            .on_action(
+                cx.listener(|this, _: &AiTranslateTo, window, cx| {
+                    this.ai_translate_menu(window, cx)
+                }),
+            )
             .on_action(cx.listener(|this, _: &TogglePalette, _, cx| {
                 if this.palette {
                     this.close_palette(cx);
@@ -4690,6 +4782,7 @@ impl Nimbra {
                     this.close_finder(cx);
                 } else if this.confirm.take().is_some() {
                     cx.notify();
+                } else if this.compose.is_none() && this.close_reader_ai_card(cx) {
                 } else if this.new_label.is_some() {
                     this.close_new_label(cx);
                 } else if this.account_sheet_over_main() {
@@ -4709,6 +4802,8 @@ impl Nimbra {
                     && composer.suggest.take().is_some()
                 {
                     cx.notify();
+                } else if this.review_discard(cx) {
+                    // Writing help's card goes before the message does.
                 } else if this.compose.is_some() {
                     this.request_close_compose(cx);
                 } else if this.no_split() && !this.list_open && !this.palette {
@@ -4828,17 +4923,16 @@ impl Nimbra {
                 }
                 Status::Demo | Status::Ready if empty => d.child(self.empty_mailbox(&t, cx)),
                 Status::Demo | Status::Ready => {
-                    d.children(self.list_slot(&t, window, cx)).map(|d| {
-                        if self.list_fills() {
-                            d
-                        } else if self.picked.len() >= 2 {
-                            d.child(self.bulk_pane(&t, cx))
-                        } else if self.reader_waits() {
-                            d.child(self.idle_pane(&t))
-                        } else {
-                            d.child(self.reading(&t, cx))
-                        }
-                    })
+                    d.children(self.list_slot(&panes.list))
+                        .when(!self.list_fills(), |d| {
+                            d.child(
+                                div()
+                                    .flex_1()
+                                    .min_w(dp(0.))
+                                    .h_full()
+                                    .child(panes::embed(&panes.reader)),
+                            )
+                        })
                 }
                 Status::Loading if self.waiting_for_keychain() => {
                     d.child(self.status_screen(&t, cx))
@@ -4911,7 +5005,7 @@ impl Nimbra {
                                 .top(dp(-place.inset))
                                 .w(dp(self.side_w()))
                                 .h(dp(viewport.1 - place.inset))
-                                .child(self.sidebar(&t, floating, cx)),
+                                .child(panes::embed(&panes.sidebar)),
                         )
                         // Over the contents, so it takes no width from them.
                         .when(floating, |d| {

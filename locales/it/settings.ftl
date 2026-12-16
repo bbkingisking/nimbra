@@ -192,6 +192,8 @@ settings-row-button-trash = Sposta nel cestino
 settings-row-button-spam = Segnala come spam
 settings-newest-first = Prima il messaggio più recente
 settings-newest-first-detail = Le conversazioni si aprono con l’ultimo messaggio in alto.
+settings-conversations = Raggruppa i messaggi in conversazioni
+settings-conversations-detail = Le risposte stanno insieme in una riga. Disattivato, l’elenco mostra ogni email a sé.
 settings-pictures = Immagini del profilo
 
 # The mail text size's names, in Settings and over each message.

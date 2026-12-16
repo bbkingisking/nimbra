@@ -1,6 +1,7 @@
 //! Linux: Nimbra's tray icon, a StatusNotifierItem (the freedesktop tray KDE, GNOME's
 //! AppIndicator extension, waybar, quickshell and others show) with its menu as a
-//! `com.canonical.dbusmenu`, served on a session bus connection of its own. A click on the
+//! `com.canonical.dbusmenu`, served on a session bus connection of its own (zbus's async API,
+//! driven by `zbus::block_on`; zbus's own thread serves the calls after). A click on the
 //! icon opens Nimbra; the menu has Open Nimbra, Check for mail and Quit Nimbra.
 //!
 //! Without a tray on the desktop (plain GNOME), there is no icon (`install` says so), and
@@ -9,8 +10,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use zbus::blocking::Connection;
-use zbus::zvariant::{OwnedObjectPath, OwnedValue, Type, Value};
+use zbus::{Connection, OwnedObjectPath, OwnedVariant, Type, Variant};
 
 use super::Clicked;
 use crate::integration::{Event, post};
@@ -40,7 +40,7 @@ pub struct Labels {
 
 /// Shows the icon. False when the desktop has no tray to show it in.
 pub fn install(labels: Labels) -> bool {
-    match serve(labels) {
+    match zbus::block_on(serve(labels)) {
         Ok(connection) => {
             *SERVED.lock().unwrap_or_else(|e| e.into_inner()) = Some(connection);
             true
@@ -59,32 +59,32 @@ pub fn remove() {
 
 /// Whether the desktop has a tray: a StatusNotifierWatcher on the session bus.
 pub fn available() -> bool {
-    let Ok(connection) = Connection::session() else {
-        return false;
-    };
-    let Ok(bus) = zbus::blocking::fdo::DBusProxy::new(&connection) else {
-        return false;
-    };
-    let Ok(watcher) = zbus::names::BusName::try_from(WATCHER) else {
-        return false;
-    };
-    bus.name_has_owner(watcher).unwrap_or(false)
+    zbus::block_on(async {
+        let connection = Connection::session().await?;
+        let bus = zbus::fdo::DBusProxy::new(&connection).await?;
+        let watcher = zbus::names::BusName::try_from(WATCHER)?;
+        bus.name_has_owner(watcher).await.map_err(zbus::Error::from)
+    })
+    .unwrap_or(false)
 }
 
-fn serve(labels: Labels) -> zbus::Result<Connection> {
+async fn serve(labels: Labels) -> zbus::Result<Connection> {
     let name = format!("org.kde.StatusNotifierItem-{}-1", std::process::id());
-    let connection = zbus::blocking::connection::Builder::session()?
-        .name(name.as_str())?
-        .serve_at(ITEM_PATH, Item)?
-        .serve_at(MENU_PATH, Menu { labels })?
-        .build()?;
-    connection.call_method(
-        Some(WATCHER),
-        "/StatusNotifierWatcher",
-        Some(WATCHER),
-        "RegisterStatusNotifierItem",
-        &(name.as_str(),),
-    )?;
+    let connection = zbus::connection::Builder::session()
+        .name(name.as_str())
+        .serve_at(ITEM_PATH, Item)
+        .serve_at(MENU_PATH, Menu { labels })
+        .build()
+        .await?;
+    connection
+        .call_method(
+            Some(WATCHER),
+            "/StatusNotifierWatcher",
+            Some(WATCHER),
+            "RegisterStatusNotifierItem",
+            &(name.as_str(),),
+        )
+        .await?;
     Ok(connection)
 }
 
@@ -184,19 +184,19 @@ struct Menu {
 
 impl Menu {
     /// An item's properties (dbusmenu's), by name.
-    fn properties(&self, id: i32) -> HashMap<String, OwnedValue> {
+    fn properties(&self, id: i32) -> HashMap<String, OwnedVariant> {
         let mut properties = HashMap::new();
-        let mut put = |name: &str, value: Value<'_>| {
+        let mut put = |name: &str, value: Variant<'_>| {
             if let Ok(value) = value.try_into_owned() {
                 properties.insert(name.to_string(), value);
             }
         };
         match id {
-            0 => put("children-display", Value::from("submenu")),
-            SEPARATOR => put("type", Value::from("separator")),
-            OPEN => put("label", Value::from(self.labels.open.as_str())),
-            CHECK => put("label", Value::from(self.labels.check.as_str())),
-            QUIT => put("label", Value::from(self.labels.quit.as_str())),
+            0 => put("children-display", Variant::from("submenu")),
+            SEPARATOR => put("type", Variant::from("separator")),
+            OPEN => put("label", Variant::from(self.labels.open.as_str())),
+            CHECK => put("label", Variant::from(self.labels.check.as_str())),
+            QUIT => put("label", Variant::from(self.labels.quit.as_str())),
             _ => {}
         }
         properties
@@ -207,7 +207,7 @@ impl Menu {
         let children = if id == 0 {
             [OPEN, CHECK, SEPARATOR, QUIT]
                 .into_iter()
-                .filter_map(|child| OwnedValue::try_from(self.node(child)).ok())
+                .filter_map(|child| OwnedVariant::try_from(self.node(child)).ok())
                 .collect()
         } else {
             Vec::new()
@@ -221,18 +221,11 @@ impl Menu {
 }
 
 /// A menu item as dbusmenu lays it out: `(ia{sv}av)`, its children each a variant of one.
-#[derive(
-    Debug,
-    serde::Serialize,
-    serde::Deserialize,
-    Type,
-    zbus::zvariant::Value,
-    zbus::zvariant::OwnedValue,
-)]
+#[derive(Debug, serde::Serialize, serde::Deserialize, Type, zbus::Variant, zbus::OwnedVariant)]
 struct Layout {
     id: i32,
-    properties: HashMap<String, OwnedValue>,
-    children: Vec<OwnedValue>,
+    properties: HashMap<String, OwnedVariant>,
+    children: Vec<OwnedVariant>,
 }
 
 #[zbus::interface(name = "com.canonical.dbusmenu")]
@@ -250,19 +243,19 @@ impl Menu {
         &self,
         ids: Vec<i32>,
         _property_names: Vec<String>,
-    ) -> Vec<(i32, HashMap<String, OwnedValue>)> {
+    ) -> Vec<(i32, HashMap<String, OwnedVariant>)> {
         ids.into_iter()
             .map(|id| (id, self.properties(id)))
             .collect()
     }
 
-    fn get_property(&self, id: i32, name: &str) -> zbus::fdo::Result<OwnedValue> {
+    fn get_property(&self, id: i32, name: &str) -> zbus::fdo::Result<OwnedVariant> {
         self.properties(id)
             .remove(name)
             .ok_or_else(|| zbus::fdo::Error::InvalidArgs(name.to_string()))
     }
 
-    fn event(&self, id: i32, event_id: &str, _data: Value<'_>, _timestamp: u32) {
+    fn event(&self, id: i32, event_id: &str, _data: Variant<'_>, _timestamp: u32) {
         if event_id != "clicked" {
             return;
         }
@@ -275,9 +268,9 @@ impl Menu {
         post(Event::Tray(clicked));
     }
 
-    fn event_group(&self, events: Vec<(i32, String, OwnedValue, u32)>) -> Vec<i32> {
+    fn event_group(&self, events: Vec<(i32, String, OwnedVariant, u32)>) -> Vec<i32> {
         for (id, event_id, data, timestamp) in events {
-            self.event(id, &event_id, Value::from(data), timestamp);
+            self.event(id, &event_id, Variant::from(data), timestamp);
         }
         Vec::new()
     }

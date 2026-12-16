@@ -29,8 +29,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use anyhow::{Context, Result, anyhow, bail};
-use zbus::blocking::{Connection, Proxy};
-use zbus::zvariant::OwnedObjectPath;
+use futures::StreamExt as _;
+use zbus::{Connection, OwnedObjectPath, Proxy};
 
 use super::{
     FORK_BUILD, Manifest, Progress, Reporter, Stage, UPDATE_KEY, download, newer, report,
@@ -501,15 +501,17 @@ fn install_reporting(version: &str, reporter: &Reporter) -> Result<()> {
         )
     };
     progress(0);
-    let bus = Connection::system().with_context(|| t!("system-update-error-reaching-system"))?;
+    // zbus's async API, each step driven on this thread (`zbus::block_on`).
+    let bus = zbus::block_on(Connection::system())
+        .with_context(|| t!("system-update-error-reaching-system"))?;
     // The update for Nimbra, after the package lists are read again: the version asked
     // for, from the package source. A refresh that isn't forced keeps lists the system
     // thinks are fresh (dnf, for up to 48 hours), which may not have it yet: forced once
     // more before it is said not to be there.
     let mut found = None;
     for force in [false, true] {
-        run(&bus, "RefreshCache", &(force,), |_, _| {}, |_| {})?;
-        run(
+        zbus::block_on(run(&bus, "RefreshCache", &(force,), |_, _| {}, |_| {}))?;
+        zbus::block_on(run(
             &bus,
             "GetUpdates",
             &(FILTER_NONE,),
@@ -519,7 +521,7 @@ fn install_reporting(version: &str, reporter: &Reporter) -> Result<()> {
                 }
             },
             |_| {},
-        )?;
+        ))?;
         if found.is_some() {
             break;
         }
@@ -530,13 +532,13 @@ fn install_reporting(version: &str, reporter: &Reporter) -> Result<()> {
             t!("system-update-error-not-in-source", version = version)
         );
     };
-    run(
+    zbus::block_on(run(
         &bus,
         "UpdatePackages",
         &(ONLY_TRUSTED, vec![id]),
         |_, _| {},
         progress,
-    )?;
+    ))?;
     if installed_version().as_deref() != Some(version) {
         bail!(
             "{}",
@@ -569,7 +571,7 @@ fn update_matches(id: &str, version: &str) -> bool {
 /// Runs one PackageKit transaction to its end: `method` with `body`, each package it names
 /// to `package` (its info and id), and its percentage to `percent`. Allowed to ask for the
 /// password, which the desktop shows.
-fn run<B>(
+async fn run<B>(
     bus: &Connection,
     method: &str,
     body: &B,
@@ -577,20 +579,26 @@ fn run<B>(
     percent: impl Fn(u32),
 ) -> Result<()>
 where
-    B: serde::Serialize + zbus::zvariant::DynamicType,
+    B: serde::Serialize + zbus::DynamicType,
 {
     let packagekit = Proxy::new(bus, PACKAGEKIT, "/org/freedesktop/PackageKit", PACKAGEKIT)
+        .await
         .with_context(|| t!("system-update-error-reaching-packagekit"))?;
-    let path: OwnedObjectPath = packagekit.call("CreateTransaction", &()).map_err(|error| {
-        anyhow!(
-            "{}",
-            t!(
-                "system-update-error-no-packagekit",
-                error = error.to_string()
-            )
-        )
-    })?;
+    let path: OwnedObjectPath =
+        packagekit
+            .call("CreateTransaction", &())
+            .await
+            .map_err(|error| {
+                anyhow!(
+                    "{}",
+                    t!(
+                        "system-update-error-no-packagekit",
+                        error = error.to_string()
+                    )
+                )
+            })?;
     let transaction = Proxy::new(bus, PACKAGEKIT, path.into_inner(), TRANSACTION)
+        .await
         .with_context(|| t!("system-update-error-reaching-packagekit"))?;
     let mut hints = vec!["interactive=true".to_string()];
     if let Ok(locale) = std::env::var("LANG") {
@@ -598,16 +606,19 @@ where
     }
     transaction
         .call::<_, _, ()>("SetHints", &(hints,))
+        .await
         .with_context(|| t!("system-update-error-asking-packagekit"))?;
     // Listened to before the call, so no signal is missed.
-    let signals = transaction
+    let mut signals = transaction
         .receive_all_signals()
+        .await
         .with_context(|| t!("system-update-error-listening-packagekit"))?;
     transaction
         .call::<_, _, ()>(method, body)
+        .await
         .with_context(|| t!("system-update-error-asking-packagekit-to", method = method))?;
     let mut error: Option<String> = None;
-    for message in signals {
+    while let Some(message) = signals.next().await {
         let header = message.header();
         let Some(member) = header.member() else {
             continue;

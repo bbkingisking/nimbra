@@ -192,6 +192,8 @@ settings-row-button-trash = Перемістити в кошик
 settings-row-button-spam = Повідомити про спам
 settings-newest-first = Спершу найновіший лист
 settings-newest-first-detail = Розмови відкриваються з останнім листом угорі.
+settings-conversations = Групувати листи в розмови
+settings-conversations-detail = Відповіді стоять разом в одному рядку. Якщо вимкнено, список показує кожен лист окремо.
 settings-pictures = Зображення профілів
 
 # The mail text size's names, in Settings and over each message.

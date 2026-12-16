@@ -1038,7 +1038,14 @@ impl Nimbra {
             self.finder_sel = self.first_row();
         }
         let generation = self.finder_gen;
-        let local = self.local_hits(&query, generation, cx);
+        // Offline with conversations off, the kept mail's conversations stand in for the
+        // servers' messages (`kept_hits`): the messages listed here are left out, so the
+        // two are never mixed.
+        let local = if self.messages_in(View::Search) && self.offline {
+            Vec::new()
+        } else {
+            self.local_hits(&query, generation, cx)
+        };
         // Then the mail kept on this Mac, older than what is in memory, offline too.
         self.kept_hits(&query, generation, cx);
         let searching = self.finder_query.chars().count() >= 2 && self.connection.is_some();
@@ -1067,6 +1074,7 @@ impl Nimbra {
             return;
         }
         let asked = self.searched_clients();
+        let messages = self.messages_in(View::Search);
         cx.spawn(async move |this, cx| {
             cx.background_executor()
                 .timer(Duration::from_millis(350))
@@ -1086,7 +1094,14 @@ impl Nimbra {
                     let q = query.clone();
                     let page = within(&executor, async move {
                         crate::checking::searching(View::Search, || {
-                            client.threads_page(View::Search, Some(&q), PANEL_PAGE, None)
+                            super::mailbox::list_page(
+                                &*client,
+                                View::Search,
+                                Some(&q),
+                                PANEL_PAGE,
+                                None,
+                                messages,
+                            )
                         })
                     });
                     async move { (account, page.await) }
@@ -1270,7 +1285,7 @@ impl Nimbra {
                                 Some(row) => row,
                                 None => {
                                     let messages = nimbra_core::quota::background(|| {
-                                        client?.thread(&id).ok()
+                                        super::mailbox::read_row(&*client?, &id).ok()
                                     })?;
                                     let mut row = nimbra_core::listing::Row::default();
                                     row.fill(messages);
@@ -2345,7 +2360,7 @@ impl Nimbra {
             .child(
                 panel(t)
                     .id("finder")
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .own_press()
                     .child(
                         div()
                             .flex()

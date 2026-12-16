@@ -284,7 +284,7 @@ impl SettingsWindow {
                             60.,
                             -10.,
                         )])
-                        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .own_press()
                         .child(
                             div()
                                 .text_size(dp(15.))

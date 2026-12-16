@@ -192,6 +192,8 @@ settings-row-button-trash = Μετακίνηση στον κάδο
 settings-row-button-spam = Αναφορά ανεπιθύμητου
 settings-newest-first = Πρώτα το νεότερο μήνυμα
 settings-newest-first-detail = Οι συζητήσεις ανοίγουν με το πιο πρόσφατο μήνυμα στην κορυφή.
+settings-conversations = Ομαδοποίηση μηνυμάτων σε συζητήσεις
+settings-conversations-detail = Οι απαντήσεις μένουν μαζί σε μία γραμμή. Όταν είναι ανενεργό, η λίστα δείχνει κάθε email χωριστά.
 settings-pictures = Εικόνες προφίλ
 
 # The mail text size's names, in Settings and over each message.

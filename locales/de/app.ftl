@@ -21,6 +21,7 @@ app-store-unavailable = Nimbra konnte nicht öffnen, was es auf diesem { -device
         [windows] die Anmeldeinformationsverwaltung
        *[linux] den Schlüsselbund
     } und öffne Nimbra erneut.
+app-keyring-unavailable = Nimbra kann deine Anmeldung weder sichern noch lesen: Der Schlüsselbund ist nicht gestartet. Installiere oder starte einen, der den Secret Service anbietet, etwa GNOME Keyring, KWallet oder KeePassXC, und versuche es erneut.
 
 ## Mailbox names, as titles.
 

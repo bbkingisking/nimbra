@@ -192,6 +192,8 @@ settings-row-button-trash = Áthelyezés a kukába
 settings-row-button-spam = Spam bejelentése
 settings-newest-first = Legújabb üzenet elöl
 settings-newest-first-detail = A beszélgetések a legutóbbi üzenettel felül nyílnak meg.
+settings-conversations = Üzenetek csoportosítása beszélgetésekbe
+settings-conversations-detail = A válaszok egy sorban vannak együtt. Kikapcsolva a lista minden e-mailt külön mutat.
 settings-pictures = Profilképek
 
 # The mail text size's names, in Settings and over each message.

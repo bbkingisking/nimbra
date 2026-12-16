@@ -195,6 +195,8 @@ settings-row-button-trash = Zhvendose te koshi
 settings-row-button-spam = Raporto si të padëshiruar
 settings-newest-first = Mesazhi më i ri i pari
 settings-newest-first-detail = Bisedat hapen me mesazhin më të fundit në krye.
+settings-conversations = Grupo mesazhet në biseda
+settings-conversations-detail = Përgjigjet qëndrojnë bashkë në një rresht. Kur është çaktivizuar, lista tregon çdo mesazh më vete.
 settings-pictures = Fotot e profilit
 
 # The mail text size's names, in Settings and over each message.
