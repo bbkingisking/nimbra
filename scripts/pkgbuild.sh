@@ -45,8 +45,7 @@ depends=('glibc' 'libgcc' 'libstdc++' 'glib2' 'libsoup3' 'libxkbcommon' 'libxkbc
          'expat' 'libgcrypt' 'libseccomp' 'libtasn1' 'libwebp' 'lcms2' 'sqlite' 'harfbuzz'
          'libpng' 'xz' 'zlib' 'mesa')
 optdepends=('vulkan-driver: drawing on the GPU'
-            'hunspell-en_us: spell checking in English (or another hunspell-* dictionary)'
-            'org.freedesktop.secrets: keeping sign-ins (GNOME Keyring, KWallet)')
+            'hunspell-en_us: spell checking in English (or another hunspell-* dictionary)')
 provides=('nimbra')
 conflicts=('nimbra')
 options=('!strip' '!debug')

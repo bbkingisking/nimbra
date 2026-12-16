@@ -1626,14 +1626,8 @@ impl Nimbra {
         if !screen.is_empty() && settings.accounts.is_empty() && settings.signatures.is_empty() {
             sample_signatures(&mut settings);
         }
-        // Without Google's sign-in set up, an account with its own servers still opens: the
-        // sample mail is only for when there is nothing else to show.
-        let demo = sample
-            || (config.is_none()
-                && !settings
-                    .accounts
-                    .iter()
-                    .any(|a| a.kind() != AccountKind::Gmail));
+        // Only use sample data when explicitly requested or testing.
+        let demo = sample || cfg!(test);
         let mails = if demo { inbox() } else { Vec::new() };
         // Sample data never asks the network or the real store for pictures.
         let picture_lookup: Arc<dyn pictures::Lookup> = if demo {

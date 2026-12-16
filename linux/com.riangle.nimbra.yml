@@ -39,9 +39,8 @@ finish-args:
   # GPU drawing (Vulkan).
   - --device=dri
   - --share=network
-  # Notifications, and sign-ins kept in the desktop's keyring (Secret Service).
+  # Notifications.
   - --talk-name=org.freedesktop.Notifications
-  - --talk-name=org.freedesktop.secrets
   # Attachments are saved to Downloads.
   - --filesystem=xdg-download
   # logind's PrepareForSleep: mail is checked again when the computer wakes.
