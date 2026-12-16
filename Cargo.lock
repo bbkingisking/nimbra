@@ -4345,7 +4345,7 @@ dependencies = [
 [[package]]
 name = "nimbra-core"
 version = "0.1.81"
-source = "git+https://github.com/bbkingisking/nimbra-core?rev=f95eb0e03b8eb4e145c8d08ec05d835af52d68b0#f95eb0e03b8eb4e145c8d08ec05d835af52d68b0"
+source = "git+https://github.com/bbkingisking/nimbra-core?rev=79fbe15c43e09dedaa79efcb19de6622f46738d3#79fbe15c43e09dedaa79efcb19de6622f46738d3"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
