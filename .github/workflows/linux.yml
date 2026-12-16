@@ -1,4 +1,4 @@
-name: Linux ARM64
+name: Fedora ARM64 RPM
 on:
   push:
     branches: [main, 'visconde/arm64-build']
@@ -9,36 +9,36 @@ permissions:
 
 jobs:
   arm64:
-    name: Build ARM64 AppImage
+    name: Build Fedora ARM64 RPM
     runs-on: ubuntu-24.04-arm
-    container: ubuntu:22.04
     defaults:
       run:
         shell: bash
         working-directory: desktop
     steps:
-      # The build's dependencies as in `build`, git and curl for the GPUI patch and the
-      # toolchain, and what scripts/appimage.sh uses.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: desktop
+          persist-credentials: false
+      # GPUI (X11, Vulkan, fonts), D-Bus, and OpenSSL for the encrypted store's SQLCipher.
+      # clang and cmake for the crates that build C code. For WPE WebKit
+      # (scripts/wpe-fetch.sh): what its pkg-config files ask for (GLib, libsoup), the
+      # libraries it takes from the system, its sandbox's programs, and patchelf to point the
+      # packed binary at it.
       - name: Install the build dependencies
-        working-directory: /
         run: |
-          apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates curl git file binutils xz-utils \
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
             build-essential pkg-config cmake clang perl libssl-dev \
             libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libx11-xcb-dev \
             libxcb1-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev \
             libfontconfig-dev libfreetype-dev \
             libsoup-3.0-dev \
-            libdbus-1-dev libzstd-dev \
-            patchelf dpkg-dev librsvg2-common glib-networking \
-            libepoxy0 libgcrypt20 libtasn1-6 libsqlite3-0 libwebp7 libwebpdemux2 libwebpmux3 \
-            liblcms2-2 libseccomp2 libgbm1 libdrm2 libegl1 libenchant-2-2 libatk1.0-0 \
-            libatk-bridge2.0-0 libharfbuzz0b libpng16-16 libexpat1
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: desktop
-          persist-credentials: false
+            libdbus-1-dev libzstd-dev rpm \
+            libglib2.0-dev libepoxy0 libgcrypt20 libtasn1-6 libsqlite3-0 libwebp7 libwebpdemux2 \
+            libwebpmux3 liblcms2-2 libseccomp2 libgbm1 libdrm2 libegl1 libenchant-2-2 \
+            libatk1.0-0t64 libatk-bridge2.0-0t64 libharfbuzz0b libpng16-16t64 libexpat1 \
+            bubblewrap xdg-dbus-proxy glib-networking patchelf
       # WPE WebKit, pinned by linux/wpe.lock: downloaded from its release and checked by its
       # SHA-256, never built here. Until the lock pins one (wpe-fetch.sh exits 3), the build
       # goes on without it.
@@ -53,6 +53,8 @@ jobs:
           fi
           [ "$status" = 0 ] || exit "$status"
           { echo "NIMBRA_WPE_DIR=$dir"; echo "PKG_CONFIG_PATH=$dir/lib/pkgconfig"; } >> "$GITHUB_ENV"
+      # Cargo builds GPUI's patched crates from third_party/gpui: GPUI 0.3.0 from crates.io
+      # plus patches/gpui.patch.
       - name: Make the patched GPUI
         run: scripts/gpui-patch.sh sync
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
@@ -61,23 +63,43 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: desktop
-          key: appimage-aarch64
+          key: rpm-aarch64
       - name: Build
         run: cargo build --release
         env:
           LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
-      - name: Verify native ARM64 binary
+      - name: Verify native ARM64 and package
         run: |
+          set -euo pipefail
           test "$(uname -m)" = aarch64
           LC_ALL=C readelf -h target/release/nimbra | grep -Eq 'Machine:[[:space:]]+AArch64'
-      # The binary from the step above, with WPE WebKit as fetched above inside.
-      - name: Pack the AppImage
-        run: scripts/appimage.sh
-        env:
-          NIMBRA_BINARY: target/release/nimbra
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          NIMBRA_BINARY=target/release/nimbra scripts/bundle-linux.sh
+          set -- dist/nimbra-*.aarch64.rpm
+          test "$#" -eq 1
+          test "$(rpm -qp --qf '%{ARCH}' "$1")" = aarch64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: nimbra-linux-aarch64
-          path: |
-            desktop/dist/nimbra-*.AppImage
+          name: nimbra-fedora-aarch64-rpm
+          path: desktop/dist/nimbra-*.aarch64.rpm
           if-no-files-found: error
+
+  check-rpm:
+    name: Install RPM on Fedora 45 ARM64
+    needs: arm64
+    runs-on: ubuntu-24.04-arm
+    container: fedora:45
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: nimbra-fedora-aarch64-rpm
+          path: packages
+      - name: Check install and linked libraries
+        run: |
+          set -euo pipefail
+          dnf install -y --disablerepo=nimbra ./packages/nimbra-*.aarch64.rpm
+          test "$(rpm -q --qf '%{ARCH}' nimbra)" = aarch64
+          test -x /usr/bin/nimbra
+          ldd /usr/bin/nimbra > /tmp/nimbra-ldd
+          cat /tmp/nimbra-ldd
+          ! grep -F 'not found' /tmp/nimbra-ldd
+          grep -Fx 'enabled=0' /etc/yum.repos.d/nimbra.repo
