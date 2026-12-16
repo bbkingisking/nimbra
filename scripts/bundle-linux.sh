@@ -204,6 +204,7 @@ mkdir -p "$root/etc/apt/sources.list.d"
 cat >"$root/etc/apt/sources.list.d/nimbra.sources" <<EOF
 Types: deb
 URIs: https://nimbra.me/apt
+Enabled: no
 Suites: stable
 Components: main
 Architectures: $debarch
@@ -319,7 +320,7 @@ cat >"$tree/etc/yum.repos.d/nimbra.repo" <<'EOF'
 [nimbra]
 name=Nimbra
 baseurl=https://nimbra.me/rpm/$basearch
-enabled=1
+enabled=0
 gpgcheck=1
 repo_gpgcheck=1
 gpgkey=file:///usr/share/nimbra/nimbra.asc

@@ -23,7 +23,7 @@ jobs:
   check:
     needs: vouch
     name: Format, lint and test
-    runs-on: blacksmith-6vcpu-macos-26
+    runs-on: macos-26
     defaults:
       run:
         working-directory: desktop
@@ -32,21 +32,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: desktop
-      # A Cargo.lock made with scripts/local-core.sh on points nimbra-core at ../core;
-      # it must name a GitHub release, or a merged core commit pinned by rev.
-      - name: Check the mail engine's source
-        run: |
-          source=$(awk '/^name = "nimbra-core"$/ { found = 1; next }
-                        found && /^source = / { print; exit }
-                        found && /^$/ { exit }' Cargo.lock)
-          case "$source" in
-            # A release tag, or a merged commit pinned by rev between core releases.
-            'source = "git+https://github.com/nimbra-mail/core?tag='*|'source = "git+https://github.com/nimbra-mail/core?rev='*) echo "$source" ;;
-            *)
-              echo "::error file=Cargo.lock::nimbra-core is not from github.com/nimbra-mail/core (${source:-a local path}). Run scripts/local-core.sh off and commit Cargo.lock again."
-              exit 1
-              ;;
-          esac
       # Cargo builds GPUI's patched crates from third_party/gpui: GPUI 0.3.0 from crates.io
       # plus patches/gpui.patch.
       - name: Make the patched GPUI
@@ -61,6 +46,16 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: desktop
+      - name: Resolve and check the forked mail engine
+        run: |
+          cargo metadata --format-version 1 > /dev/null
+          source=$(awk '/^name = "nimbra-core"$/ { found = 1; next }
+                        found && /^source = / { print; exit }
+                        found && /^$/ { exit }' Cargo.lock)
+          case "$source" in
+            'source = "git+https://github.com/bbkingisking/nimbra-core?rev='*) echo "$source" ;;
+            *) echo "::error::Unexpected nimbra-core source: $source"; exit 1 ;;
+          esac
       - name: Format
         run: cargo fmt --check
       - name: Lint
