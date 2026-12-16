@@ -1,0 +1,78 @@
+name: Publish first Fedora ARM64 release
+on:
+  push:
+    branches: ['visconde/publish-first-arm64']
+    paths: ['.github/workflows/publish-first-arm64.yml']
+
+permissions: {}
+concurrency:
+  group: nimbra-first-arm64-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'bbkingisking/nimbra'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: bbkingisking/nimbra
+      BUILD_RUN: '49835643370'
+      BUILD_SHA: 9f341ac8cd1f87d6eac80c8fbf2a6c0c1ae0ec44
+      RELEASE_TAG: linux-v0.1.66
+    steps:
+      - name: Verify the tested artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" |
+            jq -e --arg sha "$BUILD_SHA" '.head_sha == $sha and .conclusion == "success" and .head_branch == "visconde/arm64-build"'
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN/jobs" |
+            jq -e '.jobs | any(.name == "Install RPM on Fedora 45 ARM64" and .conclusion == "success")'
+          gh run download "$BUILD_RUN" --name nimbra-linux-aarch64-tarball --dir packages
+          gh run download "$BUILD_RUN" --name nimbra-fedora-aarch64-rpm --dir packages
+          test -f packages/nimbra-0.1.66-linux-aarch64.tar.gz
+          test -f packages/nimbra-0.1.66-1.aarch64.rpm
+          test "$(find packages -type f | wc -l)" -eq 2
+          sha256sum packages/*
+      - name: Create the tag and upload the draft
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq length)" = 0
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release already exists; not overwriting it."
+            exit 1
+          fi
+          gh api --method POST "repos/$GH_REPO/git/refs" \
+            -f "ref=refs/tags/$RELEASE_TAG" -f "sha=$BUILD_SHA"
+          cat > release-notes.txt <<'EOF'
+          First Linux ARM64 release of this fork. Built from the tested branch at 9f341ac.
+
+          - Use the ARM64 .tar.gz for in-app updates from this fork's GitHub Releases. Unpack it in a writable directory or use its install.sh.
+          - The Fedora aarch64 RPM is a manual install and passed the install check on Fedora 45 ARM64.
+          - No AppImage.
+          EOF
+          gh release create "$RELEASE_TAG" --verify-tag --draft --title "Nimbra 0.1.66 for Linux ARM64" \
+            --notes-file release-notes.txt packages/nimbra-0.1.66-linux-aarch64.tar.gz packages/nimbra-0.1.66-1.aarch64.rpm
+      - name: Verify GitHub's uploaded digests, then publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="$(gh release view "$RELEASE_TAG" --json apiUrl --jq .apiUrl)"
+          test -n "$url"
+          gh api "$url" > draft.json
+          jq -e '.draft == true and .prerelease == false and (.assets | length) == 2' draft.json
+          for package in packages/*; do
+            name="${package##*/}"
+            digest="$(sha256sum < "$package")"
+            digest="sha256:${digest%% *}"
+            jq -e --arg name "$name" --arg digest "$digest" \
+              '.assets | any(.name == $name and .state == "uploaded" and .digest == $digest)' draft.json
+          done
+          gh release edit "$RELEASE_TAG" --draft=false --latest
+          gh api "repos/$GH_REPO/releases/latest" |
+            jq -e --arg tag "$RELEASE_TAG" '.tag_name == $tag and .draft == false and .prerelease == false'
