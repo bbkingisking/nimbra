@@ -33,7 +33,8 @@ use zbus::blocking::{Connection, Proxy};
 use zbus::zvariant::OwnedObjectPath;
 
 use super::{
-    Manifest, Progress, Reporter, Stage, UPDATE_KEY, download, newer, report, signed_with, work_dir,
+    FORK_BUILD, Manifest, Progress, Reporter, Stage, UPDATE_KEY, download, fork_key, newer, report,
+    signed_with, work_dir,
 };
 
 /// Where the .deb and the .rpm install Nimbra.
@@ -93,13 +94,10 @@ fn appimage() -> Option<PathBuf> {
 /// How the Nimbra at `exe` was installed, if it updates at all.
 fn install_of(exe: &Path) -> Option<Install> {
     if appimage().is_some_and(|file| file == exe) {
-        return exe
-            .parent()
-            .is_some_and(can_write)
-            .then_some(Install::AppImage);
+        return (!FORK_BUILD && exe.parent().is_some_and(can_write)).then_some(Install::AppImage);
     }
     if exe == Path::new(INSTALLED) {
-        return installed_version().is_some().then_some(Install::Package);
+        return (!FORK_BUILD && installed_version().is_some()).then_some(Install::Package);
     }
     // Copies a system or a sandbox keeps (Arch's package in /usr, a Flatpak, Nix, a Snap)
     // are theirs to update.
@@ -185,11 +183,26 @@ pub(super) fn fetch_and_unpack(
     let machine = std::env::consts::ARCH;
     let version = &manifest.version;
     let top = format!("nimbra-{version}-linux-{machine}");
-    if !manifest.url.ends_with(&format!("/v{version}/{top}.tar.gz")) {
+    let tag_prefix = if FORK_BUILD { "linux-v" } else { "v" };
+    if !manifest
+        .url
+        .ends_with(&format!("/{tag_prefix}{version}/{top}.tar.gz"))
+    {
         bail!("{}", t!("system-update-error-not-ours"));
     }
-    let text = signed_text(machine, version, &manifest.sha256);
-    if !signed_with(&UPDATE_KEY, &text, &manifest.signature) {
+    let (key, text) = if FORK_BUILD {
+        let key = fork_key().ok_or_else(|| anyhow!("{}", t!("system-update-error-not-signed")))?;
+        (
+            key,
+            format!(
+                "nimbra-fork-bbkingisking-linux-update\nmachine={machine}\nversion={version}\nsha256={}\n",
+                manifest.sha256
+            ),
+        )
+    } else {
+        (UPDATE_KEY, signed_text(machine, version, &manifest.sha256))
+    };
+    if !signed_with(&key, &text, &manifest.signature) {
         bail!("{}", t!("system-update-error-not-signed"));
     }
     let bytes = download(agent, manifest, reporter)?;
