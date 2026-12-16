@@ -25,9 +25,8 @@ name: Linux
 # maintainer's approval; the build jobs never see them. See docs/releasing.md.
 # See docs/platforms.md.
 #
-# A pull request gets the quick check only: format, lint and test on x86_64 (Linux-only code
-# that the macOS check cannot see). The rest, aarch64, the packages, the AppImages and their
-# checks on other distributions, runs on main after a merge, on release tags and by hand.
+# Pull requests build and test native x86_64 and aarch64 packages; AppImages remain
+# main/tag/manual builds. Fork builds upload artifacts without upstream release credentials.
 on:
   push:
     branches: [main]
@@ -55,9 +54,13 @@ jobs:
     name: Build and test on Linux (${{ matrix.arch }})
     strategy:
       fail-fast: false
-      # A pull request: x86_64 only.
+      # Build native ARM64 packages on pull requests as well as main.
       matrix:
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"runner":"blacksmith-4vcpu-ubuntu-2404","arch":"x86_64"}]' || '[{"runner":"blacksmith-4vcpu-ubuntu-2404","arch":"x86_64"},{"runner":"blacksmith-4vcpu-ubuntu-2404-arm","arch":"aarch64"}]') }}
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -125,7 +128,6 @@ jobs:
         env:
           LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
       - name: Build
-        if: github.event_name != 'pull_request'
         run: cargo build --release
         env:
           LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
@@ -134,21 +136,18 @@ jobs:
           # (src/usage.rs). Repository secrets; only this step sees them, never the lint and
           # test steps. The update feed is the Mac's, read for the newest version only: the
           # system installs it from the APT repository (src/update_linux.rs).
-          NIMBRA_UPDATE_FEED: https://nimbra.me/releases/latest.json
           NIMBRA_BUILTIN_GOOGLE_CLIENT_ID: ${{ secrets.NIMBRA_GOOGLE_CLIENT_ID }}
           NIMBRA_BUILTIN_GOOGLE_CLIENT_SECRET: ${{ secrets.NIMBRA_GOOGLE_CLIENT_SECRET }}
           NIMBRA_BUILTIN_MICROSOFT_CLIENT_ID: ${{ secrets.NIMBRA_MICROSOFT_CLIENT_ID }}
           NIMBRA_POSTHOG_KEY: ${{ secrets.NIMBRA_POSTHOG_KEY }}
       # The binary from the step above, packed as is (no second build, no secrets here).
       - name: Pack the .deb, the .rpm and the tarball
-        if: github.event_name != 'pull_request'
         run: scripts/bundle-linux.sh
         env:
           NIMBRA_BINARY: target/release/nimbra
       # The desktop file and the metainfo are valid, and the .deb's dependencies resolve
       # on Ubuntu 24.04 (with WPE WebKit inside, every library of it too).
       - name: Check the packages
-        if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
           sudo apt-get install -y --no-install-recommends desktop-file-utils appstream
@@ -164,7 +163,6 @@ jobs:
           fi
           sudo apt-get remove -y nimbra
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name != 'pull_request'
         with:
           name: nimbra-linux-${{ matrix.arch }}
           path: |
@@ -182,9 +180,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: blacksmith-4vcpu-ubuntu-2404
+          - runner: ubuntu-24.04
             arch: x86_64
-          - runner: blacksmith-4vcpu-ubuntu-2404-arm
+          - runner: ubuntu-24.04-arm
             arch: aarch64
     runs-on: ${{ matrix.runner }}
     container: ubuntu:22.04
@@ -243,7 +241,6 @@ jobs:
         run: cargo build --release
         env:
           LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
-          NIMBRA_UPDATE_FEED: https://nimbra.me/releases/latest.json
           NIMBRA_BUILTIN_GOOGLE_CLIENT_ID: ${{ secrets.NIMBRA_GOOGLE_CLIENT_ID }}
           NIMBRA_BUILTIN_GOOGLE_CLIENT_SECRET: ${{ secrets.NIMBRA_GOOGLE_CLIENT_SECRET }}
           NIMBRA_BUILTIN_MICROSOFT_CLIENT_ID: ${{ secrets.NIMBRA_MICROSOFT_CLIENT_ID }}
@@ -263,15 +260,14 @@ jobs:
 
   check-rpm:
     name: Install the .rpm on Fedora (${{ matrix.arch }})
-    if: github.event_name != 'pull_request'
     needs: build
     strategy:
       fail-fast: false
       matrix:
         include:
-          - runner: blacksmith-4vcpu-ubuntu-2404
+          - runner: ubuntu-24.04
             arch: x86_64
-          - runner: blacksmith-4vcpu-ubuntu-2404-arm
+          - runner: ubuntu-24.04-arm
             arch: aarch64
     runs-on: ${{ matrix.runner }}
     container: fedora:latest
@@ -303,15 +299,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: blacksmith-4vcpu-ubuntu-2404, arch: x86_64, distro: fedora, image: "fedora:latest" }
-          - { runner: blacksmith-4vcpu-ubuntu-2404, arch: x86_64, distro: debian, image: "debian:trixie" }
-          - { runner: blacksmith-4vcpu-ubuntu-2404, arch: x86_64, distro: debian, image: "debian:bookworm" }
-          - { runner: blacksmith-4vcpu-ubuntu-2404, arch: x86_64, distro: opensuse, image: "opensuse/tumbleweed" }
-          - { runner: blacksmith-4vcpu-ubuntu-2404, arch: x86_64, distro: arch, image: "archlinux:latest" }
-          - { runner: blacksmith-4vcpu-ubuntu-2404-arm, arch: aarch64, distro: fedora, image: "fedora:latest" }
-          - { runner: blacksmith-4vcpu-ubuntu-2404-arm, arch: aarch64, distro: debian, image: "debian:trixie" }
-          - { runner: blacksmith-4vcpu-ubuntu-2404-arm, arch: aarch64, distro: debian, image: "debian:bookworm" }
-          - { runner: blacksmith-4vcpu-ubuntu-2404-arm, arch: aarch64, distro: opensuse, image: "opensuse/tumbleweed" }
+          - { runner: ubuntu-24.04, arch: x86_64, distro: fedora, image: "fedora:latest" }
+          - { runner: ubuntu-24.04, arch: x86_64, distro: debian, image: "debian:trixie" }
+          - { runner: ubuntu-24.04, arch: x86_64, distro: debian, image: "debian:bookworm" }
+          - { runner: ubuntu-24.04, arch: x86_64, distro: opensuse, image: "opensuse/tumbleweed" }
+          - { runner: ubuntu-24.04, arch: x86_64, distro: arch, image: "archlinux:latest" }
+          - { runner: ubuntu-24.04-arm, arch: aarch64, distro: fedora, image: "fedora:latest" }
+          - { runner: ubuntu-24.04-arm, arch: aarch64, distro: debian, image: "debian:trixie" }
+          - { runner: ubuntu-24.04-arm, arch: aarch64, distro: debian, image: "debian:bookworm" }
+          - { runner: ubuntu-24.04-arm, arch: aarch64, distro: opensuse, image: "opensuse/tumbleweed" }
     runs-on: ${{ matrix.runner }}
     container: ${{ matrix.image }}
     steps:
@@ -333,8 +329,8 @@ jobs:
 
   release:
     name: Wait for the macOS release
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    if: github.repository == 'nimbra-mail/desktop' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
     # The macOS release workflow makes the release once its disk images are notarized, after
     # the maintainer approves it: wait for it here (up to 4 hours), outside the publish job's
     # queue. A publish job that waited inside it held the queue, and the Mac's publish, queued
@@ -356,8 +352,8 @@ jobs:
   publish:
     name: Publish the Linux release
     needs: [build, appimage, check-rpm, check-appimage, release]
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    if: github.repository == 'nimbra-mail/desktop' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
     # The signing keys are secrets of this environment only: v* tags, the maintainer's approval.
     environment: linux-release
     permissions:
