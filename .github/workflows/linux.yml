@@ -75,19 +75,15 @@ jobs:
           key: rpm-aarch64
       - name: Validate release inputs
         if: github.event_name == 'workflow_dispatch' && inputs.publish
-        env:
-          PUBLIC_KEY: ${{ vars.NIMBRA_FORK_UPDATE_PUBLIC_KEY }}
         run: |
           test "$GITHUB_REPOSITORY" = bbkingisking/nimbra
           version="$(sed -n 's/^version = "\([0-9.]*\)"/\1/p' Cargo.toml | head -1)"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test "$GITHUB_REF" = "refs/tags/linux-v$version"
-          [[ "$PUBLIC_KEY" =~ ^[A-Za-z0-9+/]{43}=$ ]]
       - name: Build
         run: cargo build --release
         env:
           NIMBRA_FORK_UPDATES: '1'
-          NIMBRA_FORK_UPDATE_PUBLIC_KEY: ${{ vars.NIMBRA_FORK_UPDATE_PUBLIC_KEY }}
           LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
       - name: Verify native ARM64 and package
         run: |
@@ -133,17 +129,13 @@ jobs:
 
 
   publish:
-    name: Sign and publish to the fork
+    name: Publish to the fork
     if: github.repository == 'bbkingisking/nimbra' && github.event_name == 'workflow_dispatch' && inputs.publish && startsWith(github.ref, 'refs/tags/linux-v')
     needs: [arm64, check-rpm]
     runs-on: ubuntu-24.04
-    environment: nimbra-release
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: nimbra-linux-aarch64-tarball
@@ -152,21 +144,6 @@ jobs:
         with:
           name: nimbra-fedora-aarch64-rpm
           path: packages
-      - name: Sign the tarball manifest
-        shell: bash
-        env:
-          SIGNING_KEY: ${{ secrets.NIMBRA_FORK_UPDATE_SIGNING_KEY }}
-          PUBLIC_KEY: ${{ vars.NIMBRA_FORK_UPDATE_PUBLIC_KEY }}
-        run: |
-          set -euo pipefail
-          test -n "$SIGNING_KEY"
-          version="${GITHUB_REF_NAME#linux-v}"
-          umask 077
-          key="$(mktemp)"
-          trap 'rm -f "$key"' EXIT
-          printf '%s\n' "$SIGNING_KEY" > "$key"
-          unset SIGNING_KEY
-          bash scripts/fork-update-manifest.sh "packages/nimbra-$version-linux-aarch64.tar.gz" "$key" "$PUBLIC_KEY" > packages/latest-linux-aarch64.json
       - name: Create a draft with all assets, then make it latest
         shell: bash
         env:
@@ -174,5 +151,5 @@ jobs:
         run: |
           set -euo pipefail
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes \
-            packages/latest-linux-aarch64.json packages/*.tar.gz packages/*.aarch64.rpm
+            packages/*.tar.gz packages/*.aarch64.rpm
           gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest

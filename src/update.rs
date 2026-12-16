@@ -21,7 +21,8 @@
 //! The Intel Macs' build reads its own feed, `latest-intel.json` on the newest release,
 //! whose disk image is the Intel one; under Rosetta it reads the main feed instead.
 //!
-//! A build without `NIMBRA_UPDATE_FEED` (any build that isn't a release) never updates.
+//! Upstream builds without `NIMBRA_UPDATE_FEED` never update. Fork ARM64 tarballs
+//! instead use GitHub's latest-release API and the release asset's SHA-256 digest.
 //! Settings › General › Update automatically turns the checks off.
 
 use std::io::Read;
@@ -42,22 +43,8 @@ const FORK_BUILD: bool = option_env!("NIMBRA_FORK_UPDATES").is_some();
 #[cfg(not(all(target_os = "linux", target_arch = "aarch64")))]
 const FORK_BUILD: bool = false;
 const FORK_RELEASES: &str = "https://github.com/bbkingisking/nimbra/releases";
-#[cfg(target_os = "linux")]
-const FORK_FEED: &str =
-    "https://github.com/bbkingisking/nimbra/releases/latest/download/latest-linux-aarch64.json";
+const FORK_LATEST: &str = "https://api.github.com/repos/bbkingisking/nimbra/releases/latest";
 
-#[cfg(target_os = "linux")]
-fn fork_key() -> Option<[u8; 32]> {
-    use base64::Engine as _;
-    let raw = option_env!("NIMBRA_FORK_UPDATE_PUBLIC_KEY")?;
-    let key: [u8; 32] = base64::engine::general_purpose::STANDARD
-        .decode(raw)
-        .ok()?
-        .try_into()
-        .ok()?;
-    let parsed = ed25519_dalek::VerifyingKey::from_bytes(&key).ok()?;
-    (!parsed.is_weak()).then_some(key)
-}
 /// Only downloads from Nimbra's own GitHub releases are fetched.
 const DOWNLOADS: &str = "https://github.com/nimbra-mail/desktop/releases/download/";
 /// Where the releases were before the repo moved to the nimbra-mail organization. GitHub
@@ -112,7 +99,7 @@ const RELEASE_NOTES: &str = "https://nimbra.me/release-notes/";
 pub fn release_notes(version: &str) -> String {
     let version = version.trim_start_matches('v');
     if FORK_BUILD {
-        return format!("{FORK_RELEASES}/tag/linux-v{version}");
+        return FORK_RELEASES.to_owned();
     }
     format!("{RELEASE_NOTES}{version}")
 }
@@ -199,7 +186,7 @@ fn report(reporter: &Reporter, progress: Option<Progress>) {
 pub fn enabled() -> bool {
     #[cfg(target_os = "linux")]
     if FORK_BUILD {
-        return fork_key().is_some() && bundle().is_some();
+        return bundle().is_some();
     }
     FEED.is_some() && bundle().is_some()
 }
@@ -230,7 +217,7 @@ pub fn bundle() -> Option<PathBuf> {
 fn work_dir() -> Option<PathBuf> {
     crate::folders::cache().map(|dir| {
         dir.join(if FORK_BUILD {
-            "update-bbkingisking"
+            "update-bbkingisking-github"
         } else {
             "update"
         })
@@ -272,8 +259,10 @@ fn checked(manifest: Manifest, fork: bool) -> Result<Manifest> {
     }
     let ours = if fork {
         let v = &manifest.version;
-        manifest.url
-            == format!("{FORK_RELEASES}/download/linux-v{v}/nimbra-{v}-linux-aarch64.tar.gz")
+        ["linux-v", "v"].iter().any(|prefix| {
+            manifest.url
+                == format!("{FORK_RELEASES}/download/{prefix}{v}/nimbra-{v}-linux-aarch64.tar.gz")
+        })
     } else {
         [DOWNLOADS, LEGACY_DOWNLOADS]
             .iter()
@@ -306,7 +295,6 @@ pub fn check(reporter: &Reporter) -> Result<Found> {
 
 fn check_reporting(reporter: &Reporter) -> Result<Found> {
     let install = bundle().ok_or_else(|| anyhow!("{}", t!("system-update-error-not-bundle")))?;
-    let feed = update_feed(&install)?;
     // The engine's TLS: behind antivirus or a work network that looks inside HTTPS, the
     // certificate it shows is taken when the system trusts its root, as the engine's are.
     let agent = ureq::AgentBuilder::new()
@@ -314,12 +302,19 @@ fn check_reporting(reporter: &Reporter) -> Result<Found> {
         .timeout_connect(Duration::from_secs(15))
         .timeout(Duration::from_secs(600))
         .build();
-    let manifest: Manifest = agent
-        .get(&feed)
-        .call()
-        .with_context(|| t!("system-update-error-asking"))?
-        .into_json()
-        .with_context(|| t!("system-update-error-reading"))?;
+    let manifest = if FORK_BUILD {
+        let Some(manifest) = fork_latest(&agent)? else {
+            return Ok(Found::Current);
+        };
+        manifest
+    } else {
+        agent
+            .get(&update_feed(&install)?)
+            .call()
+            .with_context(|| t!("system-update-error-asking"))?
+            .into_json()
+            .with_context(|| t!("system-update-error-reading"))?
+    };
     let manifest = checked(manifest, FORK_BUILD)?;
     if !newer(&manifest.version, env!("CARGO_PKG_VERSION")) {
         return Ok(Found::Current);
@@ -331,13 +326,6 @@ fn check_reporting(reporter: &Reporter) -> Result<Found> {
 }
 
 fn update_feed(install: &Path) -> Result<String> {
-    #[cfg(target_os = "linux")]
-    if FORK_BUILD {
-        if fork_key().is_none() {
-            bail!("{}", t!("system-update-error-not-here"));
-        }
-        return Ok(FORK_FEED.to_string());
-    }
     let _ = install;
     let asked = std::env::var("NIMBRA_UPDATE_FEED").ok();
     let built_in = FEED.map(str::to_string);
@@ -348,6 +336,77 @@ fn update_feed(install: &Path) -> Result<String> {
     asked
         .or(built_in)
         .ok_or_else(|| anyhow!("{}", t!("system-update-error-not-here")))
+}
+
+#[derive(serde::Deserialize)]
+struct GitHubRelease {
+    tag_name: String,
+    draft: bool,
+    prerelease: bool,
+    assets: Vec<GitHubAsset>,
+}
+
+#[derive(serde::Deserialize)]
+struct GitHubAsset {
+    name: String,
+    state: String,
+    browser_download_url: String,
+    digest: Option<String>,
+}
+
+fn fork_latest(agent: &ureq::Agent) -> Result<Option<Manifest>> {
+    let response = match agent
+        .get(FORK_LATEST)
+        .set("Accept", "application/vnd.github+json")
+        .set("User-Agent", "bbkingisking-nimbra-updater")
+        .call()
+    {
+        Ok(response) => response,
+        Err(ureq::Error::Status(404, _)) => return Ok(None),
+        Err(error) => return Err(error).with_context(|| t!("system-update-error-asking")),
+    };
+    use std::io::Read as _;
+    let release = serde_json::from_reader(response.into_reader().take(1024 * 1024))
+        .with_context(|| t!("system-update-error-reading"))?;
+    fork_manifest(release)
+}
+
+fn fork_manifest(release: GitHubRelease) -> Result<Option<Manifest>> {
+    if release.draft || release.prerelease {
+        return Ok(None);
+    }
+    let Some(version) = release
+        .tag_name
+        .strip_prefix("linux-v")
+        .or_else(|| release.tag_name.strip_prefix('v'))
+    else {
+        return Ok(None);
+    };
+    let expected = format!("nimbra-{version}-linux-aarch64.tar.gz");
+    let Some(asset) = release
+        .assets
+        .into_iter()
+        .find(|asset| asset.name == expected && asset.state == "uploaded")
+    else {
+        return Ok(None);
+    };
+    if asset.browser_download_url
+        != format!("{FORK_RELEASES}/download/{}/{expected}", release.tag_name)
+    {
+        bail!("{}", t!("system-update-error-not-ours"));
+    }
+    let sha256 = asset
+        .digest
+        .and_then(|digest| digest.strip_prefix("sha256:").map(str::to_owned))
+        .ok_or_else(|| anyhow!("{}", t!("system-update-error-no-checksum")))?;
+    let manifest = Manifest {
+        version: version.to_owned(),
+        url: asset.browser_download_url,
+        sha256,
+        notes: format!("{FORK_RELEASES}/tag/{}", release.tag_name),
+        signature: String::new(),
+    };
+    checked(manifest, true).map(Some)
 }
 
 /// Linux: the system installs the .deb's and the .rpm's, once asked to; the tarball's
@@ -700,7 +759,7 @@ mod tests {
         assert!(first_run_after_update("", "0.1.4", true));
         assert!(!first_run_after_update("", "0.1.4", false));
         let expected = if FORK_BUILD {
-            "https://github.com/bbkingisking/nimbra/releases/tag/linux-v0.1.3"
+            FORK_RELEASES
         } else {
             "https://nimbra.me/release-notes/0.1.3"
         };
@@ -716,6 +775,65 @@ mod tests {
         assert!(!newer("0.1.0", "0.2.0"));
         assert!(!newer("0.1", "0.0.1"));
         assert!(!newer("x.y.z", "0.0.1"));
+    }
+
+    fn github_fixture() -> serde_json::Value {
+        serde_json::json!({
+            "tag_name": "linux-v0.1.67",
+            "draft": false,
+            "prerelease": false,
+            "assets": [{
+                "name": "nimbra-0.1.67-linux-aarch64.tar.gz",
+                "state": "uploaded",
+                "browser_download_url": format!(
+                    "{FORK_RELEASES}/download/linux-v0.1.67/nimbra-0.1.67-linux-aarch64.tar.gz"
+                ),
+                "digest": format!("sha256:{SHA}")
+            }]
+        })
+    }
+
+    fn from_latest(value: serde_json::Value) -> Result<Option<Manifest>> {
+        fork_manifest(serde_json::from_value(value)?)
+    }
+
+    #[test]
+    fn github_latest_uses_only_the_published_fork_tarball_digest() {
+        let latest = from_latest(github_fixture()).unwrap().unwrap();
+        assert_eq!(latest.version, "0.1.67");
+        assert_eq!(latest.sha256, SHA);
+        assert!(latest.signature.is_empty());
+
+        for field in ["draft", "prerelease"] {
+            let mut value = github_fixture();
+            value[field] = true.into();
+            assert!(from_latest(value).unwrap().is_none());
+        }
+        let mut conventional = github_fixture();
+        conventional["tag_name"] = "v0.1.67".into();
+        conventional["assets"][0]["browser_download_url"] =
+            format!("{FORK_RELEASES}/download/v0.1.67/nimbra-0.1.67-linux-aarch64.tar.gz").into();
+        assert!(from_latest(conventional).unwrap().is_some());
+        let mut unrelated = github_fixture();
+        unrelated["tag_name"] = "wpe-1.0".into();
+        assert!(from_latest(unrelated).unwrap().is_none());
+        let mut rpm = github_fixture();
+        rpm["assets"][0]["name"] = "nimbra-0.1.67-1.aarch64.rpm".into();
+        assert!(from_latest(rpm).unwrap().is_none());
+
+        for digest in [
+            serde_json::Value::Null,
+            "sha256:bad".into(),
+            "sha1:0000".into(),
+        ] {
+            let mut value = github_fixture();
+            value["assets"][0]["digest"] = digest;
+            assert!(from_latest(value).is_err());
+        }
+        let mut upstream = github_fixture();
+        upstream["assets"][0]["browser_download_url"] =
+            "https://github.com/nimbra-mail/desktop/releases/download/linux-v0.1.67/nimbra-0.1.67-linux-aarch64.tar.gz".into();
+        assert!(from_latest(upstream).is_err());
     }
 
     #[test]

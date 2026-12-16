@@ -33,7 +33,7 @@ use zbus::blocking::{Connection, Proxy};
 use zbus::zvariant::OwnedObjectPath;
 
 use super::{
-    FORK_BUILD, Manifest, Progress, Reporter, Stage, UPDATE_KEY, download, fork_key, newer, report,
+    FORK_BUILD, Manifest, Progress, Reporter, Stage, UPDATE_KEY, download, newer, report,
     signed_with, work_dir,
 };
 
@@ -183,27 +183,21 @@ pub(super) fn fetch_and_unpack(
     let machine = std::env::consts::ARCH;
     let version = &manifest.version;
     let top = format!("nimbra-{version}-linux-{machine}");
-    let tag_prefix = if FORK_BUILD { "linux-v" } else { "v" };
-    if !manifest
-        .url
-        .ends_with(&format!("/{tag_prefix}{version}/{top}.tar.gz"))
+    if !manifest.url.ends_with(&format!("/v{version}/{top}.tar.gz"))
+        && !(FORK_BUILD
+            && manifest
+                .url
+                .ends_with(&format!("/linux-v{version}/{top}.tar.gz")))
     {
         bail!("{}", t!("system-update-error-not-ours"));
     }
-    let (key, text) = if FORK_BUILD {
-        let key = fork_key().ok_or_else(|| anyhow!("{}", t!("system-update-error-not-signed")))?;
-        (
-            key,
-            format!(
-                "nimbra-fork-bbkingisking-linux-update\nmachine={machine}\nversion={version}\nsha256={}\n",
-                manifest.sha256
-            ),
-        )
-    } else {
-        (UPDATE_KEY, signed_text(machine, version, &manifest.sha256))
-    };
-    if !signed_with(&key, &text, &manifest.signature) {
-        bail!("{}", t!("system-update-error-not-signed"));
+    // Fork builds rely on the fork's HTTPS release metadata and the asset digest.
+    // The upstream signature requirement is unchanged.
+    if !FORK_BUILD {
+        let text = signed_text(machine, version, &manifest.sha256);
+        if !signed_with(&UPDATE_KEY, &text, &manifest.signature) {
+            bail!("{}", t!("system-update-error-not-signed"));
+        }
     }
     let bytes = download(agent, manifest, reporter)?;
     let tarball = work.join("nimbra.tar.gz");
