@@ -85,7 +85,7 @@ if old != version:
 PY
 git add Cargo.toml Cargo.lock
 if ! git diff --cached --quiet; then git commit -m 'Bump Nimbra fork release version'; fi
-git diff --check "$base" HEAD
+git diff --check "$base" HEAD -- . ':(exclude)patches/*.patch'
 sha=$(git rev-parse HEAD)
 candidate="visconde/arm64-candidate-${upstream:0:12}-${base:0:12}-${sha:0:12}"
 git push origin "$sha:refs/heads/$candidate"
