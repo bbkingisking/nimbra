@@ -9,6 +9,7 @@
 //!   reader and plain editor.
 
 mod editor;
+mod frames;
 pub mod keys;
 mod loader;
 mod sandbox;
@@ -101,16 +102,9 @@ fn context() -> Option<&'static glib::MainContext> {
 
 /// What WebKit's thread tells the main thread.
 enum Event {
-    /// A frame of a view: its size in device pixels, the tag of the scroll it was drawn at
-    /// (`nimbra_wpe_view_scroll_to`), and the tiles that changed (all of them when `full`).
-    Frame {
-        id: u64,
-        width: u32,
-        height: u32,
-        tag: f32,
-        full: bool,
-        tiles: Vec<(usize, u32, Vec<u8>)>,
-    },
+    /// A view has a frame waiting (`frames::PENDING`): one event however many frames were
+    /// drawn before the main thread took it.
+    Frame(u64),
     Loaded(u64),
     Ended(u64),
     Hovered(u64, Option<String>),
@@ -145,9 +139,6 @@ fn tell(event: Event) {
 thread_local! {
     /// The views on the main thread, by id, for their events.
     static VIEWS: RefCell<HashMap<u64, Weak<view::Shared>>> = RefCell::default();
-    /// Pictures of views gone, to let go of in their windows.
-    static ORPHANS: RefCell<Vec<(gpui::AnyWindowHandle, std::sync::Arc<gpui::RenderImage>)>> =
-        RefCell::default();
 }
 
 /// Starts handling what WebKit says, on the main thread. Once, at launch; without it no
@@ -201,16 +192,11 @@ fn handle(batch: Vec<Event>, cx: &mut gpui::App) {
             None => continue,
         };
         match event {
-            Event::Frame {
-                id,
-                width,
-                height,
-                tag,
-                full,
-                tiles,
-            } => {
-                if let Some(view) = shared(id) {
-                    view.take_frame(width, height, tag, full, tiles);
+            Event::Frame(id) => {
+                if let Some(view) = shared(id)
+                    && let Some(drawn) = frames::PENDING.take(id)
+                {
+                    view.frame.borrow_mut().take(drawn);
                     if !redraw.contains(&view.window) {
                         redraw.push(view.window);
                     }
@@ -266,9 +252,6 @@ fn handle(batch: Vec<Event>, cx: &mut gpui::App) {
             | Event::ImReset(..)
             | Event::Guesses(..) => {}
         }
-    }
-    for (window, image) in ORPHANS.with(|orphans| orphans.take()) {
-        let _ = cx.update_window(window, |_, window, _| window.drop_image(image));
     }
     for window in redraw {
         let _ = cx.update_window(window, |_, window, _| window.refresh());
@@ -387,14 +370,16 @@ extern "C" fn on_frame(
     if tiles.is_empty() {
         return;
     }
-    tell(Event::Frame {
-        id: sink.id,
+    let drawn = frames::Drawn {
         width: w as u32,
         height: h as u32,
         tag: tag as f32,
         full,
         tiles,
-    });
+    };
+    if frames::PENDING.post(sink.id, drawn) {
+        tell(Event::Frame(sink.id));
+    }
 }
 
 extern "C" fn on_loaded(ctx: *mut c_void) {

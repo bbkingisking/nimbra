@@ -4,6 +4,7 @@ errors-offline = Du är offline. Nimbra kommer ikapp när anslutningen är tillb
 errors-signed-out = Din inloggning har gått ut
 errors-rate-limited = Gmail är upptaget just nu (för många förfrågningar). Försök igen om en minut.
 errors-busy = E-postservern är upptagen. Försök igen om en stund.
+errors-other-mailbox = E-post kan inte flyttas mellan en gemensam brevlåda och en annan brevlåda ännu.
 errors-may-have-arrived = Gmails svar kom inte fram. Kontrollera anslutningen.
 errors-draft-gone = Utkastet finns inte längre i Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is
@@ -13,6 +14,7 @@ errors-needs-app-password = { $provider ->
        *[other] { $name } behöver ett applösenord här, inte kontots eget lösenord.
     }
 errors-auth-failed = Servern godtog inte användarnamnet eller lösenordet.
+errors-smtp-turned-off = Logga in på Microsoft igen för att skicka kontots e-post: dess organisation har stängt av sändning via SMTP.
 errors-needs-full-access = Att radera permanent kräver ytterligare en behörighet från Google.
 errors-needs-consent = Logga in på Microsoft igen för att visa kontots bild.
 errors-alias-not-an-address = Det är ingen e-postadress.

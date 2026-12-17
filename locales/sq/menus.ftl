@@ -61,6 +61,10 @@ menu-window = Dritarja
 menu-window-minimize = Minimizo
 menu-window-close-window = Mbyll dritaren
 
+menu-window-button-minimize = Minimizo
+menu-window-button-maximize = Maksimizo
+menu-window-button-restore = Rikthe
+
 menu-help = Ndihmë
 menu-help-report-a-problem = Raporto një problem…
 menu-help-keyboard-shortcuts = Shkurtoret e tastierës

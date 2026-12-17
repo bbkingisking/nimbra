@@ -161,19 +161,14 @@ pub fn system_version() -> String {
     windows_major(&String::from_utf16_lossy(&text[..end]))
 }
 
-/// The distribution and its version ("ubuntu 26.04", "fedora 43"), from os-release (the
-/// host's, inside Flatpak).
+/// The distribution and its version ("ubuntu 26.04", "fedora 43"), from os-release.
 #[cfg(target_os = "linux")]
 pub fn system_version() -> String {
-    [
-        "/run/host/os-release",
-        "/etc/os-release",
-        "/usr/lib/os-release",
-    ]
-    .iter()
-    .find_map(|path| std::fs::read_to_string(path).ok())
-    .map(|text| distribution(&text))
-    .unwrap_or_default()
+    ["/etc/os-release", "/usr/lib/os-release"]
+        .iter()
+        .find_map(|path| std::fs::read_to_string(path).ok())
+        .map(|text| distribution(&text))
+        .unwrap_or_default()
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]

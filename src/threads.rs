@@ -2,6 +2,7 @@
 //! undoing it. Also picking several threads to act on at once.
 
 use super::*;
+use crate::outbox;
 
 // A thread put away until later, kept with its account: the engine's, as both apps keep it.
 pub(super) use nimbra_core::snooze::Snooze;
@@ -60,11 +61,26 @@ impl Nimbra {
         accounts: Vec<String>,
         cx: &mut Context<Self>,
     ) {
-        let clients: Vec<(String, Arc<mail::Client>)> = accounts
-            .iter()
-            .filter_map(|account| Some((account.clone(), self.client_for(Some(account))?)))
-            .collect();
-        if clients.is_empty() {
+        // Each account's written down first, and kept for the connection when offline
+        // (`going_out`).
+        let empty = outbox::Action::Empty(bin);
+        let mut goings = Vec::new();
+        let mut clients: Vec<(String, Arc<mail::Client>)> = Vec::new();
+        let mut queued = false;
+        for account in &accounts {
+            let Some(client) = self.client_for(Some(account)) else {
+                continue;
+            };
+            match self.going_out(account, &[String::new()], empty.clone(), cx) {
+                Some(going) => goings.push(going),
+                None => {
+                    queued = true;
+                    continue;
+                }
+            }
+            clients.push((account.clone(), client));
+        }
+        if clients.is_empty() && !queued {
             return;
         }
         let name = bin_name(bin);
@@ -78,18 +94,35 @@ impl Nimbra {
             select_listed(&mut self.selected, &visible);
             self.load_selected(cx);
         }
+        // All waiting for the connection: emptied once it is back.
+        if clients.is_empty() {
+            cx.notify();
+            return;
+        }
         self.notice = Some(t!("actions-emptying", name = &name));
         cx.notify();
         let working = self.writes.begin();
         cx.spawn(async move |this, cx| {
+            let write_down: Vec<_> = goings
+                .iter()
+                .map(super::mailbox::Going::write_down)
+                .collect();
             let result = cx
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
+                    write_down.into_iter().for_each(|write| write());
                     empty_each(&clients, |client| client.empty_bin(bin))
                 })
                 .await;
             this.update(cx, |this, cx| {
+                let failed = result.as_ref().err().map(|(_, a, e)| (a.as_str(), e));
+                if this.all_came_back(goings, failed, cx) {
+                    // Emptied once the connection is back.
+                    this.notice = None;
+                    cx.notify();
+                    return;
+                }
                 // What the server has now (or, after a failure, what is still there).
                 this.refresh(cx);
                 match result {
@@ -156,16 +189,38 @@ impl Nimbra {
         settle_after_done(&self.done, &mut self.picked, &mut self.selected, &visible);
         self.load_selected(cx);
         cx.notify();
+        // Each account's written down first, and kept for the connection when offline
+        // (`going_out`).
+        let mut goings = Vec::new();
+        let mut sending = Vec::new();
+        for (account, client, list) in by_account {
+            if let Some(going) = self.going_out(&account, &list, outbox::Action::Delete, cx) {
+                goings.push(going);
+                sending.push((account, client, list));
+            }
+        }
         let working = self.writes.begin();
         cx.spawn(async move |this, cx| {
+            let write_down: Vec<_> = goings
+                .iter()
+                .map(super::mailbox::Going::write_down)
+                .collect();
+            let all = ids.len();
             let result = cx
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
-                    delete_each(&by_account, |client, id| client.delete_thread(id))
+                    write_down.into_iter().for_each(|write| write());
+                    delete_each(&sending, |client, id| client.delete_thread(id))
                 })
                 .await;
             this.update(cx, |this, cx| {
+                let failed = result.as_ref().err().map(|(_, a, e)| (a.as_str(), e));
+                let result = match this.all_came_back(goings, failed, cx) {
+                    // Deleted once the connection is back: out of the lists here now.
+                    true => Ok(all),
+                    false => result,
+                };
                 match result {
                     Ok(deleted) => {
                         this.notice = Some(t!("actions-deleted-forever", n = deleted));
@@ -315,7 +370,7 @@ impl Nimbra {
     }
 
     /// Takes every picked thread out of the list at once; one Undo brings them all back.
-    fn remove_picked(&mut self, change: mail::Change, cx: &mut Context<Self>) {
+    pub(super) fn remove_picked(&mut self, change: mail::Change, cx: &mut Context<Self>) {
         let targets = self.targets();
         if targets.is_empty() {
             return;
@@ -1175,16 +1230,30 @@ impl Nimbra {
             return;
         }
         if inbox_like(self.mailbox.base()) {
-            let open = index == self.selected;
-            self.take_out_row(index, mail::Change::Archive);
-            self.sync(index, mail::Change::Archive, true, cx);
-            if open {
-                self.load_selected(cx);
-            }
+            self.remove_quietly(index, mail::Change::Archive, cx);
         } else {
             self.recount(index, mail::Change::Archive);
             self.mails[index].labels.retain(|l| l != "INBOX");
             self.sync(index, mail::Change::Archive, false, cx);
+            cx.notify();
+        }
+    }
+
+    /// Takes one thread off the list and sends the change, without the Undo pill (⌘Z still
+    /// takes it back): for what was done outside the window, which the pill would bring
+    /// forward (a notice is the main window's child window on a Mac, and a pop-up of its own
+    /// on Windows). The reader moves on if it showed this thread.
+    pub(super) fn remove_quietly(
+        &mut self,
+        index: usize,
+        change: mail::Change,
+        cx: &mut Context<Self>,
+    ) {
+        let open = index == self.selected;
+        self.take_out_row(index, change);
+        self.sync(index, change, true, cx);
+        if open {
+            self.load_selected(cx);
         }
         cx.notify();
     }
@@ -1230,6 +1299,8 @@ impl Nimbra {
     pub(super) fn done_change(&self) -> Option<mail::Change> {
         Some(match self.mailbox.base() {
             view if inbox_like(view) => mail::Change::Archive,
+            // A shared mailbox's Inbox: archived within that mailbox.
+            _ if self.in_shared_inbox() => mail::Change::Archive,
             View::Done => mail::Change::Unarchive,
             View::Spam => mail::Change::NotSpam,
             View::Trash => mail::Change::Untrash,
@@ -1377,9 +1448,14 @@ impl Nimbra {
 
     /// The thread after one taken out: opened beside the list; with no split, the list
     /// is shown and the next is only under the cursor, as Gmail goes back to its list.
+    /// Beside a reader that had opened nothing (`reader_idle`: threads picked in the list
+    /// and acted on), it stays that way: the next thread is neither opened nor read, as
+    /// nobody opened it.
     fn after_removed(&mut self, cx: &mut Context<Self>) {
         if self.no_split() {
             self.show_list(true, cx);
+            self.load_selected(cx);
+        } else if self.reader_idle {
             self.load_selected(cx);
         } else {
             self.open_selected(cx);
@@ -1548,13 +1624,8 @@ impl Nimbra {
             self.mails[index].labels.retain(|id| *id != label);
             // The thread's own account: in All inboxes it may be another than the one shown.
             if let Some(client) = self.client_at(index) {
-                let working = self.writes.begin();
-                cx.background_executor()
-                    .spawn(async move {
-                        let _working = working;
-                        let _ = client.remove_label(&thread, &label);
-                    })
-                    .detach();
+                let account = self.account_of(&self.mails[index]).to_string();
+                self.unlabel(client, account, thread, label, cx);
             }
         }
         // Moved out of a label to the inbox (`leave_label`): back in the label.

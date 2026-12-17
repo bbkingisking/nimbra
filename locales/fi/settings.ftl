@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Oletussähköpostisovellus
 settings-mail-app-make-default = Aseta oletukseksi
+settings-mail-app-windows = Avaa Windowsin asetukset, joissa valitset Nimbran sähköpostille.
 
 # Settings › Accounts
 
@@ -169,6 +170,8 @@ settings-interface-size-detail = Kaikki Nimbran ikkunoissa ({ -alt }{ -mod }+ ja
 settings-text-size = Viestien tekstin koko
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Viestiesi teksti: { $size } ({ -mod }+ ja { -mod }−)
+settings-scrollbars = Näytä vierityspalkit
+settings-scrollbars-detail = Palkki jokaisen vieritettävän listan ja viestin vieressä: näet, missä olet, ja voit vetää sitä.
 settings-app-icon = Sovelluksen kuvake
 settings-inbox-type = Saapuneiden tyyppi
 settings-inbox-default = Oletus
@@ -221,6 +224,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Sakura
 settings-app-icon-spectrum = Spektri
 settings-app-icon-luxe = Luxe
+settings-app-icon-blue-moon = Sininen kuu
+settings-app-icon-lunar-tide = Kuun vuorovesi
+settings-app-icon-starlight = Tähtivalo
 settings-app-icon-detail = Näkyy { -dock }, myös kun Nimbra on suljettu.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures
@@ -334,6 +340,16 @@ settings-signature-text-hint = Muotoillaan kuten viesti: { -mod }B, { -mod }I, {
 settings-signature-html-hint = Skriptit, lomakkeet ja vaaralliset linkit poistetaan tallennettaessa.
 settings-signature-preview-hint = Kuvat säilytetään tässä { -device }.
 settings-signature-refresh-images = Päivitä kuvat
+settings-signature-ai-tip = Tee se kirjoitusavulla
+settings-signature-ai-placeholder = Kuvaile allekirjoituksesi: nimi, titteli, puhelin, linkit…
+settings-signature-ai-change = Pyydä muutosta: pienempi, linkki, kaksi saraketta…
+settings-signature-ai-hint = Kerro, mitä siinä pitää olla: nimesi, tittelisi, yritys, puhelin, verkkosivusto ja värit. Anna logolle sen https://-osoite. Jokainen vastaus korvaa allekirjoituksen, ja Kumoa tuo edellisen takaisin.
+settings-signature-ai-go = Tee
+settings-signature-ai-stop = Pysäytä
+settings-signature-ai-writing = Allekirjoitusta kirjoitetaan…
+settings-signature-ai-notice = Tämä lähettää pyyntösi ja nykyisen allekirjoituksesi palveluun { $provider } sen ehdoin. Sinulta kysytään tätä vain kerran.
+settings-signature-ai-undo = Kumoa
+settings-signature-ai-undo-tip = Takaisin allekirjoitukseen, joka oli ennen kirjoitusavun muutosta
 settings-signature-html-only = Tässä allekirjoituksessa on HTML:ää, jota tekstieditori ei voi säilyttää. Muokkaa sitä HTML-muodossa.
 settings-signature-edit-html = Muokkaa HTML-muodossa
 settings-signature-empty = Tämä allekirjoitus on tyhjä.
@@ -381,6 +397,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Ilmoita uusista viesteistä
+settings-mute-new-mail = Mykistä uusien viestien ilmoitukset
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Poistettu käytöstä Nimbralta { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

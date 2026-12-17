@@ -63,6 +63,57 @@ pub fn can_open_at_login() -> bool {
     objc::runtime::Class::get("SMAppService").is_some()
 }
 
+/// Whether macOS opened Nimbra as a login item. SMAppService starts the app with no
+/// arguments, so `tray::AT_LOGIN` never comes on the Mac: the Apple event that opened the
+/// app says so instead. It is only there while the app finishes launching, so this is
+/// asked once, at startup (`main`).
+#[cfg(target_os = "macos")]
+#[allow(unexpected_cfgs)]
+pub fn opened_as_login_item() -> bool {
+    use objc::runtime::Object;
+    use objc::{class, msg_send, sel, sel_impl};
+    const OPEN_APPLICATION: u32 = u32::from_be_bytes(*b"oapp"); // kAEOpenApplication
+    const PROP_DATA: u32 = u32::from_be_bytes(*b"prdt"); // keyAEPropData
+    const LOGIN_ITEM: u32 = u32::from_be_bytes(*b"lgit"); // keyAELaunchedAsLogInItem
+    // SAFETY: main thread, inside applicationDidFinishLaunching; every object is checked
+    // for nil before it is sent a message.
+    unsafe {
+        let manager: *mut Object = msg_send![class!(NSAppleEventManager), sharedAppleEventManager];
+        if manager.is_null() {
+            return false;
+        }
+        let event: *mut Object = msg_send![manager, currentAppleEvent];
+        if event.is_null() {
+            return false;
+        }
+        let id: u32 = msg_send![event, eventID];
+        if id != OPEN_APPLICATION {
+            return false;
+        }
+        let prop: *mut Object = msg_send![event, paramDescriptorForKeyword: PROP_DATA];
+        if prop.is_null() {
+            return false;
+        }
+        let code: u32 = msg_send![prop, enumCodeValue];
+        code == LOGIN_ITEM
+    }
+}
+
+/// Hides the app (⌘H) so it does not stay in front with no window: opened at login, Nimbra
+/// starts with its window hidden and the Dock brings it back.
+#[cfg(target_os = "macos")]
+#[allow(unexpected_cfgs)]
+pub fn hide_app() {
+    use objc::runtime::Object;
+    use objc::{class, msg_send, sel, sel_impl};
+    // SAFETY: main thread; the shared application exists once it has launched.
+    unsafe {
+        let app: *mut Object = msg_send![class!(NSApplication), sharedApplication];
+        let nil: *mut Object = std::ptr::null_mut();
+        let _: () = msg_send![app, hide: nil];
+    }
+}
+
 #[cfg(target_os = "linux")]
 pub fn can_open_at_login() -> bool {
     true
@@ -137,7 +188,7 @@ pub fn set_open_at_login(on: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// An XDG autostart entry (the Background portal inside Flatpak).
+/// An XDG autostart entry.
 #[cfg(target_os = "linux")]
 pub fn opens_at_login() -> bool {
     crate::freedesktop::opens_at_login()
@@ -195,8 +246,7 @@ pub fn set_open_at_login(on: bool) -> Result<(), String> {
             Err(t!("system-login-item-off-failed").to_string())
         };
     }
-    let exe =
-        std::env::current_exe().map_err(|_| t!("system-login-item-no-program").to_string())?;
+    let exe = crate::program::path().map_err(|_| t!("system-login-item-no-program").to_string())?;
     let command = format!("\"{}\" {}", exe.display(), crate::tray::AT_LOGIN);
     let data: Vec<u16> = command.encode_utf16().chain(Some(0)).collect();
     // SAFETY: the strings and the data live through the call; the size is in bytes.
@@ -227,8 +277,8 @@ pub fn set_open_at_login(_on: bool) -> Result<(), String> {
     Err(t!("system-login-item-macos-only").to_string())
 }
 
-/// Opens a checked link (web or mail) with the desktop's own app for it, through GIO (the
-/// document portal inside Flatpak). Never through a shell. From the AppImage, through the
+/// Opens a checked link (web or mail) with the desktop's own app for it, through GIO.
+/// Never through a shell. From the AppImage, through the
 /// system's xdg-open with the system's environment instead: the GIO inside would start the
 /// browser with the AppImage's GTK, and needs a helper the AppImage doesn't carry.
 #[cfg(target_os = "linux")]

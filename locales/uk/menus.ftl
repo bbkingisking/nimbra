@@ -61,6 +61,10 @@ menu-window = Вікно
 menu-window-minimize = Згорнути
 menu-window-close-window = Закрити вікно
 
+menu-window-button-minimize = Згорнути
+menu-window-button-maximize = Розгорнути
+menu-window-button-restore = Відновити
+
 menu-help = Довідка
 menu-help-report-a-problem = Повідомити про проблему…
 menu-help-keyboard-shortcuts = Клавіатурні скорочення

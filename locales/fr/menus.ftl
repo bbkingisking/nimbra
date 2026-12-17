@@ -61,6 +61,10 @@ menu-window = Fenêtre
 menu-window-minimize = Placer dans le Dock
 menu-window-close-window = Fermer la fenêtre
 
+menu-window-button-minimize = Réduire
+menu-window-button-maximize = Maximiser
+menu-window-button-restore = Restaurer
+
 menu-help = Aide
 menu-help-report-a-problem = Signaler un problème…
 menu-help-keyboard-shortcuts = Raccourcis clavier

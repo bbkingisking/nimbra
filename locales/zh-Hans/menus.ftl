@@ -61,6 +61,10 @@ menu-window = 窗口
 menu-window-minimize = 最小化
 menu-window-close-window = 关闭窗口
 
+menu-window-button-minimize = 最小化
+menu-window-button-maximize = 最大化
+menu-window-button-restore = 还原
+
 menu-help = 帮助
 menu-help-report-a-problem = 报告问题…
 menu-help-keyboard-shortcuts = 键盘快捷键

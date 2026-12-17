@@ -96,13 +96,9 @@ fn save(prefs: TrayPrefs) {
         return;
     };
     std::thread::spawn(move || {
-        let partial = path.with_extension("json.partial");
-        let written = path
-            .parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .and_then(|()| serde_json::to_vec(&prefs).map_err(std::io::Error::other))
-            .and_then(|json| std::fs::write(&partial, json))
-            .and_then(|()| std::fs::rename(&partial, &path));
+        let written = serde_json::to_vec(&prefs)
+            .map_err(std::io::Error::other)
+            .and_then(|json| crate::folders::write_whole(&path, &json));
         if written.is_err() {
             eprintln!("nimbra: could not save the tray's preferences");
         }
@@ -191,8 +187,13 @@ pub fn put_away(window: &mut Window, cx: &mut App) {
 /// The argument the login entries start Nimbra with (`system::set_open_at_login`).
 pub const AT_LOGIN: &str = "--background";
 
-/// Whether Nimbra was opened at login, by its own login entry.
+/// Whether Nimbra was opened at login, by its own login entry: with `AT_LOGIN`, or on the
+/// Mac as a login item (`system::opened_as_login_item`). Asked once, as the app starts.
 pub fn launched_at_login() -> bool {
+    #[cfg(target_os = "macos")]
+    if crate::system::opened_as_login_item() {
+        return true;
+    }
     std::env::args().skip(1).any(|arg| arg == AT_LOGIN)
 }
 
@@ -232,5 +233,7 @@ mod tests {
     fn the_login_argument_is_one_the_app_reads() {
         assert_eq!(AT_LOGIN, "--background");
         assert!(AT_LOGIN.starts_with("--"));
+        // nimbra-mcp starts Nimbra with it too, so an assistant doesn't open its window.
+        assert_eq!(crate::mcp::relay::IN_BACKGROUND, AT_LOGIN);
     }
 }

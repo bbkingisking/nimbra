@@ -39,6 +39,7 @@ app-view-drafts = Ciorne
 app-view-sent = Trimise
 app-view-done = Finalizate
 app-view-all-mail = Toate mesajele
+app-view-archive = Arhivă
 app-view-important = Importante
 app-view-spam = Spam
 app-view-trash = Coș de gunoi
@@ -121,6 +122,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = Ștergeți „{ $name }”?
 app-delete-folder-body = Este un dosar de pe serverul acestui cont: se șterge împreună cu mesajele din el.
 app-delete-label-body = Eticheta este eliminată din Gmail. Mesajele care o aveau rămân unde sunt.
+app-delete-proton-label-body = Eticheta este eliminată din Proton Mail. Mesajele care o aveau rămân unde sunt.
+app-delete-proton-folder-body = Dosarul este eliminat din Proton Mail. Mesajele din el rămân în „Toate mesajele”.
 app-delete-folder = Șterge dosarul
 app-delete-label = Șterge eticheta
 # { $n } is how many accounts have the label.
@@ -221,6 +224,14 @@ app-kept-filling = { $n ->
         [one] Se completează: { $count } conversație până acum
         [few] Se completează: { $count } conversații până acum
        *[other] Se completează: { $count } de conversații până acum
+    }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+        [one] Se listează mesajele: { $count } mesaj până acum
+        [few] Se listează mesajele: { $count } mesaje până acum
+       *[other] Se listează mesajele: { $count } de mesaje până acum
     }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").

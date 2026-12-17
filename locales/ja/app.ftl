@@ -39,6 +39,7 @@ app-view-drafts = 下書き
 app-view-sent = 送信済み
 app-view-done = 完了
 app-view-all-mail = すべてのメール
+app-view-archive = アーカイブ
 app-view-important = 重要
 app-view-spam = 迷惑メール
 app-view-trash = ゴミ箱
@@ -117,6 +118,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = 「{ $name }」を削除しますか？
 app-delete-folder-body = このアカウントのサーバー上のフォルダです。中のメールも一緒に削除されます。
 app-delete-label-body = ラベルはGmailから削除されます。ラベルが付いていたメールはそのまま残ります。
+app-delete-proton-label-body = ラベルはProton Mailから削除されます。ラベルが付いていたメールはそのまま残ります。
+app-delete-proton-folder-body = フォルダはProton Mailから削除されます。中のメールは「すべてのメール」に残ります。
 app-delete-folder = フォルダを削除
 app-delete-label = ラベルを削除
 # { $n } is how many accounts have the label.
@@ -208,6 +211,12 @@ app-kept-through = { $date }まで保存済み
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
        *[other] 取得中：これまでに{ $count }件の会話
+    }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+       *[other] メッセージを一覧表示中：これまでに{ $count }件
     }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").

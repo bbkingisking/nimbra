@@ -211,3 +211,191 @@ fn a_key_typed_for_a_shortcut_works_in_the_app() {
     cx.run_until_parked();
     assert_eq!(rows(cx), 0);
 }
+
+/// Composing, with a new signature for the account holding `html`.
+fn a_signature(
+    settings: WindowHandle<SettingsWindow>,
+    cx: &mut VisualTestContext,
+    html: &str,
+) -> String {
+    keys(settings, cx, "cmd-5");
+    let html = html.to_string();
+    settings
+        .update(cx, |settings, _, cx| {
+            settings.new_signature(cx);
+            let id = settings.sig_editing(cx).expect("a signature").id;
+            settings.change_signature(&id, cx, |s| s.html = html);
+            id
+        })
+        .expect("the Settings window is open")
+}
+
+/// Signature `id` as saved.
+fn signature_html(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, id: &str) -> String {
+    nimbra.read_with(cx, |n, _| {
+        n.settings
+            .signature(id)
+            .expect("the signature")
+            .html
+            .clone()
+    })
+}
+
+#[test]
+fn a_signature_from_writing_help_takes_the_old_ones_place_and_undo_brings_it_back() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    let old = "<div><b>Mira</b></div>";
+    let id = a_signature(settings, cx, old);
+    // What the model wrote, as `prompt::signature_html` leaves it: a table, which the Text
+    // editor can't hold, so it shows in the Preview.
+    let made = "<table><tbody><tr><td>Mira Kovač</td><td>riangle.com</td></tr></tbody></table>";
+    settings
+        .update(cx, |settings, _, cx| {
+            let signature = settings.sig_editing(cx).expect("a signature");
+            settings.open_sig_ai(signature, cx);
+            settings.sig_ai_apply(&id, made.to_string(), "two columns".to_string(), cx);
+        })
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    assert_eq!(signature_html(&nimbra, cx, &id), made);
+    let (open, mode, undo) = settings
+        .read_with(cx, |s, _| {
+            (s.sig_ai.is_some(), s.sig_mode, s.sig_ai_can_undo(&id))
+        })
+        .expect("the Settings window is open");
+    assert_eq!((open, mode, undo), (false, SigMode::Preview, true));
+    // Undo, from the keyboard: the one before, back in the Text editor.
+    press(settings, cx, "sig-ai-undo", "space");
+    assert_eq!(signature_html(&nimbra, cx, &id), old);
+    let (mode, undo) = settings
+        .read_with(cx, |s, _| (s.sig_mode, s.sig_ai_can_undo(&id)))
+        .expect("the Settings window is open");
+    assert_eq!((mode, undo), (SigMode::Text, false));
+}
+
+#[test]
+fn a_signature_edited_by_hand_after_writing_help_keeps_the_edit() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    let id = a_signature(settings, cx, "<div>Mira</div>");
+    settings
+        .update(cx, |settings, _, cx| {
+            settings.sig_ai_apply(
+                &id,
+                "<div>Mira Kovač</div>".to_string(),
+                "full name".to_string(),
+                cx,
+            );
+            // Then changed in the HTML editor: Undo would lose that, so it goes.
+            settings.sig_ai_edited(&id);
+        })
+        .expect("the Settings window is open");
+    let undo = settings
+        .read_with(cx, |s, _| s.sig_ai_can_undo(&id))
+        .expect("the Settings window is open");
+    assert!(!undo);
+}
+
+#[test]
+fn escape_closes_writing_help_and_stops_what_it_asked() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    a_signature(settings, cx, "<div>Mira</div>");
+    let cancel = crate::ai::model::Cancel::new();
+    let asked = cancel.clone();
+    settings
+        .update(cx, move |settings, _, cx| {
+            let signature = settings.sig_editing(cx).expect("a signature");
+            settings.open_sig_ai(signature, cx);
+            // As if asked: the request on its way.
+            if let Some(chat) = &mut settings.sig_ai {
+                chat.state =
+                    settings_signature_ai::SigAiState::Running(crate::ai::StopOnDrop(asked));
+            }
+        })
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    keys(settings, cx, "escape");
+    let open = settings
+        .read_with(cx, |s, _| s.sig_ai.is_some())
+        .expect("the Settings window is open");
+    assert!(!open, "Escape closes the chat, not the window");
+    assert!(cancel.is_cancelled());
+    assert!(nimbra.read_with(cx, |n, _| n.settings_window.is_some()));
+}
+
+#[test]
+fn return_with_nothing_asked_asks_nothing() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    a_signature(settings, cx, "<div>Mira</div>");
+    settings
+        .update(cx, |settings, _, cx| {
+            let signature = settings.sig_editing(cx).expect("a signature");
+            settings.open_sig_ai(signature, cx);
+        })
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    keys(settings, cx, "space space enter");
+    let asking = settings
+        .read_with(cx, |s, _| {
+            s.sig_ai
+                .as_ref()
+                .is_some_and(|chat| matches!(chat.state, settings_signature_ai::SigAiState::Asking))
+        })
+        .expect("the Settings window is open");
+    assert!(asking);
+}
+
+#[test]
+fn a_signature_asked_for_streams_in_cleaned_and_takes_the_old_ones_place() {
+    // The model's answer, with what no signature keeps: a script and an onclick.
+    let answer = "Here it is:\n```html\n<table role=\"presentation\"><tr><td><b>Mira Kovač</b><script>alert(1)</script></td><td><a href=\"https://riangle.com\" onclick=\"steal()\">riangle.com</a></td></tr></table>\n```";
+    let server = crate::ai::loopback::Loopback::start(move |_| {
+        crate::ai::loopback::Answer::Stream(
+            answer.split_inclusive(' ').map(str::to_string).collect(),
+        )
+    });
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let _ai = crate::ai::loopback::LocalAi::on(&server);
+    let settings = open_settings(&nimbra, cx);
+    let old = "<div><b>Mira</b></div>";
+    let id = a_signature(settings, cx, old);
+    // The toolbar's sparkles, from the keyboard, then what the user wants and Return.
+    press(settings, cx, "sig-ai-open", "space");
+    keys(settings, cx, "t w o space c o l u m n s enter");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while signature_html(&nimbra, cx, &id) == old {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the signature never came"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        cx.run_until_parked();
+    }
+    let html = signature_html(&nimbra, cx, &id);
+    assert!(
+        html.contains("Mira Kovač") && html.contains("https://riangle.com"),
+        "{html}"
+    );
+    assert!(
+        !html.contains("script") && !html.contains("onclick") && !html.contains("```"),
+        "{html}"
+    );
+    let asked = &server.asked()[0].body;
+    assert!(
+        asked.contains("two columns") && asked.contains("<b>Mira</b>"),
+        "{asked}"
+    );
+    // The chat closed on the new signature, and remembers the ask for the next one.
+    let (open, undo) = settings
+        .read_with(cx, |s, _| (s.sig_ai.is_some(), s.sig_ai_can_undo(&id)))
+        .expect("the Settings window is open");
+    assert_eq!((open, undo), (false, true));
+}

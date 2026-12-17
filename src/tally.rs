@@ -123,8 +123,8 @@ pub fn moves(
 
 /// What `change` to a thread does to its account's unread outside the inbox (the badge's
 /// Count: All folders, `listing::unread_elsewhere`): -1, 0 or +1. Counted there while it is
-/// unread, in one of the user's own folders or labels, and not in the inbox, Spam or Trash.
-/// `inbox`: it is in the inbox now (before the change). `folders`: the account keeps each
+/// unread, in one of the user's own folders or labels, and not in the inbox, Spam or Trash;
+/// never from a shared mailbox (`mail::SHARED`). `inbox`: it is in the inbox now (before the change). `folders`: the account keeps each
 /// message in one folder (IMAP, JMAP), so archiving moves it out of the user's folder; on
 /// Gmail it keeps its labels and so is counted from then.
 pub fn elsewhere(
@@ -134,6 +134,9 @@ pub fn elsewhere(
     folders: bool,
     change: Change,
 ) -> i32 {
+    if labels.iter().any(|l| l == crate::mail::SHARED) {
+        return 0;
+    }
     let own = labels.iter().any(|l| own_label(l));
     let away = labels.iter().any(|l| l == "SPAM" || l == "TRASH");
     let before = own && unread && !inbox && !away;
@@ -148,12 +151,23 @@ pub fn elsewhere(
     i32::from(after) - i32::from(before)
 }
 
-/// One of the user's own labels or folders, not one the mail server keeps for itself.
+/// One of the user's own labels or folders (or a shared mailbox's), not one the mail
+/// server keeps for itself nor the mark of a shared mailbox's rows (`mail::SHARED`).
 fn own_label(id: &str) -> bool {
-    !matches!(
-        id,
-        "INBOX" | "UNREAD" | "DRAFT" | "SPAM" | "TRASH" | "SENT" | "STARRED" | "IMPORTANT" | "CHAT"
-    ) && !id.starts_with("CATEGORY_")
+    id != crate::mail::SHARED
+        && !matches!(
+            id,
+            "INBOX"
+                | "UNREAD"
+                | "DRAFT"
+                | "SPAM"
+                | "TRASH"
+                | "SENT"
+                | "STARRED"
+                | "IMPORTANT"
+                | "CHAT"
+        )
+        && !id.starts_with("CATEGORY_")
 }
 
 /// An account's counts as the server found them (`found`, for the mailboxes asked about)
@@ -406,6 +420,25 @@ mod tests {
         let inbox = labels(&["INBOX", "Receipts"]);
         assert_eq!(moves(&inbox, true, true, true, Change::MarkRead).len(), 2);
         assert_eq!(moves(&inbox, true, true, false, Change::MarkRead).len(), 2);
+    }
+
+    #[test]
+    fn a_shared_mailboxs_folder_counts_its_unread_but_never_the_badge() {
+        let shared = labels(&["SHARED", "S1"]);
+        // Its folder's count moves as a folder's does; the mark has none.
+        assert_eq!(
+            moves(&shared, true, false, true, Change::MarkRead),
+            [("S1".to_string(), -1, 0)]
+        );
+        assert_eq!(
+            moves(&shared, true, false, true, Change::Archive),
+            [("S1".to_string(), -1, 0)]
+        );
+        // The badge never counts it.
+        for change in [Change::MarkRead, Change::MarkUnread, Change::Untrash] {
+            assert_eq!(elsewhere(&shared, true, false, true, change), 0);
+            assert_eq!(elsewhere(&shared, false, false, true, change), 0);
+        }
     }
 
     #[test]

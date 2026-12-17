@@ -102,6 +102,8 @@ settings-auto-update-detail =
     }
 settings-mail-app = Default mail app
 settings-mail-app-make-default = Make default
+# Under Default mail app on Windows, where Make default opens Windows' own Settings.
+settings-mail-app-windows = Opens Windows Settings, where you choose Nimbra for email.
 
 # Settings › Accounts
 
@@ -169,6 +171,8 @@ settings-interface-size-detail = Everything in Nimbra's windows ({ -alt }{ -mod 
 settings-text-size = Mail text size
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = The text of your emails: { $size } ({ -mod }+ and { -mod }−)
+settings-scrollbars = Show scroll bars
+settings-scrollbars-detail = A bar beside every list and email that scrolls, to see where you are and drag to move.
 settings-app-icon = App Icon
 settings-inbox-type = Inbox Type
 settings-inbox-default = Default
@@ -222,6 +226,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Sakura
 settings-app-icon-spectrum = Spectrum
 settings-app-icon-luxe = Luxe
+settings-app-icon-blue-moon = Blue Moon
+settings-app-icon-lunar-tide = Lunar Tide
+settings-app-icon-starlight = Starlight
 settings-app-icon-detail = Shown in { -dock }, also while Nimbra is closed.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures
@@ -338,6 +345,23 @@ settings-signature-text-hint = Formatted like a message: { -mod }B, { -mod }I, {
 settings-signature-html-hint = Scripts, forms and unsafe links are taken out as it is saved.
 settings-signature-preview-hint = Images are kept on this { -device }.
 settings-signature-refresh-images = Refresh images
+# Writing help in Settings › Composing: the sparkles in the signature's toolbar turn
+# its body into a chat that makes the signature (a tooltip).
+settings-signature-ai-tip = Make it with writing help
+# The chat's field: before there is a signature, then to change it.
+settings-signature-ai-placeholder = Describe your signature: name, title, phone, links…
+settings-signature-ai-change = Ask for a change: smaller, a link, two columns…
+# Under the chat, before the first ask.
+settings-signature-ai-hint = Say what it should have: your name, title, company, phone, website and colors. For a logo, give its https:// address. Each answer replaces the signature, and Undo brings back the one before.
+# The chat's buttons: ask, and stop while it writes.
+settings-signature-ai-go = Make
+settings-signature-ai-stop = Stop
+settings-signature-ai-writing = Writing your signature…
+# { $provider }: a company ("Anthropic") or a service's address.
+settings-signature-ai-notice = This sends what you ask, and the signature you have, to { $provider }, under its terms. You'll be asked only once.
+# On the signature writing help made: back to the one before (a button and its tooltip).
+settings-signature-ai-undo = Undo
+settings-signature-ai-undo-tip = Back to the signature before writing help changed it
 settings-signature-html-only = This signature has HTML the text editor can't keep. Edit it in HTML.
 settings-signature-edit-html = Edit in HTML
 settings-signature-empty = This signature is empty.
@@ -385,6 +409,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Notify me about new mail
+settings-mute-new-mail = Mute new mail notifications
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Turned off for Nimbra in { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

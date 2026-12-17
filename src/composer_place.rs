@@ -45,13 +45,9 @@ pub fn save(place: ComposerPlace) {
     let Some(path) = path().filter(|_| crate::window_frame::kept()) else {
         return;
     };
-    let partial = path.with_extension("json.partial");
-    let written = path
-        .parent()
-        .map_or(Ok(()), std::fs::create_dir_all)
-        .and_then(|()| serde_json::to_vec(&place).map_err(std::io::Error::other))
-        .and_then(|json| std::fs::write(&partial, json))
-        .and_then(|()| std::fs::rename(&partial, &path));
+    let written = serde_json::to_vec(&place)
+        .map_err(std::io::Error::other)
+        .and_then(|json| crate::folders::write_whole(&path, &json));
     if written.is_err() {
         eprintln!("nimbra: could not save where the composer opens");
     }

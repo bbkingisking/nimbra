@@ -7,7 +7,7 @@ use futures::{FutureExt as _, StreamExt as _, stream::FuturesUnordered};
 use gpui::{BackgroundExecutor, FutureExt as _};
 use std::future::Future;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
 use std::time::Duration;
 
 /// Each request has a timeout of its own, but not while the address is being looked up,
@@ -38,34 +38,61 @@ pub fn still_going() -> bool {
     STILL_GOING.load(Ordering::Relaxed) > 0
 }
 
+/// Set once nobody waits for some work any more (`within_unless`): its requests that wait
+/// for their turn give up their place, and its long loops stop at their next look
+/// (`quota::unless`).
+pub type Stop = Arc<AtomicBool>;
+
 /// Runs `work` in the background and stops waiting after `LIMIT`. A request that is already
 /// out is not interrupted, so this is for reads: a send given up on could still go out.
-/// One given up on is counted until it ends (`still_going`).
+/// One given up on is told so, to end at its next request, and counted until it ends
+/// (`still_going`).
 pub async fn within<T: Send + 'static>(
     executor: &BackgroundExecutor,
-    work: impl Future<Output = Result<T>> + Send + 'static,
+    work: impl FnOnce() -> Result<T> + Send + 'static,
+) -> Result<T> {
+    within_unless(executor, Stop::default(), work).await
+}
+
+/// `within`, given up on as well once `stop` is set: a newer check took its place
+/// (`Checks::stop_for`).
+pub async fn within_unless<T: Send + 'static>(
+    executor: &BackgroundExecutor,
+    stop: Stop,
+    work: impl FnOnce() -> Result<T> + Send + 'static,
 ) -> Result<T> {
     // 0 going, 1 given up on, 2 over.
     let state = Arc::new(AtomicU8::new(0));
-    let ended = state.clone();
+    let (ended, given_up) = (state.clone(), stop.clone());
     let task = executor.spawn(async move {
-        let result = work.await;
-        if ended.swap(2, Ordering::AcqRel) == 1 {
-            STILL_GOING.fetch_sub(1, Ordering::Relaxed);
-        }
+        let result = nimbra_core::quota::unless(&given_up, work);
+        over(&ended);
         result
     });
     match task.with_timeout(LIMIT, executor).await {
         Ok(result) => result,
         Err(_) => {
-            if state
-                .compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire)
-                .is_ok()
-            {
-                STILL_GOING.fetch_add(1, Ordering::Relaxed);
-            }
+            give_up(&state, &stop);
             Err(TooSlow.into())
         }
+    }
+}
+
+/// Work out of time: told to stop, and counted until it ends (`over`).
+fn give_up(state: &AtomicU8, stop: &AtomicBool) {
+    stop.store(true, Ordering::SeqCst);
+    if state
+        .compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire)
+        .is_ok()
+    {
+        STILL_GOING.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// Work has ended: no longer counted if it was given up on (`give_up`).
+fn over(state: &AtomicU8) {
+    if state.swap(2, Ordering::AcqRel) == 1 {
+        STILL_GOING.fetch_sub(1, Ordering::Relaxed);
     }
 }
 
@@ -120,6 +147,18 @@ struct Check {
     query: String,
     /// Nobody asked for it: it does not show.
     quiet: bool,
+    /// Its work's, each set once it is let go of (`Drop`).
+    stops: Vec<Stop>,
+}
+
+/// A check let go of (a newer one took its place, it was forgotten, or it has its answer)
+/// is given up on: what it still does is wanted by nobody.
+impl Drop for Check {
+    fn drop(&mut self) {
+        for stop in &self.stops {
+            stop.store(true, Ordering::SeqCst);
+        }
+    }
 }
 
 impl Check {
@@ -137,7 +176,7 @@ pub struct Checks {
 }
 
 impl Checks {
-    /// Starts a check, in place of the one before.
+    /// Starts a check, in place of the one before, which is given up on.
     pub fn start(&mut self, view: View, query: &str) -> u64 {
         self.last += 1;
         self.running = Some(Check {
@@ -145,8 +184,21 @@ impl Checks {
             view,
             query: query.to_string(),
             quiet: false,
+            stops: Vec::new(),
         });
         self.last
+    }
+
+    /// What gives up on a piece of check `serial`'s work (`within_unless`), set when the
+    /// check is let go of, or already when it is not the one running. Each piece has its
+    /// own: one out of time (an account of every account's mailbox) leaves the others.
+    pub fn stop_for(&mut self, serial: u64) -> Stop {
+        let stop = Stop::default();
+        match &mut self.running {
+            Some(check) if check.serial == serial => check.stops.push(stop.clone()),
+            _ => stop.store(true, Ordering::SeqCst),
+        }
+        stop
     }
 
     /// The check just started is one nobody asked for.
@@ -283,5 +335,64 @@ mod tests {
         checks.forget();
         assert!(!checks.running_for(View::Inbox, ""));
         assert!(!checks.finish(check, View::Inbox, ""));
+    }
+
+    #[test]
+    fn a_check_let_go_of_stops_its_work() {
+        let mut checks = Checks::default();
+        let first = checks.start(View::Inbox, "");
+        let (one, two) = (checks.stop_for(first), checks.stop_for(first));
+        // A newer check takes its place: its work is given up on.
+        let second = checks.start(View::Inbox, "");
+        let newer = checks.stop_for(second);
+        assert!(one.load(Ordering::SeqCst) && two.load(Ordering::SeqCst));
+        assert!(!newer.load(Ordering::SeqCst));
+        // Work for it that starts late stops at once.
+        assert!(checks.stop_for(first).load(Ordering::SeqCst));
+        // Forgotten (another account, conversations turned on or off): its work too.
+        checks.forget();
+        assert!(newer.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn work_out_of_time_is_told_to_stop_and_counted_until_it_ends() {
+        let (state, stop) = (AtomicU8::new(0), AtomicBool::new(false));
+        give_up(&state, &stop);
+        assert!(stop.load(Ordering::SeqCst));
+        assert!(still_going());
+        over(&state);
+        assert!(!still_going());
+        // Work that ended in time is never counted.
+        let state = AtomicU8::new(0);
+        over(&state);
+        give_up(&state, &stop);
+        assert!(!still_going());
+    }
+
+    #[test]
+    fn work_given_up_on_sees_it_at_any_priority() {
+        fn looks(stop: Stop) -> Option<(bool, bool)> {
+            let app = gpui::TestAppContext::single();
+            let executor = app.executor();
+            let seen = Arc::new(std::sync::Mutex::new(None));
+            let (waiting, into) = (executor.clone(), seen.clone());
+            executor
+                .spawn(async move {
+                    let looked = within_unless(&waiting, stop, || {
+                        Ok((
+                            nimbra_core::quota::go_on().is_err(),
+                            interactive_if(true, nimbra_core::quota::go_on).is_err(),
+                        ))
+                    });
+                    *into.lock().unwrap() = looked.await.ok();
+                })
+                .detach();
+            app.run_until_parked();
+            seen.lock().unwrap().take()
+        }
+        assert_eq!(looks(Stop::default()), Some((false, false)));
+        assert_eq!(looks(Arc::new(AtomicBool::new(true))), Some((true, true)));
+        // Outside it, nothing is given up on.
+        assert!(interactive_if(true, nimbra_core::quota::go_on).is_ok());
     }
 }

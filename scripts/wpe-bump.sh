@@ -4,8 +4,8 @@
 #   scripts/wpe-bump.sh source <version>   linux/wpe.lock: the version, its tarball's SHA-256
 #                                          (checked by WebKit's signature first), and the build
 #                                          number (1, or one more for the same version, as
-#                                          after a change to the options or the patches);
-#                                          the Flatpak manifest's source too. Clears the pins.
+#                                          after a change to the options or the patches).
+#                                          Clears the pins.
 #   (commit linux/wpe.lock and push the branch)
 #   scripts/wpe-bump.sh build [<branch>]   runs .github/workflows/wpe.yml on that branch
 #                                          (default: the current one), waits for it (hours),
@@ -21,7 +21,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 LOCK=linux/wpe.lock
-MANIFEST=linux/com.riangle.nimbra.yml
 REPO="${NIMBRA_WPE_REPO:-nimbra-mail/desktop}"
 lock() { sed -n "s/^$1=//p" "$LOCK"; }
 # set_lock <key> <value>: the line `<key>=…` in the lock, in place.
@@ -58,17 +57,13 @@ case "${1:-}" in
     sha="$(sha256sum "$tarball" | cut -d' ' -f1)"
     build=1
     [ "$(lock version)" != "$version" ] || build=$(($(lock build) + 1))
-    old_version="$(lock version)"
-    old_sha="$(lock source_sha256)"
     set_lock version "$version"
     set_lock source_sha256 "$sha"
     set_lock build "$build"
     set_lock x86_64_sha256 ""
     set_lock aarch64_sha256 ""
-    # The Flatpak builds the same source itself.
-    sed -i "s|wpewebkit-$old_version.tar.xz|wpewebkit-$version.tar.xz|; s|$old_sha|$sha|" "$MANIFEST"
-    echo "WPE WebKit $version, build $build ($sha) in $LOCK and $MANIFEST."
-    echo "Commit and push them, then: scripts/wpe-bump.sh build"
+    echo "WPE WebKit $version, build $build ($sha) in $LOCK."
+    echo "Commit and push it, then: scripts/wpe-bump.sh build"
     ;;
   build)
     branch="${2:-$(git rev-parse --abbrev-ref HEAD)}"

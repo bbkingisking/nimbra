@@ -61,6 +61,10 @@ menu-window = Pencere
 menu-window-minimize = Küçült
 menu-window-close-window = Pencereyi Kapat
 
+menu-window-button-minimize = Küçült
+menu-window-button-maximize = Büyüt
+menu-window-button-restore = Geri yükle
+
 menu-help = Yardım
 menu-help-report-a-problem = Sorun Bildir…
 menu-help-keyboard-shortcuts = Klavye Kısayolları

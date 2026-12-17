@@ -61,6 +61,10 @@ menu-window = Fereastră
 menu-window-minimize = Minimizează
 menu-window-close-window = Închide fereastra
 
+menu-window-button-minimize = Minimizează
+menu-window-button-maximize = Maximizează
+menu-window-button-restore = Restaurează
+
 menu-help = Ajutor
 menu-help-report-a-problem = Raportează o problemă…
 menu-help-keyboard-shortcuts = Scurtături de tastatură

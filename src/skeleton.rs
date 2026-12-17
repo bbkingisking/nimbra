@@ -115,7 +115,7 @@ impl Nimbra {
         let switch_w = options.iter().map(|(_, _, w)| w).sum::<f32>() + 2.;
         let width = self.list_w();
         let room = width - 1. - LIST_LEFT - LIST_RIGHT;
-        let compose = HeaderFit::new(room, switch_w, None).compose;
+        let compose = HeaderFit::new(room, (switch_w, 2. * FILTER_ICON_W + 2.), None).compose;
         let switch =
             div()
                 .flex()

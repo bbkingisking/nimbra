@@ -70,7 +70,6 @@ settings-ai-models-refused = A kulcsot elutasították.
 settings-ai-refresh = Frissítés
 settings-ai-cli-program = Program
 settings-ai-cli-missing = Nem található. Telepítse és jelentkezzen be, majd nyissa meg ezt újra.
-settings-ai-cli-flatpak = A Flatpakban nem érhető el. Használjon modellt ezen a { -device }, vagy API-kulcsot.
 settings-ai-cli-model-detail = Az alapértelmezett az a modell, amelyet a Claude Code választ. A többi mindig az adott fajta legújabb modellje.
 settings-ai-codex-model-detail = A modell, amelyet a Codex választ Önnek.
 settings-ai-claude-code-note = A saját Claude Code-ján keresztül fut, az Ön Claude-előfizetésével és az Anthropic feltételei szerint. A Nimbra soha nem olvassa be a bejelentkezését, és nem ad neki eszközöket.

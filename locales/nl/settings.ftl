@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Standaard-mailapp
 settings-mail-app-make-default = Maak standaard
+settings-mail-app-windows = Opent Instellingen van Windows, waar je Nimbra kiest voor e-mail.
 
 # Settings › Accounts
 
@@ -169,6 +170,8 @@ settings-interface-size-detail = Alles in de vensters van Nimbra ({ -alt }{ -mod
 settings-text-size = Tekstgrootte van e-mail
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = De tekst van je e-mails: { $size } ({ -mod }+ en { -mod }−)
+settings-scrollbars = Schuifbalken tonen
+settings-scrollbars-detail = Een balk naast elke lijst en e-mail die scrolt, om te zien waar je bent en te slepen.
 settings-app-icon = Appsymbool
 settings-inbox-type = Type inbox
 settings-inbox-default = Standaard
@@ -221,6 +224,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Sakura
 settings-app-icon-spectrum = Spectrum
 settings-app-icon-luxe = Luxe
+settings-app-icon-blue-moon = Blauwe maan
+settings-app-icon-lunar-tide = Maangetij
+settings-app-icon-starlight = Sterrenlicht
 settings-app-icon-detail = Zichtbaar in { -dock }, ook als Nimbra gesloten is.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures
@@ -334,6 +340,16 @@ settings-signature-text-hint = Opgemaakt als een bericht: { -mod }B, { -mod }I, 
 settings-signature-html-hint = Scripts, formulieren en onveilige links worden bij het bewaren verwijderd.
 settings-signature-preview-hint = Afbeeldingen worden op deze { -device } bewaard.
 settings-signature-refresh-images = Vernieuw afbeeldingen
+settings-signature-ai-tip = Maken met schrijfhulp
+settings-signature-ai-placeholder = Beschrijf je handtekening: naam, functie, telefoon, links…
+settings-signature-ai-change = Vraag om een wijziging: kleiner, een link, twee kolommen…
+settings-signature-ai-hint = Zeg wat erin moet: je naam, functie, bedrijf, telefoon, website en kleuren. Geef voor een logo het https://-adres. Elk antwoord vervangt de handtekening, en Herstel haalt de vorige terug.
+settings-signature-ai-go = Maak
+settings-signature-ai-stop = Stop
+settings-signature-ai-writing = Je handtekening wordt geschreven…
+settings-signature-ai-notice = Dit stuurt wat je vraagt, en je huidige handtekening, naar { $provider }, onder diens voorwaarden. Dit wordt maar één keer gevraagd.
+settings-signature-ai-undo = Herstel
+settings-signature-ai-undo-tip = Terug naar de handtekening van voordat schrijfhulp hem veranderde
 settings-signature-html-only = Deze handtekening bevat HTML die de teksteditor niet kan behouden. Wijzig hem in HTML.
 settings-signature-edit-html = Wijzig in HTML
 settings-signature-empty = Deze handtekening is leeg.
@@ -381,6 +397,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Meld nieuwe e-mail
+settings-mute-new-mail = Meldingen voor nieuwe e-mail dempen
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Uitgeschakeld voor Nimbra in { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

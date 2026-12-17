@@ -61,6 +61,10 @@ menu-window = Ikkuna
 menu-window-minimize = Pienennä
 menu-window-close-window = Sulje ikkuna
 
+menu-window-button-minimize = Pienennä
+menu-window-button-maximize = Suurenna
+menu-window-button-restore = Palauta
+
 menu-help = Ohjeet
 menu-help-report-a-problem = Ilmoita ongelmasta…
 menu-help-keyboard-shortcuts = Pikanäppäimet

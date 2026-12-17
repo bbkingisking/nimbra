@@ -4,6 +4,7 @@ errors-offline = Você está off-line. O Nimbra vai se atualizar quando a conex�
 errors-signed-out = Seu login expirou
 errors-rate-limited = O Gmail está ocupado agora (solicitações demais). Tente de novo daqui a um minuto.
 errors-busy = O servidor de e-mail está ocupado. Tente de novo daqui a pouco.
+errors-other-mailbox = Ainda não é possível mover e-mails entre uma caixa de correio compartilhada e outra caixa de correio.
 errors-may-have-arrived = A resposta do Gmail não chegou. Verifique sua conexão.
 errors-draft-gone = Esse rascunho não está mais no Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is
@@ -13,6 +14,7 @@ errors-needs-app-password = { $provider ->
        *[other] Aqui o { $name } precisa de uma senha de app, não da senha da própria conta.
     }
 errors-auth-failed = O servidor não aceitou o nome de usuário ou a senha.
+errors-smtp-turned-off = Entre na Microsoft de novo para enviar os e-mails desta conta: a organização dela desativou o envio por SMTP.
 errors-needs-full-access = Excluir permanentemente exige mais uma permissão do Google.
 errors-needs-consent = Entre na Microsoft de novo para mostrar a foto da conta.
 errors-alias-not-an-address = Isso não é um endereço de e-mail.

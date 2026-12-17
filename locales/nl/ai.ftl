@@ -56,7 +56,6 @@ settings-ai-models-refused = De sleutel is geweigerd.
 settings-ai-refresh = Vernieuw
 settings-ai-cli-program = Programma
 settings-ai-cli-missing = Niet gevonden. Installeer het en log in, en open dit dan opnieuw.
-settings-ai-cli-flatpak = Niet beschikbaar in de Flatpak. Gebruik een model op deze { -device } of een API-sleutel.
 settings-ai-cli-model-detail = Standaard is het model dat Claude Code kiest. De andere zijn altijd de nieuwste van hun soort.
 settings-ai-codex-model-detail = Het model dat Codex voor je kiest.
 settings-ai-claude-code-note = Draait via je eigen Claude Code, op je Claude-abonnement en onder de voorwaarden van Anthropic. Nimbra leest je inloggegevens nooit en geeft het geen tools.

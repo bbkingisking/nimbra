@@ -11,7 +11,11 @@ sidebar-check-mail = Se etter e-post
 
 sidebar-offline = Frakoblet
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = Frakoblet · { $n } venter
+sidebar-offline-waiting =
+    { $n ->
+        [one] Frakoblet · { $n } endring venter
+       *[other] Frakoblet · { $n } endringer venter
+    }
 sidebar-offline-detail = Endringer lagres og sendes når tilkoblingen er tilbake
 
 ## Search field
@@ -27,6 +31,7 @@ sidebar-section-mailbox = POSTBOKS
 sidebar-section-labels = ETIKETTER
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = MAPPER
+sidebar-section-shared = FELLES
 
 ## Rows
 

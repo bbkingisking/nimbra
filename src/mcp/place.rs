@@ -52,7 +52,7 @@ pub fn socket() -> Option<PathBuf> {
 }
 
 /// The socket's usual path. macOS: in the app's data folder (only this user's). Linux: in the
-/// user's runtime folder, the app's own folder there under Flatpak (as `one_instance`).
+/// user's runtime folder (as `one_instance`).
 /// Windows: a named pipe, named for the user (its access is limited to them).
 #[cfg(target_os = "macos")]
 fn usual() -> Option<PathBuf> {
@@ -67,12 +67,7 @@ fn usual() -> Option<PathBuf> {
         return None;
     }
     const APP_ID: &str = "com.riangle.nimbra";
-    let folder = if std::path::Path::new("/.flatpak-info").exists() {
-        runtime.join("app").join(APP_ID)
-    } else {
-        runtime.join(APP_ID)
-    };
-    Some(folder.join("mcp"))
+    Some(runtime.join(APP_ID).join("mcp"))
 }
 
 #[cfg(target_os = "windows")]

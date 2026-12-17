@@ -4,6 +4,7 @@ errors-offline = 你已离线。连接恢复后，Nimbra 会自动同步。
 errors-signed-out = 你的登录已过期
 errors-rate-limited = Gmail 目前繁忙（请求过多）。请过一分钟再试。
 errors-busy = 邮件服务器繁忙。请稍后再试。
+errors-other-mailbox = 暂时还不能在共享邮箱和其他邮箱之间移动邮件。
 errors-may-have-arrived = 未收到 Gmail 的回应。请检查你的网络连接。
 errors-draft-gone = 该草稿已不在 Gmail 中。
 # A password was refused where the provider takes only an app password. { $provider } is
@@ -13,6 +14,7 @@ errors-needs-app-password = { $provider ->
        *[other] 此处 { $name } 需要 App 密码，而不是账户本身的密码。
     }
 errors-auth-failed = 服务器不接受此用户名或密码。
+errors-smtp-turned-off = 请重新登录 Microsoft 以发送此账户的邮件：其组织已关闭通过 SMTP 发送。
 errors-needs-full-access = 永久删除还需要 Google 授予一项权限。
 errors-needs-consent = 请重新登录 Microsoft 以显示账户的照片。
 errors-alias-not-an-address = 这不是一个电子邮件地址。

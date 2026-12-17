@@ -105,6 +105,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Aplikacioni i parazgjedhur i postës
 settings-mail-app-make-default = Bëje të parazgjedhur
+settings-mail-app-windows = Hap Cilësimet e Windows, ku zgjidhni Nimbra-n për email.
 
 # Settings › Accounts
 
@@ -172,6 +173,8 @@ settings-interface-size-detail = Gjithçka në dritaret e Nimbra-s ({ -alt }{ -m
 settings-text-size = Madhësia e tekstit të postës
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Teksti i mesazheve tuaja: { $size } ({ -mod }+ dhe { -mod }−)
+settings-scrollbars = Shfaq shiritat e lëvizjes
+settings-scrollbars-detail = Një shirit pranë çdo liste dhe mesazhi që lëviz, për të parë ku je dhe për ta tërhequr.
 settings-app-icon = Ikona e aplikacionit
 settings-inbox-type = Lloji i kutisë hyrëse
 settings-inbox-default = E parazgjedhur
@@ -224,6 +227,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Sakura
 settings-app-icon-spectrum = Spektri
 settings-app-icon-luxe = Luks
+settings-app-icon-blue-moon = Hëna blu
+settings-app-icon-lunar-tide = Batica e hënës
+settings-app-icon-starlight = Drita e yjeve
 settings-app-icon-detail = Shfaqet te { -dock }, edhe kur Nimbra është e mbyllur.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures
@@ -337,6 +343,16 @@ settings-signature-text-hint = I formatuar si mesazh: { -mod }B, { -mod }I, { -m
 settings-signature-html-hint = Skriptet, formularët dhe lidhjet e pasigurta hiqen kur ruhet.
 settings-signature-preview-hint = Imazhet mbahen në këtë { -device }.
 settings-signature-refresh-images = Rifresko imazhet
+settings-signature-ai-tip = Krijoje me ndihmën në shkrim
+settings-signature-ai-placeholder = Përshkruaj nënshkrimin: emri, titulli, telefoni, lidhjet…
+settings-signature-ai-change = Kërko një ndryshim: më i vogël, një lidhje, dy kolona…
+settings-signature-ai-hint = Thuaj çfarë duhet të ketë: emrin, titullin, kompaninë, telefonin, faqen e internetit dhe ngjyrat. Për një logo, jep adresën e tij https://. Çdo përgjigje e zëvendëson nënshkrimin, dhe Zhbëj e kthen atë të mëparshmin.
+settings-signature-ai-go = Krijo
+settings-signature-ai-stop = Ndalo
+settings-signature-ai-writing = Po shkruhet nënshkrimi…
+settings-signature-ai-notice = Kjo dërgon atë që kërkon, dhe nënshkrimin që ke, te { $provider }, sipas kushteve të tij. Do të pyetesh vetëm një herë.
+settings-signature-ai-undo = Zhbëj
+settings-signature-ai-undo-tip = Kthehu te nënshkrimi para se ta ndryshonte ndihma në shkrim
 settings-signature-html-only = Ky nënshkrim ka HTML që redaktuesi i tekstit nuk e ruan dot. Redaktojeni në HTML.
 settings-signature-edit-html = Redakto në HTML
 settings-signature-empty = Ky nënshkrim është bosh.
@@ -384,6 +400,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Më njofto për postë të re
+settings-mute-new-mail = Hesht njoftimet për mesazhet e reja
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Çaktivizuar për Nimbra te { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

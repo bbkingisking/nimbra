@@ -84,14 +84,8 @@ system-login-item-macos-only = Åpne ved pålogging er foreløpig bare tilgjenge
 system-login-item-no-settings-folder = Fant ikke innstillingsmappen din.
 system-login-item-no-program = Fant ikke programfilen til Nimbra.
 system-login-item-save-failed = Kunne ikke lagre påloggingsobjektet.
-system-login-item-no-desktop = Fikk ikke kontakt med skrivebordets tjenester.
-# Linux, inside Flatpak: the reason the desktop shows when it asks whether Nimbra may open at login.
-system-login-item-reason = Se etter ny e-post når du logger på.
-system-login-item-refused-desktop = Skrivebordet lot ikke Nimbra åpnes ved pålogging.
-system-login-item-choice-failed = Kunne ikke lagre valget.
 
 # Linux: making Nimbra the app for email links.
-system-mail-app-flatpak = Velg Nimbra for e-post i Innstillinger › Standardprogrammer på systemet ditt.
 system-mail-app-not-installed = Nimbra er ikke installert for dette skrivebordet.
 system-mail-app-failed = Kunne ikke gjøre Nimbra til standard e-postprogram.
 

@@ -15,6 +15,9 @@ pub(super) struct Refresh {
     pub label: Option<String>,
     /// It lists messages one by one (`Nimbra::messages_in`), not conversations.
     pub messages: bool,
+    /// Asked by a reload: the mailbox's first page is listed afresh from the server
+    /// (`mailstore::relist_kept`), putting right what the change feed missed.
+    pub relist: bool,
     /// How many rows to list: as many as are shown, a page at least.
     pub depth: usize,
     /// The mailbox's first listing this session: the account's address comes with it.
@@ -95,6 +98,11 @@ impl Refresh {
         // the page, and its counts are one request, so JMAP counts with the change feed.
         let after = !self.jmap && listing::counts_due(client, &ids);
         let wanted: &[String] = if after { &[] } else { &ids };
+        // Looked at by this sync and each check after it, while it is open.
+        client.watch_open(Some((self.view, label)));
+        if self.relist {
+            mailstore::relist_kept(client, db, self.view, label, self.messages)?;
+        }
         let synced = mailstore::sync(client, db, wanted)?;
         let page = super::page_of(
             client,
@@ -133,6 +141,7 @@ mod tests {
     fn refresh(first: bool, need_labels: bool, count: bool) -> Refresh {
         Refresh {
             view: View::Inbox,
+            relist: false,
             label: None,
             messages: false,
             depth: listing::PAGE,

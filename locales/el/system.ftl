@@ -84,14 +84,8 @@ system-login-item-macos-only = Το άνοιγμα κατά τη σύνδεση 
 system-login-item-no-settings-folder = Δεν βρέθηκε ο φάκελος ρυθμίσεών σας.
 system-login-item-no-program = Δεν βρέθηκε το αρχείο προγράμματος του Nimbra.
 system-login-item-save-failed = Δεν ήταν δυνατή η αποθήκευση του στοιχείου σύνδεσης.
-system-login-item-no-desktop = Δεν ήταν δυνατή η επικοινωνία με τις υπηρεσίες της επιφάνειας εργασίας.
-# Linux, inside Flatpak: the reason the desktop shows when it asks whether Nimbra may open at login.
-system-login-item-reason = Έλεγχος για νέα μηνύματα όταν συνδέεστε.
-system-login-item-refused-desktop = Η επιφάνεια εργασίας δεν επέτρεψε στο Nimbra να ανοίγει κατά τη σύνδεση.
-system-login-item-choice-failed = Δεν ήταν δυνατή η αποθήκευση της επιλογής.
 
 # Linux: making Nimbra the app for email links.
-system-mail-app-flatpak = Επιλέξτε το Nimbra για το email στις Ρυθμίσεις › Προεπιλεγμένες εφαρμογές του συστήματός σας.
 system-mail-app-not-installed = Το Nimbra δεν είναι εγκατεστημένο για αυτή την επιφάνεια εργασίας.
 system-mail-app-failed = Δεν ήταν δυνατό να οριστεί το Nimbra ως προεπιλεγμένη εφαρμογή αλληλογραφίας.
 

@@ -61,6 +61,10 @@ menu-window = Παράθυρο
 menu-window-minimize = Ελαχιστοποίηση
 menu-window-close-window = Κλείσιμο παραθύρου
 
+menu-window-button-minimize = Ελαχιστοποίηση
+menu-window-button-maximize = Μεγιστοποίηση
+menu-window-button-restore = Επαναφορά
+
 menu-help = Βοήθεια
 menu-help-report-a-problem = Αναφορά προβλήματος…
 menu-help-keyboard-shortcuts = Συντομεύσεις πληκτρολογίου

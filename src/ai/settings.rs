@@ -29,7 +29,7 @@ pub enum Missing {
     Model,
     /// No API key saved.
     Key,
-    /// The CLI isn't installed where Nimbra looks (or can't run, in the Flatpak).
+    /// The CLI isn't installed where Nimbra looks.
     Program,
     /// The address isn't one Nimbra will talk to.
     Address,
@@ -405,9 +405,7 @@ fn save(settings: &Settings) -> std::io::Result<()> {
     }
     let path =
         crate::folders::data_file(FILE).ok_or_else(|| std::io::Error::other("no data folder"))?;
-    let partial = path.with_extension("json.partial");
-    std::fs::write(&partial, serde_json::to_vec_pretty(settings)?)?;
-    std::fs::rename(partial, path)
+    crate::folders::write_whole(&path, &serde_json::to_vec_pretty(settings)?)
 }
 
 /// The store keys are kept in, opened once. Blocking (the keychain may ask): never on the

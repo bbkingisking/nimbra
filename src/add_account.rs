@@ -632,7 +632,9 @@ impl Nimbra {
             let address = email.clone();
             let outcome = cx
                 .background_executor()
-                .spawn(async move { find_and_check(&address, &password, &smtp_password, typed) })
+                .spawn(async move {
+                    find_and_check(&address, &password, &smtp_password, typed, !chose_password)
+                })
                 .await;
             this.update(cx, |this, cx| {
                 this.account_checked(attempt, email, outcome, cx)
@@ -797,9 +799,10 @@ impl Nimbra {
             let outcome = cx
                 .background_executor()
                 .spawn(async move {
-                    let (email, tokens) = pending.finish(&config)?;
+                    let (signed_in, tokens) = pending.finish(&config)?;
                     let tokens = Arc::new(tokens);
-                    let servers = crate::microsoft::servers(&email);
+                    let servers = signed_in.servers();
+                    let email = signed_in.email;
                     crate::imap_mail::check_login(&servers, Credential::Microsoft(tokens.clone()))
                         .map_err(|error| {
                             if error.is::<mail::Offline>() {
@@ -1844,12 +1847,17 @@ fn find_and_check(
     typed_password: &str,
     typed_smtp_password: &str,
     typed: Option<Servers>,
+    jmap_allowed: bool,
 ) -> Checked {
     // An address with JMAP goes on over it: Fastmail's with an API token when no password
     // is typed (one typed goes on over IMAP: a Fastmail app password, say), any other with
-    // the password. Never for servers typed in.
+    // the password. Never for servers typed in, nor once "Use IMAP instead" was chosen
+    // (`jmap_allowed` false).
     let jmap = |typed_password: &str| {
         let none_typed = typed_password.trim().is_empty();
+        if !jmap_allowed {
+            return None;
+        }
         crate::jmap::discover(email)
             .ok()
             .flatten()
@@ -3521,6 +3529,20 @@ mod tests {
     use super::*;
     use crate::imap_mail::ServerSaid;
 
+    #[test]
+    fn with_nothing_found_the_servers_are_guessed_from_the_domain_over_tls() {
+        let guessed = guess("ana@mail.example.org");
+        assert_eq!(guessed.username, "ana@mail.example.org");
+        assert_eq!(
+            guessed.imap,
+            Server::new("imap.mail.example.org", 993, Security::Tls)
+        );
+        assert_eq!(
+            guessed.smtp,
+            Server::new("smtp.mail.example.org", 465, Security::Tls)
+        );
+    }
+
     fn refusal(said: &str) -> anyhow::Error {
         anyhow::anyhow!(mail::SignedOut {
             account: String::new(),
@@ -3532,12 +3554,12 @@ mod tests {
     fn a_google_address_with_no_password_goes_to_google_and_microsofts_to_microsoft() {
         for email in ["jo@gmail.com", "Jo@GoogleMail.com"] {
             assert!(matches!(
-                find_and_check(email, "", "", None),
+                find_and_check(email, "", "", None, true),
                 Checked::Google
             ));
         }
         assert!(matches!(
-            find_and_check("jo@outlook.com", "", "", None),
+            find_and_check("jo@outlook.com", "", "", None, true),
             Checked::OAuth("Microsoft")
         ));
     }
@@ -3557,7 +3579,7 @@ mod tests {
     fn a_pasted_line_break_alone_is_no_password() {
         let gmail = crate::servers::gmail("jo@gmail.com");
         assert!(matches!(
-            find_and_check("jo@gmail.com", " \r\n", "", Some(gmail)),
+            find_and_check("jo@gmail.com", " \r\n", "", Some(gmail), true),
             Checked::NoPassword
         ));
     }
@@ -3826,12 +3848,22 @@ mod tests {
         for email in ["jo@fastmail.com", "Jo@FastMail.fm"] {
             assert!(
                 matches!(
-                    find_and_check(email, " ", "", None),
+                    find_and_check(email, " ", "", None, true),
                     Checked::Jmap { fastmail: true }
                 ),
                 "{email}"
             );
         }
+    }
+
+    #[test]
+    fn use_imap_instead_never_goes_back_to_jmap() {
+        // Once IMAP was chosen for an address with JMAP, its sign-in stays on IMAP: here,
+        // with no password, it asks for one rather than for an API token.
+        assert!(matches!(
+            find_and_check("jo@fastmail.com", "", "", None, false),
+            Checked::NoPassword
+        ));
     }
 
     #[test]
@@ -3940,7 +3972,7 @@ mod tests {
             smtp: Server::new("smtp.fastmail.com", 465, Security::Tls),
         };
         assert!(matches!(
-            find_and_check("jo@fastmail.com", "", "", Some(servers)),
+            find_and_check("jo@fastmail.com", "", "", Some(servers), true),
             Checked::NoPassword
         ));
     }
@@ -3981,10 +4013,10 @@ mod live {
     #[ignore]
     fn live_the_sheet_checks_both_servers() {
         assert!(matches!(
-            find_and_check("sheet@example.org", "pass", "", Some(local())),
+            find_and_check("sheet@example.org", "pass", "", Some(local()), true),
             Checked::Works(..)
         ));
-        match find_and_check("sheet@example.org", "wrong", "", Some(local())) {
+        match find_and_check("sheet@example.org", "wrong", "", Some(local()), true) {
             Checked::Failed { why, refused, .. } => {
                 assert!(
                     refused && why.contains("did not take that password"),
@@ -3995,7 +4027,7 @@ mod live {
         }
         let mut closed = local();
         closed.imap.port = 1;
-        match find_and_check("sheet@example.org", "pass", "", Some(closed)) {
+        match find_and_check("sheet@example.org", "pass", "", Some(closed), true) {
             Checked::Failed { why, refused, .. } => {
                 assert!(!refused && why.contains("could not be reached"), "{why}")
             }
@@ -4058,5 +4090,187 @@ mod window_tests {
         );
         let accounts = nimbra.read_with(cx, |nimbra, _| nimbra.settings.accounts.len());
         assert_eq!(accounts, ids.len());
+    }
+
+    /// The sheet to add an account, `email` typed in and not yet sent off; the attempt an
+    /// answer must be for.
+    fn typed(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, email: &str) -> u64 {
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.open_account_sheet(None, cx);
+            nimbra.choose_account(Choice::Other, cx);
+        });
+        cx.run_until_parked();
+        cx.simulate_input(email);
+        cx.run_until_parked();
+        nimbra.read_with(cx, |n, _| {
+            n.account_sheet.as_ref().expect("the sheet").attempt
+        })
+    }
+
+    /// What the check (`find_and_check`, off the main thread) answers for that attempt.
+    fn answer(
+        nimbra: &Entity<Nimbra>,
+        cx: &mut gpui::VisualTestContext,
+        attempt: u64,
+        outcome: Checked,
+    ) {
+        nimbra.update(cx, |n, cx| {
+            n.account_checked(attempt, "me@home.example".into(), outcome, cx)
+        });
+        cx.run_until_parked();
+    }
+
+    /// Servers on this computer, as a mail program here (Proton Mail Bridge) has them.
+    fn here() -> Servers {
+        Servers {
+            username: "me@home.example".into(),
+            imap: Server::new("127.0.0.1", 1143, Security::StartTls),
+            smtp: Server::new("127.0.0.1", 1025, Security::StartTls),
+        }
+    }
+
+    fn refusal(why: &str, refused: bool, fix: Option<CertificateFix>) -> Checked {
+        Checked::Failed {
+            servers: here(),
+            why: SharedString::from(why.to_string()),
+            refused,
+            app_password: None,
+            ask_username: false,
+            outgoing_login: false,
+            fix,
+        }
+    }
+
+    /// The sheet's typed servers (shown or not) and certificates decided on.
+    fn fields(
+        nimbra: &Entity<Nimbra>,
+        cx: &mut gpui::VisualTestContext,
+    ) -> (bool, String, String, (Option<String>, Option<String>)) {
+        nimbra.read_with(cx, |n, cx| {
+            let sheet = n.account_sheet.as_ref().expect("the sheet is open");
+            (
+                sheet.manual,
+                sheet.imap_host.read(cx).text(),
+                sheet.smtp_host.read(cx).text(),
+                sheet.certificates.clone(),
+            )
+        })
+    }
+
+    fn accounts(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> usize {
+        nimbra.read_with(cx, |n, _| n.settings.accounts.len())
+    }
+
+    #[test]
+    fn servers_that_did_not_take_it_are_shown_to_put_right_with_why() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, ids, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        let attempt = typed(&nimbra, cx, "me@home.example");
+        answer(
+            &nimbra,
+            cx,
+            attempt,
+            refusal("The server did not answer.", false, None),
+        );
+        assert_eq!(
+            sheet(&nimbra, cx),
+            (Some("The server did not answer.".into()), false)
+        );
+        let (manual, imap, smtp, _) = fields(&nimbra, cx);
+        assert!(manual, "the servers open to be put right");
+        assert_eq!((imap.as_str(), smtp.as_str()), ("127.0.0.1", "127.0.0.1"));
+        assert_eq!(accounts(&nimbra, cx), ids.len());
+    }
+
+    #[test]
+    fn servers_not_found_are_guessed_for_the_user_to_put_right() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        let attempt = typed(&nimbra, cx, "me@home.example");
+        answer(
+            &nimbra,
+            cx,
+            attempt,
+            Checked::Unknown(guess("me@home.example")),
+        );
+        assert_eq!(
+            sheet(&nimbra, cx),
+            (Some(t!("accounts-servers-not-found").to_string()), false)
+        );
+        let (manual, imap, smtp, _) = fields(&nimbra, cx);
+        assert!(manual);
+        assert_eq!(
+            (imap.as_str(), smtp.as_str()),
+            ("imap.home.example", "smtp.home.example")
+        );
+    }
+
+    #[test]
+    fn an_answer_to_an_attempt_given_up_on_changes_nothing() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        let attempt = typed(&nimbra, cx, "me@home.example");
+        answer(&nimbra, cx, attempt + 1, refusal("Too late.", false, None));
+        assert_eq!(sheet(&nimbra, cx), (None, false));
+        assert!(!fields(&nimbra, cx).0);
+    }
+
+    #[test]
+    fn a_certificate_made_on_this_computer_is_trusted_only_when_asked_and_kept_for_the_check() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, ids, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        let attempt = typed(&nimbra, cx, "me@home.example");
+        let trust = CertificateFix::Trust {
+            incoming: false,
+            host: "127.0.0.1".into(),
+            fingerprint: "af5dff95".into(),
+        };
+        answer(
+            &nimbra,
+            cx,
+            attempt,
+            refusal("Its certificate is its own.", false, Some(trust)),
+        );
+        assert_eq!(
+            fields(&nimbra, cx).3,
+            (None, None),
+            "not before it is asked"
+        );
+        nimbra.update(cx, |n, cx| n.apply_certificate_fix(cx));
+        cx.run_until_parked();
+        assert_eq!(fields(&nimbra, cx).3, (None, Some("af5dff95".to_string())));
+        // Checked again: with no password typed, that is asked first (nothing is sent).
+        assert_eq!(
+            sheet(&nimbra, cx),
+            (Some(t!("accounts-type-password").to_string()), false)
+        );
+        assert_eq!(accounts(&nimbra, cx), ids.len());
+    }
+
+    #[test]
+    fn a_certificate_for_another_name_puts_that_name_in_the_server_field() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        let attempt = typed(&nimbra, cx, "me@home.example");
+        let rename = CertificateFix::UseHost {
+            incoming: true,
+            host: "localhost".into(),
+        };
+        answer(
+            &nimbra,
+            cx,
+            attempt,
+            refusal("It is for localhost.", false, Some(rename)),
+        );
+        nimbra.update(cx, |n, cx| n.apply_certificate_fix(cx));
+        cx.run_until_parked();
+        let (_, imap, smtp, certificates) = fields(&nimbra, cx);
+        assert_eq!((imap.as_str(), smtp.as_str()), ("localhost", "127.0.0.1"));
+        assert_eq!(certificates, (None, None));
     }
 }

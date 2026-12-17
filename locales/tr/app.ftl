@@ -39,6 +39,7 @@ app-view-drafts = Taslaklar
 app-view-sent = Gönderilenler
 app-view-done = Bitenler
 app-view-all-mail = Tüm Postalar
+app-view-archive = Arşiv
 app-view-important = Önemli
 app-view-spam = Spam
 app-view-trash = Çöp Kutusu
@@ -118,6 +119,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = “{ $name }” silinsin mi?
 app-delete-folder-body = Bu, hesabın sunucusundaki bir klasör: içindeki postalarla birlikte silinir.
 app-delete-label-body = Etiket Gmail’den kaldırılır. Etiketin olduğu postalar yerinde kalır.
+app-delete-proton-label-body = Etiket Proton Mail’den kaldırılır. Etiketin olduğu postalar yerinde kalır.
+app-delete-proton-folder-body = Klasör Proton Mail’den kaldırılır. İçindeki postalar “Tüm Postalar”da kalır.
 app-delete-folder = Klasörü sil
 app-delete-label = Etiketi sil
 # { $n } is how many accounts have the label.
@@ -213,6 +216,13 @@ app-kept-through = Tutulan en eski: { $date }
 app-kept-filling = { $n ->
         [one] Dolduruluyor: şimdiye kadar { $count } görüşme
        *[other] Dolduruluyor: şimdiye kadar { $count } görüşme
+    }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+        [one] İletiler listeleniyor: şimdiye kadar { $count } ileti
+       *[other] İletiler listeleniyor: şimdiye kadar { $count } ileti
     }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").

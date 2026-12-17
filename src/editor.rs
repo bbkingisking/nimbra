@@ -468,6 +468,12 @@ mod platform {
             self.call("preview", &[html.into()]);
         }
 
+        /// Brings what was just loaded in with a short fade and rise (a signature writing
+        /// help made). Still where motion is reduced.
+        pub fn reveal(&self) {
+            self.call("reveal", &[]);
+        }
+
         /// Shows `text` as editable HTML source for `session`, in place of the formatted
         /// text; each change comes back as `EditorEvent::Source`. `load` goes back.
         pub fn source(&self, session: u64, text: &str) {
@@ -623,6 +629,7 @@ mod platform {
         pub fn load(&self, _: u64, _: &str, _: &str, _: bool) {}
         pub fn signature(&self, _: &str, _: &str, _: bool) {}
         pub fn preview(&self, _: &str) {}
+        pub fn reveal(&self) {}
         pub fn source(&self, _: u64, _: &str) {}
         pub fn placeholder(&self, _: &str) {}
         pub fn exec(&self, _: &str) {}
@@ -715,6 +722,10 @@ mod drawn {
 
         pub fn preview(&self, html: &str) {
             self.call("preview", &[html.into()]);
+        }
+
+        pub fn reveal(&self) {
+            self.call("reveal", &[]);
         }
 
         pub fn source(&self, session: u64, text: &str) {

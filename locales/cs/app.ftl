@@ -47,6 +47,7 @@ app-view-drafts = Koncepty
 app-view-sent = Odeslané
 app-view-done = Hotovo
 app-view-all-mail = Všechny zprávy
+app-view-archive = Archiv
 app-view-important = Důležité
 app-view-spam = Spam
 app-view-trash = Koš
@@ -132,6 +133,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = Smazat „{ $name }“?
 app-delete-folder-body = Je to složka na serveru tohoto účtu: smaže se i s poštou, která v ní je.
 app-delete-label-body = Štítek se z Gmailu odstraní. Pošta, která ho měla, zůstane, kde je.
+app-delete-proton-label-body = Štítek se z Proton Mailu odstraní. Pošta, která ho měla, zůstane, kde je.
+app-delete-proton-folder-body = Složka se z Proton Mailu odstraní. Pošta, která v ní je, zůstane ve složce „Všechny zprávy“.
 app-delete-folder = Smazat složku
 app-delete-label = Smazat štítek
 # { $n } is how many accounts have the label.
@@ -245,6 +248,15 @@ app-kept-filling = { $n ->
         [few] Doplňování: zatím { $count } konverzace
         [many] Doplňování: zatím { $count } konverzace
        *[other] Doplňování: zatím { $count } konverzací
+    }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+        [one] Výpis zpráv: zatím { $count } zpráva
+        [few] Výpis zpráv: zatím { $count } zprávy
+        [many] Výpis zpráv: zatím { $count } zprávy
+       *[other] Výpis zpráv: zatím { $count } zpráv
     }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").

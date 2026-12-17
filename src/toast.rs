@@ -9,8 +9,10 @@ pub const GAP: f32 = 16.;
 pub const LEFT: f32 = 16.;
 pub const RIGHT: f32 = 8.;
 pub const DISMISS: (f32, f32) = (84., 32.);
-/// An action's button beside Dismiss (View, on a Send later notice), and the room between.
+/// An action's button beside Dismiss (View, on a Send later notice) at its narrowest, the
+/// room either side of its label, and the room between the buttons.
 pub const ACTION: f32 = 64.;
+const ACTION_PAD: f32 = 12.;
 pub const ACTION_GAP: f32 = 8.;
 const PAD_Y: f32 = 12.;
 const BORDER: f32 = 1.;
@@ -25,6 +27,8 @@ pub struct Toast {
     pub text: SharedString,
     /// A button beside Dismiss, when the notice offers one.
     pub action: Option<crate::app::NoticeAction>,
+    /// How wide the action's button is: its label, measured.
+    pub action_width: f32,
     pub text_width: f32,
     pub width: f32,
     pub height: f32,
@@ -43,9 +47,6 @@ impl Toast {
         room: f32,
         text_system: &WindowTextSystem,
     ) -> Self {
-        let buttons = DISMISS.0 + action.map_or(0., |_| ACTION + ACTION_GAP);
-        let chrome = LEFT + GAP + buttons + RIGHT + 2. * BORDER;
-        let wrap = ((room - 48.).min(WIDEST) - chrome).max(LEAST_TEXT);
         let width_of = |line: &str| -> f32 {
             let run = TextRun {
                 len: line.len(),
@@ -60,6 +61,14 @@ impl Toast {
                 .width
                 .into()
         };
+        let action_width = action.as_ref().map_or(0., |action| {
+            (width_of(&action.label()) + 2. * ACTION_PAD)
+                .ceil()
+                .max(ACTION)
+        });
+        let buttons = DISMISS.0 + action.as_ref().map_or(0., |_| action_width + ACTION_GAP);
+        let chrome = LEFT + GAP + buttons + RIGHT + 2. * BORDER;
+        let wrap = ((room - 48.).min(WIDEST) - chrome).max(LEAST_TEXT);
         let measure = |text: &str| -> (usize, f32) {
             let lines = break_lines(text, width_of, wrap);
             let widest = lines.iter().map(|line| width_of(line)).fold(0., f32::max);
@@ -74,6 +83,7 @@ impl Toast {
         Self {
             text: text.into(),
             action,
+            action_width,
             text_width,
             width: text_width + chrome,
             height: (lines as f32 * LINE).max(DISMISS.1) + 2. * (PAD_Y + BORDER),

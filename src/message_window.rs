@@ -274,6 +274,32 @@ impl MessageWindow {
         }
     }
 
+    /// `U`: marks this window's thread unread, or read again, as `star` does a star.
+    fn unread(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mail = self.mail(cx);
+        let (key, account) = (self.key.clone(), self.account.clone());
+        let listed = {
+            let n = self.owner.read(cx);
+            n.row_of(&key, &account).is_some_and(|i| !n.done[i])
+        };
+        if listed {
+            self.on_thread(window, cx, |n, _, cx| n.toggle_unread(cx));
+            return;
+        }
+        let change = if mail.unread {
+            mail::Change::MarkRead
+        } else {
+            mail::Change::MarkUnread
+        };
+        if self
+            .owner
+            .update(cx, |n, cx| n.change_unlisted(&mail, &account, change, cx))
+        {
+            self.last.unread = !mail.unread;
+            cx.notify();
+        }
+    }
+
     /// One of the main window's thread actions (star, label, move, the More menu), done to
     /// this window's thread: it is made the open one there first, which it usually already
     /// is (double-clicking its row opened this window). Menus open under this window's
@@ -346,24 +372,36 @@ impl Nimbra {
     }
 }
 
-/// How wide this window's toolbar is with Done's, Snooze's and Reply's words: the room left
-/// for the traffic lights and its padding, the three words (`worded_action`), Reply all,
-/// Forward and the five icons on the right, and (for a thread with its own formatting) the line and
-/// the Reader view / Show original button, with the 2pt gaps between them. A narrower
-/// window drops the words, so nothing reaches its edge.
-fn worded_toolbar(original: bool, cx: &App) -> f32 {
+/// How wide this window's toolbar is: the room left for the traffic lights and its
+/// padding, Done, Snooze and Reply (`worded`: with their words, `worded_action`, else
+/// icons), Reply all, Forward and the five icons on the right, and (`view`, for a thread
+/// with its own formatting) the line and Reader view / Show original (`Some(true)`: the
+/// button with its words, else an eye), with the 2pt gaps between them. A narrower window
+/// drops the words, so nothing reaches its edge.
+fn toolbar_width(worded: bool, view: Option<bool>, cx: &App) -> f32 {
+    let action = |label: &str| {
+        if worded {
+            super::reading::worded_action(label, cx)
+        } else {
+            30.
+        }
+    };
     let mut width = 84.
         + 14.
-        + super::reading::worded_action(&t!("reading-done"), cx)
-        + super::reading::worded_action(&t!("reading-snooze"), cx)
-        + super::reading::worded_action(&t!("reading-reply"), cx)
+        + action(&t!("reading-done"))
+        + action(&t!("reading-snooze"))
+        + action(&t!("reading-reply"))
         + 2. * 30.
         + 5. * 30.
         + 10. * 2.;
-    if original {
-        let view = super::reading::button_width(&t!("reading-reader-view"), cx).max(
-            super::reading::button_width(&t!("reading-show-original"), cx),
-        );
+    if let Some(worded_view) = view {
+        let view = if worded_view {
+            super::reading::button_width(&t!("reading-reader-view"), cx).max(
+                super::reading::button_width(&t!("reading-show-original"), cx),
+            )
+        } else {
+            30.
+        };
         width += 1. + 2. * 6. + view + 2. * 2.;
     }
     width
@@ -400,7 +438,7 @@ impl Render for MessageWindow {
                 n.settings.load_images || self.images_loaded,
                 crate::webview::zoom_for(n.settings.reader_text),
                 n.folds_moving(),
-                n.has_folders(&self.account),
+                n.only_folders(&self.account),
             )
         };
         let t = Theme::of(dark);
@@ -475,7 +513,8 @@ impl Render for MessageWindow {
             // Once it holds still, a frame gives the emails their views back.
             window.request_animation_frame();
         }
-        self.mail_views.take_snapshots(moving || scrolling);
+        self.mail_views
+            .take_snapshots(moving || scrolling, window.scale_factor());
         // Its content, when the app does not have it (dropped since, or never fetched):
         // asked for here, as the main window only fetches the thread selected in it.
         let failed = self.fetch_if_missing(&m, cx);
@@ -493,7 +532,10 @@ impl Render for MessageWindow {
         let width = from_screen(window.viewport_size().width);
 
         // As the main window's toolbar (`reading.rs`): the actions as words, then icons.
-        let worded = width >= worded_toolbar(m.has_html(), cx);
+        let view = m.has_html().then_some(true);
+        let worded = width >= toolbar_width(true, view, cx);
+        // Narrower still, Reader view / Show original is an eye too.
+        let view_worded = worded || width >= toolbar_width(false, view, cx);
         // Where this window's menu buttons are, for their menus to open under them.
         let anchors = self.owner.read(cx).menu_anchors.clone();
         let tool = |name: &'static str, label: SharedString, id: usize| {
@@ -608,7 +650,11 @@ impl Render for MessageWindow {
                         .relative()
                         .child(menus::anchor_for(&anchors, Menu::Labels))
                         .press(&t)
-                        .tooltip(tip(t.dark, t!("reading-add-label"), ""))
+                        .tooltip(tip(
+                            t.dark,
+                            t!("reading-add-label"),
+                            crate::shortcuts::label("label"),
+                        ))
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.on_thread(window, cx, |n, window, cx| {
                                 n.toggle_menu(Menu::Labels, window, cx)
@@ -655,24 +701,25 @@ impl Render for MessageWindow {
                 d.child(div().w(dp(1.)).h(dp(16.)).mx(dp(6.)).bg(t.border_strong))
             })
             .when(m.has_html(), |d| {
-                d.child(
-                    button(
-                        &t,
-                        ButtonKind::Ghost,
-                        &if self.original {
-                            t!("reading-reader-view")
-                        } else {
-                            t!("reading-show-original")
-                        },
-                        None,
-                    )
-                    .id("message-window-view")
-                    .press_soft()
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.original = !this.original;
-                        cx.notify();
-                    })),
-                )
+                let label = if self.original {
+                    t!("reading-reader-view")
+                } else {
+                    t!("reading-show-original")
+                };
+                let view = if view_worded {
+                    button(&t, ButtonKind::Ghost, &label, None)
+                        .id("message-window-view")
+                        .press_soft()
+                } else {
+                    icon_button(&t, "eye")
+                        .id("message-window-view")
+                        .press(&t)
+                        .tooltip(tip(t.dark, label, ""))
+                };
+                d.child(view.on_click(cx.listener(|this, _, _, cx| {
+                    this.original = !this.original;
+                    cx.notify();
+                })))
             });
 
         let body: AnyElement = if !m.loaded && m.body.is_empty() {
@@ -745,14 +792,22 @@ impl Render for MessageWindow {
                 under.splice(0..0, n.ai_card_view(&t, &m, here, cx));
                 n.conversation(&t, &conversation, under, cx)
             });
-            div()
+            let scroll = div()
                 .id("message-window-scroll")
                 .flex_1()
                 .min_h(dp(0.))
                 .overflow_y_scroll()
                 .track_scroll(&self.scroll)
                 .when(widest.is_some(), |d| d.flex().flex_col().items_center())
-                .child(content)
+                .child(content);
+            // With its scroll bar beside it, drawn only while the conversation is.
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h(dp(0.))
+                .child(scroll)
+                .child(crate::scrollbars::bar(&t, &self.scroll))
                 .into_any_element()
         };
 
@@ -810,6 +865,8 @@ impl Render for MessageWindow {
             .on_action(cx.listener(|this, _: &ForwardMessage, window, cx| {
                 this.reply(ComposeKind::Forward, window, cx)
             }))
+            .on_action(cx.listener(|this, _: &ToggleStar, window, cx| this.star(window, cx)))
+            .on_action(cx.listener(|this, _: &MarkUnread, window, cx| this.unread(window, cx)))
             .on_action(cx.listener(|this, _: &MarkDone, window, cx| {
                 this.act(window, cx, mail::Change::Archive, |n, row, cx| {
                     n.done_thread(row, cx)
@@ -851,6 +908,15 @@ impl Render for MessageWindow {
             .on_action(cx.listener(|this, _: &MoveTo, window, cx| {
                 this.on_thread(window, cx, |n, window, cx| {
                     n.toggle_menu(Menu::MoveTo, window, cx)
+                })
+            }))
+            // L: the Label menu, under its button, where the mail has labels.
+            .on_action(cx.listener(|this, _: &AddLabel, window, cx| {
+                if this.owner.read(cx).only_folders(&this.account) {
+                    return;
+                }
+                this.on_thread(window, cx, |n, window, cx| {
+                    n.toggle_menu(Menu::Labels, window, cx)
                 })
             }))
             // Z, ⌘Z and Edit › Undo, as in the main window: a reply discarded here comes back

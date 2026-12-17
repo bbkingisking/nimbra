@@ -84,14 +84,8 @@ system-login-item-macos-only = Otevírání při přihlášení je zatím k disp
 system-login-item-no-settings-folder = Nepodařilo se najít tvou složku nastavení.
 system-login-item-no-program = Nepodařilo se najít programový soubor Nimbry.
 system-login-item-save-failed = Položku pro přihlášení nešlo uložit.
-system-login-item-no-desktop = Služby prostředí nejsou dostupné.
-# Linux, inside Flatpak: the reason the desktop shows when it asks whether Nimbra may open at login.
-system-login-item-reason = Kontrolovat novou poštu po přihlášení.
-system-login-item-refused-desktop = Prostředí nepovolilo Nimbře otevírat se při přihlášení.
-system-login-item-choice-failed = Volbu nešlo uložit.
 
 # Linux: making Nimbra the app for email links.
-system-mail-app-flatpak = Vyber Nimbru pro e-mail v Nastavení systému › Výchozí aplikace.
 system-mail-app-not-installed = Nimbra není pro toto prostředí nainstalovaná.
 system-mail-app-failed = Nimbru nešlo nastavit jako výchozí poštovní aplikaci.
 

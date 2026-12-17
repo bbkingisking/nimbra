@@ -60,6 +60,21 @@ pub fn data_file(name: &str) -> Option<PathBuf> {
     data().map(|dir| dir.join(name))
 }
 
+/// Writes `bytes` to `path` whole or not at all: into `<path>.partial`, then renamed over
+/// it, its folder made first. Blocking: call it off the main thread.
+pub fn write_whole(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    // One write at a time: two at once into the same `.partial` would mix.
+    static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = WRITING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut partial = path.as_os_str().to_owned();
+    partial.push(".partial");
+    path.parent().map_or(Ok(()), std::fs::create_dir_all)?;
+    std::fs::write(&partial, bytes)?;
+    std::fs::rename(&partial, path)
+}
+
 /// Where saved attachments go: the user's Downloads folder.
 pub fn downloads() -> Option<PathBuf> {
     #[cfg(target_os = "windows")]
@@ -92,4 +107,19 @@ fn xdg(variable: &str, fallback: &str) -> Option<PathBuf> {
         .map(PathBuf::from)
         .or_else(|| home().map(|home| home.join(fallback)))
         .map(|dir| dir.join("nimbra"))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_file_is_written_whole_in_its_new_folder_and_written_over_again() {
+        let path = super::data_file("written-whole/one.json").expect("the tests' data folder");
+        super::write_whole(&path, b"first").expect("written");
+        super::write_whole(&path, b"second").expect("written over");
+        assert_eq!(std::fs::read(&path).expect("read back"), b"second");
+        assert!(
+            !path.with_extension("json.partial").exists(),
+            "nothing left half written"
+        );
+    }
 }

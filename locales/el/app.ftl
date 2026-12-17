@@ -39,6 +39,7 @@ app-view-drafts = Πρόχειρα
 app-view-sent = Απεσταλμένα
 app-view-done = Ολοκληρωμένα
 app-view-all-mail = Όλα τα μηνύματα
+app-view-archive = Αρχείο
 app-view-important = Σημαντικά
 app-view-spam = Ανεπιθύμητα
 app-view-trash = Κάδος
@@ -118,6 +119,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = Διαγραφή «{ $name }»;
 app-delete-folder-body = Είναι φάκελος στον διακομιστή αυτού του λογαριασμού: διαγράφεται μαζί με τα μηνύματα που περιέχει.
 app-delete-label-body = Η ετικέτα αφαιρείται από το Gmail. Τα μηνύματα που την είχαν μένουν εκεί που είναι.
+app-delete-proton-label-body = Η ετικέτα αφαιρείται από το Proton Mail. Τα μηνύματα που την είχαν μένουν εκεί που είναι.
+app-delete-proton-folder-body = Ο φάκελος αφαιρείται από το Proton Mail. Τα μηνύματα που περιέχει μένουν στα «Όλα τα μηνύματα».
 app-delete-folder = Διαγραφή φακέλου
 app-delete-label = Διαγραφή ετικέτας
 # { $n } is how many accounts have the label.
@@ -213,6 +216,13 @@ app-kept-through = Φυλάσσονται έως: { $date }
 app-kept-filling = { $n ->
         [one] Συμπλήρωση: { $count } συζήτηση μέχρι στιγμής
        *[other] Συμπλήρωση: { $count } συζητήσεις μέχρι στιγμής
+    }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+        [one] Καταγραφή μηνυμάτων: { $count } μήνυμα μέχρι στιγμής
+       *[other] Καταγραφή μηνυμάτων: { $count } μηνύματα μέχρι στιγμής
     }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").

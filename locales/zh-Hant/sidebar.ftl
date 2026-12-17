@@ -11,7 +11,7 @@ sidebar-check-mail = 收取郵件
 
 sidebar-offline = 離線
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = 離線 · { $n } 項等待中
+sidebar-offline-waiting = 離線 · { $n } 項變更等待中
 sidebar-offline-detail = 變更會先保存，連線恢復後再送出
 
 ## Search field
@@ -27,6 +27,7 @@ sidebar-section-mailbox = 信箱
 sidebar-section-labels = 標籤
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = 資料夾
+sidebar-section-shared = 共用
 
 ## Rows
 

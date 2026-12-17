@@ -61,6 +61,10 @@ menu-window = Finestra
 menu-window-minimize = Contrai
 menu-window-close-window = Chiudi finestra
 
+menu-window-button-minimize = Minimizza
+menu-window-button-maximize = Massimizza
+menu-window-button-restore = Ripristina
+
 menu-help = Aiuto
 menu-help-report-a-problem = Segnala un problema…
 menu-help-keyboard-shortcuts = Scorciatoie da tastiera

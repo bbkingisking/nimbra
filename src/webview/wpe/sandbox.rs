@@ -8,10 +8,9 @@
 //! used: emails show in Nimbra's own reader and messages are written in the plain editor.
 //! The sandbox is never turned off: mail is untrusted.
 //!
-//! Inside Flatpak WebKit runs its processes through `flatpak-spawn` instead, so there is
-//! nothing to ask. Nor when whoever started the app turned WebKit's sandbox off themselves
-//! (`WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS`, as CI's AppImage check does in containers
-//! that can't make namespaces): the app never sets it.
+//! There is nothing to ask when whoever started the app turned WebKit's sandbox off
+//! themselves (`WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS`, as CI's AppImage check does in
+//! containers that can't make namespaces): the app never sets it.
 
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -32,15 +31,11 @@ pub fn check() -> Result<(), String> {
             "nimbra: WebKit's sandbox was turned off (WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS)"
         );
     }
-    decide(
-        Path::new("/.flatpak-info").exists() || unsandboxed,
-        |path| Path::new(path).exists(),
-        try_bwrap,
-    )
+    decide(unsandboxed, |path| Path::new(path).exists(), try_bwrap)
 }
 
 /// The decision, from what is known about the system: whether WebKit needs the system's
-/// bubblewrap at all (`needless`: inside Flatpak, or its sandbox turned off), whether a
+/// bubblewrap at all (`needless`: its sandbox turned off), whether a
 /// program is there (`exists`), and how a bubblewrap run went (`run`, asked last and only
 /// when both programs are there).
 fn decide(
@@ -109,7 +104,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn flatpak_or_an_unsandboxed_webkit_needs_no_bubblewrap() {
+    fn an_unsandboxed_webkit_needs_no_bubblewrap() {
         let ran = std::cell::Cell::new(false);
         let decided = decide(
             true,

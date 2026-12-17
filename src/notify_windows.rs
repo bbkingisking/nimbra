@@ -9,7 +9,8 @@
 //!   A second Nimbra hands it to the one running through a message-only window
 //!   (`forward`), and the running one acts on it (`integration::Event::Notification`). The
 //!   link carries a key kept in the app's folder, so a web page that opens a `nimbra:` link
-//!   can do nothing with it.
+//!   can do nothing with it. The same window takes the `mailto:` link a second Nimbra was
+//!   started with as the mail app (`one_instance`), which only opens a composer.
 //! - **Sound.** Windows plays an unpackaged app's toast only with its own sounds, so the
 //!   toast is silent and Nimbra plays its chime itself, unless Windows says not to disturb.
 
@@ -355,8 +356,8 @@ fn same(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |diff, (x, y)| diff | (x ^ y)) == 0
 }
 
-/// Hands `link` to the Nimbra already running, letting it come to the front. False when
-/// there is none to take it.
+/// Hands `link` (a `nimbra:` or `mailto:` one) to the Nimbra already running, letting it
+/// come to the front. False when there is none to take it.
 pub fn forward(link: &str) -> bool {
     let text: Vec<u16> = link.encode_utf16().collect();
     // SAFETY: plain Win32 calls; the data is valid for the length given until SendMessage
@@ -448,7 +449,7 @@ unsafe extern "system" fn listener_proc(
                 return LRESULT(0);
             }
             let units = (*data).cbData as usize / 2;
-            if units > LINK_MAX {
+            if units > LINK_MAX.max(crate::one_instance::LINK_MOST) {
                 return LRESULT(0);
             }
             String::from_utf16_lossy(std::slice::from_raw_parts(
@@ -456,10 +457,16 @@ unsafe extern "system" fn listener_proc(
                 units,
             ))
         };
-        if !is_link(&link) {
+        if link.len() <= LINK_MAX && is_link(&link) {
+            take(&link);
+            return LRESULT(1);
+        }
+        // An email link a second Nimbra was started with: a composer for it, nothing more.
+        let links = crate::one_instance::links_in(std::iter::once(link));
+        if links.is_empty() {
             return LRESULT(0);
         }
-        take(&link);
+        crate::integration::post(crate::integration::Event::OpenUrls(links));
         return LRESULT(1);
     }
     // SAFETY: every other message goes to Windows' own handling.

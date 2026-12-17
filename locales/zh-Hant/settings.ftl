@@ -105,6 +105,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = 預設郵件應用程式
 settings-mail-app-make-default = 設為預設
+settings-mail-app-windows = 將開啟 Windows 設定，請在其中選擇 Nimbra 作為電子郵件應用程式。
 
 # Settings › Accounts
 
@@ -172,6 +173,8 @@ settings-interface-size-detail = Nimbra 視窗中的所有內容（{ -alt }{ -mo
 settings-text-size = 郵件文字大小
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = 你的郵件文字：{ $size }（{ -mod }+ 和 { -mod }−）
+settings-scrollbars = 顯示捲軸
+settings-scrollbars-detail = 在每個可捲動的列表和郵件旁顯示捲軸，可看到目前位置並拖曳瀏覽。
 settings-app-icon = App 圖像
 settings-inbox-type = 收件匣類型
 settings-inbox-default = 預設
@@ -224,6 +227,9 @@ settings-app-icon-synthwave = 合成波
 settings-app-icon-sakura = 櫻花
 settings-app-icon-spectrum = 光譜
 settings-app-icon-luxe = 奢華
+settings-app-icon-blue-moon = 藍月
+settings-app-icon-lunar-tide = 月潮
+settings-app-icon-starlight = 星光
 settings-app-icon-detail = 顯示在{ -dock }中，Nimbra 關閉時也會顯示。
 
 # Settings › Privacy & Security › Contacts and Profile Pictures
@@ -336,6 +342,16 @@ settings-signature-text-hint = 格式與郵件相同：{ -mod }B、{ -mod }I、{
 settings-signature-html-hint = 儲存時會移除指令碼、表單和不安全的連結。
 settings-signature-preview-hint = 圖片會保存在這部{ -device }上。
 settings-signature-refresh-images = 重新整理圖片
+settings-signature-ai-tip = 用寫作輔助產生
+settings-signature-ai-placeholder = 描述你的簽名：姓名、職稱、電話、連結…
+settings-signature-ai-change = 提出修改：更小、加個連結、分兩欄…
+settings-signature-ai-hint = 說明要包含什麼：姓名、職稱、公司、電話、網站和顏色。如需標誌，請提供它的 https:// 位址。每次回答都會取代簽名，「還原」可恢復上一個。
+settings-signature-ai-go = 產生
+settings-signature-ai-stop = 停止
+settings-signature-ai-writing = 正在撰寫簽名…
+settings-signature-ai-notice = 這會把你的要求和目前的簽名傳送給 { $provider }，並適用其條款。只會詢問一次。
+settings-signature-ai-undo = 還原
+settings-signature-ai-undo-tip = 回到寫作輔助修改之前的簽名
 settings-signature-html-only = 此簽名包含文字編輯器無法保留的 HTML。請以 HTML 編輯。
 settings-signature-edit-html = 以 HTML 編輯
 settings-signature-empty = 此簽名是空的。
@@ -382,6 +398,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = 收到新郵件時通知我
+settings-mute-new-mail = 將新郵件通知設為靜音
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = 已在「{ -notification-settings }」中為 Nimbra 關閉。
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

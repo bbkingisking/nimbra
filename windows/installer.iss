@@ -46,6 +46,8 @@ SolidCompression=yes
 ; A running Nimbra is asked to quit before its files are replaced (it quits on close).
 CloseApplications=yes
 RestartApplications=no
+; Tells Windows the mail app registration below changed, so Default apps lists Nimbra.
+ChangesAssociations=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -70,6 +72,22 @@ Name: "{autodesktop}\Nimbra"; Filename: "{app}\nimbra.exe"; AppUserModelID: "com
 ; toast opens); listed here so uninstalling takes them away.
 Root: HKCU; Subkey: "Software\Classes\nimbra"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\com.riangle.nimbra"; Flags: uninsdeletekey
+; Nimbra as a mail app for mailto: links (src/mail_app_windows.rs), for this user like the
+; rest. Windows then offers it in Settings › Apps › Default apps; only the user can choose
+; it there (Settings › General › Default mail app opens that page). It is never made the
+; default here. The ProgID starts Nimbra with the link, which hands it to a running Nimbra
+; (src/one_instance.rs).
+Root: HKCU; Subkey: "Software\Classes\Nimbra.Url.mailto"; ValueType: string; ValueName: ""; ValueData: "URL:MailTo Protocol"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Nimbra.Url.mailto"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Nimbra.Url.mailto"; ValueType: string; ValueName: "FriendlyTypeName"; ValueData: "Nimbra email link"
+Root: HKCU; Subkey: "Software\Classes\Nimbra.Url.mailto\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\nimbra.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\Nimbra.Url.mailto\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\nimbra.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Clients\Mail\Nimbra"; ValueType: string; ValueName: ""; ValueData: "Nimbra"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Clients\Mail\Nimbra\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Nimbra"
+Root: HKCU; Subkey: "Software\Clients\Mail\Nimbra\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "A calm, fast email client."
+Root: HKCU; Subkey: "Software\Clients\Mail\Nimbra\Capabilities"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: """{app}\nimbra.exe"",0"
+Root: HKCU; Subkey: "Software\Clients\Mail\Nimbra\Capabilities\URLAssociations"; ValueType: string; ValueName: "mailto"; ValueData: "Nimbra.Url.mailto"
+Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Nimbra"; ValueData: "Software\Clients\Mail\Nimbra\Capabilities"; Flags: uninsdeletevalue
 
 [Run]
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft Edge WebView2..."; Check: NeedsWebView2; Flags: waituntilterminated

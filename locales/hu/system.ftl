@@ -84,14 +84,8 @@ system-login-item-macos-only = A bejelentkezéskor való megnyitás egyelőre cs
 system-login-item-no-settings-folder = Nem található a beállítások mappája.
 system-login-item-no-program = Nem található a Nimbra programfájlja.
 system-login-item-save-failed = Nem sikerült menteni a bejelentkezési elemet.
-system-login-item-no-desktop = Az asztali környezet szolgáltatásai nem érhetők el.
-# Linux, inside Flatpak: the reason the desktop shows when it asks whether Nimbra may open at login.
-system-login-item-reason = Új levelek ellenőrzése bejelentkezéskor.
-system-login-item-refused-desktop = Az asztali környezet nem engedte, hogy a Nimbra bejelentkezéskor megnyíljon.
-system-login-item-choice-failed = Nem sikerült menteni a választást.
 
 # Linux: making Nimbra the app for email links.
-system-mail-app-flatpak = Válassza a Nimbrát az e-mailekhez a rendszer Beállítások › Alapértelmezett alkalmazások részében.
 system-mail-app-not-installed = A Nimbra nincs telepítve ehhez az asztali környezethez.
 system-mail-app-failed = Nem sikerült a Nimbrát alapértelmezett levelezőalkalmazássá tenni.
 

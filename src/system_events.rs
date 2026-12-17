@@ -65,6 +65,22 @@ pub(super) fn theme_label(choice: ThemeChoice) -> SharedString {
     }
 }
 
+/// Whether the system shows dark, whatever Nimbra forces. GPUI reads it from NSApp on the
+/// Mac, Windows' UI settings and Linux's settings portal; but NSApp takes the appearance
+/// Nimbra forces (`set_app_appearance`), so while it does, the Mac's own comes from its
+/// defaults.
+pub(super) fn system_is_dark(cx: &App) -> bool {
+    let forced = APPLIED.with(|applied| applied.get()).flatten().is_some();
+    if cfg!(target_os = "macos") && forced {
+        crate::integration::mac_is_dark()
+    } else {
+        matches!(
+            cx.window_appearance(),
+            gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark
+        )
+    }
+}
+
 thread_local! {
     /// What `NSApp.appearance` was last set to (None: following the Mac).
     static APPLIED: std::cell::Cell<Option<Option<bool>>> = const { std::cell::Cell::new(None) };
@@ -442,7 +458,7 @@ impl Nimbra {
                     Event::Mailto { window, .. } => this
                         .read_with(cx, |this, cx| this.message_window_of(*window, cx).is_none())
                         .unwrap_or(true),
-                    Event::Notification { action, .. } => *action == NoteAction::Open,
+                    Event::Notification { action, .. } => action.brings_forward(),
                     _ => false,
                 };
                 // The window may be hidden (⌘W): brought back before it is acted in.
@@ -656,7 +672,9 @@ impl Nimbra {
                 // Above the empty line that `open_compose_from` put there.
                 let rest = composer.load.take().unwrap_or_default();
                 composer.load = Some(format!("{}{rest}", crate::editor::text_to_html(&mail.body)));
-            } else if let Some(line) = composer.lines.first() {
+            }
+            // In the plain field too, as a draft's is: the editor may turn out not to start.
+            if let Some(line) = composer.lines.first() {
                 let text = mail.body.replace('\n', " ");
                 line.update(cx, |input, cx| input.set(text, usize::MAX, cx));
             }
@@ -702,8 +720,9 @@ impl Nimbra {
             .filter(|row| !self.done[*row] && self.visible().contains(row))
         {
             match change {
+                // As Done does, but in the background: the window stays where it was.
                 mail::Change::Archive if self.done_change() == Some(mail::Change::Archive) => {
-                    self.done_thread(row, cx);
+                    self.remove_quietly(row, change, cx);
                     return;
                 }
                 mail::Change::MarkRead => {
@@ -1081,18 +1100,7 @@ impl Nimbra {
         if APPLIED.with(|applied| applied.replace(Some(forced))) != Some(forced) {
             crate::integration::set_app_appearance(forced);
         }
-        // GPUI reads the Mac's appearance from NSApp, and Linux's from the desktop's
-        // settings portal; on Windows it is not dependable, and System keeps the theme the
-        // app started with.
-        let mac_dark = if cfg!(any(target_os = "macos", target_os = "linux")) {
-            matches!(
-                cx.window_appearance(),
-                gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark
-            )
-        } else {
-            self.dark
-        };
-        self.dark = forced.unwrap_or(mac_dark);
+        self.dark = forced.unwrap_or_else(|| system_is_dark(cx));
         crate::theme::set_dark(self.dark);
         crate::integration::set_menu_check(
             &[t!("menu-view").as_ref(), t!("menu-appearance").as_ref()],
@@ -1319,5 +1327,262 @@ mod tests {
     fn a_flip_away_from_the_mac_is_kept() {
         assert_eq!(flipped(false, false), ThemeChoice::Dark);
         assert_eq!(flipped(true, true), ThemeChoice::Light);
+    }
+}
+
+/// What reaches the app from the system (`integration`), as `on_system_event` gets it.
+#[cfg(test)]
+mod window_tests {
+    use super::*;
+    use crate::app::app_tests::{asked_of, rows, sent, signed_in, undo_time, wait, write_new};
+    use nimbra_core::testing::Fake;
+
+    fn event(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, event: Event) {
+        nimbra.update(cx, |nimbra, cx| nimbra.on_system_event(event, cx));
+        cx.run_until_parked();
+    }
+
+    fn mailto(link: &str) -> Event {
+        Event::Mailto {
+            link: link.into(),
+            account: None,
+            window: None,
+        }
+    }
+
+    fn notice(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Option<SharedString> {
+        nimbra.read_with(cx, |nimbra, _| nimbra.notice.clone())
+    }
+
+    fn inbox() -> std::sync::Arc<Fake> {
+        let fake = Fake::new("me@example.com");
+        fake.add(Fake::thread("t1", &["INBOX", "UNREAD"], 3_000));
+        fake.add(Fake::thread("t2", &["INBOX"], 2_000));
+        fake.add(Fake::thread("t3", &["INBOX"], 1_000));
+        fake
+    }
+
+    fn note(account: Option<String>, thread: &str, action: NoteAction) -> Event {
+        Event::Notification {
+            account,
+            thread: thread.into(),
+            action,
+        }
+    }
+
+    #[test]
+    fn a_mailto_message_keeps_its_text_when_the_editor_cannot_start() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        // The first message of the run, where the rich editor can't start (as in the tests,
+        // or on Linux without WPE WebKit): it is written in the plain fields.
+        let link = "mailto:mira@example.com?subject=Lunch&body=See%20you%20at%20noon";
+        event(&nimbra, cx, mailto(link));
+        let typed = nimbra.update(cx, |nimbra, cx| {
+            let composer = nimbra.compose.as_ref().expect("a new message");
+            (composer.rich, composer.typed(cx))
+        });
+        assert_eq!(typed, (false, "See you at noon".to_string()));
+    }
+
+    #[test]
+    fn the_first_mailto_link_from_another_app_is_written_as_it_asks_and_sent() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        let links = vec![
+            "https://example.com/page".to_string(),
+            "mailto:mira@example.com?subject=Lunch&body=See%20you%20at%20noon".to_string(),
+            "mailto:other@example.com".to_string(),
+        ];
+        // The first message of the run, where the rich editor can't start (as in the tests,
+        // or on Linux without WPE WebKit): it is written in the plain fields.
+        event(&nimbra, cx, Event::OpenUrls(links));
+        cx.simulate_keystrokes("cmd-enter");
+        let undo = undo_time(&nimbra, cx);
+        wait(cx, undo);
+        let lunch = (
+            "mira@example.com".to_string(),
+            "Lunch".to_string(),
+            "See you at noon".to_string(),
+        );
+        assert_eq!(sent(&fake), [lunch]);
+    }
+
+    #[test]
+    fn a_web_link_from_another_app_opens_no_message() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        event(
+            &nimbra,
+            cx,
+            Event::OpenUrls(vec!["https://example.com".into()]),
+        );
+        assert!(nimbra.read_with(cx, |nimbra, _| nimbra.compose.is_none()));
+        assert_eq!(notice(&nimbra, cx), None, "not taken for a mailto link");
+    }
+
+    #[test]
+    fn a_mailto_link_never_goes_into_a_message_being_written() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        write_new(cx, "ana@example.com", "Plans", "Tomorrow");
+        event(&nimbra, cx, mailto("mailto:mira@example.com?subject=Lunch"));
+        assert_eq!(notice(&nimbra, cx), Some(t!("system-mailto-busy")));
+        cx.simulate_keystrokes("cmd-enter");
+        let undo = undo_time(&nimbra, cx);
+        wait(cx, undo);
+        let plans = (
+            "ana@example.com".to_string(),
+            "Plans".to_string(),
+            "Tomorrow".to_string(),
+        );
+        assert_eq!(sent(&fake), [plans]);
+    }
+
+    #[test]
+    fn a_notification_marks_its_thread_read_archives_or_trashes_it() {
+        let fake = inbox();
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        event(&nimbra, cx, note(None, "t1", NoteAction::MarkRead));
+        assert_eq!(asked_of(&fake, "t1"), ["MarkRead"]);
+        assert_eq!(rows(&nimbra, cx)[0], "t1", "read, it stays listed");
+        event(&nimbra, cx, note(None, "t2", NoteAction::Archive));
+        assert_eq!(asked_of(&fake, "t2"), ["Archive"]);
+        event(&nimbra, cx, note(None, "t3", NoteAction::Trash));
+        assert_eq!(asked_of(&fake, "t3"), ["Trash"]);
+        // "more" stands for several threads: only opening it means something.
+        event(&nimbra, cx, note(None, "more", NoteAction::Archive));
+        assert!(asked_of(&fake, "more").is_empty());
+    }
+
+    #[test]
+    fn only_a_click_on_a_notification_brings_nimbra_forward() {
+        assert!(NoteAction::Open.brings_forward());
+        for button in [NoteAction::Archive, NoteAction::MarkRead, NoteAction::Trash] {
+            assert!(
+                !button.brings_forward(),
+                "{button:?} acts in the background"
+            );
+        }
+    }
+
+    #[test]
+    fn a_notification_archives_a_listed_thread_without_the_undo_pill() {
+        let fake = inbox();
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        let listed = |cx: &mut gpui::VisualTestContext| {
+            rows(&nimbra, cx)
+                .iter()
+                .any(|row| row.trim_end_matches(['*', '+']) == "t2")
+        };
+        assert!(listed(cx));
+        event(&nimbra, cx, note(None, "t2", NoteAction::Archive));
+        assert_eq!(asked_of(&fake, "t2"), ["Archive"]);
+        assert!(!listed(cx), "gone from the list");
+        // The pill would bring the window forward (a child window of it on a Mac).
+        assert!(nimbra.read_with(cx, |nimbra, _| nimbra.undo_window.is_none()));
+    }
+
+    #[test]
+    fn a_notification_for_an_account_not_connected_yet_waits_for_it() {
+        let fake = inbox();
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        let elsewhere = Some("not-connected".to_string());
+        event(&nimbra, cx, note(elsewhere, "t1", NoteAction::Archive));
+        let waiting = nimbra.read_with(cx, |nimbra, _| nimbra.pending_notes.len());
+        assert_eq!(waiting, 1);
+        assert!(fake.asked().is_empty());
+    }
+
+    #[test]
+    fn a_notification_clicked_opens_its_thread() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+        event(&nimbra, cx, note(None, "t3", NoteAction::Open));
+        let open = nimbra.read_with(cx, |nimbra, _| {
+            nimbra.opened.as_ref()?;
+            nimbra.mails.get(nimbra.selected)?.id.clone()
+        });
+        assert_eq!(open.as_deref(), Some("t3"));
+    }
+
+    #[test]
+    fn a_quit_put_off_says_what_would_be_lost() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        event(&nimbra, cx, Event::QuitPutOff);
+        assert_eq!(notice(&nimbra, cx), Some(t!("system-quit-would-lose")));
+    }
+
+    #[test]
+    fn an_assistant_reaches_only_the_accounts_signed_in() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        nimbra.update(cx, |nimbra, _| {
+            let mut away = nimbra.settings.accounts[0].clone();
+            away.id = "not-connected".into();
+            away.email = "away@example.com".into();
+            nimbra.settings.accounts.push(away);
+        });
+        let (tell, mut answer) = futures::channel::oneshot::channel();
+        event(&nimbra, cx, Event::McpAccounts(tell));
+        let linked = answer.try_recv().expect("answered").expect("an answer");
+        let emails: Vec<_> = linked.iter().map(|l| l.email.as_str()).collect();
+        assert_eq!(emails, ["me@example.com"]);
+    }
+
+    #[test]
+    fn the_assistants_connected_are_listed_until_they_leave() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        for (client, on) in [("claude", true), ("cursor", true), ("claude", false)] {
+            let client = client.to_string();
+            event(&nimbra, cx, Event::McpConnected { client, on });
+        }
+        let connected = nimbra.read_with(cx, |nimbra, _| nimbra.assistants_connected.clone());
+        assert_eq!(connected, ["cursor"]);
+    }
+
+    #[test]
+    fn an_assistant_asking_to_pair_is_asked_about_one_at_a_time() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        let asking = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+            nimbra.read_with(cx, |nimbra, _| match &nimbra.confirm {
+                Some(Ask::AllowAssistant(client, _)) => Some(client.clone()),
+                _ => None,
+            })
+        };
+        let (first, _first_answer) = futures::channel::oneshot::channel();
+        let client = "claude".to_string();
+        event(
+            &nimbra,
+            cx,
+            Event::McpPair {
+                client,
+                answer: first,
+            },
+        );
+        assert_eq!(asking(&nimbra, cx).as_deref(), Some("claude"));
+        let (second, _second_answer) = futures::channel::oneshot::channel();
+        let client = "cursor".to_string();
+        event(
+            &nimbra,
+            cx,
+            Event::McpPair {
+                client,
+                answer: second,
+            },
+        );
+        assert_eq!(
+            asking(&nimbra, cx).as_deref(),
+            Some("claude"),
+            "the second waits"
+        );
     }
 }

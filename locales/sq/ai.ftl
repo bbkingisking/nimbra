@@ -56,7 +56,6 @@ settings-ai-models-refused = Çelësi u refuzua.
 settings-ai-refresh = Rifresko
 settings-ai-cli-program = Programi
 settings-ai-cli-missing = Nuk u gjet. Instalojeni dhe hyni, pastaj hapeni sërish këtë.
-settings-ai-cli-flatpak = Nuk ofrohet në Flatpak. Përdorni një model në këtë { -device } ose një çelës API.
 settings-ai-cli-model-detail = I parazgjedhuri është modeli që zgjedh Claude Code. Të tjerët janë gjithmonë më të rinjtë e llojit të tyre.
 settings-ai-codex-model-detail = Modeli që zgjedh Codex për ju.
 settings-ai-claude-code-note = Funksionon përmes Claude Code-it tuaj, me planin tuaj Claude dhe sipas kushteve të Anthropic. Nimbra nuk e lexon kurrë hyrjen tuaj dhe nuk i jep asnjë mjet.

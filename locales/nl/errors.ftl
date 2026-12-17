@@ -4,6 +4,7 @@ errors-offline = Je bent offline. Nimbra haalt alles in zodra de verbinding teru
 errors-signed-out = Je inlog is verlopen
 errors-rate-limited = Gmail is nu even druk (te veel verzoeken). Probeer het over een minuut opnieuw.
 errors-busy = De mailserver is even druk. Probeer het zo opnieuw.
+errors-other-mailbox = E-mail kan nog niet worden verplaatst tussen een gedeelde mailbox en een andere mailbox.
 errors-may-have-arrived = Het antwoord van Gmail kwam niet aan. Controleer je verbinding.
 errors-draft-gone = Dat concept staat niet meer in Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is
@@ -13,6 +14,7 @@ errors-needs-app-password = { $provider ->
        *[other] { $name } heeft hier een appwachtwoord nodig, niet het wachtwoord van het account zelf.
     }
 errors-auth-failed = De server accepteerde de gebruikersnaam of het wachtwoord niet.
+errors-smtp-turned-off = Log opnieuw in bij Microsoft om de mail van dit account te versturen: de organisatie heeft versturen via SMTP uitgezet.
 errors-needs-full-access = Definitief verwijderen vraagt nog één toestemming van Google.
 errors-needs-consent = Log opnieuw in bij Microsoft om de foto van het account te tonen.
 errors-alias-not-an-address = Dat is geen e-mailadres.

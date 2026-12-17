@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = 기본 메일 앱
 settings-mail-app-make-default = 기본으로 설정
+settings-mail-app-windows = Windows 설정이 열립니다. 여기에서 이메일 앱으로 Nimbra를 선택하십시오.
 
 # Settings › Accounts
 
@@ -169,6 +170,8 @@ settings-interface-size-detail = Nimbra 윈도우의 모든 요소({ -alt }{ -mo
 settings-text-size = 메일 텍스트 크기
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = 이메일의 텍스트: { $size }({ -mod }+ 및 { -mod }−)
+settings-scrollbars = 스크롤 막대 표시
+settings-scrollbars-detail = 스크롤되는 모든 목록과 이메일 옆에 막대가 표시되어 위치를 보고 드래그해 이동할 수 있습니다.
 settings-app-icon = 앱 아이콘
 settings-inbox-type = 받은 편지함 유형
 settings-inbox-default = 기본
@@ -221,6 +224,9 @@ settings-app-icon-synthwave = 신스웨이브
 settings-app-icon-sakura = 벚꽃
 settings-app-icon-spectrum = 스펙트럼
 settings-app-icon-luxe = 럭스
+settings-app-icon-blue-moon = 블루문
+settings-app-icon-lunar-tide = 달의 물결
+settings-app-icon-starlight = 별빛
 settings-app-icon-detail = Nimbra가 닫혀 있을 때도 { -dock }에 표시됩니다.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures
@@ -333,6 +339,16 @@ settings-signature-text-hint = 메시지처럼 서식 지정: { -mod }B, { -mod 
 settings-signature-html-hint = 저장할 때 스크립트, 양식 및 안전하지 않은 링크는 제거됩니다.
 settings-signature-preview-hint = 이미지는 이 { -device }에 보관됩니다.
 settings-signature-refresh-images = 이미지 새로 고침
+settings-signature-ai-tip = 글쓰기 도우미로 만들기
+settings-signature-ai-placeholder = 서명을 설명하세요: 이름, 직함, 전화번호, 링크…
+settings-signature-ai-change = 변경을 요청하세요: 더 작게, 링크 추가, 두 열로…
+settings-signature-ai-hint = 들어갈 내용을 알려 주세요: 이름, 직함, 회사, 전화번호, 웹사이트, 색상. 로고는 https:// 주소를 알려 주세요. 답변마다 서명이 바뀌고, 실행 취소로 이전 서명을 되돌릴 수 있습니다.
+settings-signature-ai-go = 만들기
+settings-signature-ai-stop = 중지
+settings-signature-ai-writing = 서명 작성 중…
+settings-signature-ai-notice = 요청한 내용과 현재 서명이 { $provider }에 전송되며 해당 약관이 적용됩니다. 한 번만 묻습니다.
+settings-signature-ai-undo = 실행 취소
+settings-signature-ai-undo-tip = 글쓰기 도우미가 바꾸기 전의 서명으로 돌아가기
 settings-signature-html-only = 이 서명에는 텍스트 편집기에서 유지할 수 없는 HTML이 있습니다. HTML에서 편집하십시오.
 settings-signature-edit-html = HTML에서 편집
 settings-signature-empty = 이 서명은 비어 있습니다.
@@ -376,6 +392,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = 새로운 메일 알림
+settings-mute-new-mail = 새 메일 알림 끄기
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = { -notification-settings }에서 Nimbra에 대해 꺼져 있습니다.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

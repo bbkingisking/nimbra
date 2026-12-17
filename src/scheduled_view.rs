@@ -658,7 +658,8 @@ impl Nimbra {
             })
     }
 
-    /// What the Send later notice's View does.
+    /// What a notice's button does: the Send later notice's View, or a failed send's Sign
+    /// in again.
     pub(super) fn notice_acted(&mut self, action: NoticeAction, cx: &mut Context<Self>) {
         self.notice = None;
         match action {
@@ -676,6 +677,7 @@ impl Nimbra {
                     );
                 }
             }
+            NoticeAction::SignInToSend(account) => self.sign_in_again_to_send(account, cx),
         }
         cx.notify();
     }

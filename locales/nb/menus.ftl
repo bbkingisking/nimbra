@@ -61,6 +61,10 @@ menu-window = Vindu
 menu-window-minimize = Minimer
 menu-window-close-window = Lukk vindu
 
+menu-window-button-minimize = Minimer
+menu-window-button-maximize = Maksimer
+menu-window-button-restore = Gjenopprett
+
 menu-help = Hjelp
 menu-help-report-a-problem = Rapporter et problem…
 menu-help-keyboard-shortcuts = Tastatursnarveier

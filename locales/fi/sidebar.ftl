@@ -11,7 +11,7 @@ sidebar-check-mail = Tarkista uudet viestit
 
 sidebar-offline = Offline
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = Offline · { $n } odottaa
+sidebar-offline-waiting = Offline · odottavia muutoksia: { $n }
 sidebar-offline-detail = Muutokset säilytetään ja lähetetään, kun yhteys palaa
 
 ## Search field
@@ -27,6 +27,7 @@ sidebar-section-mailbox = POSTILAATIKKO
 sidebar-section-labels = TUNNISTEET
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = KANSIOT
+sidebar-section-shared = YHTEISET
 
 ## Rows
 

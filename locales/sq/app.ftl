@@ -39,6 +39,7 @@ app-view-drafts = Skicat
 app-view-sent = Të dërguarat
 app-view-done = Kryer
 app-view-all-mail = E gjithë posta
+app-view-archive = Arkivi
 app-view-important = Të rëndësishme
 app-view-spam = Spam
 app-view-trash = Koshi
@@ -118,6 +119,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = Të fshihet “{ $name }”?
 app-delete-folder-body = Është një dosje në serverin e kësaj llogarie: fshihet bashkë me postën që ka brenda.
 app-delete-label-body = Etiketa hiqet nga Gmail. Posta ku ishte mbetet ku është.
+app-delete-proton-label-body = Etiketa hiqet nga Proton Mail. Posta ku ishte mbetet ku është.
+app-delete-proton-folder-body = Dosja hiqet nga Proton Mail. Posta që ka brenda mbetet te “E gjithë posta”.
 app-delete-folder = Fshi dosjen
 app-delete-label = Fshi etiketën
 # { $n } is how many accounts have the label.
@@ -213,6 +216,13 @@ app-kept-through = E ruajtur deri në { $date }
 app-kept-filling = { $n ->
         [one] Po plotësohet: { $count } bisedë deri tani
        *[other] Po plotësohet: { $count } biseda deri tani
+    }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+        [one] Po listohen mesazhet: { $count } mesazh deri tani
+       *[other] Po listohen mesazhet: { $count } mesazhe deri tani
     }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").

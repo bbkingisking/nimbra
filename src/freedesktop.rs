@@ -2,7 +2,7 @@
 //! unread count on the launcher icon, opening at login, the default mail app, notifications,
 //! waking from sleep, the network coming back, and the display options (animations,
 //! contrast). Each works on any desktop that follows the freedesktop.org specifications
-//! (GNOME, KDE, Cinnamon, Xfce), and inside Flatpak through its portals.
+//! (GNOME, KDE, Cinnamon, Xfce).
 //!
 //! Every call that goes to D-Bus is made on a thread of its own: a desktop without one of
 //! these services answers late or never, and the app's window never waits for it. zbus's API
@@ -25,12 +25,6 @@ pub const APP_ID: &str = "com.riangle.nimbra";
 /// Its desktop file, as the desktop knows it.
 const DESKTOP_FILE: &str = "com.riangle.nimbra.desktop";
 
-/// Whether Nimbra runs inside Flatpak's sandbox, where the portals stand in for files it
-/// cannot write (the autostart folder, the default apps).
-fn in_flatpak() -> bool {
-    std::path::Path::new("/.flatpak-info").exists()
-}
-
 /// Starts listening: sleep, the network, the display options and the answers to
 /// notifications. Once, when the app starts.
 pub fn install() {
@@ -43,6 +37,7 @@ pub fn install() {
         .spawn(watch_settings)
         .ok();
     notifications::listen();
+    refresh_open_at_login();
 }
 
 // ---- The session bus, shared ----
@@ -94,8 +89,7 @@ fn send(job: impl FnOnce(&Connection) + Send + 'static) {
 // ---- The unread count ----
 
 /// Shows `count` on the launcher's icon (GNOME's dock, KDE's task manager, Plank), or none
-/// for zero: Unity's LauncherEntry signal, which those docks all read. A signal, so it needs
-/// no permission inside Flatpak either.
+/// for zero: Unity's LauncherEntry signal, which those docks all read.
 pub fn set_badge(count: u32) {
     send(move |bus| {
         let mut properties: HashMap<&str, Variant<'_>> = HashMap::new();
@@ -116,7 +110,7 @@ pub fn set_badge(count: u32) {
 
 // ---- Opening at login ----
 
-/// The autostart entry Nimbra writes (outside Flatpak), per the XDG Autostart specification.
+/// The autostart entry Nimbra writes, per the XDG Autostart specification.
 fn autostart_file() -> Option<PathBuf> {
     let config = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
@@ -125,23 +119,11 @@ fn autostart_file() -> Option<PathBuf> {
     Some(config.join("autostart").join(DESKTOP_FILE))
 }
 
-/// Inside Flatpak the portal keeps the entry where Nimbra cannot read it: the last answer
-/// is kept here instead.
-fn login_choice_file() -> Option<PathBuf> {
-    crate::folders::data_file("open-at-login")
-}
-
 pub fn opens_at_login() -> bool {
-    if in_flatpak() {
-        return login_choice_file().is_some_and(|file| file.exists());
-    }
     autostart_file().is_some_and(|file| file.exists())
 }
 
 pub fn set_open_at_login(on: bool) -> Result<(), String> {
-    if in_flatpak() {
-        return set_open_at_login_portal(on);
-    }
     let file =
         autostart_file().ok_or_else(|| t!("system-login-item-no-settings-folder").to_string())?;
     if !on {
@@ -151,8 +133,7 @@ pub fn set_open_at_login(on: bool) -> Result<(), String> {
             Err(_) => Err(t!("system-login-item-off-failed").to_string()),
         };
     }
-    let exe =
-        std::env::current_exe().map_err(|_| t!("system-login-item-no-program").to_string())?;
+    let exe = crate::program::path().map_err(|_| t!("system-login-item-no-program").to_string())?;
     let entry = autostart_entry(&exe.to_string_lossy());
     let folder = file
         .parent()
@@ -162,9 +143,57 @@ pub fn set_open_at_login(on: bool) -> Result<(), String> {
         .map_err(|_| t!("system-login-item-save-failed").to_string())
 }
 
-/// The desktop entry that opens Nimbra at login, with `exe` quoted as the Desktop Entry
-/// specification asks for an Exec key, and told it was opened at login (`tray::AT_LOGIN`).
+/// Points an existing autostart entry at the program running now, so one written by an
+/// older Nimbra (an AppImage's mount folder, gone after a reboot) or by a copy since moved
+/// (an AppImage first run from Downloads) opens this one at the next login.
+/// Not from a development build, which would point it at the build folder.
+fn refresh_open_at_login() {
+    if cfg!(debug_assertions) {
+        return;
+    }
+    let (Some(file), Ok(exe)) = (autostart_file(), crate::program::path()) else {
+        return;
+    };
+    let Ok(entry) = std::fs::read_to_string(&file) else {
+        return;
+    };
+    if let Some(entry) = with_exec(&entry, &autostart_exec(&exe.to_string_lossy())) {
+        std::fs::write(&file, entry)
+            .map_err(|error| log::info!("the login entry was not updated: {error}"))
+            .ok();
+    }
+}
+
+/// `entry` with its Exec key set to `exec`, if that changes it. The rest stays as the
+/// desktop's settings may have left it (`Hidden`, `X-GNOME-Autostart-enabled`).
+fn with_exec(entry: &str, exec: &str) -> Option<String> {
+    let mut changed = false;
+    let lines: Vec<&str> = entry
+        .lines()
+        .map(|line| {
+            if line.starts_with("Exec=") && line != exec {
+                changed = true;
+                exec
+            } else {
+                line
+            }
+        })
+        .collect();
+    changed.then(|| lines.join("\n") + "\n")
+}
+
+/// The desktop entry that opens Nimbra at login.
 fn autostart_entry(exe: &str) -> String {
+    format!(
+        "[Desktop Entry]\nType=Application\nName=Nimbra\n{}\nIcon={APP_ID}\n\
+         X-GNOME-Autostart-enabled=true\nNoDisplay=true\n",
+        autostart_exec(exe)
+    )
+}
+
+/// The entry's Exec key: `exe` quoted as the Desktop Entry specification asks, and told
+/// it was opened at login (`tray::AT_LOGIN`).
+fn autostart_exec(exe: &str) -> String {
     let mut quoted = String::from("\"");
     for c in exe.chars() {
         match c {
@@ -181,47 +210,7 @@ fn autostart_entry(exe: &str) -> String {
     quoted.push('"');
     // Escaped once more for the desktop file's own string rules.
     let exec = quoted.replace('\\', "\\\\");
-    format!(
-        "[Desktop Entry]\nType=Application\nName=Nimbra\nExec={exec} {}\nIcon={APP_ID}\n\
-         X-GNOME-Autostart-enabled=true\nNoDisplay=true\n",
-        crate::tray::AT_LOGIN
-    )
-}
-
-/// The Background portal adds (or takes away) Nimbra's autostart entry for it.
-fn set_open_at_login_portal(on: bool) -> Result<(), String> {
-    let bus = session().ok_or_else(|| t!("system-login-item-no-desktop").to_string())?;
-    let mut options: HashMap<&str, Variant<'_>> = HashMap::new();
-    options.insert(
-        "reason",
-        Variant::from(t!("system-login-item-reason").to_string()),
-    );
-    options.insert("autostart", Variant::Bool(on));
-    options.insert(
-        "commandline",
-        Variant::from(vec!["nimbra", crate::tray::AT_LOGIN]),
-    );
-    options.insert("dbus-activatable", Variant::Bool(false));
-    zbus::block_on(bus.call_method(
-        Some("org.freedesktop.portal.Desktop"),
-        "/org/freedesktop/portal/desktop",
-        Some("org.freedesktop.portal.Background"),
-        "RequestBackground",
-        &("", options),
-    ))
-    .map_err(|_| t!("system-login-item-refused-desktop").to_string())?;
-    let file =
-        login_choice_file().ok_or_else(|| t!("system-login-item-choice-failed").to_string())?;
-    if on {
-        std::fs::write(file, b"").map_err(|_| t!("system-login-item-choice-failed").to_string())
-    } else {
-        match std::fs::remove_file(file) {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                Err(t!("system-login-item-choice-failed").to_string())
-            }
-            _ => Ok(()),
-        }
-    }
+    format!("Exec={exec} {}", crate::tray::AT_LOGIN)
 }
 
 // ---- The default mail app ----
@@ -256,20 +245,16 @@ pub fn default_mail_app() -> Option<MailApp> {
     })
 }
 
-/// Makes Nimbra the app for `mailto:` links. Inside Flatpak only the system's settings can.
+/// Makes Nimbra the app for `mailto:` links.
 pub fn make_default_mail_app() -> futures::channel::oneshot::Receiver<Result<(), String>> {
     let (done, answer) = futures::channel::oneshot::channel();
     std::thread::spawn(move || {
         use gio::prelude::AppInfoExt;
-        let made = if in_flatpak() {
-            Err(t!("system-mail-app-flatpak").to_string())
-        } else {
-            match ours() {
-                None => Err(t!("system-mail-app-not-installed").to_string()),
-                Some(app) => app
-                    .set_as_default_for_type("x-scheme-handler/mailto")
-                    .map_err(|_| t!("system-mail-app-failed").to_string()),
-            }
+        let made = match ours() {
+            None => Err(t!("system-mail-app-not-installed").to_string()),
+            Some(app) => app
+                .set_as_default_for_type("x-scheme-handler/mailto")
+                .map_err(|_| t!("system-mail-app-failed").to_string()),
         };
         done.send(made).ok();
     });
@@ -362,8 +347,13 @@ pub fn display_options() -> DisplayOptions {
 const SETTINGS: &str = "org.freedesktop.portal.Settings";
 const ANIMATIONS: (&str, &str) = ("org.gnome.desktop.interface", "enable-animations");
 const CONTRAST: (&str, &str) = ("org.freedesktop.appearance", "contrast");
+/// Which buttons a window's title bar has, and on which side (`csd::set_layout`).
+const BUTTONS: (&str, &str) = ("org.gnome.desktop.wm.preferences", "button-layout");
+/// The settings read and followed.
+const WATCHED: [(&str, &str); 3] = [ANIMATIONS, CONTRAST, BUTTONS];
 
-/// Reads the display options from the Settings portal, then follows their changes.
+/// Reads the display options and the title bar's buttons from the Settings portal, then
+/// follows their changes.
 fn watch_settings() {
     let Some(bus) = session() else {
         return;
@@ -382,11 +372,10 @@ fn watch_settings() {
                 .ok()?;
             reply.body().deserialize::<OwnedVariant>().ok()
         };
-        if let Some(value) = read(ANIMATIONS).await {
-            apply_setting(ANIMATIONS, &value);
-        }
-        if let Some(value) = read(CONTRAST).await {
-            apply_setting(CONTRAST, &value);
+        for setting in WATCHED {
+            if let Some(value) = read(setting).await {
+                apply_setting(setting, &value);
+            }
         }
         post(Event::DisplayOptions);
         let Ok(rule) = zbus::MatchRule::builder()
@@ -411,7 +400,7 @@ fn watch_settings() {
                 continue;
             };
             let setting = (namespace.as_str(), key.as_str());
-            if (setting == ANIMATIONS || setting == CONTRAST) && apply_setting(setting, &value) {
+            if WATCHED.contains(&setting) && apply_setting(setting, &value) {
                 post(Event::DisplayOptions);
             }
         }
@@ -419,7 +408,7 @@ fn watch_settings() {
 }
 
 /// Takes in one setting's value (the portal's Read wraps it in a second variant). Whether
-/// it changed.
+/// it changed: the windows are then drawn again.
 fn apply_setting(setting: (&str, &str), value: &Variant<'_>) -> bool {
     let value = match value {
         Variant::Variant(inner) => inner.as_ref(),
@@ -430,6 +419,11 @@ fn apply_setting(setting: (&str, &str), value: &Variant<'_>) -> bool {
             return false;
         };
         REDUCE_MOTION.swap(!animations, Ordering::Relaxed) != !animations
+    } else if setting == BUTTONS {
+        let Variant::Str(layout) = value else {
+            return false;
+        };
+        crate::csd::set_layout(layout)
     } else {
         // 1: higher contrast.
         let Variant::U32(contrast) = value else {
@@ -534,6 +528,11 @@ pub mod notifications {
             return;
         };
         let action = crate::notify::action_of(action);
+        // A button acts in the background: the token the server sent for it must not let
+        // something else bring the window forward in the meantime.
+        if !action.brings_forward() {
+            crate::activation::take();
+        }
         post(Event::Notification {
             account: about.0,
             thread: about.1,
@@ -724,6 +723,23 @@ mod tests {
         assert!(entry.contains("Exec=\"/opt/My Apps/nimbra\" --background\n"));
         let entry = autostart_entry("/home/a$b/100%/nim\"bra");
         assert!(entry.contains(r#"Exec="/home/a\\$b/100%%/nim\\"bra" --background"#));
+    }
+
+    #[test]
+    fn a_login_entry_follows_the_program_where_it_runs_now() {
+        let old = autostart_entry("/tmp/.mount_NimbraHAndJo/usr/bin/nimbra");
+        let now = autostart_exec("/home/a/Applications/Nimbra.AppImage");
+        assert_eq!(
+            with_exec(&old, &now),
+            Some(autostart_entry("/home/a/Applications/Nimbra.AppImage"))
+        );
+        // Already right: nothing to write.
+        let current = autostart_entry("/home/a/Applications/Nimbra.AppImage");
+        assert_eq!(with_exec(&current, &now), None);
+        // What the desktop changed in it stays.
+        let hidden = old.replace("NoDisplay=true\n", "NoDisplay=true\nHidden=true\n");
+        let fixed = with_exec(&hidden, &now).unwrap();
+        assert!(fixed.contains(&format!("{now}\n")) && fixed.contains("Hidden=true\n"));
     }
 
     #[test]

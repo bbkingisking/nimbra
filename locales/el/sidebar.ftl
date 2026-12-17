@@ -11,7 +11,11 @@ sidebar-check-mail = Έλεγχος για νέα μηνύματα
 
 sidebar-offline = Εκτός σύνδεσης
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = Εκτός σύνδεσης · { $n } σε αναμονή
+sidebar-offline-waiting =
+    { $n ->
+        [one] Εκτός σύνδεσης · { $n } αλλαγή σε αναμονή
+       *[other] Εκτός σύνδεσης · { $n } αλλαγές σε αναμονή
+    }
 sidebar-offline-detail = Οι αλλαγές φυλάσσονται και στέλνονται μόλις επανέλθει η σύνδεση
 
 ## Search field
@@ -27,6 +31,7 @@ sidebar-section-mailbox = ΓΡΑΜΜΑΤΟΚΙΒΩΤΙΟ
 sidebar-section-labels = ΕΤΙΚΕΤΕΣ
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = ΦΑΚΕΛΟΙ
+sidebar-section-shared = ΚΟΙΝΟΧΡΗΣΤΑ
 
 ## Rows
 

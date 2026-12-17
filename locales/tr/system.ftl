@@ -84,14 +84,8 @@ system-login-item-macos-only = Girişte açma şimdilik yalnızca macOS’te kul
 system-login-item-no-settings-folder = Ayarlar klasörünüz bulunamadı.
 system-login-item-no-program = Nimbra’nın program dosyası bulunamadı.
 system-login-item-save-failed = Giriş öğesi kaydedilemedi.
-system-login-item-no-desktop = Masaüstünün hizmetlerine ulaşılamadı.
-# Linux, inside Flatpak: the reason the desktop shows when it asks whether Nimbra may open at login.
-system-login-item-reason = Oturum açtığınızda yeni postaları denetleyin.
-system-login-item-refused-desktop = Masaüstü, Nimbra’nın girişte açılmasına izin vermedi.
-system-login-item-choice-failed = Seçim kaydedilemedi.
 
 # Linux: making Nimbra the app for email links.
-system-mail-app-flatpak = Sisteminizin Ayarlar › Varsayılan Uygulamalar bölümünde e-posta için Nimbra’yı seçin.
 system-mail-app-not-installed = Nimbra bu masaüstü için yüklü değil.
 system-mail-app-failed = Nimbra varsayılan posta uygulaması yapılamadı.
 

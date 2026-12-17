@@ -175,9 +175,7 @@ pub fn turned_on() -> bool {
 pub fn set_turned_on(on: bool) -> std::io::Result<()> {
     let path = crate::folders::data_file(SWITCH_FILE)
         .ok_or_else(|| std::io::Error::other("no data folder"))?;
-    let partial = path.with_extension("json.partial");
-    std::fs::write(&partial, serde_json::to_vec(&Switch { on })?)?;
-    std::fs::rename(partial, path)
+    crate::folders::write_whole(&path, &serde_json::to_vec(&Switch { on })?)
 }
 
 /// The record as last read or changed, shared by the server's thread and the app's.

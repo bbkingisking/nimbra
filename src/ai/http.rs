@@ -94,6 +94,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_failed_call_says_what_went_wrong() {
+        assert_eq!(failed(ureq::Error::StatusCode(401)), AiError::Unauthorized);
+        assert_eq!(failed(ureq::Error::StatusCode(404)), AiError::NoSuchModel);
+        let global = ureq::Error::Timeout(ureq::Timeout::Global);
+        assert_eq!(failed(global), AiError::TimedOut);
+        let slow = std::io::Error::from(std::io::ErrorKind::TimedOut);
+        assert_eq!(failed(ureq::Error::Io(slow)), AiError::TimedOut);
+        let refused = std::io::Error::from(std::io::ErrorKind::ConnectionRefused);
+        assert_eq!(failed(ureq::Error::Io(refused)), AiError::Unreachable);
+        let bad = ureq::Error::BadUri("no host".into());
+        assert_eq!(failed(bad), AiError::BadEndpoint);
+        assert_eq!(failed(ureq::Error::HostNotFound), AiError::Unreachable);
+    }
+
+    #[test]
     fn https_anywhere() {
         assert!(endpoint("https://api.anthropic.com").is_ok());
         assert!(endpoint("https://openrouter.ai/api/v1/").is_ok());

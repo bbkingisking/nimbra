@@ -39,6 +39,7 @@ app-view-drafts = 임시 보관함
 app-view-sent = 보낸 편지함
 app-view-done = 완료
 app-view-all-mail = 전체 메일
+app-view-archive = 보관함
 app-view-important = 중요
 app-view-spam = 스팸
 app-view-trash = 휴지통
@@ -118,6 +119,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = “{ $name }”을(를) 삭제하겠습니까?
 app-delete-folder-body = 이 계정 서버의 폴더이므로 안에 있는 메일과 함께 삭제됩니다.
 app-delete-label-body = 라벨이 Gmail에서 제거됩니다. 라벨이 붙은 메일은 그대로 남습니다.
+app-delete-proton-label-body = 라벨이 Proton Mail에서 제거됩니다. 라벨이 붙은 메일은 그대로 남습니다.
+app-delete-proton-folder-body = 폴더가 Proton Mail에서 제거됩니다. 안에 있던 메일은 “전체 메일”에 남습니다.
 app-delete-folder = 폴더 삭제
 app-delete-label = 라벨 삭제
 # { $n } is how many accounts have the label.
@@ -209,6 +212,12 @@ app-kept-through = { $date }까지 보관됨
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
        *[other] 채우는 중: 지금까지 대화 { $count }개
+    }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+       *[other] 메시지 목록 만드는 중: 지금까지 메시지 { $count }개
     }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").

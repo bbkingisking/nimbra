@@ -177,7 +177,7 @@ fn headed(mut rows: Vec<PaletteRow>, head: SharedString) -> Vec<PaletteRow> {
 }
 
 /// The icon a mailbox has in the sidebar.
-fn view_icon(view: View) -> &'static str {
+pub(super) fn view_icon(view: View) -> &'static str {
     match view.base() {
         View::Primary => "users",
         View::Updates | View::Reminders => "bell",
@@ -333,11 +333,7 @@ impl Nimbra {
                     "reader-images" => (t!("palette-show-images"), PaletteRun::Command(id)),
                     _ => (crate::shortcuts::find(id)?.name(), PaletteRun::Command(id)),
                 };
-                let key = if id == "label" {
-                    SharedString::default()
-                } else {
-                    crate::shortcuts::label(id)
-                };
+                let key = crate::shortcuts::label(id);
                 Some((conversation, row(icon, name.to_string(), key, run)))
             })
             .partition(|(conversation, _)| *conversation);
@@ -363,8 +359,14 @@ impl Nimbra {
                         }
                         _ => String::new(),
                     };
-                    let icon = match view.base() {
-                        View::Label(_) if self.shows_folders() => "folder",
+                    let icon = match (view.base(), self.shared_role(*view)) {
+                        // A shared mailbox's Inbox, Sent and the like, as the account's own.
+                        (_, Some(role)) => view_icon(crate::keyboard::role_view(role)),
+                        (View::Label(_), None)
+                            if self.shows_folders() && !self.proton_tag(*view) =>
+                        {
+                            "folder"
+                        }
                         _ => view_icon(*view),
                     };
                     (icon, title, hint)
@@ -412,12 +414,22 @@ impl Nimbra {
     /// accounts would be a copy on one server and a delete on another.
     fn move_rows(&self, query: &str) -> Vec<PaletteRow> {
         let account = self.targets_account();
-        let labels: &[mail::Label] = account.as_deref().map_or(&[], |a| self.labels_of(a));
-        let here = account.as_deref().and_then(|a| self.open_label(a));
-        let address = account
+        // Only those of the shared mailbox they are in, or the account's own (`in_scope`),
+        // a shared mailbox's Inbox and Spam as the Inbox and Spam below.
+        let mut labels: Vec<mail::Label> = account
             .as_deref()
-            .map(|a| self.account_address(a))
+            .map(|a| self.target_labels(a))
             .unwrap_or_default();
+        // Not for a shared mailbox's mail (`offers_new_label`).
+        let new_label = super::labels::offers_new_label(&labels);
+        // Where they all are: the shared mailbox, or the account.
+        let address = match (labels.iter().find_map(|l| l.shared.as_ref()), &account) {
+            (Some(shared), _) => shared.name.clone(),
+            (None, Some(a)) => self.account_address(a),
+            (None, None) => String::new(),
+        };
+        labels.retain(|l| !super::labels::moved_to_as_built_in(l));
+        let here = account.as_deref().and_then(|a| self.open_label(a));
         let place = |target: MoveTarget| -> Option<PaletteRow> {
             let (icon, label) = match &target {
                 MoveTarget::Inbox => ("inbox", t!("palette-inbox").to_string()),
@@ -446,7 +458,7 @@ impl Nimbra {
             })
         };
         let everywhere: Vec<MoveTarget> = self
-            .move_choices(labels)
+            .move_choices(&labels)
             .into_iter()
             .filter(|target| !matches!(target, MoveTarget::Label(id) if Some(id.as_str()) == here))
             .collect();
@@ -487,7 +499,7 @@ impl Nimbra {
             let all: Vec<PaletteRow> = everywhere.iter().cloned().filter_map(place).collect();
             rows.extend(headed(ranked(all, words), t!("palette-head-move-to")));
         }
-        if let Some(account) = account.filter(|_| !self.is_demo()) {
+        if let Some(account) = account.filter(|_| !self.is_demo() && new_label) {
             let folders = self.has_folders(&account);
             rows.push(PaletteRow {
                 head: None,

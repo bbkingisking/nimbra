@@ -61,6 +61,10 @@ menu-window = Vindue
 menu-window-minimize = Minimer
 menu-window-close-window = Luk vindue
 
+menu-window-button-minimize = Minimer
+menu-window-button-maximize = Maksimer
+menu-window-button-restore = Gendan
+
 menu-help = Hjælp
 menu-help-report-a-problem = Rapportér et problem…
 menu-help-keyboard-shortcuts = Tastaturgenveje

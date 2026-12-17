@@ -61,6 +61,10 @@ menu-window = Окно
 menu-window-minimize = Свернуть
 menu-window-close-window = Закрыть окно
 
+menu-window-button-minimize = Свернуть
+menu-window-button-maximize = Развернуть
+menu-window-button-restore = Восстановить
+
 menu-help = Справка
 menu-help-report-a-problem = Сообщить о проблеме…
 menu-help-keyboard-shortcuts = Сочетания клавиш

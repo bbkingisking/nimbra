@@ -56,7 +56,6 @@ settings-ai-models-refused = Nøkkelen ble avvist.
 settings-ai-refresh = Oppdater
 settings-ai-cli-program = Program
 settings-ai-cli-missing = Ikke funnet. Installer det og logg på, og åpne dette igjen.
-settings-ai-cli-flatpak = Ikke tilgjengelig i Flatpak. Bruk en modell på denne { -device } eller en API-nøkkel.
 settings-ai-cli-model-detail = Standard er modellen Claude Code velger. De andre er alltid den nyeste av sitt slag.
 settings-ai-codex-model-detail = Modellen Codex velger for deg.
 settings-ai-claude-code-note = Kjører gjennom din egen Claude Code, på Claude-abonnementet ditt og på Anthropics vilkår. Nimbra leser aldri påloggingen din og gir det ingen verktøy.

@@ -1,7 +1,6 @@
 //! Printing on Linux without GTK: the print page (`print::document`) made into a PDF by WPE
 //! (`render`) and handed to the desktop's print dialog through the XDG Desktop Portal's
-//! Print interface, which GNOME, KDE and Hyprland (through xdg-desktop-portal-gtk) answer,
-//! and Flatpak's sandbox allows.
+//! Print interface, which GNOME, KDE and Hyprland (through xdg-desktop-portal-gtk) answer.
 //!
 //! The portal asks first (`PreparePrint`: the dialog, with its printer, paper and pages),
 //! then the page is laid out on the paper chosen and the PDF is sent (`Print`, a file

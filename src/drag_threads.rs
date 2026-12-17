@@ -18,6 +18,9 @@ pub(super) struct DraggedThreads {
     /// Found again by their threads at the drop: rows may have moved meanwhile.
     pub(super) threads: Vec<ThreadKey>,
     pub(super) title: String,
+    /// The shared mailbox they are in (`labels::shared_group_of`), or `None` for the
+    /// account's own mail: a label takes them only in the same one (`accepts`).
+    pub(super) shared: Option<String>,
     pub(super) dark: bool,
     /// The row picked up, drawn again for its card.
     pub(super) look: RowLook,
@@ -207,12 +210,14 @@ impl crate::glide::Card for DraggedThreads {
     }
 }
 
-/// Whether conversations can be dropped on the sidebar's `view`.
-pub(super) fn accepts(view: View) -> bool {
+/// Whether conversations in the shared mailbox `dragged` (`None`: the account's own mail)
+/// can be dropped on the sidebar's `view`, a folder of the shared mailbox `onto` when it is
+/// one. A label takes only mail of its own mailbox, as Move to offers (`labels::in_scope`).
+pub(super) fn accepts(view: View, onto: Option<&str>, dragged: Option<&str>) -> bool {
     match view.base() {
         View::Inbox | View::Done | View::Trash | View::Spam | View::Starred | View::Snoozed => true,
         // A label of the account shown (every account's labels are by name only).
-        View::Label(_) => !view.is_every(),
+        View::Label(_) => !view.is_every() && onto == dragged,
         _ => false,
     }
 }
@@ -252,9 +257,12 @@ impl Nimbra {
             text,
             size,
         };
+        let labels = self.labels_of(self.account_of(mail));
+        let shared = super::labels::shared_group_of(labels, &mail.labels).map(str::to_string);
         Some(DraggedThreads {
             threads,
             title: mail.shown_subject().to_string(),
+            shared,
             dark,
             look,
         })
@@ -338,7 +346,11 @@ impl Nimbra {
                 self.open_snooze(None, window, cx);
             }
             View::Label(index) if !onto.is_every() => {
-                if let Some(id) = self.labels.get(index).map(|l| l.id.clone()) {
+                // Only within the mailbox they are in, as Move to offers.
+                let account = self.account_of(&self.mails[rows[0]]).to_string();
+                if let Some(id) = self.labels.get(index).map(|l| l.id.clone())
+                    && self.target_labels(&account).iter().any(|l| l.id == id)
+                {
                     self.move_selected(MoveTarget::Label(id), cx);
                 }
             }

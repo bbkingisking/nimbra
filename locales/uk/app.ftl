@@ -39,6 +39,7 @@ app-view-drafts = Чернетки
 app-view-sent = Надіслані
 app-view-done = Готові
 app-view-all-mail = Уся пошта
+app-view-archive = Архів
 app-view-important = Важливі
 app-view-spam = Спам
 app-view-trash = Кошик
@@ -120,6 +121,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = Видалити «{ $name }»?
 app-delete-folder-body = Це папка на сервері цього облікового запису: її буде видалено разом із поштою в ній.
 app-delete-label-body = Мітку буде вилучено з Gmail. Листи з нею залишаться там, де є.
+app-delete-proton-label-body = Мітку буде вилучено з Proton Mail. Листи з нею залишаться там, де є.
+app-delete-proton-folder-body = Папку буде вилучено з Proton Mail. Листи в ній залишаться в «Усій пошті».
 app-delete-folder = Видалити папку
 app-delete-label = Видалити мітку
 # { $n } is how many accounts have the label.
@@ -223,6 +226,15 @@ app-kept-filling = { $n ->
         [few] Заповнення: поки { $count } розмови
         [many] Заповнення: поки { $count } розмов
        *[other] Заповнення: поки { $count } розмови
+    }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+        [one] Складання списку листів: поки { $count } лист
+        [few] Складання списку листів: поки { $count } листи
+        [many] Складання списку листів: поки { $count } листів
+       *[other] Складання списку листів: поки { $count } листа
     }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").

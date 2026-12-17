@@ -61,6 +61,10 @@ menu-window = Ventana
 menu-window-minimize = Minimizar
 menu-window-close-window = Cerrar ventana
 
+menu-window-button-minimize = Minimizar
+menu-window-button-maximize = Maximizar
+menu-window-button-restore = Restaurar
+
 menu-help = Ayuda
 menu-help-report-a-problem = Informar de un problema…
 menu-help-keyboard-shortcuts = Atajos de teclado

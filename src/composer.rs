@@ -160,6 +160,9 @@ pub(super) struct Composer {
     /// Where the docked composer was last drawn, for the Send later menu to open by its
     /// button.
     pub(super) dock_rect: std::rc::Rc<std::cell::Cell<Option<Area>>>,
+    /// How wide its row of buttons was last drawn (0 before it is): Send later's and
+    /// Send's shortcuts show only when they fit (`foot_needs`).
+    pub(super) foot_width: std::rc::Rc<std::cell::Cell<f32>>,
     /// Docked, the conversation's column it keeps to: its width and side padding, as last
     /// drawn, for the editor's text to line up with the fields (`compose_view`).
     pub(super) dock_column: std::cell::Cell<Option<(f32, f32)>>,
@@ -211,6 +214,27 @@ pub(super) enum Grab {
 }
 
 pub(super) const COMPOSER_MIN: (f32, f32) = (460., 320.);
+
+/// How wide the row of buttons under the message must be to show Send later's and Send's
+/// shortcuts: its padding, the paperclip, `switches` and the bin, the two buttons with their
+/// keys, a little of what it says, and the 8pt gaps between them.
+fn foot_needs(switches: usize, later_key: Option<&str>, icons: f32, side: f32, cx: &App) -> f32 {
+    // A key hint (`ui::kbd`): its padding and border, the keys in Geist Mono 11, a little
+    // more for the symbols drawn as icons; with the button's gap, and 4 less of its padding.
+    let key = |key: &str| {
+        let shown = crate::shortcuts::shown(key);
+        10. + 2. + text_width(&shown, 11., crate::theme::MONO, cx) * 1.15 + 8. - 4.
+    };
+    let later =
+        super::reading::button_width(&t!("compose-send-later"), cx) + later_key.map_or(0., key);
+    let send = super::reading::button_width(&t!("compose-send"), cx) + key("⌘↵");
+    let items = 5 + switches;
+    icons + side + 30. * (2 + switches) as f32 + later + send + 40. + 8. * (items - 1) as f32
+}
+
+/// The least the body keeps to write in, however short the card: From to Subject scroll
+/// before it gets less.
+const BODY_MIN: f32 = 64.;
 
 /// What the editor's page was last styled for: dark, full page, the colours (custom ones
 /// change without the set changing), and docked, the column it keeps to (width, side
@@ -774,6 +798,7 @@ impl Nimbra {
             // Under it, or floating, as the last reply was left (the pop-out button).
             docked: !self.composer_place.reply_floats,
             dock_rect: Default::default(),
+            foot_width: Default::default(),
             dock_column: Default::default(),
             position: None,
             size: (720., 520.),
@@ -1014,6 +1039,13 @@ impl Nimbra {
             // No editor here: fall back to the plain fields, which hold the same text.
             if let Some(composer) = &mut self.compose {
                 composer.rich = false;
+                // The keyboard it was given goes to the first plain line instead.
+                if self.editor_focus.is_focused(window)
+                    && let Some(line) = composer.lines.first()
+                {
+                    let line = line.read(cx).focus_handle(cx);
+                    self.apply_focus(&line, window, cx);
+                }
             }
             return;
         };
@@ -4269,6 +4301,15 @@ impl Nimbra {
             (None, ai_card)
         };
         let ai_on = crate::ai::settings::load().ready();
+        // The row of buttons under the message: Send later's and Send's shortcuts only when
+        // all of it fits with them (a narrow composer, a longer language).
+        let switches = self.protection_switches(t, composer.protection, cx);
+        let later_key = Some(crate::shortcuts::label("send-later")).filter(|k| !k.is_empty());
+        let foot_keys = {
+            let drawn = composer.foot_width.get();
+            drawn <= 0.
+                || drawn >= foot_needs(switches.len(), later_key.as_deref(), icons, side, cx)
+        };
         let field = |label: &str,
                      input: &Entity<TextInput>,
                      lead: Vec<AnyElement>,
@@ -4770,221 +4811,275 @@ impl Nimbra {
                         -10.,
                     )])
             })
+            // From to Subject: on a short card they scroll, so the body keeps room to write in
+            // and Send stays in the card.
             .child(
                 div()
+                    .id("compose-fields")
                     .flex()
-                    .justify_center()
-                    // In its own window on the Mac the header also clears the traffic lights
-                    // and is the strip you drag or double-click (elsewhere the title bar is).
-                    .when(lights, |d| {
-                        d.pt(dp(36.)).on_mouse_down(MouseButton::Left, drag_or_zoom)
-                    })
-                    .when(!full && !docked, |d| {
-                        d.cursor(gpui::CursorStyle::OpenHand).on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, event, _, cx| {
-                                this.grab_composer(Grab::Move, event, cx)
-                            }),
-                        )
-                    })
-                    // A field of its own when From shows, divided from To as the fields are.
-                    .when(self.shows_from(), |d| d.border_b_1().border_color(t.border))
+                    .flex_col()
+                    .flex_shrink(1.)
+                    .min_h(dp(0.))
+                    .overflow_y_scroll()
+                    // The line over the toolbar is the area's, not Subject's: it stays
+                    // while Subject is scrolled out of sight.
+                    .border_b_1()
+                    .border_color(t.border)
                     .child(
-                        column(div())
+                        div()
                             .flex()
-                            .items_center()
-                            .gap(dp(8.))
-                            .px(dp(side))
-                            // The same above and below, so the buttons sit in the middle,
-                            // level with From.
-                            .py(dp(8.))
-                            // A new message: who it is from, and a menu to change it.
-                            .when(self.shows_from(), |d| {
-                                // The account it is changing to shows at once, with what
-                                // it is waiting for.
-                                let moving = composer.moving_to.is_some();
-                                let email = match &composer.moving_to {
-                                    Some((_, Some(alias))) => Some(alias.address.clone()),
-                                    Some((id, None)) => self
-                                        .signature_accounts()
-                                        .into_iter()
-                                        .find(|(account, _)| account == id)
-                                        .map(|(_, email)| email),
-                                    None => self.compose_address(),
-                                }
-                                .unwrap_or_default();
-                                // An alias wears its account's photo (or initial).
-                                let account = composer
-                                    .moving_to
-                                    .as_ref()
-                                    .map(|(id, _)| id.clone())
-                                    .or_else(|| self.compose_from());
-                                let photo =
-                                    account.as_ref().and_then(|id| self.photos.get(id).cloned());
-                                let account_email = account
-                                    .and_then(|id| {
-                                        self.signature_accounts()
-                                            .into_iter()
-                                            .find(|(account, _)| *account == id)
-                                    })
-                                    .map_or_else(|| email.clone(), |(_, email)| email);
-                                // As big as the recipients' pictures in their chips below.
-                                let face = menus::account_face(&account_email, photo.as_ref(), 16.);
-                                let anchor = self.from_anchor.clone();
-                                let hover = t.hover;
-                                let (ring, from_focus) = (t.violet, composer.from_focus.clone());
-                                let changes = self.can_change_from();
-                                // The label is the fields' label column (56 wide, 12 to the
-                                // value) and only the photo and address are the button. This
-                                // row's gap is 8, and the button's padding takes the other 4
-                                // and 3 more: the photo and the address sit as a recipient's
-                                // do in their chip below.
-                                d.child(
-                                    div()
-                                        .w(dp(56.))
-                                        .flex_none()
-                                        .text_color(t.text3)
-                                        .child(t!("compose-from")),
+                            .justify_center()
+                            // In its own window on the Mac the header also clears the traffic lights
+                            // and is the strip you drag or double-click (elsewhere the title bar is).
+                            .when(lights, |d| {
+                                d.pt(dp(36.)).on_mouse_down(MouseButton::Left, drag_or_zoom)
+                            })
+                            .when(!full && !docked, |d| {
+                                d.cursor(gpui::CursorStyle::OpenHand).on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, event, _, cx| {
+                                        this.grab_composer(Grab::Move, event, cx)
+                                    }),
                                 )
-                                .child(
-                                    div()
-                                        .id("compose-from")
-                                        .flex()
-                                        .items_center()
-                                        .relative()
-                                        // A chip's: its gap and its photo's margin.
-                                        .gap(dp(5.))
-                                        .min_w(dp(0.))
-                                        // A clear border, for the focus ring; the padding is
-                                        // 1 less to keep the photo where it was.
-                                        .pl(dp(menus::FROM_PHOTO_INSET - 1.))
-                                        .pr(dp(7.))
-                                        .py(dp(2.))
-                                        .rounded(dp(7.))
-                                        .border_1()
-                                        .border_color(gpui::transparent_black())
-                                        .child(face)
+                            })
+                            // A field of its own when From shows, divided from To as the fields are.
+                            .when(self.shows_from(), |d| d.border_b_1().border_color(t.border))
+                            .child(
+                                column(div())
+                                    .flex()
+                                    .items_center()
+                                    .gap(dp(8.))
+                                    .px(dp(side))
+                                    // The same above and below, so the buttons sit in the middle,
+                                    // level with From.
+                                    .py(dp(8.))
+                                    // A new message: who it is from, and a menu to change it.
+                                    .when(self.shows_from(), |d| {
+                                        // The account it is changing to shows at once, with what
+                                        // it is waiting for.
+                                        let moving = composer.moving_to.is_some();
+                                        let email = match &composer.moving_to {
+                                            Some((_, Some(alias))) => Some(alias.address.clone()),
+                                            Some((id, None)) => self
+                                                .signature_accounts()
+                                                .into_iter()
+                                                .find(|(account, _)| account == id)
+                                                .map(|(_, email)| email),
+                                            None => self.compose_address(),
+                                        }
+                                        .unwrap_or_default();
+                                        // An alias wears its account's photo (or initial).
+                                        let account = composer
+                                            .moving_to
+                                            .as_ref()
+                                            .map(|(id, _)| id.clone())
+                                            .or_else(|| self.compose_from());
+                                        let photo = account
+                                            .as_ref()
+                                            .and_then(|id| self.photos.get(id).cloned());
+                                        let account_email = account
+                                            .and_then(|id| {
+                                                self.signature_accounts()
+                                                    .into_iter()
+                                                    .find(|(account, _)| *account == id)
+                                            })
+                                            .map_or_else(|| email.clone(), |(_, email)| email);
+                                        // As big as the recipients' pictures in their chips below.
+                                        let face = menus::account_face(
+                                            &account_email,
+                                            photo.as_ref(),
+                                            16.,
+                                        );
+                                        let anchor = self.from_anchor.clone();
+                                        let hover = t.hover;
+                                        let (ring, from_focus) =
+                                            (t.violet, composer.from_focus.clone());
+                                        let changes = self.can_change_from();
+                                        // The label is the fields' label column (56 wide, 12 to the
+                                        // value) and only the photo and address are the button. This
+                                        // row's gap is 8, and the button's padding takes the other 4
+                                        // and 3 more: the photo and the address sit as a recipient's
+                                        // do in their chip below.
+                                        d.child(
+                                            div()
+                                                .w(dp(56.))
+                                                .flex_none()
+                                                .text_color(t.text3)
+                                                .child(t!("compose-from")),
+                                        )
                                         .child(
                                             div()
+                                                .id("compose-from")
+                                                .flex()
+                                                .items_center()
+                                                .relative()
+                                                // A chip's: its gap and its photo's margin.
+                                                .gap(dp(5.))
                                                 .min_w(dp(0.))
-                                                .truncate()
-                                                .text_size(dp(14.))
-                                                .text_color(t.text2)
-                                                .child(email),
-                                        )
-                                        // One account: the address only, nothing to open.
-                                        .when(changes, |d| {
-                                            // A Tab stop: Space, Return, ↑ or ↓ opens the menu.
-                                            d.key_context("ComposeFrom")
-                                                .track_focus(&from_focus)
-                                                .focus(move |s| s.border_color(ring))
-                                                .on_action(cx.listener(
-                                                    |this, _: &PillOpen, window, cx| {
-                                                        if !this.menu_open() {
-                                                            this.toggle_menu(Menu::From, window, cx)
-                                                        }
-                                                    },
-                                                ))
-                                                .on_action(cx.listener(
-                                                    |this, _: &PillNext, _, cx| {
-                                                        this.step_stop(Stop::From, 1, true, cx)
-                                                    },
-                                                ))
-                                                .on_action(cx.listener(
-                                                    |this, _: &PillPrev, _, cx| {
-                                                        this.step_stop(Stop::From, -1, true, cx)
-                                                    },
-                                                ))
-                                                .cursor_pointer()
-                                                .hover(move |s| s.bg(hover))
-                                                .when(self.menu == Some(Menu::From), |d| {
-                                                    d.bg(t.selected)
-                                                })
-                                                .tooltip(tip(t.dark, t!("compose-from-tip"), ""))
-                                                .child(icon("down", 12., t.text3))
-                                                // Where it is, for its menu to open under it.
+                                                // A clear border, for the focus ring; the padding is
+                                                // 1 less to keep the photo where it was.
+                                                .pl(dp(menus::FROM_PHOTO_INSET - 1.))
+                                                .pr(dp(7.))
+                                                .py(dp(2.))
+                                                .rounded(dp(7.))
+                                                .border_1()
+                                                .border_color(gpui::transparent_black())
+                                                .child(face)
                                                 .child(
-                                                    gpui::canvas(
-                                                        move |bounds, _, _| {
-                                                            anchor.set((
-                                                                from_screen(bounds.origin.x),
-                                                                from_screen(
-                                                                    bounds.origin.y
-                                                                        + bounds.size.height,
-                                                                ),
-                                                            ));
-                                                        },
-                                                        |_, _, _, _| {},
-                                                    )
-                                                    // Over the border too: the button's
-                                                    // outer edge, as before it had one.
-                                                    .absolute()
-                                                    .top(dp(-1.))
-                                                    .left(dp(-1.))
-                                                    .right(dp(-1.))
-                                                    .bottom(dp(-1.)),
+                                                    div()
+                                                        .min_w(dp(0.))
+                                                        .truncate()
+                                                        .text_size(dp(14.))
+                                                        .text_color(t.text2)
+                                                        .child(email),
                                                 )
-                                                // On press, as the header's other buttons (it
-                                                // is also where the card is dragged from).
-                                                .on_mouse_down(
-                                                    MouseButton::Left,
-                                                    cx.listener(|this, _, window, cx| {
-                                                        cx.stop_propagation();
-                                                        this.toggle_menu(Menu::From, window, cx)
-                                                    }),
-                                                )
-                                        }),
-                                )
-                                .when(moving, |d| {
-                                    d.child(meta(t!("compose-moving-attachments"), t.text3))
-                                })
-                            })
-                            .child(div().flex_1())
-                            // They end where the fields' text does (Cc Bcc): an icon button's
-                            // box reaches 7 past its icon (30 around 16). In a window of its own
-                            // the last is the Esc key, which ends at its own edge.
-                            .children(
-                                inline_controls.map(|c| {
-                                    c.mr(dp(if self.compose_detached { 0. } else { -7. }))
-                                }),
+                                                // One account: the address only, nothing to open.
+                                                .when(changes, |d| {
+                                                    // A Tab stop: Space, Return, ↑ or ↓ opens the menu.
+                                                    d.key_context("ComposeFrom")
+                                                        .track_focus(&from_focus)
+                                                        .focus(move |s| s.border_color(ring))
+                                                        .on_action(cx.listener(
+                                                            |this, _: &PillOpen, window, cx| {
+                                                                if !this.menu_open() {
+                                                                    this.toggle_menu(
+                                                                        Menu::From,
+                                                                        window,
+                                                                        cx,
+                                                                    )
+                                                                }
+                                                            },
+                                                        ))
+                                                        .on_action(cx.listener(
+                                                            |this, _: &PillNext, _, cx| {
+                                                                this.step_stop(
+                                                                    Stop::From,
+                                                                    1,
+                                                                    true,
+                                                                    cx,
+                                                                )
+                                                            },
+                                                        ))
+                                                        .on_action(cx.listener(
+                                                            |this, _: &PillPrev, _, cx| {
+                                                                this.step_stop(
+                                                                    Stop::From,
+                                                                    -1,
+                                                                    true,
+                                                                    cx,
+                                                                )
+                                                            },
+                                                        ))
+                                                        .cursor_pointer()
+                                                        .hover(move |s| s.bg(hover))
+                                                        .when(self.menu == Some(Menu::From), |d| {
+                                                            d.bg(t.selected)
+                                                        })
+                                                        .tooltip(tip(
+                                                            t.dark,
+                                                            t!("compose-from-tip"),
+                                                            "",
+                                                        ))
+                                                        .child(icon("down", 12., t.text3))
+                                                        // Where it is, for its menu to open under it.
+                                                        .child(
+                                                            gpui::canvas(
+                                                                move |bounds, _, _| {
+                                                                    anchor.set((
+                                                                        from_screen(
+                                                                            bounds.origin.x,
+                                                                        ),
+                                                                        from_screen(
+                                                                            bounds.origin.y
+                                                                                + bounds
+                                                                                    .size
+                                                                                    .height,
+                                                                        ),
+                                                                    ));
+                                                                },
+                                                                |_, _, _, _| {},
+                                                            )
+                                                            // Over the border too: the button's
+                                                            // outer edge, as before it had one.
+                                                            .absolute()
+                                                            .top(dp(-1.))
+                                                            .left(dp(-1.))
+                                                            .right(dp(-1.))
+                                                            .bottom(dp(-1.)),
+                                                        )
+                                                        // On press, as the header's other buttons (it
+                                                        // is also where the card is dragged from).
+                                                        .on_mouse_down(
+                                                            MouseButton::Left,
+                                                            cx.listener(|this, _, window, cx| {
+                                                                cx.stop_propagation();
+                                                                this.toggle_menu(
+                                                                    Menu::From,
+                                                                    window,
+                                                                    cx,
+                                                                )
+                                                            }),
+                                                        )
+                                                }),
+                                        )
+                                        .when(
+                                            moving,
+                                            |d| {
+                                                d.child(meta(
+                                                    t!("compose-moving-attachments"),
+                                                    t.text3,
+                                                ))
+                                            },
+                                        )
+                                    })
+                                    .child(div().flex_1())
+                                    // They end where the fields' text does (Cc Bcc): an icon button's
+                                    // box reaches 7 past its icon (30 around 16). In a window of its own
+                                    // the last is the Esc key, which ends at its own edge.
+                                    .children(inline_controls.map(|c| {
+                                        c.mr(dp(if self.compose_detached { 0. } else { -7. }))
+                                    })),
                             ),
+                    )
+                    .child(field(
+                        &t!("compose-to"),
+                        &composer.to,
+                        pills(Field::To, cx),
+                        cc_toggle,
+                        None,
+                    ))
+                    .children(drop_for(Field::To))
+                    .when(composer.show_cc, |d| {
+                        d.child(field(
+                            &t!("compose-cc"),
+                            &composer.cc,
+                            pills(Field::Cc, cx),
+                            None,
+                            None,
+                        ))
+                        .children(drop_for(Field::Cc))
+                        // The arrow is the Bcc row's, drawn over the line above it, so it is on
+                        // top of both rows.
+                        .child(field(
+                            &t!("compose-bcc"),
+                            &composer.bcc,
+                            pills(Field::Bcc, cx),
+                            cc_fold,
+                            None,
+                        ))
+                        .children(drop_for(Field::Bcc))
+                    })
+                    .child(
+                        field(
+                            &t!("compose-subject"),
+                            &composer.subject,
+                            Vec::new(),
+                            None,
+                            None,
+                        )
+                        .border_b_0(),
                     ),
             )
-            .child(field(
-                &t!("compose-to"),
-                &composer.to,
-                pills(Field::To, cx),
-                cc_toggle,
-                None,
-            ))
-            .children(drop_for(Field::To))
-            .when(composer.show_cc, |d| {
-                d.child(field(
-                    &t!("compose-cc"),
-                    &composer.cc,
-                    pills(Field::Cc, cx),
-                    None,
-                    None,
-                ))
-                .children(drop_for(Field::Cc))
-                // The arrow is the Bcc row's, drawn over the line above it, so it is on
-                // top of both rows.
-                .child(field(
-                    &t!("compose-bcc"),
-                    &composer.bcc,
-                    pills(Field::Bcc, cx),
-                    cc_fold,
-                    None,
-                ))
-                .children(drop_for(Field::Bcc))
-            })
-            .child(field(
-                &t!("compose-subject"),
-                &composer.subject,
-                Vec::new(),
-                None,
-                None,
-            ))
             .when(composer.rich, |d| {
                 let editor = self.editor.clone();
                 let drawn = self.editor.clone();
@@ -5246,7 +5341,7 @@ impl Nimbra {
                         .id("compose-body")
                         .relative()
                         .flex_1()
-                        .min_h(dp(0.))
+                        .min_h(dp(BODY_MIN))
                         .when(pointing, |d| d.cursor(gpui::CursorStyle::PointingHand))
                         .key_context("Editor")
                         .track_focus(&self.editor_focus)
@@ -5297,7 +5392,7 @@ impl Nimbra {
                         .flex()
                         .justify_center()
                         .flex_1()
-                        .min_h(dp(0.))
+                        .min_h(dp(BODY_MIN))
                         .overflow_y_scroll()
                         .child(
                             column(div())
@@ -5663,6 +5758,7 @@ impl Nimbra {
                     .when_some(dock_foot, |d, foot| d.min_h(dp(foot)))
                     .child(
                         column(div())
+                            .relative()
                             .flex()
                             .items_center()
                             .gap(dp(8.))
@@ -5671,6 +5767,23 @@ impl Nimbra {
                             .pl(dp(icons))
                             .pr(dp(side))
                             .py(dp(12.))
+                            // How wide it is, for the next frame's shortcuts (`foot_keys`).
+                            .child(
+                                gpui::canvas(
+                                    {
+                                        let at = composer.foot_width.clone();
+                                        move |bounds, window, _| {
+                                            let width = from_screen(bounds.size.width);
+                                            if at.replace(width) != width {
+                                                window.refresh();
+                                            }
+                                        }
+                                    },
+                                    |_, _, _, _| {},
+                                )
+                                .absolute()
+                                .size_full(),
+                            )
                             .child(
                                 icon_button(t, "clip")
                                     .id("attach")
@@ -5682,7 +5795,7 @@ impl Nimbra {
                                     ))
                                     .on_click(cx.listener(|this, _, _, cx| this.pick_files(cx))),
                             )
-                            .children(self.protection_switches(t, composer.protection, cx))
+                            .children(switches)
                             .child(
                                 div()
                                     .flex_1()
@@ -5724,8 +5837,7 @@ impl Nimbra {
                                     t,
                                     ButtonKind::Secondary,
                                     &t!("compose-send-later"),
-                                    Some(crate::shortcuts::label("send-later").as_str())
-                                        .filter(|k| !k.is_empty()),
+                                    later_key.as_deref().filter(|_| foot_keys),
                                 )
                                 .id("send-later")
                                 .press_soft()
@@ -5735,11 +5847,16 @@ impl Nimbra {
                                 )),
                             )
                             .child(crate::ui::glow(
-                                button(t, ButtonKind::Primary, &t!("compose-send"), Some("⌘↵"))
-                                    .id("send")
-                                    .press_soft()
-                                    .when(composer.sending, |d| d.opacity(0.5))
-                                    .on_click(cx.listener(|this, _, _, cx| this.send_mail(cx))),
+                                button(
+                                    t,
+                                    ButtonKind::Primary,
+                                    &t!("compose-send"),
+                                    foot_keys.then_some("⌘↵"),
+                                )
+                                .id("send")
+                                .press_soft()
+                                .when(composer.sending, |d| d.opacity(0.5))
+                                .on_click(cx.listener(|this, _, _, cx| this.send_mail(cx))),
                                 "send",
                                 true,
                             )),
@@ -6251,6 +6368,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn no_subject_and_gmails_no_subject_are_the_same_subject() {
+        assert!(same_subject("", "(no subject)"));
+        assert!(same_subject("  (No Subject) ", ""));
+        assert!(same_subject(" Lunch ", "Lunch"));
+        assert!(!same_subject("Lunch", "lunch"));
+        assert!(!same_subject("Lunch", ""));
+    }
+
+    #[test]
     fn an_attachment_is_noticed_only_when_written_of() {
         let found = |text: &str| mentions_attachment(text);
         assert_eq!(found("See attached for the plan."), Some("attached".into()));
@@ -6651,5 +6777,252 @@ mod tests {
         take_over(&mut kept, &mut files, vec![read("a")]);
         take_over(&mut kept, &mut files, vec![read("a")]);
         assert_eq!(files.len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod window_tests {
+    use super::*;
+    use crate::app::app_tests::{sent, signed_in, undo_time, wait, write_new};
+    use nimbra_core::mail::Provider as _;
+    use nimbra_core::testing::Fake;
+
+    /// ââ« on a Mac, Ctrl+Backspace elsewhere: Don't save, in the composer's question.
+    const DONT_SAVE: &str = if cfg!(target_os = "macos") {
+        "cmd-backspace"
+    } else {
+        "ctrl-backspace"
+    };
+
+    fn asking(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> bool {
+        nimbra.read_with(cx, |n, _| n.compose_ask)
+    }
+
+    fn open(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> bool {
+        nimbra.read_with(cx, |n, _| n.compose.is_some())
+    }
+
+    /// (to, subject, text) of each draft on the server.
+    fn drafts(fake: &Fake) -> Vec<(String, String, String)> {
+        fake.drafts
+            .lock()
+            .unwrap()
+            .values()
+            .map(|d| (d.to.clone(), d.subject.clone(), d.body.clone()))
+            .collect()
+    }
+
+    fn lunch() -> Vec<(String, String, String)> {
+        vec![(
+            "mira@example.com".to_string(),
+            "Lunch".to_string(),
+            "See you at noon".to_string(),
+        )]
+    }
+
+    #[test]
+    fn an_empty_composer_closes_on_escape_and_keeps_nothing() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        cx.simulate_keystrokes("c");
+        cx.run_until_parked();
+        assert!(open(&nimbra, cx));
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(!open(&nimbra, cx));
+        assert!(!asking(&nimbra, cx));
+        wait(cx, Duration::from_secs(10));
+        assert!(drafts(&fake).is_empty());
+    }
+
+    #[test]
+    fn escape_asks_about_what_was_written_and_return_keeps_it_as_a_draft() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(open(&nimbra, cx), "asked first, not closed");
+        assert!(asking(&nimbra, cx));
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert!(!open(&nimbra, cx));
+        wait(cx, Duration::from_secs(5));
+        assert_eq!(drafts(&fake), lunch());
+        assert!(sent(&fake).is_empty());
+    }
+
+    #[test]
+    fn escape_twice_goes_back_to_writing_with_the_text_kept() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        // Not taken as an answer when it comes at once (macOS's cancel after a click), by
+        // the system's clock.
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(asking(&nimbra, cx), "an Esc at once is not an answer");
+        std::thread::sleep(Duration::from_millis(450));
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(open(&nimbra, cx));
+        assert!(!asking(&nimbra, cx));
+        let subject = nimbra.read_with(cx, |n, cx| {
+            n.compose
+                .as_ref()
+                .map(|c| c.subject.read(cx).text().to_string())
+        });
+        assert_eq!(subject.as_deref(), Some("Lunch"));
+    }
+
+    #[test]
+    fn dont_save_throws_away_the_draft_saved_as_it_was_written() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        // Saved as it is written.
+        wait(cx, Duration::from_secs(5));
+        assert_eq!(drafts(&fake), lunch());
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        cx.simulate_keystrokes(DONT_SAVE);
+        cx.run_until_parked();
+        assert!(!open(&nimbra, cx));
+        // Once it can no longer be undone.
+        wait(cx, Duration::from_secs(30));
+        assert!(drafts(&fake).is_empty());
+        assert!(sent(&fake).is_empty());
+    }
+
+    #[test]
+    fn a_draft_saved_on_another_device_opens_with_what_it_had() {
+        let fake = Fake::new("me@example.com");
+        let saved = fake
+            .save_draft(
+                None,
+                &mail::Outgoing {
+                    to: "mira@example.com".into(),
+                    subject: "Lunch".into(),
+                    body: "See you at noon".into(),
+                    ..Default::default()
+                },
+            )
+            .expect("a draft");
+        let mut row = Fake::thread(&saved.thread_id, &["DRAFT"], 1_000);
+        row.subject = "Lunch".into();
+        fake.add(row);
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        nimbra.update(cx, |n, cx| n.select_mailbox(View::Drafts, cx));
+        cx.run_until_parked();
+        nimbra.update(cx, |n, cx| n.open_draft(0, false, cx));
+        cx.run_until_parked();
+        let fields = nimbra.read_with(cx, |n, cx| {
+            n.compose.as_ref().map(|c| {
+                let out = c.outgoing(cx);
+                (out.to, out.subject, out.body, c.draft_id.clone())
+            })
+        });
+        assert_eq!(
+            fields,
+            Some((
+                "mira@example.com".to_string(),
+                "Lunch".to_string(),
+                "See you at noon".to_string(),
+                Some(saved.id.clone())
+            ))
+        );
+    }
+
+    /// A file of `bytes` in the tests' own folder.
+    fn file(name: &str, bytes: &[u8]) -> std::path::PathBuf {
+        let dir = crate::folders::sandbox().join("files");
+        std::fs::create_dir_all(&dir).expect("the files' folder");
+        let path = dir.join(name);
+        std::fs::write(&path, bytes).expect("a file");
+        path
+    }
+
+    /// Paths dropped on the composer (its `on_drop`).
+    fn drop_on(
+        nimbra: &Entity<Nimbra>,
+        cx: &mut gpui::VisualTestContext,
+        paths: Vec<std::path::PathBuf>,
+    ) {
+        nimbra.update(cx, |n, cx| n.attach_files(paths, cx));
+        cx.run_until_parked();
+    }
+
+    fn error(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Option<SharedString> {
+        nimbra.read_with(cx, |n, _| n.compose.as_ref().and_then(|c| c.error.clone()))
+    }
+
+    #[test]
+    fn files_dropped_on_the_composer_go_with_the_message() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "The menu is attached");
+        drop_on(&nimbra, cx, vec![file("menu.txt", b"soup")]);
+        assert_eq!(error(&nimbra, cx), None);
+        cx.simulate_keystrokes("cmd-enter");
+        let undo = undo_time(&nimbra, cx);
+        wait(cx, undo);
+        let files: Vec<(String, Vec<u8>)> = fake
+            .sent
+            .lock()
+            .unwrap()
+            .iter()
+            .flat_map(|m| m.files.iter().map(|f| (f.name.clone(), f.bytes.clone())))
+            .collect();
+        assert_eq!(files, [("menu.txt".to_string(), b"soup".to_vec())]);
+    }
+
+    #[test]
+    fn a_folder_or_more_than_the_limit_is_not_attached_and_says_why() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        let attached = |cx: &mut gpui::VisualTestContext| {
+            nimbra.read_with(cx, |n, _| n.compose.as_ref().map_or(0, |c| c.files.len()))
+        };
+        let folder = crate::folders::sandbox().join("a folder");
+        std::fs::create_dir_all(&folder).expect("a folder");
+        drop_on(&nimbra, cx, vec![folder]);
+        assert_eq!(error(&nimbra, cx), Some(t!("compose-no-folders")));
+        assert_eq!(attached(cx), 0);
+        // Only its size is read, so it takes no room on the disk.
+        let big = file("big.bin", b"");
+        std::fs::File::options()
+            .write(true)
+            .open(&big)
+            .and_then(|f| f.set_len(mail::ATTACHMENT_LIMIT + 1))
+            .expect("a big file");
+        drop_on(&nimbra, cx, vec![file("menu.txt", b"soup"), big]);
+        assert_eq!(error(&nimbra, cx), Some(t!("compose-too-large")));
+        assert_eq!(attached(cx), 0, "none of them, not just the big one");
+    }
+
+    #[test]
+    fn a_message_to_something_not_an_address_is_not_sent() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        write_new(cx, "mira at example", "Lunch", "See you at noon");
+        cx.simulate_keystrokes("cmd-enter");
+        wait(cx, Duration::from_secs(30));
+        assert!(sent(&fake).is_empty());
+        assert!(open(&nimbra, cx), "left open to put right");
+        assert_eq!(
+            error(&nimbra, cx).as_deref(),
+            Some("“mira at example” is not a valid email address.")
+        );
     }
 }

@@ -4,6 +4,7 @@ errors-offline = Jsi offline. Nimbra vše dožene, až bude připojení zpět.
 errors-signed-out = Tvé přihlášení vypršelo
 errors-rate-limited = Gmail je teď zaneprázdněný (příliš mnoho požadavků). Zkus to znovu za minutu.
 errors-busy = Poštovní server je teď zaneprázdněný. Zkus to znovu za chvíli.
+errors-other-mailbox = Poštu zatím nelze přesouvat mezi sdílenou schránkou a jinou schránkou.
 errors-may-have-arrived = Odpověď od Gmailu nedorazila. Zkontroluj připojení.
 errors-draft-gone = Tento koncept už v Gmailu není.
 # A password was refused where the provider takes only an app password. { $provider } is
@@ -13,6 +14,7 @@ errors-needs-app-password = { $provider ->
        *[other] { $name } tu vyžaduje heslo aplikace, ne vlastní heslo účtu.
     }
 errors-auth-failed = Server nepřijal uživatelské jméno nebo heslo.
+errors-smtp-turned-off = Přihlas se znovu k Microsoftu, aby šlo odesílat poštu tohoto účtu: jeho organizace vypnula odesílání přes SMTP.
 errors-needs-full-access = Trvalé mazání vyžaduje od Googlu ještě jedno oprávnění.
 errors-needs-consent = Přihlas se znovu k Microsoftu, aby se zobrazila fotka účtu.
 errors-alias-not-an-address = To není e-mailová adresa.

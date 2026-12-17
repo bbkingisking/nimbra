@@ -56,7 +56,6 @@ settings-ai-models-refused = A chave foi recusada.
 settings-ai-refresh = Atualizar
 settings-ai-cli-program = Programa
 settings-ai-cli-missing = Não encontrado. Instale e faça login, depois abra isto de novo.
-settings-ai-cli-flatpak = Não disponível no Flatpak. Use um modelo neste { -device } ou uma chave de API.
 settings-ai-cli-model-detail = Padrão é o modelo que o Claude Code escolhe. Os outros são sempre o mais recente dele desse tipo.
 settings-ai-codex-model-detail = O modelo que o Codex escolhe para você.
 settings-ai-claude-code-note = Funciona pelo seu próprio Claude Code, no seu plano do Claude e de acordo com os termos da Anthropic. O Nimbra nunca lê seu login e não dá nenhuma ferramenta a ele.

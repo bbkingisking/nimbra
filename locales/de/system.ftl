@@ -84,14 +84,8 @@ system-login-item-macos-only = „Bei Anmeldung öffnen“ gibt es vorerst nur a
 system-login-item-no-settings-folder = Dein Einstellungsordner wurde nicht gefunden.
 system-login-item-no-program = Nimbras Programmdatei wurde nicht gefunden.
 system-login-item-save-failed = Das Anmeldeobjekt konnte nicht gespeichert werden.
-system-login-item-no-desktop = Die Dienste des Desktops sind nicht erreichbar.
-# Linux, inside Flatpak: the reason the desktop shows when it asks whether Nimbra may open at login.
-system-login-item-reason = Bei der Anmeldung nach neuen E-Mails sehen.
-system-login-item-refused-desktop = Der Desktop hat Nimbra das Öffnen bei der Anmeldung nicht erlaubt.
-system-login-item-choice-failed = Die Auswahl konnte nicht gespeichert werden.
 
 # Linux: making Nimbra the app for email links.
-system-mail-app-flatpak = Wähle Nimbra für E-Mail in den Einstellungen deines Systems › Standardanwendungen.
 system-mail-app-not-installed = Nimbra ist für diesen Desktop nicht installiert.
 system-mail-app-failed = Nimbra konnte nicht als Standard-E-Mail-App festgelegt werden.
 

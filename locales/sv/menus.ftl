@@ -61,6 +61,10 @@ menu-window = Fönster
 menu-window-minimize = Minimera
 menu-window-close-window = Stäng fönster
 
+menu-window-button-minimize = Minimera
+menu-window-button-maximize = Maximera
+menu-window-button-restore = Återställ
+
 menu-help = Hjälp
 menu-help-report-a-problem = Rapportera ett problem…
 menu-help-keyboard-shortcuts = Kortkommandon

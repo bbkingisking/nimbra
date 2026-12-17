@@ -39,6 +39,7 @@ app-view-drafts = Piszkozatok
 app-view-sent = Elküldött
 app-view-done = Kész
 app-view-all-mail = Összes levél
+app-view-archive = Archívum
 app-view-important = Fontos
 app-view-spam = Spam
 app-view-trash = Kuka
@@ -118,6 +119,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = Törli ezt: „{ $name }”?
 app-delete-folder-body = Ez egy mappa a fiók szerverén: a benne lévő levelekkel együtt törlődik.
 app-delete-label-body = A címke törlődik a Gmailből. A levelek, amelyeken rajta volt, a helyükön maradnak.
+app-delete-proton-label-body = A címke törlődik a Proton Mailből. A levelek, amelyeken rajta volt, a helyükön maradnak.
+app-delete-proton-folder-body = A mappa törlődik a Proton Mailből. A benne lévő levelek az „Összes levél” mappában maradnak.
 app-delete-folder = Mappa törlése
 app-delete-label = Címke törlése
 # { $n } is how many accounts have the label.
@@ -213,6 +216,13 @@ app-kept-through = Tárolva eddig: { $date }
 app-kept-filling = { $n ->
         [one] Feltöltés: eddig { $count } beszélgetés
        *[other] Feltöltés: eddig { $count } beszélgetés
+    }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+        [one] Üzenetek listázása: eddig { $count } üzenet
+       *[other] Üzenetek listázása: eddig { $count } üzenet
     }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").

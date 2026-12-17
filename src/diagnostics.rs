@@ -112,6 +112,8 @@ impl Nimbra {
             if self.offline {
                 parts.push("shown as offline".into());
             }
+        } else if let Some(waiting) = self.away_queue.get(account) {
+            parts.push(format!("{} changes", waiting.changes));
         } else if self.away_waiting.contains(account) {
             parts.push("changes".into());
         }

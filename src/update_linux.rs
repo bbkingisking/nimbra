@@ -9,7 +9,7 @@
 //!
 //! The tarball's Nimbra (installed by its install.sh into ~/.local, or run where it was
 //! unpacked) updates itself, as Nimbra does on Windows. It reads its own feed, the Linux
-//! release's `latest-linux-<machine>.json`: the newest version, its tarball for this machine,
+//! release's `latest-tarball-<machine>.json`: the newest version, its tarball for this machine,
 //! the tarball's SHA-256, and Nimbra's Ed25519 signature of that machine, version and
 //! checksum (made in `.github/workflows/linux.yml`, checked with the key in `update.rs`). A
 //! tarball that fails either check is never kept. A checked one's binary and its WPE WebKit
@@ -17,12 +17,16 @@
 //! and once Nimbra quits both take the old ones' place together (`SWAP_TARBALL`): a step
 //! that fails puts the old pair back, so a binary never runs with another version's WPE.
 //!
+//! Releases no longer publish `latest-linux-<machine>.json`, the feed 0.1.65 and older read:
+//! their updater unpacks only the binary, which since 0.1.66 can't start without its WPE
+//! WebKit. Finding no feed, they keep the version they have.
+//!
 //! The AppImage updates itself the same way, from `latest-appimage-<machine>.json`: the new
 //! AppImage, checked as the tarball is (its signed text names it an AppImage, so neither can
 //! pass for the other), waits in the update folder and takes the old file's place, under its
 //! name, once Nimbra quits.
 //!
-//! Other copies (Arch's package, which pacman updates, a Flatpak, a build of one's own) are
+//! Other copies (Arch's package, which pacman updates, a build of one's own) are
 //! left to their own way (`bundle`).
 
 use std::path::{Path, PathBuf};
@@ -56,6 +60,10 @@ const TARBALL_FEEDS: &str = "https://github.com/nimbra-mail/desktop/releases/lat
 /// `bin` and `lib`), or the AppImage, and the file with its version.
 const BINARY: &str = "bin/nimbra";
 const WPE: &str = "lib/nimbra";
+/// The app's icons and metainfo, as install.sh puts them under `<prefix>/share`. An update
+/// brings them too, so a new icon reaches the launcher (`SWAP_TARBALL`).
+const ICONS: &str = "share/icons/hicolor";
+const METAINFO: &str = "share/metainfo";
 const APPIMAGE: &str = "nimbra.AppImage";
 const VERSION: &str = "version";
 
@@ -80,32 +88,19 @@ impl Install {
     }
 }
 
-/// The AppImage this process runs from, if it does: its runtime names the file in
-/// `APPIMAGE` and the folder it mounted it at in `APPDIR`, which this binary is inside.
-fn appimage() -> Option<PathBuf> {
-    let file = PathBuf::from(std::env::var_os("APPIMAGE")?);
-    let mounted = PathBuf::from(std::env::var_os("APPDIR")?);
-    let exe = std::env::current_exe().ok()?;
-    (file.is_absolute() && exe.starts_with(&mounted))
-        .then(|| file.canonicalize().ok())
-        .flatten()
-}
-
 /// How the Nimbra at `exe` was installed, if it updates at all.
 fn install_of(exe: &Path) -> Option<Install> {
-    if appimage().is_some_and(|file| file == exe) {
+    if crate::program::appimage().is_some_and(|file| file == exe) {
         return (!FORK_BUILD && exe.parent().is_some_and(can_write)).then_some(Install::AppImage);
     }
     if exe == Path::new(INSTALLED) {
         return (!FORK_BUILD && installed_version().is_some()).then_some(Install::Package);
     }
-    // Copies a system or a sandbox keeps (Arch's package in /usr, a Flatpak, Nix, a Snap)
-    // are theirs to update.
-    let kept = ["/usr", "/app", "/nix", "/snap"]
+    // Copies a system keeps (Arch's package in /usr, Nix, a Snap) are theirs to update.
+    let kept = ["/usr", "/nix", "/snap"]
         .iter()
         .any(|folder| exe.starts_with(folder));
-    let sandboxed = std::env::var_os("FLATPAK_ID").is_some();
-    (!kept && !sandboxed && exe.parent().is_some_and(can_write)).then_some(Install::Tarball)
+    (!kept && exe.parent().is_some_and(can_write)).then_some(Install::Tarball)
 }
 
 /// Whether this process may write into `folder` (replace a file in it), without writing.
@@ -121,11 +116,7 @@ fn can_write(folder: &Path) -> bool {
 /// The installed Nimbra this process runs from: the .deb's, the .rpm's, the tarball's, or
 /// the AppImage file.
 pub fn bundle() -> Option<PathBuf> {
-    if let Some(file) = appimage() {
-        return install_of(&file).map(|_| file);
-    }
-    let exe = running_from(&std::env::current_exe().ok()?);
-    let exe = exe.canonicalize().ok()?;
+    let exe = crate::program::path().ok()?.canonicalize().ok()?;
     install_of(&exe).map(|_| exe)
 }
 
@@ -141,7 +132,7 @@ pub(super) fn by_the_system(install: &Path) -> bool {
 pub(super) fn feed(build: &str, install: &Path) -> String {
     match install_of(install) {
         Some(Install::Tarball) => format!(
-            "{TARBALL_FEEDS}latest-linux-{}.json",
+            "{TARBALL_FEEDS}latest-tarball-{}.json",
             std::env::consts::ARCH
         ),
         Some(Install::AppImage) => format!(
@@ -191,8 +182,6 @@ pub(super) fn fetch_and_unpack(
     {
         bail!("{}", t!("system-update-error-not-ours"));
     }
-    // Fork builds rely on the fork's HTTPS release metadata and the asset digest.
-    // The upstream signature requirement is unchanged.
     if !FORK_BUILD {
         let text = signed_text(machine, version, &manifest.sha256);
         if !signed_with(&UPDATE_KEY, &text, &manifest.signature) {
@@ -204,7 +193,7 @@ pub(super) fn fetch_and_unpack(
     std::fs::write(&tarball, &bytes).with_context(|| t!("system-update-error-saving"))?;
     // Its binary and its WPE WebKit, checked above with the rest of the tarball; nothing of
     // an update unpacked before.
-    for old in [BINARY, WPE] {
+    for old in [BINARY, WPE, "share"] {
         let _ = std::fs::remove_dir_all(work.join(old));
         let _ = std::fs::remove_file(work.join(old));
     }
@@ -217,16 +206,21 @@ pub(super) fn fetch_and_unpack(
         .stderr(Stdio::null())
         .output()
         .with_context(|| t!("system-update-error-saving"))?;
-    let carries_wpe = String::from_utf8_lossy(&listed.stdout)
-        .lines()
-        .any(|line| line.starts_with(&format!("{top}/{WPE}/")));
-    let paths: &[&str] = if carries_wpe {
-        &[BINARY, WPE]
-    } else {
-        &[BINARY]
+    let listing = String::from_utf8_lossy(&listed.stdout);
+    let carries = |path: &str| {
+        listing
+            .lines()
+            .any(|line| line.starts_with(&format!("{top}/{path}/")))
     };
+    let carries_wpe = carries(WPE);
+    let mut paths = vec![BINARY];
+    if carries_wpe {
+        paths.push(WPE);
+    }
+    // The icons and metainfo are not needed to run: an update without them is still whole.
+    paths.extend([ICONS, METAINFO].into_iter().filter(|path| carries(path)));
     let unpacked = listed.status.success()
-        && untar(&tarball, work, &top, paths).with_context(|| t!("system-update-error-saving"))?;
+        && untar(&tarball, work, &top, &paths).with_context(|| t!("system-update-error-saving"))?;
     let _ = std::fs::remove_file(&tarball);
     let binary = work.join(BINARY);
     if !unpacked || !binary.is_file() || (carries_wpe && !work.join(WPE).is_dir()) {
@@ -301,13 +295,6 @@ fn staged_binary(install: Install) -> Option<String> {
     }
     let _ = std::fs::remove_dir_all(&work);
     None
-}
-
-/// The file this process was started from. Once an update has replaced it, Linux names the
-/// old one "/usr/bin/nimbra (deleted)": it is still the installed Nimbra.
-fn running_from(exe: &std::path::Path) -> PathBuf {
-    let text = exe.to_string_lossy();
-    PathBuf::from(text.strip_suffix(" (deleted)").unwrap_or(&text))
 }
 
 /// The version that opens with a restart, when it is newer than this one: for the .deb and
@@ -410,6 +397,12 @@ exit 0
 /// renames: the old folder aside (`nimbra.old`), the new one in, the new binary over the old.
 /// A rename that fails undoes the ones before it; the old folder goes only once all three
 /// are done.
+///
+/// Once they are, the app's icons and metainfo in the update (`share/...`) replace those
+/// beside the install (`../share`), each copied beside its old one and renamed over it, and
+/// the icon cache is refreshed, as install.sh does: only files already there, so an install
+/// never gets icons it did not have. The desktop file is left alone (install.sh writes its
+/// own, with the binary's path).
 const SWAP_TARBALL: &str = r#"
 pid="$1"; work="$2"; exe="$3"; relaunch="$4"
 while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
@@ -444,7 +437,22 @@ else
     done=1
   fi
 fi
-[ -z "$done" ] || rm -rf "$work/bin" "$work/lib"
+if [ -n "$done" ] && [ -d "$work/share" ]; then
+  share="$(dirname "$(dirname "$exe")")/share"
+  for new in "$work"/share/icons/hicolor/*/apps/com.riangle.nimbra.png \
+    "$work"/share/metainfo/com.riangle.nimbra.metainfo.xml; do
+    [ -f "$new" ] || continue
+    old="$share/${new#"$work/share/"}"
+    [ -f "$old" ] || continue
+    if ! { cp "$new" "$old.new" && chmod 644 "$old.new" && mv -f "$old.new" "$old"; }; then
+      rm -f "$old.new"
+    fi
+  done
+  if [ -d "$share/icons/hicolor" ] && command -v gtk-update-icon-cache >/dev/null; then
+    gtk-update-icon-cache -q -t "$share/icons/hicolor" || true
+  fi
+fi
+[ -z "$done" ] || rm -rf "$work/bin" "$work/lib" "$work/share"
 [ "$relaunch" = 1 ] && exec "$exe"
 exit 0
 "#;
@@ -744,6 +752,30 @@ mod tests {
     }
 
     #[test]
+    fn a_tarball_update_brings_the_new_icons_where_install_put_them() {
+        let root = scratch("icons");
+        let (exe, work) = installed_and_waiting(&root, true);
+        let share = root.join("install/share");
+        let icon = "icons/hicolor/256x256/apps/com.riangle.nimbra.png";
+        let metainfo = "metainfo/com.riangle.nimbra.metainfo.xml";
+        put(&share.join(icon), "old icon");
+        put(&share.join(metainfo), "old metainfo");
+        put(&work.join("share").join(icon), "new icon");
+        put(&work.join("share").join(metainfo), "new metainfo");
+        // A size the install never had is not added.
+        let unknown = "icons/hicolor/1024x1024/apps/com.riangle.nimbra.png";
+        put(&work.join("share").join(unknown), "new big icon");
+        run_swap(&work, &exe);
+        assert_eq!(read(&exe), "new binary");
+        assert_eq!(read(&share.join(icon)), "new icon");
+        assert_eq!(read(&share.join(metainfo)), "new metainfo");
+        assert!(!share.join(unknown).exists());
+        assert!(!share.join(format!("{icon}.new")).exists());
+        assert!(!work.join("share").exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn an_update_without_wpe_replaces_only_the_binary() {
         let root = scratch("binary");
         let (exe, work) = installed_and_waiting(&root, false);
@@ -791,16 +823,6 @@ mod tests {
         assert!(lib.join("nimbra/wpe-webkit-2.0/WPEWebProcess").exists());
         assert!(!lib.join("nimbra.new").exists() && !lib.join("nimbra.old").exists());
         let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn a_replaced_binary_is_still_the_installed_one() {
-        let path = |p: &str| running_from(std::path::Path::new(p));
-        assert_eq!(
-            path("/usr/bin/nimbra (deleted)"),
-            PathBuf::from("/usr/bin/nimbra")
-        );
-        assert_eq!(path("/usr/bin/nimbra"), PathBuf::from("/usr/bin/nimbra"));
     }
 
     #[test]
@@ -873,7 +895,6 @@ mod tests {
     fn copies_a_system_keeps_are_not_replaced() {
         for path in [
             "/usr/local/bin/nimbra",
-            "/app/bin/nimbra",
             "/nix/store/abc-nimbra/bin/nimbra",
             "/snap/nimbra/1/bin/nimbra",
         ] {
@@ -883,6 +904,21 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("nimbra-test-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         assert_eq!(install_of(&folder.join("nimbra")), Some(Install::Tarball));
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// 0.1.65 and older read `latest-linux-<machine>.json` and unpack only the binary, which
+    /// can't start without its WPE WebKit: the tarball's feed is one they never read, and
+    /// the one releases publish.
+    #[test]
+    fn the_tarball_reads_a_feed_old_updaters_never_do() {
+        let folder = scratch("feed");
+        let feed = feed("https://nimbra.me/latest.json", &folder.join("nimbra"));
+        let name = format!("latest-tarball-{}.json", std::env::consts::ARCH);
+        assert_eq!(feed, format!("{TARBALL_FEEDS}{name}"));
+        let workflow = include_str!("../.github/workflows/linux.yml");
+        assert!(workflow.contains("feed latest-tarball .tar.gz"));
+        assert!(!workflow.contains("latest-linux-x86_64.json"));
         let _ = std::fs::remove_dir_all(&folder);
     }
 

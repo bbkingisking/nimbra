@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Поштова програма за замовчуванням
 settings-mail-app-make-default = Зробити основною
+settings-mail-app-windows = Відкриває «Настройки» Windows, де можна вибрати Nimbra для ел. пошти.
 
 # Settings › Accounts
 
@@ -169,6 +170,8 @@ settings-interface-size-detail = Усе у вікнах Nimbra ({ -alt }{ -mod }
 settings-text-size = Розмір тексту листів
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Текст ваших листів: { $size } ({ -mod }+ і { -mod }−)
+settings-scrollbars = Показувати смуги прокрутки
+settings-scrollbars-detail = Смуга біля кожного списку й листа, що прокручується: видно, де ви, і її можна перетягувати.
 settings-app-icon = Іконка програми
 settings-inbox-type = Тип вхідних
 settings-inbox-default = Стандартний
@@ -221,6 +224,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Сакура
 settings-app-icon-spectrum = Спектр
 settings-app-icon-luxe = Люкс
+settings-app-icon-blue-moon = Блакитний місяць
+settings-app-icon-lunar-tide = Місячний приплив
+settings-app-icon-starlight = Світло зірок
 settings-app-icon-detail = Показується { -dock }, навіть коли Nimbra закрита.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures
@@ -336,6 +342,16 @@ settings-signature-text-hint = Форматується як лист: { -mod }B
 settings-signature-html-hint = Скрипти, форми й небезпечні посилання вилучаються під час збереження.
 settings-signature-preview-hint = Зображення зберігаються на цьому { -device }.
 settings-signature-refresh-images = Оновити зображення
+settings-signature-ai-tip = Створити з допомогою з текстом
+settings-signature-ai-placeholder = Опишіть підпис: ім’я, посада, телефон, посилання…
+settings-signature-ai-change = Попросіть змінити: менший, посилання, дві колонки…
+settings-signature-ai-hint = Скажіть, що в ньому має бути: ім’я, посада, компанія, телефон, сайт і кольори. Для логотипа вкажіть його адресу https://. Кожна відповідь замінює підпис, а «Скасувати» повертає попередній.
+settings-signature-ai-go = Створити
+settings-signature-ai-stop = Зупинити
+settings-signature-ai-writing = Пишу ваш підпис…
+settings-signature-ai-notice = Ваше прохання і поточний підпис буде надіслано до { $provider } на його умовах. Це спитають лише один раз.
+settings-signature-ai-undo = Скасувати
+settings-signature-ai-undo-tip = Повернути підпис, яким він був до змін помічника
 settings-signature-html-only = Цей підпис містить HTML, який текстовий редактор не може зберегти. Редагуйте його в HTML.
 settings-signature-edit-html = Редагувати в HTML
 settings-signature-empty = Цей підпис порожній.
@@ -395,6 +411,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Сповіщати про нову пошту
+settings-mute-new-mail = Вимкнути сповіщення про нові листи
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Вимкнено для Nimbra { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

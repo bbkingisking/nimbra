@@ -4,6 +4,7 @@ errors-offline = Нет подключения к сети. Nimbra наверс�
 errors-signed-out = Срок входа истёк
 errors-rate-limited = Gmail сейчас занят (слишком много запросов). Повторите через минуту.
 errors-busy = Почтовый сервер сейчас занят. Повторите чуть позже.
+errors-other-mailbox = Пока нельзя перемещать письма между общим почтовым ящиком и другим ящиком.
 errors-may-have-arrived = Ответ от Gmail не пришёл. Проверьте подключение.
 errors-draft-gone = Этого черновика больше нет в Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is
@@ -13,6 +14,7 @@ errors-needs-app-password = { $provider ->
        *[other] Для { $name } здесь нужен пароль приложения, а не пароль самого аккаунта.
     }
 errors-auth-failed = Сервер не принял имя пользователя или пароль.
+errors-smtp-turned-off = Войдите в Microsoft ещё раз, чтобы отправлять почту этого аккаунта: его организация отключила отправку через SMTP.
 errors-needs-full-access = Для удаления навсегда нужно ещё одно разрешение от Google.
 errors-needs-consent = Войдите в Microsoft ещё раз, чтобы показать фото аккаунта.
 errors-alias-not-an-address = Это не адрес электронной почты.

@@ -17,12 +17,6 @@ pub fn find(name: &str, set_by_user: Option<&Path>) -> Option<PathBuf> {
         .find(|path| runnable(path))
 }
 
-/// Inside Flatpak a host program can be run only with a permission that hands Nimbra the
-/// whole host, which it doesn't ask for: the CLIs aren't offered there.
-pub fn cli_allowed() -> bool {
-    !Path::new("/.flatpak-info").exists()
-}
-
 fn file_name(name: &str) -> String {
     if cfg!(windows) {
         format!("{name}.exe")

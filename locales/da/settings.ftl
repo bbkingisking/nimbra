@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Standardmailprogram
 settings-mail-app-make-default = Gør til standard
+settings-mail-app-windows = Åbner Indstillinger i Windows, hvor du vælger Nimbra til e-mail.
 
 # Settings › Accounts
 
@@ -169,6 +170,8 @@ settings-interface-size-detail = Alt i Nimbras vinduer ({ -alt }{ -mod }+ og { -
 settings-text-size = Tekststørrelse i mail
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Teksten i dine mails: { $size } ({ -mod }+ og { -mod }−)
+settings-scrollbars = Vis rullepaneler
+settings-scrollbars-detail = En bjælke ved hver liste og mail, der kan rulles, så du kan se, hvor du er, og trække for at flytte dig.
 settings-app-icon = Appsymbol
 settings-inbox-type = Indbakketype
 settings-inbox-default = Standard
@@ -221,6 +224,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Sakura
 settings-app-icon-spectrum = Spektrum
 settings-app-icon-luxe = Luxe
+settings-app-icon-blue-moon = Blå måne
+settings-app-icon-lunar-tide = Månetidevand
+settings-app-icon-starlight = Stjernelys
 settings-app-icon-detail = Vises i { -dock }, også når Nimbra er lukket.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures
@@ -334,6 +340,16 @@ settings-signature-text-hint = Formateres som en besked: { -mod }B, { -mod }I, {
 settings-signature-html-hint = Scripts, formularer og usikre links fjernes, når den gemmes.
 settings-signature-preview-hint = Billeder gemmes på denne { -device }.
 settings-signature-refresh-images = Opdater billeder
+settings-signature-ai-tip = Lav den med skrivehjælp
+settings-signature-ai-placeholder = Beskriv din signatur: navn, titel, telefon, links…
+settings-signature-ai-change = Bed om en ændring: mindre, et link, to kolonner…
+settings-signature-ai-hint = Sig, hvad den skal have: dit navn, titel, firma, telefon, websted og farver. Til et logo skal du angive dets https://-adresse. Hvert svar erstatter signaturen, og Fortryd henter den forrige tilbage.
+settings-signature-ai-go = Lav
+settings-signature-ai-stop = Stop
+settings-signature-ai-writing = Skriver din signatur…
+settings-signature-ai-notice = Dette sender det, du beder om, og din nuværende signatur, til { $provider } på deres vilkår. Du bliver kun spurgt én gang.
+settings-signature-ai-undo = Fortryd
+settings-signature-ai-undo-tip = Tilbage til signaturen fra før skrivehjælpen ændrede den
 settings-signature-html-only = Denne signatur har HTML, som teksteditoren ikke kan bevare. Rediger den i HTML.
 settings-signature-edit-html = Rediger i HTML
 settings-signature-empty = Denne signatur er tom.
@@ -381,6 +397,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Giv mig besked om ny mail
+settings-mute-new-mail = Slå notifikationer om ny mail fra
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Slået fra for Nimbra i { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

@@ -311,11 +311,12 @@ impl HtmlView {
     /// A picture of the whole email as it is drawn now (TIFF), for `answer`; `None` when
     /// WebKit made none. The app draws it in the email's place while things move
     /// (`reading::email_frame`), as the app's drawing and the web view's reach the
-    /// screen at different times. Made at one pixel per point, as the app keeps it
-    /// (`mail_views::picture`): WebKit draws it that small, where at the screen's pixels
-    /// a tall email's picture took four times the memory on its way to being shrunk.
+    /// screen at different times. Made at `per_point` pixels to each point, as the app
+    /// keeps it (`mail_views::picture_scale`): WebKit draws it at that size, where a tall
+    /// email's picture taken at the screen's pixels took four times the memory on its way
+    /// to being shrunk.
     #[allow(unexpected_cfgs)] // emitted by the objc crate's macros
-    pub fn snapshot(&self, answer: impl Fn(Option<Vec<u8>>) + 'static) {
+    pub fn snapshot(&self, per_point: f32, answer: impl Fn(Option<Vec<u8>>) + 'static) {
         use objc::runtime::Object;
         use objc::{class, msg_send, sel, sel_impl};
         use wry::WebViewExtMacOS as _;
@@ -332,8 +333,9 @@ impl HtmlView {
                 msg_send![window, backingScaleFactor]
             };
             let config: *mut Object = msg_send![class!(WKSnapshotConfiguration), new];
-            // The picture's width in points, which WebKit draws at the screen's pixels.
-            let points = bounds.size.width / scale.max(1.);
+            // The picture's width in points, which WebKit draws at the screen's pixels: so
+            // that it comes `per_point` pixels to each of the view's points.
+            let points = bounds.size.width * f64::from(per_point.max(1.)) / scale.max(1.);
             let width: *mut Object = msg_send![class!(NSNumber), numberWithDouble: points];
             let _: () = msg_send![config, setSnapshotWidth: width];
             take_snapshot(webview, config, answer);

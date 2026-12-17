@@ -629,3 +629,27 @@ pub(super) fn source(settings: &ai_settings::Settings) -> String {
         format!("{place} · {model}")
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_card_says_where_the_request_went_and_with_which_model() {
+        let mut settings = ai_settings::Settings {
+            provider: Provider::Local,
+            ..Default::default()
+        };
+        settings.local_model = " ".into();
+        assert_eq!(source(&settings), t!("ai-source-local").to_string());
+        settings.local_model = "llama3".into();
+        assert_eq!(
+            source(&settings),
+            format!("{} · llama3", t!("ai-source-local"))
+        );
+        settings.provider = Provider::Anthropic;
+        settings.anthropic_model = "claude-sonnet".into();
+        let anthropic = settings_window::settings_ai::provider_name(Provider::Anthropic);
+        assert_eq!(source(&settings), format!("{anthropic} · claude-sonnet"));
+    }
+}

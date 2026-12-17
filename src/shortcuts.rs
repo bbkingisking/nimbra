@@ -19,14 +19,15 @@ use gpui::{
 };
 
 use crate::app::{
-    AiCompose, AiSummarize, AiTranslateMessage, AiTranslateTo, AttachFiles, Back, Compose, Confirm,
-    FindFromSender, FindSameSubject, FindWithSender, First, FocusSearch, FocusSidebar, Forward,
-    ForwardMessage, GoAllMail, GoDrafts, GoInbox, GoScheduled, GoSent, GoSnoozed, GoStarred,
-    HideApp, HideWindow, Last, MarkDone, MarkUnread, Minimize, MoveTo, Next, OpenInWindow,
-    OpenSettings, OpenSnooze, PageDown, PageUp, PickDown, PickThread, PickUp, Prev, Print,
-    PrintMessage, Reload, Reply, ReplyAll, ReportSpam, SaveDraft, SelectAllThreads, SendLaterMenu,
-    SendMail, SendScheduledNow, ToggleFullCompose, ToggleList, ToggleOriginal, TogglePalette,
-    ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme, Trash, Undo,
+    AddLabel, AiCompose, AiSummarize, AiTranslateMessage, AiTranslateTo, AttachFiles, Back,
+    Compose, Confirm, FindFromSender, FindSameSubject, FindWithSender, First, FocusSearch,
+    FocusSidebar, Forward, ForwardMessage, GoAllMail, GoDrafts, GoInbox, GoScheduled, GoSent,
+    GoSnoozed, GoStarred, HideApp, HideWindow, Last, MarkDone, MarkUnread, Minimize, MoveTo, Next,
+    OpenInWindow, OpenSettings, OpenSnooze, PageDown, PageUp, PickDown, PickThread, PickUp, Prev,
+    Print, PrintMessage, Reload, Reply, ReplyAll, ReportSpam, SaveDraft, SelectAllThreads,
+    SendLaterMenu, SendMail, SendScheduledNow, ToggleFullCompose, ToggleList, ToggleOriginal,
+    TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme,
+    Trash, Undo,
 };
 
 /// The operating system key bindings are read and written for: GPUI spells the platform
@@ -182,6 +183,7 @@ pub static TABLE: &[Shortcut] = {
         s("toggle-star", Organising, &["s"], M, boxed::<ToggleStar>),
         s("snooze", Organising, &["h"], None, boxed::<OpenSnooze>),
         s("move-to", Organising, &["v"], M, boxed::<MoveTo>),
+        s("label", Organising, &["l"], M, boxed::<AddLabel>),
         s(
             "trash",
             Organising,
@@ -1120,13 +1122,9 @@ pub fn save() {
     };
     let _one = SAVING.lock();
     let overrides = current();
-    let partial = path.with_extension("json.partial");
-    let written = path
-        .parent()
-        .map_or(Ok(()), std::fs::create_dir_all)
-        .and_then(|()| serde_json::to_vec_pretty(&overrides).map_err(std::io::Error::other))
-        .and_then(|json| std::fs::write(&partial, json))
-        .and_then(|()| std::fs::rename(&partial, &path));
+    let written = serde_json::to_vec_pretty(&overrides)
+        .map_err(std::io::Error::other)
+        .and_then(|json| crate::folders::write_whole(&path, &json));
     if written.is_err() {
         eprintln!("nimbra: could not save the shortcuts");
     }
@@ -1306,6 +1304,8 @@ mod tests {
         // And the Page keys, paging the message as Space does.
         ("pagedown", M, "PageDown"),
         ("pageup", M, "PageUp"),
+        // And L, the tag button's menu.
+        ("l", M, "AddLabel"),
     ];
 
     fn spelled(key: &str) -> Vec<String> {

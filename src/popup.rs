@@ -592,8 +592,12 @@ mod platform {
 /// A notice opens as a window of its own there, and even one that never takes the keyboard
 /// shows over a game, first on top of everything and then on top of every ordinary window.
 /// What it says stays where it always is (an update in Settings and the sidebar).
+///
+/// Never in tests: they run with no window of theirs in front (a CI runner's service
+/// session, a terminal), and must not depend on the machine's foreground window or its
+/// notification state.
 pub fn held_back() -> bool {
-    platform::held_back()
+    !cfg!(test) && platform::held_back()
 }
 
 /// Notes the main window, which the notices are attached to (`enter`). Called as it draws.

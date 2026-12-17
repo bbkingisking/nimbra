@@ -39,6 +39,7 @@ app-view-drafts = Utkast
 app-view-sent = Sendt
 app-view-done = Ferdig
 app-view-all-mail = All e-post
+app-view-archive = Arkiv
 app-view-important = Viktig
 app-view-spam = Søppelpost
 app-view-trash = Papirkurv
@@ -118,6 +119,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = Vil du slette «{ $name }»?
 app-delete-folder-body = Det er en mappe på tjeneren til denne kontoen: den slettes sammen med e-posten i den.
 app-delete-label-body = Etiketten fjernes fra Gmail. E-posten den var på, blir der den er.
+app-delete-proton-label-body = Etiketten fjernes fra Proton Mail. E-posten den var på, blir der den er.
+app-delete-proton-folder-body = Mappen fjernes fra Proton Mail. E-posten i den blir liggende i «All e-post».
 app-delete-folder = Slett mappe
 app-delete-label = Slett etikett
 # { $n } is how many accounts have the label.
@@ -213,6 +216,13 @@ app-kept-through = Lagret til og med { $date }
 app-kept-filling = { $n ->
         [one] Fyller på: { $count } samtale så langt
        *[other] Fyller på: { $count } samtaler så langt
+    }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+        [one] Lister meldinger: { $count } melding så langt
+       *[other] Lister meldinger: { $count } meldinger så langt
     }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").

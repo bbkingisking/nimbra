@@ -61,6 +61,10 @@ menu-window = Okno
 menu-window-minimize = Minimalizuj
 menu-window-close-window = Zamknij okno
 
+menu-window-button-minimize = Minimalizuj
+menu-window-button-maximize = Maksymalizuj
+menu-window-button-restore = Przywróć
+
 menu-help = Pomoc
 menu-help-report-a-problem = Zgłoś problem…
 menu-help-keyboard-shortcuts = Skróty klawiszowe

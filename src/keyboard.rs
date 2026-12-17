@@ -55,6 +55,12 @@ pub struct Sidebar<'a> {
     /// Something is scheduled to send (for the account shown, or under All inboxes for
     /// any): Scheduled is listed, under Snoozed.
     pub scheduled: bool,
+    /// The account shown is on Proton Mail Bridge (`on_bridge`).
+    pub proton: bool,
+    /// The shared mailbox each label is a folder of, by index (`mail::Label::shared`):
+    /// those are listed under Shared (`shared_groups`), never among the labels. Empty
+    /// under All inboxes, whose labels are every account's own.
+    pub label_shared: Vec<Option<Shared>>,
 }
 
 /// A label as the sidebar's tree has it (`Sidebar::label_tree`): nested labels ("Finance",
@@ -82,6 +88,28 @@ pub struct TreeLabel {
     /// Kept inside the inbox on its server ("INBOX/Work"): it sits under the Inbox row
     /// (`Sidebar::inbox_holds`), named without the inbox's part, one level in.
     pub inbox: bool,
+    /// One of Proton Mail Bridge's labels ("Labels/Todo", `Sidebar::proton`): it is in a
+    /// Labels section of its own, after the folders.
+    pub tag: bool,
+    /// What a shared mailbox's folder is for in it (`Sidebar::shared_groups`): drawn as the
+    /// account's own mailbox of that kind (`role_view`), before the mailbox's other folders.
+    pub role: Option<Role>,
+}
+
+/// A shared mailbox as the sidebar's Shared section has it (`Sidebar::shared_groups`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct SharedGroup {
+    /// Its id (`mail::Shared::group`).
+    pub group: String,
+    /// Its name, as its row says.
+    pub name: String,
+    /// Its key among the folded (`Sidebar::collapsed`): its folders fold away under its row.
+    pub fold_key: String,
+    pub folded: bool,
+    /// The open mailbox is one of its folders: its row stays, in a folded section too.
+    pub kept: bool,
+    /// Its folders, those with a role first (`ROLES`), then the rest as a tree.
+    pub rows: Vec<LabelRow>,
 }
 
 /// A label of the tree and whether it shows (`Sidebar::label_rows`).
@@ -118,13 +146,72 @@ pub fn inbox_holder<'a>(names: impl IntoIterator<Item = &'a str>) -> Option<&'a 
     holder
 }
 
-/// A label's name as shown, `holder` from `inbox_holder` over the account's labels: one
-/// inside the inbox without the inbox's part ("Work" for "INBOX/Work"), as the sidebar has
-/// it under the Inbox row. The name the server knows it by stays the whole one.
-pub fn shown_label<'a>(name: &'a str, holder: Option<&str>) -> &'a str {
-    match holder.and(inside_inbox(name)) {
-        Some(rest) => rest,
-        None => name,
+pub use crate::mail::{Proton, Role, Shared};
+
+/// The order a shared mailbox's folders with a role are listed in, as the account's own
+/// mailboxes are.
+pub const ROLES: [Role; 6] = [
+    Role::Inbox,
+    Role::Drafts,
+    Role::Sent,
+    Role::Archive,
+    Role::Spam,
+    Role::Trash,
+];
+
+/// The account's own mailbox a shared mailbox's folder with `role` is drawn as: its icon,
+/// and its name. An archive has none of its own: it is All Mail's, named Archive.
+pub fn role_view(role: Role) -> View {
+    match role {
+        Role::Inbox => View::Inbox,
+        Role::Drafts => View::Drafts,
+        Role::Sent => View::Sent,
+        Role::Archive => View::AllMail,
+        Role::Spam => View::Spam,
+        Role::Trash => View::Trash,
+    }
+}
+
+/// Whether an account whose labels are `labels` is on Proton Mail Bridge: the engine says
+/// which of Bridge's Folders and Labels each label is in (`mail::Label::proton`).
+pub fn on_bridge(labels: &[crate::mail::Label]) -> bool {
+    labels.iter().any(|label| label.proton.is_some())
+}
+
+/// What an account's labels are kept inside, which their names are shown without
+/// (`shown_label`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Holders<'a> {
+    /// The inbox, as the labels spell it (`inbox_holder`).
+    pub inbox: Option<&'a str>,
+    /// Proton Mail Bridge's Folders and Labels (`on_bridge`).
+    pub proton: bool,
+}
+
+impl<'a> Holders<'a> {
+    /// Those of an account whose labels are `labels` (its own: a shared mailbox's are
+    /// named inside that mailbox, its top folder "INBOX").
+    pub fn of(labels: &'a [crate::mail::Label]) -> Holders<'a> {
+        let own = labels.iter().filter(|l| l.shared.is_none());
+        Holders {
+            inbox: inbox_holder(own.map(|l| l.name.as_str())),
+            proton: on_bridge(labels),
+        }
+    }
+}
+
+/// A label's name as shown, `holders` those of the account's labels: one inside the inbox
+/// without the inbox's part ("Work" for "INBOX/Work"), as the sidebar has it under the
+/// Inbox row; one of Proton Mail Bridge's without Bridge's ("Work" for "Folders/Work"), as
+/// the sidebar has it under Folders or Labels. The name the server knows it by stays the
+/// whole one.
+pub fn shown_label<'a>(name: &'a str, holders: Holders) -> &'a str {
+    if let Some(rest) = holders.inbox.and(inside_inbox(name)) {
+        return rest;
+    }
+    match Proton::part(name) {
+        Some((_, rest)) if holders.proton => rest,
+        _ => name,
     }
 }
 
@@ -227,7 +314,10 @@ impl Sidebar<'_> {
             // An IMAP account's folders are its labels; every account's labels by name
             // (folders too) are listed under All inboxes. The sample's are drawn as they are.
             "labels" if self.demo => Vec::new(),
-            "labels" => (0..self.labels).map(View::Label).collect(),
+            "labels" => (0..self.labels)
+                .filter(|index| !self.is_shared(*index))
+                .map(View::Label)
+                .collect(),
             _ => Vec::new(),
         }
     }
@@ -315,6 +405,7 @@ impl Sidebar<'_> {
             accounts: self.accounts.clone(),
             label_ids: self.label_ids.clone(),
             label_names: self.label_names.clone(),
+            label_shared: self.label_shared.clone(),
             ..*self
         }
         .section(section)
@@ -334,15 +425,34 @@ impl Sidebar<'_> {
     /// labels side by side in the order dragged. One whose parent is not listed stays at
     /// the top with its whole name. Labels kept inside the inbox ("INBOX/Work",
     /// `inbox_holder`) come first, under the inbox: one level in, named without its part.
-    /// Folded labels' labels are here too (`shown_labels` leaves them out).
+    /// Proton Mail Bridge's (`proton`) are named without Bridge's part, its labels after its
+    /// folders. Folded labels' labels are here too (`shown_labels` leaves them out).
     pub fn label_tree(&self) -> Vec<TreeLabel> {
         let views = self.section("labels");
-        let name_of = |view: View| match view.base() {
+        let names: Vec<String> = views.iter().map(|view| self.label_name(*view)).collect();
+        self.tree(views, names, &self.order_key("labels"), true, Vec::new())
+    }
+
+    /// A label's whole name.
+    fn label_name(&self, view: View) -> String {
+        match view.base() {
             View::Label(index) => self.label_names.get(index).cloned().unwrap_or_default(),
             _ => String::new(),
-        };
-        let names: Vec<String> = views.iter().map(|view| name_of(*view)).collect();
-        let holder = inbox_holder(names.iter().map(String::as_str)).is_some();
+        }
+    }
+
+    /// `views`, named `names`, as a tree (`label_tree`): their fold keys under `key`, each
+    /// under the folds `above` too. The account's own labels (`own`) may be inside the
+    /// inbox or Proton Mail Bridge's; a shared mailbox's folders are neither.
+    fn tree(
+        &self,
+        views: Vec<View>,
+        names: Vec<String>,
+        key: &str,
+        own: bool,
+        above: Vec<String>,
+    ) -> Vec<TreeLabel> {
+        let holder = own && inbox_holder(names.iter().map(String::as_str)).is_some();
         let at: std::collections::HashMap<&str, usize> = names
             .iter()
             .enumerate()
@@ -366,15 +476,22 @@ impl Sidebar<'_> {
             })
             .collect();
         let inbox = |i: usize| holder && inside_inbox(&names[i]).is_some();
-        let key = self.order_key("labels");
+        let proton = own && self.proton();
+        let tag = |i: usize| proton && matches!(Proton::part(&names[i]), Some((Proton::Labels, _)));
         let mut tree = Vec::with_capacity(views.len());
-        // Depth first: each label, then the labels under it; the inbox's first.
+        // Depth first: each label, then the labels under it; the inbox's first, Proton
+        // Mail Bridge's labels last.
         let tops = (0..views.len()).filter(|i| parent[*i].is_none());
         let (in_inbox, rest): (Vec<usize>, Vec<usize>) = tops.partition(|i| inbox(*i));
+        let (rest, tags): (Vec<usize>, Vec<usize>) = rest.into_iter().partition(|i| !tag(*i));
         let mut stack: Vec<(usize, usize, usize, Vec<String>)> = in_inbox
             .into_iter()
             .map(|i| (i, 1, i, vec![self.inbox_fold_key()]))
-            .chain(rest.into_iter().map(|i| (i, 0, i, Vec::new())))
+            .chain(
+                rest.into_iter()
+                    .chain(tags)
+                    .map(|i| (i, 0, i, above.clone())),
+            )
             .collect();
         stack.reverse();
         while let Some((i, depth, top, above)) = stack.pop() {
@@ -383,7 +500,10 @@ impl Sidebar<'_> {
             let name = match parent[i] {
                 Some(p) => names[i][names[p].len() + 1..].to_string(),
                 None if inbox(i) => inside_inbox(&names[i]).unwrap_or_default().to_string(),
-                None => names[i].clone(),
+                None => match Proton::part(&names[i]) {
+                    Some((_, rest)) if proton => rest.to_string(),
+                    _ => names[i].clone(),
+                },
             };
             tree.push(TreeLabel {
                 view: views[i],
@@ -395,6 +515,8 @@ impl Sidebar<'_> {
                 fold_key: fold_key.clone(),
                 above: above.clone(),
                 inbox: inbox(i),
+                tag: tag(i),
+                role: None,
             });
             let mut inside = above;
             inside.push(fold_key);
@@ -414,9 +536,84 @@ impl Sidebar<'_> {
         format!("inbox:{}", self.order_key("labels"))
     }
 
+    /// The account's labels are Proton Mail Bridge's (`on_bridge`): its folders are listed
+    /// as folders and its labels in a Labels section of their own, each without Bridge's
+    /// part of the name. One account's: under All inboxes every account's labels are
+    /// listed together by their whole names.
+    pub fn proton(&self) -> bool {
+        self.proton && !self.every && !self.demo
+    }
+
     /// Whether labels are kept inside the inbox (`inbox_holder`).
     pub fn inbox_has_labels(&self) -> bool {
-        inbox_holder(self.label_names.iter().map(String::as_str)).is_some()
+        let own = (0..self.label_names.len()).filter(|index| !self.is_shared(*index));
+        inbox_holder(own.map(|index| self.label_names[index].as_str())).is_some()
+    }
+
+    /// Whether the label at `index` is a shared mailbox's folder (`label_shared`).
+    fn is_shared(&self, index: usize) -> bool {
+        self.label_shared
+            .get(index)
+            .is_some_and(|shared| shared.is_some())
+    }
+
+    /// The shared mailboxes the account can open, by name, each with its folders: those
+    /// with a role first, in the order of the account's own (`ROLES`), then the rest as a
+    /// tree, by their names inside the mailbox (the engine's). A folder shows as a label's does
+    /// (`label_rows`): under a folded mailbox it does not, unless it is open.
+    pub fn shared_groups(&self) -> Vec<SharedGroup> {
+        let mut groups: Vec<(&Shared, Vec<usize>)> = Vec::new();
+        for (index, shared) in self.label_shared.iter().enumerate() {
+            let Some(shared) = shared else {
+                continue;
+            };
+            match groups.iter_mut().find(|(g, _)| g.group == shared.group) {
+                Some((_, folders)) => folders.push(index),
+                None => groups.push((shared, vec![index])),
+            }
+        }
+        groups.sort_by_cached_key(|(shared, _)| (shared.name.to_lowercase(), shared.group.clone()));
+        groups
+            .into_iter()
+            .map(|(shared, folders)| {
+                let fold_key = format!("fold:shared:{}", shared.group);
+                let role = |index: usize| self.label_shared[index].as_ref().and_then(|s| s.role);
+                let name = |index: usize| self.label_names.get(index).cloned().unwrap_or_default();
+                let (mut roles, rest): (Vec<usize>, Vec<usize>) = folders
+                    .into_iter()
+                    .partition(|index| role(*index).is_some());
+                roles.sort_by_key(|index| ROLES.iter().position(|r| Some(*r) == role(*index)));
+                let mut tree: Vec<TreeLabel> = roles
+                    .into_iter()
+                    .map(|index| TreeLabel {
+                        view: View::Label(index),
+                        depth: 0,
+                        name: name(index),
+                        top: View::Label(index),
+                        parent: false,
+                        folded: false,
+                        fold_key: format!("{fold_key}:{}", name(index)),
+                        above: vec![fold_key.clone()],
+                        inbox: false,
+                        tag: false,
+                        role: role(index),
+                    })
+                    .collect();
+                let names = rest.iter().map(|index| name(*index)).collect();
+                let views = rest.into_iter().map(View::Label).collect();
+                let key = format!("shared:{}", shared.group);
+                tree.extend(self.tree(views, names, &key, false, vec![fold_key.clone()]));
+                let rows = self.rows_of(tree);
+                SharedGroup {
+                    group: shared.group.clone(),
+                    name: shared.name.clone(),
+                    folded: self.collapsed.contains(&fold_key),
+                    fold_key,
+                    kept: rows.iter().any(|row| row.kept),
+                    rows,
+                }
+            })
+            .collect()
     }
 
     /// Whether the inbox's labels are folded away.
@@ -440,7 +637,11 @@ impl Sidebar<'_> {
     /// The tree, each label with whether it shows: one under a folded label does not, but
     /// the open one and the labels it is under always do (in a folded section too).
     pub fn label_rows(&self) -> Vec<LabelRow> {
-        let tree = self.label_tree();
+        self.rows_of(self.label_tree())
+    }
+
+    /// `tree` as `label_rows` has it.
+    fn rows_of(&self, tree: Vec<TreeLabel>) -> Vec<LabelRow> {
         let open = tree.iter().find(|l| l.view == self.mailbox);
         let chain: Vec<String> = open
             .map(|l| {
@@ -505,25 +706,28 @@ impl Sidebar<'_> {
             .collect();
         let holds = self.inbox_holds();
         // Under the Inbox row, those inside the inbox; under Labels, the rest (and with no
-        // such row, those too).
-        let labels = |inbox: bool| -> Vec<(View, bool)> {
+        // such row, those too); Proton Mail Bridge's labels in a section of their own.
+        let labels = |inbox: bool, tag: bool| -> Vec<(View, bool)> {
             shown
                 .iter()
                 .filter(|row| holds.is_none() || row.label.inbox == inbox)
+                .filter(|row| row.label.tag == tag)
                 .map(|row| (row.label.view, row.kept))
                 .collect()
         };
         let inbox_kept = holds.is_some() && self.inbox_kept();
-        for key in ["split", "mailbox", "labels"] {
+        for key in ["split", "mailbox", "labels", "tags"] {
             let views: Vec<(View, bool)> = if key == "labels" {
-                labels(false)
+                labels(false, false)
+            } else if key == "tags" {
+                labels(false, true)
             } else {
                 let mut views = Vec::new();
                 for view in self.section(key) {
                     let kept = view == self.mailbox || (view == View::Inbox && inbox_kept);
                     views.push((view, kept));
                     if view == View::Inbox && holds == Some(key) {
-                        views.extend(labels(true));
+                        views.extend(labels(true, false));
                     }
                 }
                 views
@@ -531,6 +735,14 @@ impl Sidebar<'_> {
             for (view, kept) in views {
                 if open(key) || kept {
                     rows.push(Row::Mailbox(view));
+                }
+            }
+        }
+        // The shared mailboxes' folders, those folded away left out, as labels'.
+        for group in self.shared_groups() {
+            for row in group.rows {
+                if row.hidden_by.is_empty() && (open("shared") || row.kept) {
+                    rows.push(Row::Mailbox(row.label.view));
                 }
             }
         }
@@ -713,7 +925,7 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
         &[
             (&[a("mark-done")], "keyboard-mark-done"),
             (&[a("snooze")], "keyboard-snooze"),
-            (&[a("move-to")], "keyboard-move-to"),
+            (&[a("move-to"), w("/"), a("label")], "keyboard-move-to"),
             (
                 &[a("toggle-star"), w("/"), a("mark-unread")],
                 "keyboard-star",
@@ -811,6 +1023,8 @@ mod tests {
             hidden: &[],
             revealing: &[],
             scheduled: false,
+            proton: false,
+            label_shared: Vec::new(),
         }
     }
 
@@ -1021,9 +1235,13 @@ mod tests {
         assert_eq!(inside_inbox("INBOX"), None);
         assert_eq!(inbox_holder(["Archive", "Inbox/Work"]), Some("Inbox"));
         assert_eq!(inbox_holder(["Archive", "Work"]), None);
-        assert_eq!(shown_label("Inbox/Work/Sub", Some("Inbox")), "Work/Sub");
-        assert_eq!(shown_label("Archive", Some("Inbox")), "Archive");
-        assert_eq!(shown_label("INBOX/Work", None), "INBOX/Work");
+        let inbox = Holders {
+            inbox: Some("Inbox"),
+            proton: false,
+        };
+        assert_eq!(shown_label("Inbox/Work/Sub", inbox), "Work/Sub");
+        assert_eq!(shown_label("Archive", inbox), "Archive");
+        assert_eq!(shown_label("INBOX/Work", Holders::default()), "INBOX/Work");
         let accounts = ids(1);
         let bar = inbox_sidebar(&accounts, &["inbox/Work", "Archive"], &[], View::Inbox);
         assert_eq!(shown(&bar.label_tree()), [(1, "Work"), (0, "Archive")]);
@@ -1035,6 +1253,215 @@ mod tests {
         assert_eq!(shown(&bar.label_tree()), [(0, "INBOX"), (1, "Work")]);
         assert!(bar.label_tree().iter().all(|l| !l.inbox));
         assert_eq!(bar.inbox_holds(), None);
+    }
+
+    #[test]
+    fn proton_bridge_folders_and_labels_are_named_without_bridges_part() {
+        let label = |name: &str, proton| crate::mail::Label {
+            proton,
+            ..crate::mail::Label::new(name, name)
+        };
+        let bridge = [
+            label("Folders/Work", Some(Proton::Folders)),
+            label("Labels/Todo", Some(Proton::Labels)),
+        ];
+        assert!(on_bridge(&bridge));
+        // The names alone do not make it Bridge: the engine says so.
+        assert!(!on_bridge(&[label("Folders/Work", None)]));
+        let proton = Holders::of(&bridge);
+        assert!(proton.proton);
+        assert_eq!(shown_label("Folders/Work/Clients", proton), "Work/Clients");
+        assert_eq!(shown_label("Labels/Todo", proton), "Todo");
+        assert_eq!(shown_label("Archive", proton), "Archive");
+        assert_eq!(
+            shown_label("Folders/Work", Holders::default()),
+            "Folders/Work"
+        );
+    }
+
+    #[test]
+    fn proton_bridge_labels_have_a_section_of_their_own_after_the_folders() {
+        let accounts = ids(1);
+        let names = [
+            "Labels/Todo",
+            "Folders/Work",
+            "Folders/Work/Clients",
+            "Labels/Waiting",
+            "Folders/Receipts",
+        ];
+        let bridge = |folded, mailbox| Sidebar {
+            proton: true,
+            ..inbox_sidebar(&accounts, &names, folded, mailbox)
+        };
+        // Not without the engine saying it is Bridge.
+        assert!(!inbox_sidebar(&accounts, &names, &[], View::Inbox).proton());
+        let bar = bridge(&[], View::Inbox);
+        assert!(bar.proton());
+        let tree = bar.label_tree();
+        assert_eq!(
+            shown(&tree),
+            [
+                (0, "Work"),
+                (1, "Clients"),
+                (0, "Receipts"),
+                (0, "Todo"),
+                (0, "Waiting"),
+            ]
+        );
+        let tags: Vec<bool> = tree.iter().map(|l| l.tag).collect();
+        assert_eq!(tags, [false, false, false, true, true]);
+        // The arrows walk the folders, then the labels.
+        let labels: Vec<Row> = bar
+            .rows()
+            .into_iter()
+            .filter(|row| matches!(row, Row::Mailbox(View::Label(_))))
+            .collect();
+        let at = |i| Row::Mailbox(View::Label(i));
+        assert_eq!(labels, [at(1), at(2), at(4), at(0), at(3)]);
+        // The Labels section folds on its own, but never away from the open label.
+        let folded = vec!["tags".to_string()];
+        let bar = bridge(&folded, View::Inbox);
+        let rows = bar.rows();
+        assert!(rows.contains(&at(1)));
+        assert!(!rows.contains(&at(0)) && !rows.contains(&at(3)));
+        let bar = bridge(&folded, View::Label(3));
+        let rows = bar.rows();
+        assert!(rows.contains(&at(3)) && !rows.contains(&at(0)));
+        // Under All inboxes, every account's are listed together, by their whole names.
+        let accounts = ids(2);
+        let bar = Sidebar {
+            proton: true,
+            ..inbox_sidebar(&accounts, &names, &[], View::ALL_INBOXES)
+        };
+        assert!(!bar.proton());
+        assert!(bar.label_tree().iter().all(|l| !l.tag));
+    }
+
+    #[test]
+    fn shared_mailboxes_list_their_folders_under_shared_roles_first() {
+        let accounts = ids(1);
+        let bob = |role| {
+            Some(Shared {
+                group: "Other Users/bob".into(),
+                name: "bob".into(),
+                role,
+            })
+        };
+        let team = |role| {
+            Some(Shared {
+                group: "shared/team".into(),
+                name: "Team".into(),
+                role,
+            })
+        };
+        let folders = [
+            ("Archive", None),
+            // Named inside their mailbox, as the engine names them (IMAP: the mailbox's top
+            // folder is "INBOX").
+            ("INBOX", bob(Some(Role::Inbox))),
+            ("Sent", bob(Some(Role::Sent))),
+            ("Projects", bob(None)),
+            ("Projects/Q1", bob(None)),
+            ("Trash", team(Some(Role::Trash))),
+            ("Inbox", team(Some(Role::Inbox))),
+            ("Drafts", bob(Some(Role::Drafts))),
+        ];
+        let names: Vec<&str> = folders.iter().map(|(name, _)| *name).collect();
+        let shared = |folded, mailbox| Sidebar {
+            label_shared: folders.iter().map(|(_, shared)| shared.clone()).collect(),
+            ..inbox_sidebar(&accounts, &names, folded, mailbox)
+        };
+        let at = |i| Row::Mailbox(View::Label(i));
+        let bar = shared(&[], View::Inbox);
+        // Never among the account's own.
+        assert_eq!(shown(&bar.label_tree()), [(0, "Archive")]);
+        // Each mailbox by name, its Inbox, Drafts and Sent first, then its folders as a tree.
+        let groups = bar.shared_groups();
+        let heads: Vec<(&str, &str)> = groups
+            .iter()
+            .map(|g| (g.name.as_str(), g.fold_key.as_str()))
+            .collect();
+        assert_eq!(
+            heads,
+            [
+                ("bob", "fold:shared:Other Users/bob"),
+                ("Team", "fold:shared:shared/team"),
+            ]
+        );
+        let folders_of = |group: &SharedGroup| -> Vec<(usize, String, Option<Role>)> {
+            group
+                .rows
+                .iter()
+                .map(|row| (row.label.depth, row.label.name.clone(), row.label.role))
+                .collect()
+        };
+        assert_eq!(
+            folders_of(&groups[0]),
+            [
+                (0, "INBOX".to_string(), Some(Role::Inbox)),
+                (0, "Drafts".to_string(), Some(Role::Drafts)),
+                (0, "Sent".to_string(), Some(Role::Sent)),
+                (0, "Projects".to_string(), None),
+                (1, "Q1".to_string(), None),
+            ]
+        );
+        assert_eq!(
+            folders_of(&groups[1]),
+            [
+                (0, "Inbox".to_string(), Some(Role::Inbox)),
+                (0, "Trash".to_string(), Some(Role::Trash)),
+            ]
+        );
+        // The arrows walk the labels, then each shared mailbox's folders.
+        let rows: Vec<Row> = bar
+            .rows()
+            .into_iter()
+            .filter(|row| matches!(row, Row::Mailbox(View::Label(_))))
+            .collect();
+        assert_eq!(
+            rows,
+            [at(0), at(1), at(7), at(2), at(3), at(4), at(6), at(5)]
+        );
+        // A mailbox folds its folders away, a folder those inside it, as labels do.
+        let folded = vec!["fold:shared:Other Users/bob".to_string()];
+        let rows = shared(&folded, View::Inbox).rows();
+        assert!(!rows.contains(&at(1)) && !rows.contains(&at(4)));
+        assert!(rows.contains(&at(6)));
+        assert!(shared(&folded, View::Inbox).shared_groups()[0].folded);
+        let folded = vec!["fold:shared:Other Users/bob:Projects".to_string()];
+        let rows = shared(&folded, View::Inbox).rows();
+        assert!(rows.contains(&at(3)) && !rows.contains(&at(4)));
+        // Never away from the open folder: its mailbox's row stays with it.
+        let folded = vec![
+            "shared".to_string(),
+            "fold:shared:Other Users/bob".to_string(),
+        ];
+        let bar = shared(&folded, View::Label(2));
+        let rows = bar.rows();
+        assert!(rows.contains(&at(2)));
+        assert!(!rows.contains(&at(1)) && !rows.contains(&at(6)));
+        let groups = bar.shared_groups();
+        assert!(groups[0].kept && !groups[1].kept);
+    }
+
+    #[test]
+    fn a_shared_mailboxs_inbox_leaves_the_accounts_own_labels_as_they_are() {
+        let team = Shared {
+            group: "shared/team".into(),
+            name: "Team".into(),
+            role: Some(Role::Inbox),
+        };
+        // An account's own labels are named without the inbox's part, whatever it shares:
+        // a shared mailbox's top folder is named "INBOX" too.
+        let labels = [
+            crate::mail::Label::new("L1", "INBOX/Work"),
+            crate::mail::Label {
+                shared: Some(team),
+                ..crate::mail::Label::new("S1", "INBOX")
+            },
+        ];
+        assert_eq!(shown_label("INBOX/Work", Holders::of(&labels)), "Work");
+        assert_eq!(role_view(Role::Archive), View::AllMail);
     }
 
     #[test]

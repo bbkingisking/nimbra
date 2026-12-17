@@ -56,7 +56,6 @@ settings-ai-models-refused = 金鑰遭到拒絕。
 settings-ai-refresh = 重新整理
 settings-ai-cli-program = 程式
 settings-ai-cli-missing = 找不到。請安裝並登入，然後重新打開這裡。
-settings-ai-cli-flatpak = Flatpak 版本無法使用。請使用這部{ -device }上的模型或 API 金鑰。
 settings-ai-cli-model-detail = 「預設」是 Claude Code 選擇的模型。其他選項一律是該類型的最新模型。
 settings-ai-codex-model-detail = 由 Codex 為你選擇的模型。
 settings-ai-claude-code-note = 透過你自己的 Claude Code 執行，使用你的 Claude 方案，並適用 Anthropic 的條款。Nimbra 從不讀取你的登入資訊，也不提供任何工具給它。

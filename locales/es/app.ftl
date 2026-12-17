@@ -39,6 +39,7 @@ app-view-drafts = Borradores
 app-view-sent = Enviados
 app-view-done = Hechos
 app-view-all-mail = Todos
+app-view-archive = Archivo
 app-view-important = Importantes
 app-view-spam = Spam
 app-view-trash = Papelera
@@ -118,6 +119,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = ¿Eliminar «{ $name }»?
 app-delete-folder-body = Es una carpeta en el servidor de esta cuenta: se elimina junto con el correo que contiene.
 app-delete-label-body = La etiqueta se quita de Gmail. El correo que la tenía se queda donde está.
+app-delete-proton-label-body = La etiqueta se quita de Proton Mail. El correo que la tenía se queda donde está.
+app-delete-proton-folder-body = La carpeta se quita de Proton Mail. El correo que contiene se queda en «Todo el correo».
 app-delete-folder = Eliminar carpeta
 app-delete-label = Eliminar etiqueta
 # { $n } is how many accounts have the label.
@@ -213,6 +216,13 @@ app-kept-through = Guardado hasta { $date }
 app-kept-filling = { $n ->
         [one] Completando: { $count } conversación hasta ahora
        *[other] Completando: { $count } conversaciones hasta ahora
+    }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+        [one] Listando mensajes: { $count } mensaje hasta ahora
+       *[other] Listando mensajes: { $count } mensajes hasta ahora
     }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").

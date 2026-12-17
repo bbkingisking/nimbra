@@ -84,14 +84,8 @@ system-login-item-macos-only = Avaaminen sisäänkirjautuessa on toistaiseksi k�
 system-login-item-no-settings-folder = Asetuskansiotasi ei löytynyt.
 system-login-item-no-program = Nimbran ohjelmatiedostoa ei löytynyt.
 system-login-item-save-failed = Sisäänkirjautumisen kohdetta ei voitu tallentaa.
-system-login-item-no-desktop = Työpöydän palveluihin ei saatu yhteyttä.
-# Linux, inside Flatpak: the reason the desktop shows when it asks whether Nimbra may open at login.
-system-login-item-reason = Tarkista uudet viestit, kun kirjaudut sisään.
-system-login-item-refused-desktop = Työpöytä ei sallinut Nimbran avautua sisäänkirjautuessa.
-system-login-item-choice-failed = Valintaa ei voitu tallentaa.
 
 # Linux: making Nimbra the app for email links.
-system-mail-app-flatpak = Valitse Nimbra sähköpostille järjestelmäsi kohdassa Asetukset › Oletussovellukset.
 system-mail-app-not-installed = Nimbraa ei ole asennettu tälle työpöydälle.
 system-mail-app-failed = Nimbraa ei voitu asettaa oletussähköpostisovellukseksi.
 

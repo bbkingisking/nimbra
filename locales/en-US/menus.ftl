@@ -61,6 +61,12 @@ menu-window = Window
 menu-window-minimize = Minimize
 menu-window-close-window = Close Window
 
+# The buttons at the right end of a window's top bar on Linux, where the desktop draws
+# no title bar (GNOME): beside the close button, named like Close Window above.
+menu-window-button-minimize = Minimize
+menu-window-button-maximize = Maximize
+menu-window-button-restore = Restore
+
 menu-help = Help
 menu-help-report-a-problem = Report a Problem…
 menu-help-keyboard-shortcuts = Keyboard Shortcuts

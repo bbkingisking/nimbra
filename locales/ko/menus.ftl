@@ -61,6 +61,10 @@ menu-window = 윈도우
 menu-window-minimize = 최소화
 menu-window-close-window = 윈도우 닫기
 
+menu-window-button-minimize = 최소화
+menu-window-button-maximize = 최대화
+menu-window-button-restore = 복원
+
 menu-help = 도움말
 menu-help-report-a-problem = 문제 보고…
 menu-help-keyboard-shortcuts = 키보드 단축키

@@ -11,7 +11,7 @@ sidebar-check-mail = Levelek ellenőrzése
 
 sidebar-offline = Offline
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = Offline · { $n } várakozik
+sidebar-offline-waiting = Offline · várakozó módosítások: { $n }
 sidebar-offline-detail = A módosítások megmaradnak, és a kapcsolat visszatérésekor mennek el
 
 ## Search field
@@ -27,6 +27,7 @@ sidebar-section-mailbox = POSTAFIÓK
 sidebar-section-labels = CÍMKÉK
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = MAPPÁK
+sidebar-section-shared = MEGOSZTOTT
 
 ## Rows
 

@@ -2,16 +2,15 @@
 name = "nimbra"
 # `src/bin/nimbra-mcp.rs` is the assistants' helper; `cargo run` runs the app.
 default-run = "nimbra"
-version = "0.1.67"
+version = "0.1.70"
 edition = "2024"
 # GPUI 0.3 follows the latest stable Rust.
 rust-version = "1.100"
 
 [dependencies]
 # The mail engine, shared with the iOS app (github.com/nimbra-mail/core), pinned to a
-# release tag. To build against a local checkout in ../core instead, run
-# `scripts/local-core.sh on` (a gitignored Cargo patch; see docs/development.md).
-nimbra-core = { git = "https://github.com/bbkingisking/nimbra-core", rev = "df4fb5e10e52f929ed8a80bd36f7b0a8eb90466f" }
+# reviewed revision with the fork no-keyring patch applied by scripts/nimbra-core-patch.sh.
+nimbra-core = { path = "third_party/nimbra-core/crates/nimbra-core" }
 anyhow = "1.0.105"
 base64 = "0.23"
 # With month and day names in each language Nimbra speaks, for dates off macOS (`when.rs`).
@@ -68,7 +67,7 @@ rmcp = { version = "~3.15", default-features = false, features = ["client", "ser
 # Reads the translations' syntax, to check every language's messages against English's.
 fluent-syntax = "0.12"
 # The same engine with its test helpers (temporary stores), for the app's own tests.
-nimbra-core = { git = "https://github.com/bbkingisking/nimbra-core", rev = "df4fb5e10e52f929ed8a80bd36f7b0a8eb90466f", features = ["test-support"] }
+nimbra-core = { path = "third_party/nimbra-core/crates/nimbra-core", features = ["test-support"] }
 # GPUI's test app and windows (`TestAppContext`), to drive the app's views in tests.
 gpui = { version = "0.3.0", default-features = false, features = ["test-support"] }
 
@@ -171,7 +170,8 @@ gpui_platform_linux = { path = "third_party/gpui/gpui_platform_linux" }
 gpui_platform_macos = { path = "third_party/gpui/gpui_platform_macos" }
 gpui_platform_windows = { path = "third_party/gpui/gpui_platform_windows" }
 gpui_renderer_d3d11 = { path = "third_party/gpui/gpui_renderer_d3d11" }
-# imap-proto 0.16.7 with the NIL transfer encoding iCloud sends accepted and the PREVIEW
-# fetch attribute (RFC 8970) read, from nimbra-core (its vendor/imap-proto/NIMBRA.md). Keep
-# its tag on nimbra-core's. Drop it once the imap crate uses an imap-proto that does both.
-imap-proto = { git = "https://github.com/nimbra-mail/core", rev = "809b0aed75caa69307fcf4e9aacc54a4b73c510e" }
+# imap-proto 0.16.7 with the NIL transfer encoding iCloud sends accepted, the PREVIEW fetch
+# attribute (RFC 8970) read and NAMESPACE (RFC 2342) parsed, from nimbra-core (its
+# vendor/imap-proto/NIMBRA.md). Keep its rev on nimbra-core's tag's commit. Drop it once the
+# imap crate uses an imap-proto that does all three.
+imap-proto = { git = "https://github.com/nimbra-mail/core", rev = "4ea319095c5dd3b9fcf4178a0ca998f05f77c78e" }

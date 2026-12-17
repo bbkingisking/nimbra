@@ -84,14 +84,8 @@ system-login-item-macos-only = Hapja në hyrje ofrohet për momentin vetëm në 
 system-login-item-no-settings-folder = Dosja e preferencave tuaja nuk u gjet.
 system-login-item-no-program = Skedari i programit të Nimbra-s nuk u gjet.
 system-login-item-save-failed = Elementi i hyrjes nuk u ruajt dot.
-system-login-item-no-desktop = Shërbimet e desktopit nuk u arritën dot.
-# Linux, inside Flatpak: the reason the desktop shows when it asks whether Nimbra may open at login.
-system-login-item-reason = Kontrollo për postë të re kur hyni.
-system-login-item-refused-desktop = Desktopi nuk e lejoi Nimbra-n të hapet në hyrje.
-system-login-item-choice-failed = Zgjedhja nuk u ruajt dot.
 
 # Linux: making Nimbra the app for email links.
-system-mail-app-flatpak = Zgjidhni Nimbra-n për email te Cilësimet › Aplikacionet e parazgjedhura të sistemit tuaj.
 system-mail-app-not-installed = Nimbra nuk është instaluar për këtë desktop.
 system-mail-app-failed = Nimbra nuk u bë dot aplikacioni i parazgjedhur i postës.
 

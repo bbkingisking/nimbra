@@ -7,6 +7,11 @@
 
 #[path = "../mcp/place.rs"]
 mod place;
+// Only the AppImage's own file is asked for here (`relay::start_nimbra`).
+#[cfg(not(target_os = "macos"))]
+#[allow(dead_code)]
+#[path = "../program.rs"]
+mod program;
 #[path = "../mcp/relay.rs"]
 mod relay;
 

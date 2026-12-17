@@ -109,7 +109,13 @@ fn open(path: &std::path::Path) -> std::io::Result<Stream> {
     Stream::connect(path)
 }
 
-/// Starts Nimbra without bringing it forward.
+/// What Nimbra is started with: `tray::AT_LOGIN`, so it starts as it does at login, with no
+/// window (on Linux and Windows, when it keeps to the tray). Not shared with `tray`, which
+/// this helper doesn't build; `tray`'s tests hold the two together.
+pub(crate) const IN_BACKGROUND: &str = "--background";
+
+/// Starts Nimbra without bringing it forward or showing its window. `open -g` alone keeps the
+/// focus where it is but still shows the window.
 #[cfg(target_os = "macos")]
 fn start_nimbra() -> Result<(), String> {
     // The app this helper is inside, if it is (Nimbra.app/Contents/MacOS/nimbra-mcp), else
@@ -125,6 +131,7 @@ fn start_nimbra() -> Result<(), String> {
         None => open.args(["-b", "com.riangle.nimbra"]),
     };
     let status = open
+        .args(["--args", IN_BACKGROUND])
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .status()
@@ -136,11 +143,11 @@ fn start_nimbra() -> Result<(), String> {
     }
 }
 
-/// Starts the `nimbra` beside this helper (both are installed together).
+/// Starts the `nimbra` beside this helper (both are installed together), in the background.
 #[cfg(not(target_os = "macos"))]
 fn start_nimbra() -> Result<(), String> {
     // In an AppImage, the image itself (`nimbra --mcp` runs from inside it).
-    let image = std::env::var_os("APPIMAGE").map(std::path::PathBuf::from);
+    let image = crate::program::appimage();
     let exe = std::env::current_exe().map_err(|error| error.to_string())?;
     let name = if cfg!(windows) {
         "nimbra.exe"
@@ -152,6 +159,7 @@ fn start_nimbra() -> Result<(), String> {
         .filter(|app| app.exists())
         .ok_or("couldn't find Nimbra beside nimbra-mcp: open Nimbra yourself")?;
     std::process::Command::new(app)
+        .arg(IN_BACKGROUND)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())

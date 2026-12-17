@@ -110,6 +110,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Výchozí poštovní aplikace
 settings-mail-app-make-default = Nastavit jako výchozí
+settings-mail-app-windows = Otevře Nastavení Windows, kde vybereš Nimbru pro e-mail.
 
 # Settings › Accounts
 
@@ -177,6 +178,8 @@ settings-interface-size-detail = Vše v oknech Nimbry ({ -alt }{ -mod }+ a { -al
 settings-text-size = Velikost textu pošty
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Text tvých e-mailů: { $size } ({ -mod }+ a { -mod }−)
+settings-scrollbars = Zobrazit posuvníky
+settings-scrollbars-detail = Pruh vedle každého seznamu a e-mailu, který se posouvá: ukáže, kde jsi, a tažením se posuneš.
 settings-app-icon = Ikona aplikace
 settings-inbox-type = Typ doručené pošty
 settings-inbox-default = Výchozí
@@ -229,6 +232,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Sakura
 settings-app-icon-spectrum = Spektrum
 settings-app-icon-luxe = Luxe
+settings-app-icon-blue-moon = Modrý měsíc
+settings-app-icon-lunar-tide = Měsíční příliv
+settings-app-icon-starlight = Svit hvězd
 settings-app-icon-detail = Zobrazuje se { -dock }, i když je Nimbra zavřená.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures
@@ -353,6 +359,16 @@ settings-signature-preview-hint = Obrázky se ukládají na { $os ->
        *[linux] tomto počítači
     }.
 settings-signature-refresh-images = Obnovit obrázky
+settings-signature-ai-tip = Vytvořit s pomocí s psaním
+settings-signature-ai-placeholder = Popište svůj podpis: jméno, pozice, telefon, odkazy…
+settings-signature-ai-change = Požádejte o změnu: menší, odkaz, dva sloupce…
+settings-signature-ai-hint = Řekněte, co má obsahovat: jméno, pozici, firmu, telefon, web a barvy. U loga uveďte jeho adresu https://. Každá odpověď podpis nahradí a Zpět vrátí ten předchozí.
+settings-signature-ai-go = Vytvořit
+settings-signature-ai-stop = Zastavit
+settings-signature-ai-writing = Píšu váš podpis…
+settings-signature-ai-notice = Tím se odešle, o co žádáte, a váš současný podpis do { $provider } podle jeho podmínek. Zeptáme se jen jednou.
+settings-signature-ai-undo = Zpět
+settings-signature-ai-undo-tip = Zpět k podpisu před změnou od pomoci s psaním
 settings-signature-html-only = Tento podpis obsahuje HTML, které textový editor nedokáže zachovat. Uprav ho v HTML.
 settings-signature-edit-html = Upravit v HTML
 settings-signature-empty = Tento podpis je prázdný.
@@ -408,6 +424,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Upozorňovat na novou poštu
+settings-mute-new-mail = Ztlumit oznámení o nové poště
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Pro Nimbru vypnuto v: { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

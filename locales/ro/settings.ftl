@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Aplicație de e-mail implicită
 settings-mail-app-make-default = Setează ca implicită
+settings-mail-app-windows = Deschide Setările Windows, unde alegeți Nimbra pentru e-mail.
 
 # Settings › Accounts
 
@@ -169,6 +170,8 @@ settings-interface-size-detail = Tot ce este în ferestrele Nimbra ({ -alt }{ -m
 settings-text-size = Mărimea textului din e-mailuri
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Textul e-mailurilor: { $size } ({ -mod }+ și { -mod }−)
+settings-scrollbars = Afișează barele de derulare
+settings-scrollbars-detail = O bară lângă fiecare listă și e-mail care se derulează, ca să vezi unde ești și s-o tragi.
 settings-app-icon = Pictograma aplicației
 settings-inbox-type = Tip de inbox
 settings-inbox-default = Implicit
@@ -221,6 +224,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Sakura
 settings-app-icon-spectrum = Spectru
 settings-app-icon-luxe = Lux
+settings-app-icon-blue-moon = Lună albastră
+settings-app-icon-lunar-tide = Maree lunară
+settings-app-icon-starlight = Lumina stelelor
 settings-app-icon-detail = Afișată în { -dock }, chiar și când Nimbra este închisă.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures
@@ -335,6 +341,16 @@ settings-signature-text-hint = Formatată ca un mesaj: { -mod }B, { -mod }I, { -
 settings-signature-html-hint = Scripturile, formularele și linkurile nesigure sunt eliminate la salvare.
 settings-signature-preview-hint = Imaginile sunt păstrate pe acest { -device }.
 settings-signature-refresh-images = Reîmprospătează imaginile
+settings-signature-ai-tip = Creează cu ajutorul la scriere
+settings-signature-ai-placeholder = Descrie-ți semnătura: nume, funcție, telefon, linkuri…
+settings-signature-ai-change = Cere o schimbare: mai mică, un link, două coloane…
+settings-signature-ai-hint = Spune ce trebuie să conțină: numele, funcția, compania, telefonul, site-ul și culorile. Pentru un logo, dă-i adresa https://. Fiecare răspuns înlocuiește semnătura, iar Anulează o readuce pe cea de dinainte.
+settings-signature-ai-go = Creează
+settings-signature-ai-stop = Oprește
+settings-signature-ai-writing = Se scrie semnătura…
+settings-signature-ai-notice = Aceasta trimite ce ceri, și semnătura pe care o ai, către { $provider }, conform termenilor săi. Vei fi întrebat o singură dată.
+settings-signature-ai-undo = Anulează
+settings-signature-ai-undo-tip = Înapoi la semnătura de dinainte ca ajutorul la scriere să o schimbe
 settings-signature-html-only = Această semnătură conține HTML pe care editorul de text nu îl poate păstra. Editați-o în HTML.
 settings-signature-edit-html = Editează în HTML
 settings-signature-empty = Această semnătură este goală.
@@ -386,6 +402,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Notifică-mă despre mesajele noi
+settings-mute-new-mail = Dezactivează notificările pentru mesaje noi
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Dezactivat pentru Nimbra în { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

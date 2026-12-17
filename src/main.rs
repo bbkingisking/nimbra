@@ -38,6 +38,9 @@ mod keyboard;
 mod list_look;
 mod listing;
 mod logging;
+// Windows' default mail app; its ProgID checks are tested everywhere.
+#[cfg(any(target_os = "windows", test))]
+mod mail_app_windows;
 mod mail_views;
 mod mcp;
 mod memory;
@@ -50,10 +53,13 @@ mod popup;
 mod print;
 #[cfg(target_os = "linux")]
 mod print_linux;
+#[cfg(not(target_os = "macos"))]
+mod program;
 mod quitting;
 mod quoted;
 mod saving;
 mod scheduled_box;
+mod scrollbars;
 mod session;
 mod shortcuts;
 mod sidebar_prefs;
@@ -130,6 +136,7 @@ macro_rules! icons {
 
 static ICONS: &[(&str, &[u8])] = icons![
     "inbox",
+    "wifi-off",
     "text-size",
     "star",
     "star-fill",
@@ -145,6 +152,8 @@ static ICONS: &[(&str, &[u8])] = icons![
     "scissors",
     "clipboard-paste",
     "x",
+    "minus",
+    "square",
     "detach",
     "attach",
     "pop-out",
@@ -823,18 +832,24 @@ fn main() {
         crate::ui::set_zoom_to_fit(settings.zoom(), cx);
         crate::theme::set_colors(settings.theme_colors);
         crate::theme::set_custom(settings.custom_colors.clone());
+        crate::scrollbars::init();
         // The tray icon first: opened at login (`--background`) with Nimbra kept in the
         // tray, it starts there, checking for mail, with no window (`tray::start_away`).
+        // A Mac has no tray to keep it in but always hides the window: the Dock brings it
+        // back.
         tray::install();
-        let away = tray::launched_at_login() && tray::keeps(cx);
+        let away = tray::launched_at_login() && (cfg!(target_os = "macos") || tray::keeps(cx));
         if !(away && tray::start_away(cx)) {
             open_main_window(cx, None);
             if away {
-                // Windows: hidden at once, as the close button does.
+                // Windows and macOS: hidden at once, as the close button does.
                 if let Some(main) = MAIN_WINDOW.with(|main| main.get()) {
                     main.update(cx, |_, window, cx| tray::put_away(window, cx))
                         .ok();
                 }
+                // And out of the front, so the window that was there keeps the focus.
+                #[cfg(target_os = "macos")]
+                system::hide_app();
             }
         }
         // Quit with the main window. A menu pop-up closing must not end the app.
@@ -914,7 +929,7 @@ pub(crate) fn open_main_window(cx: &mut App, app: Option<gpui::Entity<Nimbra>>) 
                 blur::apply(window, 40);
                 // The desktop switching between light and dark (macOS tells the app
                 // through AppKit, `integration`).
-                #[cfg(target_os = "linux")]
+                #[cfg(not(target_os = "macos"))]
                 window
                     .observe_window_appearance(|_, _| {
                         integration::post(integration::Event::Appearance)

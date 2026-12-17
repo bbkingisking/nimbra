@@ -84,14 +84,8 @@ system-login-item-macos-only = Abrir ao iniciar sessão só está disponível no
 system-login-item-no-settings-folder = Não foi possível encontrar a pasta de definições.
 system-login-item-no-program = Não foi possível encontrar o ficheiro do programa Nimbra.
 system-login-item-save-failed = Não foi possível guardar o item de início de sessão.
-system-login-item-no-desktop = Não foi possível contactar os serviços do ambiente de trabalho.
-# Linux, inside Flatpak: the reason the desktop shows when it asks whether Nimbra may open at login.
-system-login-item-reason = Verificar se há correio novo ao iniciar sessão.
-system-login-item-refused-desktop = O ambiente de trabalho não permitiu que o Nimbra abrisse ao iniciar sessão.
-system-login-item-choice-failed = Não foi possível guardar a escolha.
 
 # Linux: making Nimbra the app for email links.
-system-mail-app-flatpak = Escolha o Nimbra para e-mail em Definições › Aplicações predefinidas do sistema.
 system-mail-app-not-installed = O Nimbra não está instalado para este ambiente de trabalho.
 system-mail-app-failed = Não foi possível tornar o Nimbra a aplicação de correio predefinida.
 

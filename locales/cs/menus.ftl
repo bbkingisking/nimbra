@@ -61,6 +61,10 @@ menu-window = Okno
 menu-window-minimize = Minimalizovat
 menu-window-close-window = Zavřít okno
 
+menu-window-button-minimize = Minimalizovat
+menu-window-button-maximize = Maximalizovat
+menu-window-button-restore = Obnovit
+
 menu-help = Nápověda
 menu-help-report-a-problem = Nahlásit problém…
 menu-help-keyboard-shortcuts = Klávesové zkratky

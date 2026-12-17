@@ -526,7 +526,8 @@ impl HtmlView {
     /// WebView2 made none. The app draws it in the email's place while things move
     /// (`reading::email_frame`), as the app's drawing and the web view's reach the screen
     /// at different times. Only asked of emails no taller than the view (`TALLEST_PICTURE`).
-    pub fn snapshot(&self, answer: impl Fn(Option<Vec<u8>>) + 'static) {
+    /// Always at the screen's pixels, whatever `_per_point`: the app shrinks it.
+    pub fn snapshot(&self, _per_point: f32, answer: impl Fn(Option<Vec<u8>>) + 'static) {
         let answer = Rc::new(answer);
         let webview = self.view.webview();
         // SAFETY: on the UI thread, with the live webview; the stream lives in the handler

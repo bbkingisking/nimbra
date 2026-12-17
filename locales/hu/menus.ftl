@@ -61,6 +61,10 @@ menu-window = Ablak
 menu-window-minimize = Kis méret
 menu-window-close-window = Ablak bezárása
 
+menu-window-button-minimize = Minimalizálás
+menu-window-button-maximize = Maximalizálás
+menu-window-button-restore = Visszaállítás
+
 menu-help = Súgó
 menu-help-report-a-problem = Probléma jelentése…
 menu-help-keyboard-shortcuts = Billentyűparancsok

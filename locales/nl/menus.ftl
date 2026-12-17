@@ -61,6 +61,10 @@ menu-window = Venster
 menu-window-minimize = Minimaliseer
 menu-window-close-window = Sluit venster
 
+menu-window-button-minimize = Minimaliseer
+menu-window-button-maximize = Maximaliseer
+menu-window-button-restore = Herstel
+
 menu-help = Help
 menu-help-report-a-problem = Meld een probleem…
 menu-help-keyboard-shortcuts = Sneltoetsen

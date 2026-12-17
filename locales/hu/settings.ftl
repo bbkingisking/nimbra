@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Alapértelmezett levelezőalkalmazás
 settings-mail-app-make-default = Legyen alapértelmezett
+settings-mail-app-windows = Megnyitja a Windows Gépházat, ahol a Nimbrát választhatja az e-mailekhez.
 
 # Settings › Accounts
 
@@ -169,6 +170,8 @@ settings-interface-size-detail = Minden a Nimbra ablakaiban ({ -alt }{ -mod }+ �
 settings-text-size = Levelek betűmérete
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Az e-mailek szövege: { $size } ({ -mod }+ és { -mod }−)
+settings-scrollbars = Görgetősávok megjelenítése
+settings-scrollbars-detail = Sáv minden görgethető lista és e-mail mellett: látod, hol tartasz, és húzással mozoghatsz.
 settings-app-icon = Alkalmazásikon
 settings-inbox-type = Bejövő típusa
 settings-inbox-default = Alapértelmezett
@@ -221,6 +224,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Sakura
 settings-app-icon-spectrum = Spektrum
 settings-app-icon-luxe = Luxus
+settings-app-icon-blue-moon = Kék hold
+settings-app-icon-lunar-tide = Holddagály
+settings-app-icon-starlight = Csillagfény
 settings-app-icon-detail = Megjelenik { -dock }, akkor is, ha a Nimbra be van zárva.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures
@@ -334,6 +340,16 @@ settings-signature-text-hint = Úgy formázható, mint egy üzenet: { -mod }B, {
 settings-signature-html-hint = A szkriptek, űrlapok és nem biztonságos hivatkozások mentéskor eltávolításra kerülnek.
 settings-signature-preview-hint = A képek ezen a { -device } vannak tárolva.
 settings-signature-refresh-images = Képek frissítése
+settings-signature-ai-tip = Elkészítés az írássegéddel
+settings-signature-ai-placeholder = Írd le az aláírásod: név, beosztás, telefon, linkek…
+settings-signature-ai-change = Kérj változtatást: kisebb, egy link, két oszlop…
+settings-signature-ai-hint = Mondd el, mi legyen benne: neved, beosztásod, cég, telefon, webhely és színek. Logóhoz add meg a https:// címét. Minden válasz lecseréli az aláírást, a Visszavonás pedig visszahozza az előzőt.
+settings-signature-ai-go = Elkészítés
+settings-signature-ai-stop = Leállítás
+settings-signature-ai-writing = Az aláírás készül…
+settings-signature-ai-notice = Ez elküldi a kérésed és a mostani aláírásod ide: { $provider }, annak feltételei szerint. Csak egyszer kérdezünk rá.
+settings-signature-ai-undo = Visszavonás
+settings-signature-ai-undo-tip = Vissza az aláíráshoz, amilyen az írássegéd módosítása előtt volt
 settings-signature-html-only = Ebben az aláírásban olyan HTML van, amelyet a szövegszerkesztő nem tud megtartani. Szerkessze HTML-ben.
 settings-signature-edit-html = Szerkesztés HTML-ben
 settings-signature-empty = Ez az aláírás üres.
@@ -381,6 +397,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Értesítés új levelekről
+settings-mute-new-mail = Új levelek értesítéseinek némítása
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = A Nimbra számára kikapcsolva itt: { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

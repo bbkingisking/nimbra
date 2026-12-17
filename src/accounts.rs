@@ -66,7 +66,7 @@ impl Nimbra {
     /// JMAP account its API token.
     pub(super) fn sign_in(&mut self, cx: &mut Context<Self>) {
         if self.is_microsoft(&self.account_id) {
-            self.sign_in_to_microsoft_again(cx);
+            self.sign_in_to_microsoft_again(false, cx);
             return;
         }
         if matches!(
@@ -122,13 +122,18 @@ impl Nimbra {
 
     /// Sign in again for a Microsoft account whose sign-in ended: Microsoft in the browser,
     /// pointed at its address, which is the only one accepted. Nothing is saved until it
-    /// comes back.
-    fn sign_in_to_microsoft_again(&mut self, cx: &mut Context<Self>) {
-        let Some(config) = self.microsoft.clone() else {
+    /// comes back. `send`: it also asks to send through Microsoft (Mail.Send), for an
+    /// account whose organization turned SMTP off; never asked otherwise, as an
+    /// organization that allows only what its admin approved would refuse the sign-in.
+    fn sign_in_to_microsoft_again(&mut self, send: bool, cx: &mut Context<Self>) {
+        let Some(mut config) = self.microsoft.clone() else {
             self.status = Status::Failed(no_microsoft());
             cx.notify();
             return;
         };
+        if send {
+            config = config.with_send();
+        }
         let login = BrowserLogin::new(self);
         let account = login.id.clone();
         let expected = self.email_of(&account);
@@ -141,11 +146,11 @@ impl Nimbra {
                     let result = cx
                         .background_executor()
                         .spawn(async move {
-                            let (email, tokens) = pending.finish(&config)?;
+                            let (signed_in, tokens) = pending.finish(&config)?;
                             if let Some(expected) = &expected {
-                                crate::microsoft::check_same_account(expected, &email)?;
+                                crate::microsoft::check_same_account(expected, &signed_in.email)?;
                             }
-                            anyhow::Ok((email, tokens))
+                            anyhow::Ok((signed_in, tokens))
                         })
                         .await;
                     this.update(cx, |this, cx| {
@@ -158,12 +163,12 @@ impl Nimbra {
                             return;
                         }
                         let kept = match result {
-                            Ok((email, tokens)) => this.keep_imap_account(
+                            Ok((signed_in, tokens)) => this.keep_imap_account(
                                 Some(account),
-                                email.clone(),
+                                signed_in.email.clone(),
                                 Credential::Microsoft(Arc::new(tokens)),
                                 None,
-                                crate::microsoft::servers(&email),
+                                signed_in.servers(),
                                 false,
                                 cx,
                             ),
@@ -542,10 +547,13 @@ impl Nimbra {
                 .background_executor()
                 .spawn(async move {
                     let store = Arc::new(crate::store::Store::open_quietly(&key)?);
+                    if nimbra_core::outbox::recover(&store).is_err() {
+                        eprintln!("nimbra: could not queue the changes left on their way");
+                    }
                     client.keep_rows_in(&store);
-                    let waiting = store
-                        .load::<Outbox>("outbox")
-                        .is_some_and(|outbox| !outbox.changes.is_empty());
+                    let waiting = super::queue::Waiting::of(
+                        &store.load::<Outbox>("outbox").unwrap_or_default().changes,
+                    );
                     let snoozed: Vec<Snooze> =
                         store.load(nimbra_core::snooze::LIST).unwrap_or_default();
                     let inbox_empty = crate::store::Store::saved_empty(&key, &inbox_record);
@@ -560,8 +568,10 @@ impl Nimbra {
             this.update(cx, |this, cx| {
                 // Not if it was opened or signed out meanwhile.
                 if account != this.account_id && this.others.contains_key(&account) {
-                    if waiting {
+                    if !waiting.is_empty() {
                         this.away_waiting.insert(account.clone());
+                        this.away_queue.insert(account.clone(), waiting);
+                        cx.notify();
                     }
                     this.other_stores.insert(account.clone(), store);
                     // Its counts last known, until its first check: in the sidebar, its
@@ -742,6 +752,10 @@ impl Nimbra {
             if let Some(store) = self.store.take() {
                 if !self.outbox.changes.is_empty() {
                     self.away_waiting.insert(self.account_id.clone());
+                    self.away_queue.insert(
+                        self.account_id.clone(),
+                        super::queue::Waiting::of(&self.outbox.changes),
+                    );
                 }
                 self.other_stores.insert(self.account_id.clone(), store);
                 // Its list as kept here, which is its store's (changes are handed over).
@@ -754,6 +768,7 @@ impl Nimbra {
         self.other_stores.remove(&id);
         self.snoozed_away.remove(&id);
         self.away_waiting.remove(&id);
+        self.away_queue.remove(&id);
         let reading_queue = self.outbox_pending.take().is_some();
         self.opening = None;
         // Another account opens on its Inbox: not on where the window was at launch, which
@@ -796,7 +811,7 @@ impl Nimbra {
             self.homeless.insert(left.clone(), unkept);
         } else if reading_queue && !unkept.is_empty() {
             // Queued while its store's queue was read, so in no store yet: after that one.
-            self.queue_away(&left, unkept);
+            self.queue_away(&left, unkept, cx);
         }
         self.outbox = Outbox {
             changes: self.homeless.remove(&self.account_id).unwrap_or_default(),
@@ -1093,7 +1108,22 @@ impl Nimbra {
         self.photos_asked.remove(&account);
         self.account_hint = Some((account, t!("accounts-continues-in-browser")));
         crate::show_main_window(cx);
-        self.sign_in_to_microsoft_again(cx);
+        self.sign_in_to_microsoft_again(false, cx);
+    }
+
+    /// Sign in again on a failed send's notice, for a Microsoft account whose organization
+    /// turned SMTP off (`smtp::TurnedOff`): Microsoft's sign-in, asking to send through
+    /// Microsoft too, with that account shown. Sending again then goes that way.
+    pub(super) fn sign_in_again_to_send(&mut self, account: String, cx: &mut Context<Self>) {
+        if !self.is_microsoft(&account) {
+            return;
+        }
+        if account != self.account_id {
+            self.switch_account(account.clone(), cx);
+        }
+        self.account_hint = Some((account, t!("accounts-continues-in-browser")));
+        crate::show_main_window(cx);
+        self.sign_in_to_microsoft_again(true, cx);
     }
 
     /// Settings › Accounts › an account › Sign in again: Google's or Microsoft's sign-in
@@ -1546,6 +1576,7 @@ impl Nimbra {
         self.snoozed_away.remove(account);
         self.scheduled_away.remove(account);
         self.away_waiting.remove(account);
+        self.away_queue.remove(account);
         self.account_unread.remove(account);
         self.unread_elsewhere.remove(account);
         self.tallies_kept.remove(account);
@@ -1576,6 +1607,7 @@ impl Nimbra {
             forget_previews(&gone);
         });
         self.settings.accounts.retain(|a| a.id != account);
+        self.settings.muted_accounts.remove(&account);
         self.forget_db(&account);
         self.others.remove(&account);
         self.notify_feeds.remove(&account);
@@ -1583,6 +1615,7 @@ impl Nimbra {
         self.other_stores.remove(&account);
         self.snoozed_away.remove(&account);
         self.away_waiting.remove(&account);
+        self.away_queue.remove(&account);
         self.account_unread.remove(&account);
         self.unread_elsewhere.remove(&account);
         self.tallies_kept.remove(&account);

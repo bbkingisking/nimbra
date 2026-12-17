@@ -58,6 +58,13 @@ pub enum Action {
     TranslateMessage {
         language: String,
     },
+    /// A whole email signature, as HTML, from what the user asks (Settings › Composing):
+    /// `earlier` are their asks before this one, in order, so a follow-up ("smaller")
+    /// refines the signature they made. The signature as it is now is the job's text.
+    Signature {
+        instruction: String,
+        earlier: Vec<String>,
+    },
 }
 
 /// What an action needs.
@@ -74,7 +81,7 @@ pub enum Needs {
 impl Action {
     pub fn needs(&self) -> Needs {
         match self {
-            Action::Write { .. } => Needs::Instruction,
+            Action::Write { .. } | Action::Signature { .. } => Needs::Instruction,
             Action::Reply { .. } | Action::Summarize | Action::TranslateMessage { .. } => {
                 Needs::Thread
             }
@@ -102,6 +109,8 @@ impl Action {
             Action::Shorten => as_long + 200,
             Action::Expand => as_long * 2 + 600,
             Action::Write { .. } | Action::Reply { .. } => 1500,
+            // A signature's HTML, inline styles and all, at most about 10 KB.
+            Action::Signature { .. } => 4000,
             Action::TranslateMessage { .. } | Action::Translate { .. } => as_long * 2 + 400,
             _ => as_long + as_long / 2 + 400,
         };

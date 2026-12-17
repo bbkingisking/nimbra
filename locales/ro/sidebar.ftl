@@ -11,7 +11,7 @@ sidebar-check-mail = Verifică mesajele noi
 
 sidebar-offline = Offline
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = Offline · în așteptare: { $n }
+sidebar-offline-waiting = Offline · modificări în așteptare: { $n }
 sidebar-offline-detail = Modificările sunt păstrate și trimise când revine conexiunea
 
 ## Search field
@@ -27,6 +27,7 @@ sidebar-section-mailbox = CĂSUȚĂ POȘTALĂ
 sidebar-section-labels = ETICHETE
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = DOSARE
+sidebar-section-shared = PARTAJATE
 
 ## Rows
 

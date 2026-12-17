@@ -84,14 +84,8 @@ system-login-item-macos-only = Otwieranie po zalogowaniu jest na razie dostępne
 system-login-item-no-settings-folder = Nie udało się znaleźć folderu ustawień.
 system-login-item-no-program = Nie udało się znaleźć pliku programu Nimbry.
 system-login-item-save-failed = Nie udało się zapisać elementu logowania.
-system-login-item-no-desktop = Nie udało się połączyć z usługami pulpitu.
-# Linux, inside Flatpak: the reason the desktop shows when it asks whether Nimbra may open at login.
-system-login-item-reason = Sprawdzaj nową pocztę po zalogowaniu.
-system-login-item-refused-desktop = Środowisko pulpitu nie pozwoliło na otwieranie Nimbry po zalogowaniu.
-system-login-item-choice-failed = Nie udało się zapisać wyboru.
 
 # Linux: making Nimbra the app for email links.
-system-mail-app-flatpak = Wybierz Nimbrę dla poczty w Ustawieniach systemu › Domyślne aplikacje.
 system-mail-app-not-installed = Nimbra nie jest zainstalowana dla tego środowiska pulpitu.
 system-mail-app-failed = Nie udało się ustawić Nimbry jako domyślnej aplikacji pocztowej.
 

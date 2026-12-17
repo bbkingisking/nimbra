@@ -11,7 +11,7 @@ sidebar-check-mail = Yeni posta var mı bak
 
 sidebar-offline = Çevrimdışı
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = Çevrimdışı · { $n } bekliyor
+sidebar-offline-waiting = Çevrimdışı · { $n } değişiklik bekliyor
 sidebar-offline-detail = Değişiklikler tutulur ve bağlantı geri geldiğinde gönderilir
 
 ## Search field
@@ -27,6 +27,7 @@ sidebar-section-mailbox = POSTA KUTUSU
 sidebar-section-labels = ETİKETLER
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = KLASÖRLER
+sidebar-section-shared = PAYLAŞILAN
 
 ## Rows
 

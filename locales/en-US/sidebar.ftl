@@ -11,7 +11,11 @@ sidebar-check-mail = Check for mail
 
 sidebar-offline = Offline
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = Offline · { $n } waiting
+sidebar-offline-waiting =
+    { $n ->
+        [one] Offline · { $n } change waiting
+       *[other] Offline · { $n } changes waiting
+    }
 sidebar-offline-detail = Changes are kept and sent when the connection is back
 
 ## Search field
@@ -27,6 +31,8 @@ sidebar-section-mailbox = MAILBOX
 sidebar-section-labels = LABELS
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = FOLDERS
+# The mailboxes an account can open beside its own, such as a team's or another person's.
+sidebar-section-shared = SHARED
 
 ## Rows
 

@@ -56,7 +56,6 @@ settings-ai-models-refused = Cheia a fost refuzată.
 settings-ai-refresh = Reîmprospătează
 settings-ai-cli-program = Program
 settings-ai-cli-missing = Nu a fost găsit. Instalați-l și conectați-vă, apoi deschideți din nou această pagină.
-settings-ai-cli-flatpak = Indisponibil în Flatpak. Folosiți un model pe acest { -device } sau o cheie API.
 settings-ai-cli-model-detail = Implicit este modelul ales de Claude Code. Celelalte sunt mereu cel mai recent model al său de acel tip.
 settings-ai-codex-model-detail = Modelul pe care Codex îl alege pentru dumneavoastră.
 settings-ai-claude-code-note = Rulează prin propriul Claude Code, pe planul dumneavoastră Claude și conform condițiilor Anthropic. Nimbra nu vă citește niciodată datele de conectare și nu îi oferă niciun instrument.

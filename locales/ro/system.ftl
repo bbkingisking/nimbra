@@ -84,14 +84,8 @@ system-login-item-macos-only = Deschiderea la autentificare este disponibilă de
 system-login-item-no-settings-folder = Dosarul de setări nu a fost găsit.
 system-login-item-no-program = Fișierul programului Nimbra nu a fost găsit.
 system-login-item-save-failed = Elementul de pornire nu a putut fi salvat.
-system-login-item-no-desktop = Serviciile desktopului nu au putut fi contactate.
-# Linux, inside Flatpak: the reason the desktop shows when it asks whether Nimbra may open at login.
-system-login-item-reason = Verifică mesajele noi când vă autentificați.
-system-login-item-refused-desktop = Desktopul nu a permis deschiderea Nimbra la autentificare.
-system-login-item-choice-failed = Alegerea nu a putut fi salvată.
 
 # Linux: making Nimbra the app for email links.
-system-mail-app-flatpak = Alegeți Nimbra pentru e-mail în Setări › Aplicații implicite din sistem.
 system-mail-app-not-installed = Nimbra nu este instalată pentru acest desktop.
 system-mail-app-failed = Nimbra nu a putut fi setată ca aplicație de e-mail implicită.
 

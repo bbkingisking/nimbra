@@ -175,7 +175,7 @@ text = open("Cargo.toml").read()
 open("Cargo.toml", "w").write(re.sub(r'(?m)^version = "[^"]*"', f'version = "{sys.argv[1]}"', text, count=1))
 PY
 cargo metadata --offline --format-version 1 >/dev/null
-# The release in the AppStream entry, newest first: software centers and Flathub show it.
+# The release in the AppStream entry, newest first: software centers show it.
 python3 - "$VERSION" "$TAG" "$METAINFO" <<'PY'
 import datetime, sys
 version, tag, path = sys.argv[1:4]

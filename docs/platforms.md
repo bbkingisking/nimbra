@@ -46,15 +46,15 @@ by the app (`src/webview/wpe/`), on both. See "Building and testing on Linux" an
 | System events (links, wake, appearance) | `src/integration.rs`, `src/freedesktop.rs` | AppKit | not yet | logind, NetworkManager, the Settings portal; the appearance from GPUI |
 | Notifications | `src/notify.rs`, `src/notify_windows.rs`, `src/freedesktop.rs` | UserNotifications | toasts; a click comes back as a `nimbra:` link | Desktop Notifications over D-Bus (`freedesktop::notifications`) |
 | Unread count on the app's icon | `src/system.rs`, `src/taskbar.rs`, `src/freedesktop.rs` | the Dock's badge | a red count over the taskbar button | Unity's LauncherEntry signal (GNOME's dock, KDE, Plank) |
-| Open at login | `src/system.rs`, `src/freedesktop.rs` | Login Items | not yet | an XDG autostart entry (the Background portal in Flatpak) |
+| Open at login | `src/system.rs`, `src/freedesktop.rs` | Login Items | not yet | an XDG autostart entry |
 | Sidebar glass | `src/blur.rs`, `src/wallpaper.rs` | blurred wallpaper | flat | flat |
-| Updates | `src/update.rs`, `src/update_windows.rs` | the DMG, checked by its Developer ID signature | the installer, checked by Nimbra's own Ed25519 signature | the package manager or Flatpak |
+| Updates | `src/update.rs`, `src/update_windows.rs` | the DMG, checked by its Developer ID signature | the installer, checked by Nimbra's own Ed25519 signature | the package manager, or itself for the tarball and the AppImage |
 | Apple Contacts | `src/system_contacts.rs` | Contacts framework | none | none |
 | Window frame and title bar | `src/main.rs`, `src/csd.rs`, GPUI | the app's own | the system's | the system's; on a Wayland desktop that draws none (GNOME), the app's own |
-| One copy running | `src/one_instance.rs` | macOS's own | a named mutex; a second launch brings the first forward | a Unix socket in `$XDG_RUNTIME_DIR`; a second launch hands over its `mailto:` link |
+| One copy running | `src/one_instance.rs` | macOS's own | a named mutex; a second launch hands its `nimbra:` or `mailto:` link to the first's message-only window (`WM_COPYDATA`), else brings it forward | a Unix socket in `$XDG_RUNTIME_DIR`; a second launch hands over its `mailto:` link |
 | Another app icon (Settings › Appearance) | `src/app_icon.rs` | the Dock's, kept while closed by the Dock tile plug-in (`macos/DockTile`) | not offered | not offered |
 | Icon and version of the program | `build.rs`, `assets/windows/nimbra.ico` | the bundle (`scripts/bundle-macos.sh`) | resources in nimbra.exe | the desktop file and icons (`linux/`) |
-| Installing | `scripts/bundle-macos.sh`, `windows/installer.iss` | a DMG | an installer for this user (Inno Setup) | a .deb, an .rpm, a tarball, an AppImage and a Flatpak manifest (`scripts/bundle-linux.sh`, `scripts/appimage.sh`, `linux/`) |
+| Installing | `scripts/bundle-macos.sh`, `windows/installer.iss` | a DMG | an installer for this user (Inno Setup) | a .deb, an .rpm, a tarball and an AppImage (`scripts/bundle-linux.sh`, `scripts/appimage.sh`, `linux/`) |
 
 ## Emails in their own formatting
 
@@ -86,8 +86,8 @@ WPE WebKit always runs its web and network processes in bubblewrap, and ends the
 it can't start them: before the first view, Nimbra checks that `/usr/bin/bwrap` and
 `/usr/bin/xdg-dbus-proxy` are there and that bubblewrap runs (`wpe::sandbox`). If not, it
 keeps its own reader and plain editor and says why in the log; it never turns the sandbox
-off (inside Flatpak, or with `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS` set by whoever
-started it, there is nothing to check).
+off (with `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS` set by whoever started it, there is
+nothing to check).
 
 ## Notifications on Windows
 
@@ -135,8 +135,21 @@ Mail and settings stay in `%APPDATA%\Nimbra` and are kept when Nimbra is uninsta
   WebView2 setup, which CI downloads and checks is signed by Microsoft.
 - A running Nimbra is asked to quit before its files are replaced, so the same installer
   updates it (`/VERYSILENT` for the updater, with `/RELAUNCH=1` to open it again after).
-- Not yet: registering Nimbra as the mail app for `mailto:` links. A link would need to
-  reach a Nimbra already running, not only start one.
+- The installer registers Nimbra, for this user, as a mail app for `mailto:` links
+  (`src/mail_app_windows.rs`): the ProgID `Nimbra.Url.mailto` under
+  `HKCU\Software\Classes` (opening `"nimbra.exe" "%1"`), its Capabilities under
+  `HKCU\Software\Clients\Mail\Nimbra` with `URLAssociations\mailto` set to that ProgID,
+  and the `Nimbra` value under `HKCU\Software\RegisteredApplications` that points at them.
+  Uninstalling takes them away. Windows then lists Nimbra in Settings › Apps › Default apps,
+  but never lets an app make itself the default, so the installer doesn't try: Settings ›
+  General › Default mail app opens `ms-settings:defaultapps?registeredAppUser=Nimbra`, where
+  the user picks it, and reads the choice (`UrlAssociations\mailto\UserChoice`) again when
+  Nimbra is back in front. A copy that wasn't installed leaves the row out.
+- A link starts `nimbra.exe` with it. The first Nimbra opens a composer for it; a second one
+  hands it to the Nimbra already running through the same message-only window a
+  notification's `nimbra:` link takes (`src/notify_windows.rs`, `WM_COPYDATA`), which brings
+  that one forward and opens the composer there. Only `mailto:` links up to 8 KB are taken,
+  from the arguments and from the window both: nothing else a launch carries is acted on.
 
 To build it on a PC: install Inno Setup 6, put `nimbra.exe` and `MicrosoftEdgeWebview2Setup.exe`
 in a folder, then `ISCC /DAppVersion=<version> /DSourceDir=<folder> windows\installer.iss`.
@@ -274,7 +287,6 @@ The web views are WPE WebKit's with the WPE Platform API (`wpe-webkit-2.0` and
 | Fedora | none (the package was retired after Fedora 32) | no |
 | openSUSE Tumbleweed | 2.54 (`libWPEWebKit-2_0-1`) | yes |
 | Arch | 2.54 (`wpewebkit`) | yes |
-| Flathub's GNOME 51 runtime | none (it has WebKitGTK 4.1 and 6.0) | no |
 
 So Nimbra builds it, once per WPE version and machine, and every package carries it.
 `scripts/wpe-build.sh` downloads the release from wpewebkit.org, checks it by its SHA-256
@@ -312,8 +324,7 @@ look for the module beside itself, and for the dictionaries where the system kee
 (`/usr/share/hunspell` and the XDG data folders, which AppRun keeps). The dictionaries are the system's: the .deb recommends
 `hunspell-en-us | hunspell-dictionary` (every Hunspell dictionary provides the latter), the
 .rpm `(hunspell-en-US or myspell-en_US)` (Fedora's and openSUSE's names), the PKGBUILD has
-`hunspell-en_us` as an optional dependency, and the Flatpak takes them from the GNOME
-runtime's Locale extension, which Flatpak installs for the user's languages.
+`hunspell-en_us` as an optional dependency.
 
 It is built once per version, not on every push (a WebKit build takes hours), and pinned:
 
@@ -332,8 +343,8 @@ It is built once per version, not on every push (a WebKit build takes hours), an
   and unpacks it. The Linux workflow, the release, `scripts/bundle-linux.sh` and
   `scripts/appimage.sh` use it; until the lock pins one, CI builds without WPE WebKit.
 - `scripts/wpe-bump.sh` moves to a new version: `source <version>` checks the tarball's
-  signature and writes the version, its SHA-256 and the build number to the lock (and the
-  Flatpak manifest's source); after that is committed and pushed, `build` runs the workflow
+  signature and writes the version, its SHA-256 and the build number to the lock; after
+  that is committed and pushed, `build` runs the workflow
   on the branch, waits for it, and pins the two SHA-256s (`pin` alone does that last step).
   Commit the lock again.
 
@@ -342,7 +353,7 @@ with the system's `/usr/bin/bwrap` and `/usr/bin/xdg-dbus-proxy`: the packages d
 `bubblewrap` and `xdg-dbus-proxy`. bubblewrap needs unprivileged user namespaces; Ubuntu
 24.04 and newer allow them only to programs with an AppArmor profile that says so, so the .deb
 installs `/etc/apparmor.d/nimbra` (unconfined, `userns`, as Ubuntu's own profile for
-Epiphany). Inside Flatpak, WebKit uses `flatpak-spawn` instead.
+Epiphany).
 
 To build Nimbra against it:
 
@@ -458,7 +469,9 @@ What the packages install comes from `linux/`:
 
 On Linux the system updates the packages: the .deb adds Nimbra's APT repository (`https://nimbra.me/apt stable main`, signed with the key in `linux/nimbra-archive-keyring.gpg`), the .rpm its DNF repository (`https://nimbra.me/rpm/$basearch`), and on Arch people add its pacman repository (`https://nimbra.me/arch/$arch`), so the system's updates bring new versions. All three are signed with the one key (`DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`, in the `NIMBRA_APT_SIGNING_KEY` secret of the `linux-release` environment, see [Releasing](releasing.md#on-github)). In the app, the check reads the Mac's feed for the newest version only (`src/update_linux.rs`); for the .deb and the .rpm, **Update** asks PackageKit to install it from that source (trusted packages only; the desktop asks for the password), and a restart opens it. It refreshes the package lists first, and once more forced when the version isn't in them yet (dnf keeps lists it thinks are fresh; the .rpm's source sets `metadata_expire=1h`). A version the system installed meanwhile is offered as a restart too. At each release the Linux workflow signs the .rpm packages and the three indexes (`scripts/apt-index.sh`, `scripts/rpm-repo.sh`, `scripts/arch-repo.sh`) and attaches them to the GitHub Release; the website serves the indexes from the newest release that has them and redirects everything else there. Each index goes up after its packages, so it never names one not yet there.
 
-The tarball's Nimbra updates itself, as on Windows: a copy outside `/usr`, `/app`, `/nix` and `/snap`, not in a Flatpak, in a folder the person can write to (`~/.local/bin` after `install.sh`). It reads `releases/latest/download/latest-linux-<machine>.json` on GitHub, which the publish job writes last: the version, the tarball for that machine, its SHA-256, and an Ed25519 signature of `nimbra-linux-update`, the machine, the version and the checksum, made with the Windows update key (`NIMBRA_WINDOWS_UPDATE_KEY`; the text is Linux's own, so a Windows signature never passes for it). The app checks the signature and the checksum, unpacks `bin/nimbra` and, when the tarball carries it, its WPE WebKit (`lib/nimbra`) into `~/.cache/nimbra/update`, and once Nimbra quits replaces them as a pair (`SWAP_TARBALL` in `src/update_linux.rs`): both are copied beside the old ones first, then the old `lib/nimbra` is moved aside, the new one moved in and the new binary renamed over the old. A step that fails undoes the ones before it, so a binary never runs with another version's WPE WebKit; the update then waits for the next quit. The new Nimbra is opened if the person asked for a restart.
+The tarball's Nimbra updates itself, as on Windows: a copy outside `/usr`, `/nix` and `/snap`, in a folder the person can write to (`~/.local/bin` after `install.sh`). It reads `releases/latest/download/latest-tarball-<machine>.json` on GitHub, which the publish job writes last: the version, the tarball for that machine, its SHA-256, and an Ed25519 signature of `nimbra-linux-update`, the machine, the version and the checksum, made with the Windows update key (`NIMBRA_WINDOWS_UPDATE_KEY`; the text is Linux's own, so a Windows signature never passes for it). The app checks the signature and the checksum, unpacks `bin/nimbra` and, when the tarball carries it, its WPE WebKit (`lib/nimbra`) into `~/.cache/nimbra/update`, and once Nimbra quits replaces them as a pair (`SWAP_TARBALL` in `src/update_linux.rs`): both are copied beside the old ones first, then the old `lib/nimbra` is moved aside, the new one moved in and the new binary renamed over the old. A step that fails undoes the ones before it, so a binary never runs with another version's WPE WebKit; the update then waits for the next quit. The new Nimbra is opened if the person asked for a restart.
+
+Releases no longer publish `latest-linux-<machine>.json`, the feed the tarballs of 0.1.65 and older read ([#657](https://github.com/nimbra-mail/desktop/issues/657)). Their updater unpacks only `bin/nimbra`, and since 0.1.66 the binary can't start without the `lib/nimbra` beside it. Finding no feed, they log `nimbra: no update` and keep the version they have; the way forward from one of them, or from 0.1.66 to 0.1.68, which read that name too, is the newest tarball's `install.sh`. Never publish that name again.
 
 The AppImage updates itself the same way, when its runtime says which file it is (`APPIMAGE`, with this binary inside `APPDIR`) and that file's folder is writable. Its feed is `latest-appimage-<machine>.json`, signed over the same text with a `kind=appimage` line, so a tarball's signature never passes for an AppImage's, nor the other way. The new AppImage is checked, kept in `~/.cache/nimbra/update`, and once Nimbra quits copied beside the old file and renamed over it, under the old file's name.
 
@@ -467,39 +480,7 @@ for both architectures to the GitHub Release and adds them to its `SHA256SUMS.tx
 `scripts/release` has made the release. It and the Windows `publish` job edit that file one
 at a time (a shared concurrency group).
 
-`linux/com.riangle.nimbra.yml` is the Flatpak manifest: GNOME 51 runtime, Rust from
-rust-lang.org (checked by SHA-256, as the SDK's rust-stable extension can trail GPUI's
-minimum), X11 only. The runtime has no WPE WebKit, so its first module builds it from the
-release tarball (checked by SHA-256) with `linux/wpewebkit/nimbra.cmake`, into `/app`, where it
-needs no relocation; inside Flatpak, WebKit sandboxes its processes with `flatpak-spawn`.
-Flathub builds offline, so every crate comes from
-`linux/cargo-sources.json`, which is not in the repo. Make it from Cargo.lock with
-`flatpak-cargo-generator.py` (from github.com/flatpak/flatpak-builder-tools, `cargo/`)
-whenever Cargo.lock changes, then build from the repo's root:
-
-```sh
-python3 flatpak-cargo-generator.py Cargo.lock -o linux/cargo-sources.json
-flatpak install --user flathub org.gnome.Sdk//51
-flatpak-builder --user --install --force-clean build-flatpak linux/com.riangle.nimbra.yml
-```
-
-The generator leaves out the patched GPUI (Cargo.lock names its crates by their paths),
-so the manifest has each of GPUI 0.3.0's patched crates as a source of its own, checked by
-the SHA-256s in `scripts/gpui-patch.sh`, and applies `patches/gpui.patch` to them before
-building, as `sync` does. A build from the checkout carries no sign-in clients or usage key.
-
-Flathub builds from its own repo, `flathub/com.riangle.nimbra`, which holds the manifest and
-`cargo-sources.json` for the current release. After each release, make both with
-`scripts/flathub.sh <version> <folder>` (which also copies the tag's
-`wpewebkit/nimbra.cmake` beside the manifest) and open a pull request there with them; Flathub's
-bot builds it, and merging publishes it. The script takes this manifest from the release's
-tag, builds from that tag and commit instead of the checkout, and adds the Google and
-Microsoft sign-in clients from `~/.config/nimbra/oauth.env`. They are public in that repo
-on purpose: an installed app cannot keep a secret (both providers treat desktop clients as
-public, and PKCE protects the sign-in), and every release binary already carries them. The
-usage key stays out, and a Flathub build has no update feed: Flathub updates it.
-
-The metainfo's screenshots are served by the website (`public/flathub/` in nimbra-mail/website,
-at `https://nimbra.me/flathub/`), so they must be deployed before Flathub builds. They are
+The metainfo's screenshots, which software centers show, are served by the website
+(`public/flathub/` in nimbra-mail/website, at `https://nimbra.me/flathub/`). They are
 window captures on Fedora (GNOME) of the sample data: `NIMBRA_DEMO=1` with `NIMBRA_OPEN=0`
 (dark and light) and `NIMBRA_SCREEN=zero`. Retake them when the window changes much.

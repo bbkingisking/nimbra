@@ -39,6 +39,7 @@ app-view-drafts = 草稿
 app-view-sent = 寄件備份
 app-view-done = 完成
 app-view-all-mail = 所有郵件
+app-view-archive = 封存
 app-view-important = 重要郵件
 app-view-spam = 垃圾郵件
 app-view-trash = 垃圾桶
@@ -118,6 +119,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = 要刪除「{ $name }」嗎？
 app-delete-folder-body = 這是此帳號伺服器上的資料夾：它會連同其中的郵件一起刪除。
 app-delete-label-body = 此標籤會從 Gmail 移除。原本套用此標籤的郵件會保留在原處。
+app-delete-proton-label-body = 此標籤會從 Proton Mail 移除。原本套用此標籤的郵件會保留在原處。
+app-delete-proton-folder-body = 此資料夾會從 Proton Mail 移除。其中的郵件會保留在「所有郵件」中。
 app-delete-folder = 刪除資料夾
 app-delete-label = 刪除標籤
 # { $n } is how many accounts have the label.
@@ -209,6 +212,12 @@ app-kept-through = 已保存至 { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
        *[other] 正在補齊：目前 { $count } 個對話
+    }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+       *[other] 正在列出郵件：目前 { $count } 封
     }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").

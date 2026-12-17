@@ -39,6 +39,7 @@ app-view-drafts = Luonnokset
 app-view-sent = Lähetetyt
 app-view-done = Valmiit
 app-view-all-mail = Kaikki viestit
+app-view-archive = Arkisto
 app-view-important = Tärkeät
 app-view-spam = Roskaposti
 app-view-trash = Roskakori
@@ -118,6 +119,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = Poistetaanko ”{ $name }”?
 app-delete-folder-body = Se on kansio tämän tilin palvelimella: se poistetaan sisältämineen viesteineen.
 app-delete-label-body = Tunniste poistetaan Gmailista. Viestit, joissa se oli, pysyvät paikallaan.
+app-delete-proton-label-body = Tunniste poistetaan Proton Mailista. Viestit, joissa se oli, pysyvät paikallaan.
+app-delete-proton-folder-body = Kansio poistetaan Proton Mailista. Sen viestit jäävät kansioon ”Kaikki viestit”.
 app-delete-folder = Poista kansio
 app-delete-label = Poista tunniste
 # { $n } is how many accounts have the label.
@@ -213,6 +216,13 @@ app-kept-through = Tallessa alkaen: { $date }
 app-kept-filling = { $n ->
         [one] Täydennetään: { $count } keskustelu tähän mennessä
        *[other] Täydennetään: { $count } keskustelua tähän mennessä
+    }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+        [one] Luetteloidaan viestejä: { $count } viesti tähän mennessä
+       *[other] Luetteloidaan viestejä: { $count } viestiä tähän mennessä
     }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").

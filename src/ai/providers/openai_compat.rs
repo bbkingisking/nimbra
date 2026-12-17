@@ -20,18 +20,83 @@ pub struct OpenAiCompat {
     pub key: Option<Key>,
 }
 
+/// Extra token headroom for models whose `max_completion_tokens` budget covers both
+/// hidden reasoning tokens and the visible answer.
+const REASONING_HEADROOM: u32 = 2048;
+
 impl OpenAiCompat {
     fn body(&self, request: &Request) -> Value {
-        json!({
+        let mut body = json!({
             "model": self.model,
             "stream": true,
-            "max_tokens": request.max_tokens,
             "messages": [
                 { "role": "system", "content": request.system },
                 { "role": "user", "content": request.user },
             ],
-        })
+        });
+        if self.uses_completion_tokens() {
+            let limit = if is_openai_reasoning_family(&self.model) {
+                request.max_tokens.saturating_add(REASONING_HEADROOM)
+            } else {
+                request.max_tokens
+            };
+            body["max_completion_tokens"] = json!(limit);
+        } else {
+            body["max_tokens"] = json!(request.max_tokens);
+        }
+        body
     }
+
+    /// OpenAI accepts `max_completion_tokens` for every chat model and rejects legacy
+    /// `max_tokens` on GPT-5 and o-series models. Remote gateways forwarding those models
+    /// need the same field, while local runtimes still expect `max_tokens`.
+    fn uses_completion_tokens(&self) -> bool {
+        if http::is_local(&self.base) {
+            return false;
+        }
+        is_openai_host(&self.base) || is_openai_reasoning_family(&self.model)
+    }
+}
+
+fn is_openai_host(url: &Url) -> bool {
+    url.host_str().is_some_and(|h| {
+        h.trim_end_matches('.')
+            .eq_ignore_ascii_case("api.openai.com")
+    })
+}
+
+/// Whether `model` is an OpenAI GPT-5+ or o-series model (with or without a gateway
+/// prefix like `openai/` or fine-tune prefix `ft:`).
+fn is_openai_reasoning_family(model: &str) -> bool {
+    let name = model
+        .trim()
+        .rsplit('/')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let name = name.strip_prefix("ft:").unwrap_or(&name);
+    if let Some(rest) = name.strip_prefix("gpt-") {
+        return version_at_least(rest, 5);
+    }
+    if let Some(rest) = name.strip_prefix('o') {
+        return version_at_least(rest, 1);
+    }
+    false
+}
+
+fn version_at_least(rest: &str, min_major: u32) -> bool {
+    let digit_len = rest.bytes().take_while(u8::is_ascii_digit).count();
+    if digit_len == 0 {
+        return false;
+    }
+    let Ok(major) = rest[..digit_len].parse::<u32>() else {
+        return false;
+    };
+    let boundary = matches!(
+        rest.as_bytes().get(digit_len),
+        None | Some(b'-' | b'.' | b'_' | b':')
+    );
+    major >= min_major && boundary
 }
 
 impl Model for OpenAiCompat {
@@ -149,6 +214,103 @@ pub fn models(base: &Url, key: Option<&Key>) -> Result<Vec<Listed>, AiError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ai::loopback::{Answer, Loopback};
+
+    fn on(server: &Loopback, key: Option<&str>) -> OpenAiCompat {
+        OpenAiCompat {
+            base: http::endpoint(&server.base).unwrap(),
+            model: "small".into(),
+            key: key.map(Key::new),
+        }
+    }
+
+    fn ask(model: &OpenAiCompat) -> (Vec<String>, Result<(), AiError>) {
+        let request = Request {
+            system: "Be brief.".into(),
+            user: "Make this nicer: hi".into(),
+            max_tokens: 64,
+        };
+        let mut parts = Vec::new();
+        let ended = model.run(&request, &Cancel::new(), &mut |text| {
+            parts.push(text.into())
+        });
+        (parts, ended)
+    }
+
+    #[test]
+    fn an_answer_streams_in_parts_from_what_was_asked() {
+        let server = Loopback::start(|_| Answer::Stream(vec!["Hello".into(), " there.".into()]));
+        let (parts, ended) = ask(&on(&server, Some("sk-test")));
+        assert_eq!(
+            (parts, ended),
+            (vec!["Hello".into(), " there.".into()], Ok(()))
+        );
+        let asked = server.asked();
+        assert_eq!(asked.len(), 1);
+        let (request, body) = (&asked[0], &asked[0].body);
+        assert_eq!(
+            (request.method.as_str(), request.path.as_str()),
+            ("POST", "/v1/chat/completions")
+        );
+        assert_eq!(request.header("authorization"), Some("Bearer sk-test"));
+        assert_eq!(request.header("accept"), Some("text/event-stream"));
+        let body: Value = serde_json::from_str(body).unwrap();
+        assert_eq!(body["model"], "small");
+        assert_eq!(body["messages"][0]["content"], "Be brief.");
+        assert_eq!(body["messages"][1]["content"], "Make this nicer: hi");
+    }
+
+    #[test]
+    fn without_a_key_no_authorization_is_sent() {
+        let server = Loopback::start(|_| Answer::Stream(vec!["ok".into()]));
+        ask(&on(&server, None)).1.unwrap();
+        assert_eq!(server.asked()[0].header("authorization"), None);
+    }
+
+    #[test]
+    fn a_refusal_an_error_or_a_cut_answer_is_an_error() {
+        let refused = Loopback::start(|_| Answer::Status(401));
+        assert_eq!(ask(&on(&refused, None)).1, Err(AiError::Unauthorized));
+        let error = r#"data: {"error":{"message":"no such model"}}"#;
+        let failing = Loopback::start(move |_| Answer::Lines(vec![error.into()]));
+        assert_eq!(ask(&on(&failing, None)).1, Err(AiError::Provider));
+        let part = r#"data: {"choices":[{"delta":{"content":"Hel"}}]}"#;
+        let cut = Loopback::start(move |_| Answer::Lines(vec![part.into()]));
+        assert_eq!(
+            ask(&on(&cut, None)),
+            (vec!["Hel".into()], Err(AiError::BadAnswer))
+        );
+    }
+
+    #[test]
+    fn an_answer_ending_with_a_finish_reason_and_no_done_is_whole() {
+        let stop = r#"data: {"choices":[{"delta":{},"finish_reason":"stop"}]}"#;
+        let server = Loopback::start(move |_| Answer::Lines(vec![stop.into()]));
+        assert_eq!(ask(&on(&server, None)).1, Ok(()));
+    }
+
+    #[test]
+    fn the_models_are_listed_once_each_in_order_with_their_price() {
+        let list = r#"{"data":[
+            {"id":"zeta"},
+            {"id":"alpha","pricing":{"prompt":"0.001","completion":"0.002"}},
+            {"id":"zeta"},
+            {"name":"no id"}
+        ]}"#;
+        let server = Loopback::start(move |_| Answer::Json(list.into()));
+        let base = http::endpoint(&server.base).unwrap();
+        let listed = models(&base, Some(&Key::new("sk-test"))).unwrap();
+        let ids: Vec<_> = listed.iter().map(|m| m.id.as_str()).collect();
+        assert_eq!(ids, ["alpha", "zeta"]);
+        assert!((listed[0].price.unwrap() - 0.003).abs() < 1e-9);
+        assert_eq!(listed[1].price, None);
+        let asked = &server.asked()[0];
+        assert_eq!(
+            (asked.method.as_str(), asked.path.as_str()),
+            ("GET", "/v1/models")
+        );
+        assert_eq!(asked.header("authorization"), Some("Bearer sk-test"));
+    }
 
     #[test]
     fn reads_deltas() {
@@ -185,5 +347,101 @@ mod tests {
         assert_eq!(body["messages"][0]["role"], "system");
         assert_eq!(body["messages"][1]["content"], "u");
         assert_eq!(body["stream"], true);
+        assert_eq!(body["max_tokens"], 100);
+        assert!(body.get("max_completion_tokens").is_none());
+    }
+
+    #[test]
+    fn openai_uses_max_completion_tokens() {
+        let req = Request {
+            system: "s".into(),
+            user: "u".into(),
+            max_tokens: 400,
+        };
+        let nano = OpenAiCompat {
+            base: http::endpoint("https://api.openai.com/v1").unwrap(),
+            model: "gpt-5.4-nano".into(),
+            key: Some(Key::new("k")),
+        };
+        let body = nano.body(&req);
+        assert!(body.get("max_tokens").is_none());
+        assert_eq!(body["max_completion_tokens"], 400 + REASONING_HEADROOM);
+
+        let o4 = OpenAiCompat {
+            base: http::endpoint("https://api.openai.com/v1").unwrap(),
+            model: "o4-mini".into(),
+            key: Some(Key::new("k")),
+        };
+        let body = o4.body(&req);
+        assert!(body.get("max_tokens").is_none());
+        assert_eq!(body["max_completion_tokens"], 400 + REASONING_HEADROOM);
+
+        let gpt4o = OpenAiCompat {
+            base: http::endpoint("https://api.openai.com/v1").unwrap(),
+            model: "gpt-4o-mini".into(),
+            key: Some(Key::new("k")),
+        };
+        let body = gpt4o.body(&req);
+        assert!(body.get("max_tokens").is_none());
+        assert_eq!(body["max_completion_tokens"], 400);
+    }
+
+    #[test]
+    fn remote_gateways_use_max_completion_tokens_only_for_openai_reasoning_models() {
+        let req = Request {
+            system: "s".into(),
+            user: "u".into(),
+            max_tokens: 400,
+        };
+        for model in [
+            "openai/gpt-5.4-nano",
+            "gpt-5-mini",
+            "gpt-5-chat-latest",
+            "openai/o3-mini",
+            "o1",
+            "ft:gpt-5-nano:org::1",
+        ] {
+            let m = OpenAiCompat {
+                base: http::endpoint("https://openrouter.ai/api/v1").unwrap(),
+                model: model.into(),
+                key: Some(Key::new("k")),
+            };
+            let body = m.body(&req);
+            assert!(body.get("max_tokens").is_none(), "{model}");
+            assert_eq!(
+                body["max_completion_tokens"],
+                400 + REASONING_HEADROOM,
+                "{model}"
+            );
+        }
+
+        for model in [
+            "anthropic/claude-haiku-4.5",
+            "openai/gpt-4o-mini",
+            "gpt-4.1-nano",
+            "deepseek/deepseek-chat",
+            "orca-2",
+            "gpt-5b",
+            "o0-test",
+        ] {
+            let m = OpenAiCompat {
+                base: http::endpoint("https://openrouter.ai/api/v1").unwrap(),
+                model: model.into(),
+                key: Some(Key::new("k")),
+            };
+            let body = m.body(&req);
+            assert_eq!(body["max_tokens"], 400, "{model}");
+            assert!(body.get("max_completion_tokens").is_none(), "{model}");
+        }
+
+        // Local runtimes stay on `max_tokens` regardless of model name.
+        let local = OpenAiCompat {
+            base: http::endpoint("http://127.0.0.1:1234/v1").unwrap(),
+            model: "gpt-5".into(),
+            key: None,
+        };
+        let body = local.body(&req);
+        assert_eq!(body["max_tokens"], 400);
+        assert!(body.get("max_completion_tokens").is_none());
     }
 }

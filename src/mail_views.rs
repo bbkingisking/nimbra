@@ -546,9 +546,9 @@ impl Drop for Slot {
 }
 
 /// A picture as the web view answers it, read into what GPUI draws, off the main thread.
-/// Kept at one pixel per point of `width` (the email's), not the screen's two: it only
-/// stands in while the conversation moves, and a picture the width of the pane at full
-/// resolution takes tens of megabytes.
+/// Kept at most `width` pixels wide: the email's width at the scale it was taken at
+/// (`picture_scale`), which a platform that pictures at the screen's pixels anyway is
+/// shrunk to.
 fn picture(bytes: &[u8], width: f32) -> Option<Arc<RenderImage>> {
     let read = image::load_from_memory_with_format(bytes, crate::webview::SNAPSHOT_FORMAT).ok()?;
     let wanted = width.round().max(1.) as u32;
@@ -1014,32 +1014,37 @@ impl MailViews {
 
     /// Takes a picture of each open email that has loaded and holds still, unless it has
     /// one of it as it is: the app draws it in the email's place while things move
-    /// (`reading::email_frame`). Not while they move, nor of emails too large to keep
-    /// (`pictured`); at one pixel per point (`picture`).
-    pub fn take_snapshots(&self, moving: bool) {
+    /// (`reading::email_frame`). Not while they move, nor of emails too large to keep; at
+    /// the screen's `scale` when the picture fits, else one pixel per point
+    /// (`picture_scale`).
+    pub fn take_snapshots(&self, moving: bool, scale: f32) {
         const STEADY: std::time::Duration = std::time::Duration::from_millis(250);
         if moving || !self.shown {
             return;
         }
         for slot in self.slots.values() {
-            let height = slot.height.get();
+            let (width, height) = (slot.width.get(), slot.height.get());
             if !slot.open.get()
                 || !slot.placed.get()
                 || !slot.loaded.get()
                 || slot.snapping.get()
                 || height <= 0.
-                || !pictured(slot.width.get(), height)
                 || slot.steady_since.get().elapsed() < STEADY
                 || slot.snapshot().is_some()
             {
                 continue;
             }
+            let Some(per_point) = picture_scale(width, height, scale) else {
+                continue;
+            };
             slot.snapping.set(true);
-            let (id, tell, width) = (slot.id, slot.tell.clone(), slot.width.get());
-            slot.view.snapshot(move |bytes| {
+            let (id, tell) = (slot.id, slot.tell.clone());
+            slot.view.snapshot(per_point, move |bytes| {
                 let tell = tell.clone();
                 std::thread::spawn(move || {
-                    let image = bytes.as_deref().and_then(|bytes| picture(bytes, width));
+                    let image = bytes
+                        .as_deref()
+                        .and_then(|bytes| picture(bytes, width * per_point));
                     // The full-size picture it was read from is let go: tens of megabytes.
                     drop(bytes);
                     crate::memory::settle();
@@ -1296,13 +1301,23 @@ pub fn history_key(key: &str) -> String {
     format!("{key} history")
 }
 
-/// Whether a picture is taken of an email `width` by `height` points (one pixel each,
-/// `picture`): no taller than the platform's view can picture
+/// The pixels per point a picture of an email `width` by `height` points is taken at, or
+/// `None` for none: no taller than the platform's view can picture
 /// (`webview::TALLEST_PICTURE`), and some 24 MB at most (a newsletter of about 8000
-/// points, where a platform pictures long emails). A larger one moves itself.
-fn pictured(width: f32, height: f32) -> bool {
+/// points at one pixel per point, where a platform pictures long emails). At the
+/// screen's `scale` when that fits, so the text is as sharp while it moves as at rest;
+/// else at one pixel per point, softer. A larger one moves itself.
+fn picture_scale(width: f32, height: f32, scale: f32) -> Option<f32> {
     const MOST_PIXELS: f32 = 6_000_000.;
-    height <= crate::webview::TALLEST_PICTURE && width * height <= MOST_PIXELS
+    let scale = scale.max(1.);
+    let pixels = width * height;
+    if height > crate::webview::TALLEST_PICTURE || pixels > MOST_PIXELS {
+        None
+    } else if pixels * scale * scale <= MOST_PIXELS {
+        Some(scale)
+    } else {
+        Some(1.)
+    }
 }
 
 /// A message's key among the views: its thread's, and its own Message-ID, or else its
@@ -1322,12 +1337,30 @@ mod tests {
     #[test]
     fn pictures_are_kept_within_the_platforms_limit_and_memory() {
         let tallest = crate::webview::TALLEST_PICTURE;
-        assert!(pictured(300., tallest));
-        assert!(!pictured(300., tallest + 1.));
+        assert!(picture_scale(300., tallest, 1.).is_some());
+        assert_eq!(picture_scale(300., tallest + 1., 2.), None);
         // Some 24 MB at most, however tall the platform pictures: a very wide pane's
         // email is left out at a height a narrower one's is taken at.
-        assert!(pictured(760., 1500.));
-        assert!(!pictured(4100., 1500.));
+        assert!(picture_scale(760., 1500., 1.).is_some());
+        assert_eq!(picture_scale(4100., 1500., 2.), None);
+    }
+
+    #[test]
+    fn pictures_are_as_sharp_as_the_screen_when_they_fit() {
+        // A short email on a 2x screen: at the screen's pixels.
+        assert_eq!(picture_scale(1230., 1200., 2.), Some(2.));
+        // Too large at 2x but within the budget at 1x: one pixel per point, as before
+        // (no taller than any platform pictures).
+        assert_eq!(picture_scale(1230., 1300., 2.), Some(1.));
+        // A 1x screen, or a scale below it, is one pixel per point.
+        assert_eq!(picture_scale(760., 1000., 1.), Some(1.));
+        assert_eq!(picture_scale(760., 1000., 0.), Some(1.));
+        // Never more pixels than the budget.
+        for (width, height) in [(1230., 1200.), (1230., 1300.), (300., 16384.)] {
+            if let Some(scale) = picture_scale(width, height, 2.) {
+                assert!(width * height * scale * scale <= 6_000_000.);
+            }
+        }
     }
 
     #[test]

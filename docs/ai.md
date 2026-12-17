@@ -43,10 +43,6 @@ Keys are kept encrypted, with the key to them in your system's keychain, never i
 settings file or the log. Nimbra never reads Claude Code's or Codex's sign-in: it runs the
 program you installed, and that program signs in as you.
 
-In the Flatpak, Claude Code and Codex aren't offered: running a program outside the sandbox
-would need a permission that hands Nimbra your whole computer. Models on your computer and
-API keys work there.
-
 ## What it can do
 
 **While writing** (⌘J, or Ctrl+J, in the composer). It works on the text you selected, or
@@ -74,6 +70,21 @@ throws it away.
 Both are in the command bar (⌘K) too, and their keys can be changed in **Settings ›
 Shortcuts**.
 
+**Making a signature** (Settings › Composing). The sparkles in the signature's toolbar
+(beside Text, HTML and Preview when there's no toolbar) turn the signature's box into a
+chat. Say what it should have: "my name, title and phone on the left, riangle.com and
+LinkedIn on the right, violet accent". The signature it makes takes the old one's place,
+and asking again changes that one ("smaller", "add my LinkedIn"). **Undo** brings back the
+signature from before, until you edit it by hand.
+
+Signatures are made for email, not for the web: tables for the layout, inline styles,
+web-safe fonts in pixel sizes, colors that read on light and dark backgrounds, at most 600
+pixels wide, and no scripts, forms, SVG or background pictures, so they look the same in
+Outlook, Gmail and Apple Mail. A logo or photo is used only from an `https://` address you
+give; the model is told never to invent one, or a phone number, address or link you didn't
+give it. Whatever it answers is cleaned the same way as a signature pasted into the HTML
+editor, so nothing in it can run, load from elsewhere or track who reads it.
+
 ## What is sent, and where
 
 Only what the action needs, and only when you ask for it:
@@ -84,6 +95,8 @@ Only what the action needs, and only when you ask for it:
   computer). Quoted history, addresses, attachments and pictures are left out. Links are
   reduced to the site they go to.
 - To translate a message: that message's text.
+- To make a signature: what you ask, the asks before it for that signature (while
+  Settings is open), the signature you have, and your account's name.
 
 The first time you use a provider that isn't on your computer, Nimbra says where your mail
 will go and asks before sending anything.

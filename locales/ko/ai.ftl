@@ -56,7 +56,6 @@ settings-ai-models-refused = 키가 거부되었습니다.
 settings-ai-refresh = 새로고침
 settings-ai-cli-program = 프로그램
 settings-ai-cli-missing = 찾을 수 없습니다. 설치하고 로그인한 다음 이 화면을 다시 여십시오.
-settings-ai-cli-flatpak = Flatpak에서는 사용할 수 없습니다. 이 { -device }의 모델이나 API 키를 사용하십시오.
 settings-ai-cli-model-detail = 기본은 Claude Code가 고르는 모델입니다. 나머지는 항상 해당 종류의 최신 모델입니다.
 settings-ai-codex-model-detail = Codex가 고르는 모델입니다.
 settings-ai-claude-code-note = 사용자의 Claude Code를 통해 Claude 요금제로, Anthropic의 약관에 따라 실행됩니다. Nimbra는 로그인 정보를 읽지 않으며 어떤 도구도 제공하지 않습니다.

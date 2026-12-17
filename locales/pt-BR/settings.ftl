@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = App de e-mail padrão
 settings-mail-app-make-default = Tornar padrão
+settings-mail-app-windows = Abre as Configurações do Windows, onde você escolhe o Nimbra para e-mail.
 
 # Settings › Accounts
 
@@ -169,6 +170,8 @@ settings-interface-size-detail = Tudo nas janelas do Nimbra ({ -alt }{ -mod }+ e
 settings-text-size = Tamanho do texto dos e-mails
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = O texto dos seus e-mails: { $size } ({ -mod }+ e { -mod }−)
+settings-scrollbars = Mostrar barras de rolagem
+settings-scrollbars-detail = Uma barra ao lado de cada lista e e-mail que rola, para ver onde você está e arrastar.
 settings-app-icon = Ícone do app
 settings-inbox-type = Tipo de Caixa de Entrada
 settings-inbox-default = Padrão
@@ -221,6 +224,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Sakura
 settings-app-icon-spectrum = Espectro
 settings-app-icon-luxe = Luxo
+settings-app-icon-blue-moon = Lua azul
+settings-app-icon-lunar-tide = Maré lunar
+settings-app-icon-starlight = Luz das estrelas
 settings-app-icon-detail = Aparece { $os ->
         [macos] no { -dock }
         [windows] na { -dock }
@@ -338,6 +344,16 @@ settings-signature-text-hint = Formatada como uma mensagem: { -mod }B, { -mod }I
 settings-signature-html-hint = Scripts, formulários e links inseguros são removidos ao salvar.
 settings-signature-preview-hint = As imagens ficam guardadas neste { -device }.
 settings-signature-refresh-images = Atualizar imagens
+settings-signature-ai-tip = Criar com a ajuda na escrita
+settings-signature-ai-placeholder = Descreva sua assinatura: nome, cargo, telefone, links…
+settings-signature-ai-change = Peça uma mudança: menor, um link, duas colunas…
+settings-signature-ai-hint = Diga o que ela deve ter: seu nome, cargo, empresa, telefone, site e cores. Para um logotipo, informe o endereço https:// dele. Cada resposta substitui a assinatura, e Desfazer traz de volta a anterior.
+settings-signature-ai-go = Criar
+settings-signature-ai-stop = Parar
+settings-signature-ai-writing = Escrevendo sua assinatura…
+settings-signature-ai-notice = Isso envia o que você pede, e a assinatura que você tem, para { $provider }, sob os termos dele. Você só será perguntado uma vez.
+settings-signature-ai-undo = Desfazer
+settings-signature-ai-undo-tip = Voltar à assinatura de antes da ajuda na escrita mudá-la
 settings-signature-html-only = Esta assinatura tem HTML que o editor de texto não consegue manter. Edite em HTML.
 settings-signature-edit-html = Editar em HTML
 settings-signature-empty = Esta assinatura está vazia.
@@ -385,6 +401,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Notificar novos e-mails
+settings-mute-new-mail = Silenciar notificações de novos e-mails
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Desativadas para o Nimbra em { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

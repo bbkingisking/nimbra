@@ -51,8 +51,8 @@ never delete mail for good, change filters, labels or settings, or see your sign
   local (stdio) MCP server.
 
 The helper is `nimbra-mcp`, installed with Nimbra: `Nimbra.app/Contents/MacOS/nimbra-mcp`
-on a Mac, beside `nimbra` on Linux (`flatpak run --command=nimbra-mcp com.riangle.nimbra`
-in the Flatpak, `<AppImage> --mcp` for an AppImage), beside `nimbra.exe` on Windows.
+on a Mac, beside `nimbra` on Linux (`<AppImage> --mcp` for an AppImage), beside
+`nimbra.exe` on Windows.
 `scripts/mcpb.sh` packs it as a Claude Desktop extension (`.mcpb`).
 
 Nimbra must be running; the helper starts it in the background when it isn't.

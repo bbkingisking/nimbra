@@ -172,11 +172,8 @@ fn event(line: &str) -> Result<Event, AiError> {
     }
 }
 
-/// The CLI where Nimbra finds it, if it's there and allowed.
+/// The CLI where Nimbra finds it, if it's there.
 pub fn find(set_by_user: Option<&Path>) -> Option<PathBuf> {
-    if !super::super::locate::cli_allowed() {
-        return None;
-    }
     super::super::locate::find("claude", set_by_user)
 }
 

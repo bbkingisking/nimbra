@@ -84,14 +84,8 @@ system-login-item-macos-only = 「登入時打開」目前僅適用於 macOS。
 system-login-item-no-settings-folder = 找不到你的設定資料夾。
 system-login-item-no-program = 找不到 Nimbra 的程式檔案。
 system-login-item-save-failed = 無法儲存登入項目。
-system-login-item-no-desktop = 無法連線至桌面環境的服務。
-# Linux, inside Flatpak: the reason the desktop shows when it asks whether Nimbra may open at login.
-system-login-item-reason = 登入時收取新郵件。
-system-login-item-refused-desktop = 桌面環境不允許 Nimbra 在登入時打開。
-system-login-item-choice-failed = 無法儲存此選擇。
 
 # Linux: making Nimbra the app for email links.
-system-mail-app-flatpak = 請在系統的「設定 › 預設應用程式」中選擇 Nimbra 作為電子郵件應用程式。
 system-mail-app-not-installed = Nimbra 尚未為此桌面環境安裝。
 system-mail-app-failed = 無法將 Nimbra 設為預設郵件應用程式。
 

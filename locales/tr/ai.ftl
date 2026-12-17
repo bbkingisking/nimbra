@@ -56,7 +56,6 @@ settings-ai-models-refused = Anahtar reddedildi.
 settings-ai-refresh = Yenile
 settings-ai-cli-program = Program
 settings-ai-cli-missing = Bulunamadı. Kurun ve oturum açın, sonra burayı yeniden açın.
-settings-ai-cli-flatpak = Flatpak sürümünde kullanılamaz. Bu { -device } üzerindeki bir modeli ya da bir API anahtarını kullanın.
 settings-ai-cli-model-detail = Varsayılan, Claude Code’un seçtiği modeldir. Diğerleri her zaman kendi türünün en yeni modelidir.
 settings-ai-codex-model-detail = Codex’in sizin için seçtiği model.
 settings-ai-claude-code-note = Kendi Claude Code’unuz üzerinden, Claude planınızla ve Anthropic’in koşulları altında çalışır. Nimbra oturum bilginizi asla okumaz ve ona hiçbir araç vermez.

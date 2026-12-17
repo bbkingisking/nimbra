@@ -84,14 +84,8 @@ system-login-item-macos-only = 로그인 시 열기는 현재 macOS에서만 사
 system-login-item-no-settings-folder = 설정 폴더를 찾을 수 없습니다.
 system-login-item-no-program = Nimbra 프로그램 파일을 찾을 수 없습니다.
 system-login-item-save-failed = 로그인 항목을 저장할 수 없습니다.
-system-login-item-no-desktop = 데스크톱 서비스에 연결할 수 없습니다.
-# Linux, inside Flatpak: the reason the desktop shows when it asks whether Nimbra may open at login.
-system-login-item-reason = 로그인할 때 새로운 메일을 확인합니다.
-system-login-item-refused-desktop = 데스크톱에서 로그인 시 Nimbra를 열도록 허용하지 않았습니다.
-system-login-item-choice-failed = 선택 사항을 저장할 수 없습니다.
 
 # Linux: making Nimbra the app for email links.
-system-mail-app-flatpak = 시스템의 설정 › 기본 응용 프로그램에서 이메일 앱으로 Nimbra를 선택하십시오.
 system-mail-app-not-installed = 이 데스크톱에 Nimbra가 설치되어 있지 않습니다.
 system-mail-app-failed = Nimbra를 기본 메일 앱으로 설정할 수 없습니다.
 

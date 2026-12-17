@@ -84,14 +84,8 @@ system-login-item-macos-only = Open at login is only available on macOS for now.
 system-login-item-no-settings-folder = Could not find your settings folder.
 system-login-item-no-program = Could not find Nimbra's program file.
 system-login-item-save-failed = Could not save the login item.
-system-login-item-no-desktop = Could not reach the desktop's services.
-# Linux, inside Flatpak: the reason the desktop shows when it asks whether Nimbra may open at login.
-system-login-item-reason = Check for new mail when you log in.
-system-login-item-refused-desktop = The desktop did not allow Nimbra to open at login.
-system-login-item-choice-failed = Could not save the choice.
 
 # Linux: making Nimbra the app for email links.
-system-mail-app-flatpak = Choose Nimbra for email in your system's Settings › Default Applications.
 system-mail-app-not-installed = Nimbra is not installed for this desktop.
 system-mail-app-failed = Could not make Nimbra the default mail app.
 

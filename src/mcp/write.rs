@@ -58,6 +58,34 @@ pub struct ChangeOut {
     pub errors: Vec<String>,
 }
 
+/// Changes the threads together (`change_many`): IMAP sends it in a few requests, where a
+/// thread at a time took long enough for an assistant to give up. Each thread is named
+/// once, so a repeated id is changed and answered once, where it first came. Blocking
+/// (network).
+fn change_each(
+    ids: &[String],
+    change_many: impl FnOnce(&[String]) -> Vec<anyhow::Result<()>>,
+) -> ChangeOut {
+    let mut seen = std::collections::HashSet::new();
+    let ids: Vec<String> = ids
+        .iter()
+        .filter(|id| seen.insert(id.as_str()))
+        .cloned()
+        .collect();
+    let results = change_many(&ids);
+    let mut out = ChangeOut {
+        changed: Vec::new(),
+        errors: Vec::new(),
+    };
+    for (id, done) in ids.into_iter().zip(results) {
+        match done {
+            Ok(()) => out.changed.push(id),
+            Err(why) => out.errors.push(format!("{id}: {why:#}")),
+        }
+    }
+    out
+}
+
 #[derive(Deserialize, JsonSchema)]
 pub struct CreateIn {
     /// The account to write from (its email address).
@@ -308,26 +336,9 @@ impl Tools {
             within_limit(&linked.email, "change", 30)?;
             let client = linked.client.clone();
             let ids = input.thread_ids.clone();
-            let results = blocking(move || {
-                Ok(ids
-                    .into_iter()
-                    .map(|id| {
-                        let done = client.change(&id, change).map_err(|e| format!("{e:#}"));
-                        (id, done)
-                    })
-                    .collect::<Vec<_>>())
-            })
-            .await?;
-            let mut out = ChangeOut {
-                changed: Vec::new(),
-                errors: Vec::new(),
-            };
-            for (id, done) in results {
-                match done {
-                    Ok(()) => out.changed.push(id),
-                    Err(why) => out.errors.push(format!("{id}: {why}")),
-                }
-            }
+            let out =
+                blocking(move || Ok(change_each(&ids, |ids| client.change_many(ids, change))))
+                    .await?;
             Ok(Json(out))
         }
         .await;
@@ -598,6 +609,27 @@ mod tests {
         assert_eq!(change_of("Archive").unwrap(), Change::Archive);
         assert_eq!(change_of("mark_unread").unwrap(), Change::MarkUnread);
         assert!(change_of("delete_forever").is_err());
+    }
+
+    #[test]
+    fn threads_change_together_each_once() {
+        use nimbra_core::mail::Provider as _;
+        use nimbra_core::testing::Fake;
+        let mail = Fake::new("me@example.com");
+        for id in ["t1", "t2", "t3"] {
+            mail.add(Fake::thread(id, &["INBOX"], 1_000));
+        }
+        *mail.refused_threads.lock().unwrap() = vec!["t2".into()];
+        let mut sent = Vec::new();
+        let ids = ["t1", "t2", "t1", "t3"].map(String::from);
+        let out = change_each(&ids, |ids| {
+            sent.push(ids.to_vec());
+            mail.change_many(ids, Change::Archive)
+        });
+        assert_eq!(sent, [["t1", "t2", "t3"]]);
+        assert_eq!(out.changed, ["t1", "t3"]);
+        assert_eq!(out.errors, ["t2: the server refused the change"]);
+        assert!(!mail.labels_of("t3").contains(&"INBOX".to_string()));
     }
 
     #[test]

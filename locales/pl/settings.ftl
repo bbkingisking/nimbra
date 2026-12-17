@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Domyślna aplikacja pocztowa
 settings-mail-app-make-default = Ustaw jako domyślną
+settings-mail-app-windows = Otwiera Ustawienia systemu Windows, gdzie wybierzesz Nimbrę dla poczty.
 
 # Settings › Accounts
 
@@ -169,6 +170,8 @@ settings-interface-size-detail = Wszystko w oknach Nimbry ({ -alt }{ -mod }+ i {
 settings-text-size = Rozmiar tekstu poczty
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Tekst twoich wiadomości: { $size } ({ -mod }+ i { -mod }−)
+settings-scrollbars = Pokazuj paski przewijania
+settings-scrollbars-detail = Pasek obok każdej przewijanej listy i wiadomości: widać, gdzie jesteś, a przeciągając go, przewijasz.
 settings-app-icon = Ikona aplikacji
 settings-inbox-type = Typ skrzynki
 settings-inbox-default = Domyślny
@@ -221,6 +224,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Sakura
 settings-app-icon-spectrum = Spektrum
 settings-app-icon-luxe = Luksus
+settings-app-icon-blue-moon = Błękitny księżyc
+settings-app-icon-lunar-tide = Księżycowy przypływ
+settings-app-icon-starlight = Blask gwiazd
 settings-app-icon-detail = Widoczna { -dock }, także gdy Nimbra jest zamknięta.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures
@@ -341,6 +347,16 @@ settings-signature-text-hint = Formatowany jak wiadomość: { -mod }B, { -mod }I
 settings-signature-html-hint = Skrypty, formularze i niebezpieczne linki są usuwane przy zapisie.
 settings-signature-preview-hint = Obrazy są przechowywane na tym { -device }.
 settings-signature-refresh-images = Odśwież obrazy
+settings-signature-ai-tip = Utwórz z pomocą w pisaniu
+settings-signature-ai-placeholder = Opisz swój podpis: imię i nazwisko, stanowisko, telefon, linki…
+settings-signature-ai-change = Poproś o zmianę: mniejszy, link, dwie kolumny…
+settings-signature-ai-hint = Powiedz, co ma zawierać: imię i nazwisko, stanowisko, firmę, telefon, stronę i kolory. Dla logo podaj jego adres https://. Każda odpowiedź zastępuje podpis, a Cofnij przywraca poprzedni.
+settings-signature-ai-go = Utwórz
+settings-signature-ai-stop = Zatrzymaj
+settings-signature-ai-writing = Piszę Twój podpis…
+settings-signature-ai-notice = To wysyła Twoją prośbę i obecny podpis do { $provider }, na jego warunkach. Zapytamy tylko raz.
+settings-signature-ai-undo = Cofnij
+settings-signature-ai-undo-tip = Wróć do podpisu sprzed zmiany przez pomoc w pisaniu
 settings-signature-html-only = Ten podpis zawiera HTML, którego edytor tekstu nie zachowa. Edytuj go w HTML.
 settings-signature-edit-html = Edytuj w HTML
 settings-signature-empty = Ten podpis jest pusty.
@@ -396,6 +412,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Powiadamiaj o nowej poczcie
+settings-mute-new-mail = Wycisz powiadomienia o nowych wiadomościach
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Wyłączone dla Nimbry w { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

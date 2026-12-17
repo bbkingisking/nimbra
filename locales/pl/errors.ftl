@@ -4,6 +4,7 @@ errors-offline = Jesteś offline. Nimbra nadrobi zaległości, gdy połączenie 
 errors-signed-out = Twoje logowanie wygasło
 errors-rate-limited = Gmail jest teraz zajęty (zbyt wiele żądań). Spróbuj ponownie za minutę.
 errors-busy = Serwer poczty jest teraz zajęty. Spróbuj ponownie za chwilę.
+errors-other-mailbox = Nie można jeszcze przenosić poczty między udostępnioną skrzynką a inną skrzynką.
 errors-may-have-arrived = Odpowiedź Gmaila nie dotarła. Sprawdź połączenie.
 errors-draft-gone = Tej wersji roboczej nie ma już w Gmailu.
 # A password was refused where the provider takes only an app password. { $provider } is
@@ -13,6 +14,7 @@ errors-needs-app-password = { $provider ->
        *[other] { $name } wymaga tu hasła aplikacji, a nie hasła do samego konta.
     }
 errors-auth-failed = Serwer nie zaakceptował nazwy użytkownika lub hasła.
+errors-smtp-turned-off = Zaloguj się ponownie do Microsoftu, aby wysyłać pocztę z tego konta: jego organizacja wyłączyła wysyłanie przez SMTP.
 errors-needs-full-access = Trwałe usuwanie wymaga jeszcze jednego uprawnienia od Google.
 errors-needs-consent = Zaloguj się ponownie do Microsoftu, aby pokazać zdjęcie konta.
 errors-alias-not-an-address = To nie jest adres e-mail.

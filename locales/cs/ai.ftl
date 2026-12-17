@@ -90,11 +90,6 @@ settings-ai-models-refused = Klíč byl odmítnut.
 settings-ai-refresh = Obnovit
 settings-ai-cli-program = Program
 settings-ai-cli-missing = Nenalezeno. Nainstaluj ho, přihlas se a pak tohle otevři znovu.
-settings-ai-cli-flatpak = Ve Flatpaku není k dispozici. Použij model { $os ->
-        [macos] na tomto Macu
-        [windows] na tomto PC
-       *[linux] na tomto počítači
-    } nebo klíč API.
 settings-ai-cli-model-detail = Výchozí je model, který zvolí Claude Code. Ostatní jsou vždy jeho nejnovější model daného druhu.
 settings-ai-codex-model-detail = Model, který za tebe zvolí Codex.
 settings-ai-claude-code-note = Běží přes tvůj vlastní Claude Code, v rámci tvého plánu Claude a podle podmínek Anthropic. Nimbra nikdy nečte tvoje přihlášení a nedává mu žádné nástroje.

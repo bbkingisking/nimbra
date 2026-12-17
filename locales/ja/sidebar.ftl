@@ -11,7 +11,7 @@ sidebar-check-mail = 新着メールを確認
 
 sidebar-offline = オフライン
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = オフライン · { $n }件待機中
+sidebar-offline-waiting = オフライン · { $n }件の変更が待機中
 sidebar-offline-detail = 変更は保存され、接続が戻ると送信されます
 
 ## Search field
@@ -27,6 +27,7 @@ sidebar-section-mailbox = メールボックス
 sidebar-section-labels = ラベル
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = フォルダ
+sidebar-section-shared = 共有
 
 ## Rows
 

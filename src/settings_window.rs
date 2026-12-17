@@ -32,6 +32,9 @@ mod settings_assistants;
 // Settings › AI: writing help and where its requests go (`crate::ai`).
 #[path = "settings_ai.rs"]
 pub(super) mod settings_ai;
+// Settings › Composing: a signature made by writing help (`Action::Signature`).
+#[path = "settings_signature_ai.rs"]
+mod settings_signature_ai;
 
 /// The app's icon on About, in points.
 const ABOUT_ICON: f32 = 96.;
@@ -77,6 +80,7 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-composing", Tab::Composing),
     ("settings-composing-html", Tab::Composing),
     ("settings-composing-preview", Tab::Composing),
+    ("settings-composing-ai", Tab::Composing),
     ("settings-notifications", Tab::Notifications),
     ("settings-appearance", Tab::Appearance),
     ("settings-privacy", Tab::Privacy),
@@ -99,7 +103,7 @@ pub(super) fn screen_tab(screen: &str) -> Option<Tab> {
 }
 
 /// How a signature is edited in Settings › Composing.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 enum SigMode {
     /// Formatted text, in the composer's own editor.
     Text,
@@ -119,6 +123,8 @@ enum SigPick {
 
 /// The signature editor's height: room for a long signature without the page scrolling.
 const SIG_EDITOR_HEIGHT: f32 = 240.;
+/// Its toolbar's: the 28pt buttons, 5 above and below, and its line.
+const SIG_TOOLBAR_HEIGHT: f32 = 39.;
 /// How far in the signature editor's native view sits from its frame's edge (points): past
 /// the frame's rounded corners, which the square view would otherwise cover.
 const SIG_EDITOR_INSET: f32 = 4.;
@@ -240,6 +246,13 @@ pub(super) struct SettingsWindow {
     /// The formatted text and HTML editor: the composer's (a web view), a second one, made
     /// the first time it is needed.
     sig_editor: Option<std::rc::Rc<crate::editor::EditorView>>,
+    /// Writing help's chat, open in place of the signature's body (the toolbar's sparkles).
+    sig_ai: Option<settings_signature_ai::SigAi>,
+    /// What was asked of it for one signature, and the signature before its last answer.
+    sig_ai_memory: Option<settings_signature_ai::SigAiMemory>,
+    /// A signature writing help just made (or Undo put back): shown with a reveal once the
+    /// editor has it (`EditorView::reveal`).
+    sig_reveal: bool,
     sig_editor_failed: bool,
     sig_editor_ready: bool,
     /// The signature editor's page has drawn since it was made (hidden until then, so its
@@ -549,6 +562,9 @@ impl SettingsWindow {
             sig_source: None,
             confirm_delete: None,
             sig_editor: None,
+            sig_ai: None,
+            sig_ai_memory: None,
+            sig_reveal: false,
             sig_editor_failed: false,
             sig_editor_ready: false,
             sig_painted: false,
@@ -1087,7 +1103,7 @@ impl SettingsWindow {
         )
     }
 
-    /// Asks macOS which app opens email links, off the main thread.
+    /// Asks the system which app opens email links, off the main thread.
     fn read_mail_app(&mut self, cx: &mut Context<Self>) {
         // A Windows toast permission can change even without a default mail app picker.
         crate::notify::refresh_settings();
@@ -1346,6 +1362,10 @@ impl Render for SettingsWindow {
         self.sync_signature_editor(window, cx);
         if self.tab == Tab::Composing && !self.sig_chips_measured {
             self.sig_chips_measured = true;
+            // The screenshot of writing help's chat, open on the signature.
+            if std::env::var("NIMBRA_SCREEN").as_deref() == Ok("settings-composing-ai") {
+                self.toggle_sig_ai(cx);
+            }
             cx.on_next_frame(window, |_, _, cx| cx.notify());
         }
         let dark = self.owner.read(cx).dark;
@@ -1635,6 +1655,10 @@ impl Render for SettingsWindow {
                             .children(content),
                     ),
             )
+            // Its scroll bar, over the page's right edge.
+            .when(!listing, |d| {
+                d.child(crate::scrollbars::bar(&t, &self.stops.scroll))
+            })
             .children(dialog)
             // On Linux a right-click in the signature's editor opens the app's menu, drawn
             // in this window over everything else (`open_email_menu`).
@@ -2484,13 +2508,21 @@ impl SettingsWindow {
                     .on_click(cx.listener(|this, _, _, cx| this.make_default_mail_app(cx))),
                 ),
         };
+        // Windows lets only its own Settings make an app the default: the button opens it
+        // on Nimbra's page, and says so.
+        let detail =
+            if cfg!(target_os = "windows") && self.mail_app.as_ref().is_some_and(|app| !app.ours) {
+                t!("settings-mail-app-windows").to_string()
+            } else {
+                String::new()
+            };
         // As tall as the button in every state, so the row keeps its height when it goes.
         let control = div()
             .flex()
             .items_center()
             .h(dp(MAIL_APP_CONTROL))
             .child(control);
-        row(t, &t!("settings-mail-app"), "", control)
+        row(t, &t!("settings-mail-app"), &detail, control)
     }
 
     /// ↑ or ↓ on an account's grip (at `at` of `count`): the account moves a place, and its
@@ -3640,6 +3672,20 @@ impl SettingsWindow {
                         .update(cx, |n, cx| n.set_conversations(!conversations, cx));
                 })),
         );
+        // Every window draws them, or not, from its next frame (`scrollbars.rs`).
+        let scrollbars = crate::scrollbars::shown();
+        let scrollbars_row = row(
+            t,
+            &t!("settings-scrollbars"),
+            &t!("settings-scrollbars-detail"),
+            switch(t, scrollbars)
+                .id("scrollbars")
+                .stop(self.stops.get("scrollbars", cx).round(10.5), t)
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    crate::scrollbars::set_shown(!scrollbars);
+                    cx.refresh_windows();
+                })),
+        );
         let row_buttons = self.row_buttons(t, cx);
         let pictures = self.profile_pictures(t, cx);
         // Only the Mac's Dock takes another icon from a running app: Windows' shortcuts and a
@@ -3665,7 +3711,7 @@ impl SettingsWindow {
                     )
                     .collect(),
             ),
-            group(t, None, vec![zoom_row, size_row]),
+            group(t, None, vec![zoom_row, size_row, scrollbars_row]),
         ]
         .into_iter()
         .chain(icons)
@@ -4999,6 +5045,35 @@ impl SettingsWindow {
         });
     }
 
+    /// Both Settings pages edit the same account, even if the inbox on screen changes.
+    fn mute_switch(
+        &self,
+        t: &Theme,
+        account: String,
+        index: usize,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let muted = self
+            .owner
+            .read(cx)
+            .settings
+            .muted_accounts
+            .contains(&account);
+        let id = ("mute-account", index);
+        switch(t, muted)
+            .id(id)
+            .stop(self.stops.get(id, cx).round(10.5), t)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.set(cx, |n| {
+                    if n.account_ref(&account).is_some()
+                        && !n.settings.muted_accounts.remove(&account)
+                    {
+                        n.settings.muted_accounts.insert(account.clone());
+                    }
+                });
+            }))
+    }
+
     /// Accounts › an account (its pencil): what it is called in the sidebar, its colour,
     /// and signing in again (or, for its own servers, changing them).
     fn account_page(
@@ -5108,7 +5183,20 @@ impl SettingsWindow {
         let mut sign_in = vec![sign_in_row];
         sign_in.extend(self.jmap_row(t, &account, cx));
         let mut out = vec![
-            group(t, None, vec![name_row, color_row]),
+            group(
+                t,
+                None,
+                vec![
+                    name_row,
+                    color_row,
+                    row(
+                        t,
+                        &t!("settings-mute-new-mail"),
+                        "",
+                        self.mute_switch(t, account.id.clone(), 0, cx),
+                    ),
+                ],
+            ),
             group(t, Some(&t!("settings-account-sign-in")), sign_in),
             self.smime_group(t, &account, cx),
         ];
@@ -5621,6 +5709,8 @@ impl SettingsWindow {
     fn pick_signature(&mut self, pick: SigPick, cx: &mut Context<Self>) {
         self.sig_pick = Some(pick);
         self.sig_source = None;
+        // The chat is one signature's.
+        self.sig_ai = None;
         cx.notify();
     }
 
@@ -5628,6 +5718,7 @@ impl SettingsWindow {
         self.sig_account = Some(id);
         self.sig_pick = None;
         self.sig_source = None;
+        self.sig_ai = None;
         cx.notify();
     }
 
@@ -6245,13 +6336,44 @@ impl SettingsWindow {
         });
         let fits = crate::signature::fits_text_editor(&signature.html);
         let in_view = self.preview_in_view(&signature.html);
+        let chat_open = self.sig_ai_open_for(&signature.id);
+        // Writing help's sparkles is in the Text toolbar; elsewhere on the switch's line.
+        let ai_here = !(mode == SigMode::Text && fits) && !chat_open && Self::sig_ai_available();
+        let undo = self.sig_ai_can_undo(&signature.id).then(|| {
+            // Framed, as the switch beside it is.
+            button(
+                t,
+                ButtonKind::Secondary,
+                &t!("settings-signature-ai-undo"),
+                None,
+            )
+            .py(dp(4.))
+            .px(dp(12.))
+            .text_size(dp(13.))
+            .id("sig-ai-undo")
+            .stop(self.stops.get("sig-ai-undo", cx), t)
+            .press_soft()
+            .tooltip(tip(t.dark, t!("settings-signature-ai-undo-tip"), ""))
+            .on_click(cx.listener(|this, _, _, cx| this.sig_ai_undo(cx)))
+        });
         let body = match mode {
+            // As tall as what it stands in for: the toolbar and the editor, or the editor.
+            _ if chat_open => {
+                let toolbar = if mode == SigMode::Text && fits {
+                    SIG_TOOLBAR_HEIGHT
+                } else {
+                    0.
+                };
+                self.sig_ai_view(t, SIG_EDITOR_HEIGHT + toolbar, cx)
+            }
             // The editor is a native web view: this element only reserves its space and
             // tells it where that space is each frame (see `sync_signature_editor`). The
             // Preview is drawn there too, as the message shows the signature and as it is
             // sent.
             SigMode::Text | SigMode::Html | SigMode::Preview
-                if mode == SigMode::Html || (mode == SigMode::Text && fits) || in_view =>
+                if mode == SigMode::Html
+                    || (mode == SigMode::Text && fits)
+                    || (mode == SigMode::Preview && in_view) =>
             {
                 let editor = self.sig_editor.clone();
                 let drawn = self.sig_editor.clone();
@@ -6343,15 +6465,27 @@ impl SettingsWindow {
             .pt(dp(10.))
             .pb(dp(16.))
             .child(
+                // Where the line is too narrow for all of it, what is on the right goes
+                // to a line of its own, still on the right, instead of out of the box.
                 div()
                     .flex()
+                    .flex_wrap()
                     .items_center()
-                    .gap(dp(12.))
-                    .child(switch)
-                    .child(div().flex_1())
-                    .children(refresh)
-                    // Make default and Delete, on the switch's line.
-                    .child(actions),
+                    .gap(dp(8.))
+                    .child(div().flex_none().child(switch))
+                    .child(
+                        div()
+                            .ml_auto()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .gap(dp(12.))
+                            .children(undo)
+                            .when(ai_here, |d| d.child(self.sig_ai_button(t, cx)))
+                            .children(refresh)
+                            // Make default and Delete, on the switch's line.
+                            .child(actions),
+                    ),
             )
             .child(
                 div()
@@ -6492,6 +6626,10 @@ impl SettingsWindow {
             .child(gap())
             .child(tool(10, "undo", "compose-format-undo", "⌘Z", "undo", false).when(!f[6], dim))
             .child(tool(11, "redo", "compose-format-redo", "⇧⌘Z", "redo", false).when(!f[7], dim))
+            // Writing help, when it's on: the body becomes its chat.
+            .when(Self::sig_ai_available(), |d| {
+                d.child(div().flex_1()).child(self.sig_ai_button(t, cx))
+            })
     }
 
     /// The Preview is drawn in the editor's web view, as the message shows the signature:
@@ -6534,6 +6672,10 @@ impl SettingsWindow {
             return None;
         }
         let signature = self.sig_editing(cx)?;
+        // Writing help's chat stands in its place.
+        if self.sig_ai_open_for(&signature.id) {
+            return None;
+        }
         let shown = match self.sig_mode {
             SigMode::Html => true,
             SigMode::Text => crate::signature::fits_text_editor(&signature.html),
@@ -6656,6 +6798,9 @@ impl SettingsWindow {
                 SigMode::Preview => editor.preview(&crate::signature::for_display(&html)),
                 SigMode::Text => editor.load(self.sig_session, &html, "", false),
             }
+            if std::mem::take(&mut self.sig_reveal) {
+                editor.reveal();
+            }
             self.sig_loaded = Some(wanted);
         }
         editor.set_opaque(self.sig_painted);
@@ -6701,6 +6846,7 @@ impl SettingsWindow {
             } if session == self.sig_session => {
                 if let Some((id, SigMode::Text)) = loaded {
                     let html = crate::signature::clean_simple(&html);
+                    self.sig_ai_edited(&id);
                     self.change_signature(&id, cx, |s| s.html = html);
                 }
             }
@@ -6708,6 +6854,7 @@ impl SettingsWindow {
                 if let Some((id, SigMode::Html)) = loaded {
                     let html = crate::signature::clean(&text);
                     self.sig_source = Some((id.clone(), text));
+                    self.sig_ai_edited(&id);
                     self.change_signature(&id, cx, |s| s.html = html);
                 }
             }
@@ -7427,10 +7574,32 @@ impl SettingsWindow {
             })
             .collect();
         rows.extend([about_row, sound_row, pictures_row, badge_row, counts_row]);
-        vec![
-            group(t, None, rows),
-            group(t, Some(&t!("settings-notification-buttons")), buttons),
-        ]
+        let mut groups = vec![group(t, None, rows)];
+        let accounts: Vec<_> = self
+            .owner
+            .read(cx)
+            .settings
+            .accounts
+            .iter()
+            .map(|a| (a.id.clone(), a.shown_name().to_owned(), a.email.clone()))
+            .collect();
+        if !accounts.is_empty() {
+            let switches = accounts
+                .into_iter()
+                .enumerate()
+                .map(|(i, (id, name, email))| {
+                    let detail = if name == email { "" } else { &email };
+                    row(t, &name, detail, self.mute_switch(t, id, i, cx))
+                })
+                .collect();
+            groups.push(group(t, Some(&t!("settings-mute-new-mail")), switches));
+        }
+        groups.push(group(
+            t,
+            Some(&t!("settings-notification-buttons")),
+            buttons,
+        ));
+        groups
     }
 
     fn privacy(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -8701,7 +8870,12 @@ fn bundled() -> bool {
     {
         crate::freedesktop::installed()
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    // Registered by the installer with Windows' default apps (`mail_app_windows`).
+    #[cfg(target_os = "windows")]
+    {
+        crate::mail_app_windows::installed()
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
     {
         false
     }

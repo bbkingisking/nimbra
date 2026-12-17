@@ -1389,7 +1389,7 @@ impl Nimbra {
         let unread_off = unread == 0 && !self.unread_only;
         let word = |label: &str| text_width(label, 13.5, crate::theme::SANS, cx);
         let (all_text, unread_word) = (t!("list-filter-all"), t!("list-filter-unread"));
-        let widths = [
+        let worded = [
             9. + 16. + 6. + word(&all_text) + 9.,
             9. + 16.
                 + 6.
@@ -1399,20 +1399,29 @@ impl Nimbra {
                     .map_or(0., |n| 6. + 7. * n.len() as f32)
                 + 9.,
         ];
-        // The filters and the 2pt between them.
-        let mut switch_w = widths[0] + widths[1] + 2.;
+        // The filters and the 2pt between them, with their words and as icons alone.
+        let mut switch_w = worded[0] + worded[1] + 2.;
+        let mut switch_icons = 2. * FILTER_ICON_W + 2.;
         if self.is_demo() {
             switch_w += 2. + 140.;
+            switch_icons += 2. + FILTER_ICON_W;
         }
-        // Dot, gap, padding and border around the pill's words.
-        let offline_w = self
-            .offline
-            .then(|| 30. + text_width(&self.offline_label(), 12., crate::theme::SANS, cx));
+        // The action queue's pill (offline, actions on their way, what could not move).
+        let queue_pill = self.queue_pill();
+        let pill_w = queue_pill
+            .as_ref()
+            .map(|pill| super::queue::pill_width(&pill.label(), cx));
         let fit = HeaderFit::new(
             self.list_w() - 1. - LIST_LEFT - LIST_RIGHT,
-            switch_w,
-            offline_w,
+            (switch_w, switch_icons),
+            pill_w,
         );
+        let widths = if fit.labels {
+            worded
+        } else {
+            [FILTER_ICON_W; 2]
+        };
+        let labels = fit.labels;
         let hover = t.hover;
         let segment = |name: &str,
                        label: &str,
@@ -1441,9 +1450,17 @@ impl Nimbra {
                 .text_color(color)
                 .own_press()
                 .when(!active && !off, |d| d.hover(move |s| s.bg(hover)))
+                .when(!labels, |d| d.justify_center())
                 .child(icon(name, 16., color))
-                .child(label.to_string())
-                .children(count.map(|(n, color)| mono(n.to_string(), color)))
+                .when(labels, |d| {
+                    d.child(label.to_string())
+                        .children(count.map(|(n, color)| mono(n.to_string(), color)))
+                })
+        };
+        // As icons alone, each says what it is (and how many) when pointed at.
+        let named = |label: &str, count: Option<&str>| match count {
+            Some(n) => format!("{label} · {n}"),
+            None => label.to_string(),
         };
         // The highlight: where it is, and where it was before the last switch.
         let spot = |unread: bool| {
@@ -1566,6 +1583,9 @@ impl Nimbra {
                                     widths[0],
                                 )
                                 .id("filter-all")
+                                .when(!labels, |d| {
+                                    d.tooltip(tip(t.dark, named(&all_text, None), ""))
+                                })
                                 .cursor_pointer()
                                 .on_click(
                                     cx.listener(|this, _, _, cx| this.set_unread_only(false, cx)),
@@ -1581,6 +1601,13 @@ impl Nimbra {
                                     widths[1],
                                 )
                                 .id("filter-unread")
+                                .when(!labels, |d| {
+                                    d.tooltip(tip(
+                                        t.dark,
+                                        named(&unread_word, unread_text.as_deref()),
+                                        "",
+                                    ))
+                                })
                                 .when(!unread_off, |d| {
                                     d.cursor_pointer().on_click(
                                         cx.listener(|this, _, _, cx| {
@@ -1596,12 +1623,35 @@ impl Nimbra {
                                     Some(("2", t.rose)),
                                     false,
                                     false,
-                                    140.,
+                                    if labels { 140. } else { FILTER_ICON_W },
                                 ))
                             }),
                     )
+                    // Beside All and Unread; a click opens Actions.
+                    .when_some(queue_pill, |d, pill| {
+                        // Without words, what it says; offline, what that means.
+                        let label = match (&pill, fit.words) {
+                            (super::queue::Pill::Offline(_), true) => {
+                                t!("sidebar-offline-detail").to_string()
+                            }
+                            (_, true) => t!("queue-title").to_string(),
+                            (_, false) => pill.label(),
+                        };
+                        d.child(
+                            super::queue::pill_view(t, &pill, fit.words)
+                                .id("queue-pill")
+                                .relative()
+                                .press(t)
+                                .tooltip(tip(t.dark, label, ""))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    // Opens on the list, not on an action left open.
+                                    this.jobs.open = None;
+                                    this.toggle_menu(Menu::Queue, window, cx)
+                                }))
+                                .child(anchor_for(&self.menu_anchors, Menu::Queue)),
+                        )
+                    })
                     .child(div().flex_1().min_w(dp(0.)).mx(dp(-HEADER_GAP / 2.)))
-                    .when(self.offline, |d| d.child(self.offline_pill(t, fit.words)))
                     // Compose as the reading toolbar's actions are: its icon and word (just
                     // the icon where the list is narrow). The word ends as far from the line
                     // as the rest of the bar's edges.
@@ -1778,6 +1828,7 @@ impl Nimbra {
             .overflow_hidden()
             .child(rows)
             .children(pinned)
+            .child(crate::scrollbars::bar(t, &self.list_scroll))
     }
 
     /// Whether the list is in sections: Starred first (Settings › Appearance), in an inbox
@@ -2414,27 +2465,58 @@ impl ComposeLook {
     }
 }
 
-/// What fits in the list's one-row header. The list can be 300pt narrow, so first the
-/// Offline pill loses its words, then Compose its key, then Compose its label.
+/// A filter drawn as its icon alone: the icon and its padding.
+pub(super) const FILTER_ICON_W: f32 = 9. + 16. + 9.;
+
+/// What fits in the list's one-row header. The list can be 300pt narrow. While the queue's
+/// pill shows, Compose is only its icon (the design); without it, Compose loses its key,
+/// then its label. Where that is not enough, the filters lose their words (All, Unread:
+/// their icons alone, named in a tooltip), and then the pill its own.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct HeaderFit {
+    /// The filters' words.
+    pub(super) labels: bool,
+    /// The queue pill's words.
     pub(super) words: bool,
     pub(super) compose: ComposeLook,
 }
 
 impl HeaderFit {
-    pub(super) fn new(room: f32, switch: f32, offline: Option<f32>) -> Self {
+    /// `switch`: the filters' width with their words, and as icons alone.
+    pub(super) fn new(room: f32, switch: (f32, f32), pill: Option<f32>) -> Self {
         use ComposeLook::{Icon, Keyed, Plain};
-        for (words, compose) in [(true, Keyed), (false, Keyed), (false, Plain)] {
-            let pill = offline.map_or(0., |wide| HEADER_GAP + if words { wide } else { 22. });
-            if switch + pill + HEADER_GAP + compose.width() <= room {
-                return HeaderFit { words, compose };
+        let tries: &[(bool, bool, ComposeLook)] = if pill.is_some() {
+            &[(true, true, Icon), (false, true, Icon), (true, false, Icon)]
+        } else {
+            &[(true, true, Keyed), (true, true, Plain), (true, true, Icon)]
+        };
+        for &(labels, words, compose) in tries {
+            let switch = if labels { switch.0 } else { switch.1 };
+            if switch + Self::pill(pill, words) + HEADER_GAP + compose.width() <= room {
+                return HeaderFit {
+                    labels,
+                    words,
+                    compose,
+                };
             }
         }
         HeaderFit {
+            labels: false,
             words: false,
             compose: Icon,
         }
+    }
+
+    /// The room the pill takes with its gap, `words` or only its icon.
+    pub(super) fn pill(pill: Option<f32>, words: bool) -> f32 {
+        pill.map_or(0., |wide| {
+            HEADER_GAP
+                + if words {
+                    wide
+                } else {
+                    super::queue::PILL_ICON_W
+                }
+        })
     }
 }
 

@@ -70,7 +70,6 @@ settings-ai-models-refused = Avain hylättiin.
 settings-ai-refresh = Päivitä
 settings-ai-cli-program = Ohjelma
 settings-ai-cli-missing = Ei löytynyt. Asenna se ja kirjaudu sisään, ja avaa tämä sitten uudelleen.
-settings-ai-cli-flatpak = Ei käytettävissä Flatpakissa. Käytä mallia tässä { -device } tai API-avainta.
 settings-ai-cli-model-detail = Oletus on malli, jonka Claude Code valitsee. Muut ovat aina lajinsa uusimpia.
 settings-ai-codex-model-detail = Malli, jonka Codex valitsee puolestasi.
 settings-ai-claude-code-note = Toimii oman Claude Codesi kautta, Claude-tilauksellasi ja Anthropicin ehdoin. Nimbra ei koskaan lue kirjautumistasi eikä anna sille työkaluja.

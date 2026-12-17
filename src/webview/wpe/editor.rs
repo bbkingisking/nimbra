@@ -24,14 +24,15 @@ use std::sync::Arc;
 
 use gpui::{
     App, Bounds, CursorStyle, DispatchPhase, FocusHandle, Hitbox, HitboxBehavior, KeyUpEvent,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, RenderImage, ScrollDelta,
-    ScrollEvent, UTF16Selection, Window, point, px, size,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, ScrollDelta, ScrollEvent,
+    UTF16Selection, Window, point, px, size,
 };
 
 use gpui::AppContext as _;
 
+use super::frames::{Frame, PENDING};
 use super::keys;
-use super::{Event, ORPHANS, Sink, fns, loader, run};
+use super::{Event, Sink, fns, loader, run};
 
 /// WebKit's colour until the theme arrives: the page's own default `--bg` (`editor.html`).
 const PAGE: (u8, u8, u8) = (0x16, 0x15, 0x1c);
@@ -49,14 +50,6 @@ thread_local! {
     /// The glue's views and sinks, by id, on WebKit's thread.
     static MADE: RefCell<std::collections::HashMap<u64, (loader::View, *mut Sink)>> =
         RefCell::default();
-}
-
-/// A frame, as pieces (`super::TILE` device pixels tall) the GPU draws.
-#[derive(Default)]
-struct Frame {
-    width: u32,
-    height: u32,
-    tiles: Vec<Option<Arc<RenderImage>>>,
 }
 
 /// The main thread's side of an editor, shared with what draws it and its events.
@@ -79,8 +72,6 @@ pub(super) struct Shared {
     /// Its page has drawn what it was given (`set_opaque`): only then are its frames drawn.
     opaque: Cell<bool>,
     frame: RefCell<Frame>,
-    /// Pictures replaced, let go of at the next paint.
-    dropped: RefCell<Vec<Arc<RenderImage>>>,
     cursor: Cell<CursorStyle>,
     /// The focus handle of the element it is drawn in (`paint`): keys go to the page only
     /// while it is focused.
@@ -189,7 +180,6 @@ impl WpeEditor {
             visible: Cell::new(false),
             opaque: Cell::new(false),
             frame: RefCell::default(),
-            dropped: RefCell::default(),
             cursor: Cell::new(CursorStyle::IBeam),
             focus: RefCell::new(None),
             keyboard: Cell::new(false),
@@ -311,37 +301,13 @@ impl WpeEditor {
         let s = &self.shared;
         s.focus.replace(Some(focus.clone()));
         self.take_keys(cx);
-        for image in s.dropped.take() {
-            let _ = window.drop_image(image);
-        }
         let Some(hitbox) = hitbox.filter(|_| s.shown.get()) else {
             return;
         };
         if s.opaque.get() {
-            let scale = window.scale_factor().max(0.5);
-            let origin = hitbox.bounds.origin;
+            // Cut to where it is.
             let frame = s.frame.borrow();
-            let width = frame.width as f32 / scale;
-            for (index, tile) in frame.tiles.iter().enumerate() {
-                let Some(tile) = tile else {
-                    continue;
-                };
-                let y = (index as i32 * super::TILE) as f32 / scale;
-                let height = tile.size(0).height.0 as f32 / scale;
-                let bounds = Bounds::new(
-                    point(origin.x, origin.y + px(y)),
-                    size(px(width), px(height)),
-                );
-                // Cut to where it is: a frame drawn at the size before a resize is larger.
-                let _ = window.paint_image(
-                    hitbox.bounds,
-                    bounds,
-                    Default::default(),
-                    tile.clone(),
-                    0,
-                    false,
-                );
-            }
+            frame.paint(hitbox.bounds.origin, Some(hitbox.bounds), window);
         }
         window.set_cursor_style(s.cursor.get(), &hitbox);
         window.handle_input(focus, Input(s.clone()), cx);
@@ -568,30 +534,6 @@ impl Shared {
         ((f32::from(at.x) - x) as f64, (f32::from(at.y) - y) as f64)
     }
 
-    /// Takes a frame in (`handle`): the tiles it changed replace the old ones.
-    fn take_frame(&self, width: u32, height: u32, full: bool, tiles: Vec<(usize, u32, Vec<u8>)>) {
-        let mut frame = self.frame.borrow_mut();
-        let mut dropped = self.dropped.borrow_mut();
-        let count = (height as usize).div_ceil(super::TILE as usize);
-        if full || frame.width != width || frame.height != height {
-            dropped.extend(frame.tiles.drain(..).flatten());
-        }
-        frame.tiles.resize(count, None);
-        frame.width = width;
-        frame.height = height;
-        for (index, rows, bytes) in tiles {
-            let Some(slot) = frame.tiles.get_mut(index) else {
-                continue;
-            };
-            // BGRA, as GPUI draws.
-            let Some(pixels) = image::RgbaImage::from_raw(width, rows, bytes) else {
-                continue;
-            };
-            let tile = Arc::new(RenderImage::new([image::Frame::new(pixels)]));
-            dropped.extend(slot.replace(tile));
-        }
-    }
-
     /// The pointer's shape WebKit asks for; true when it changed.
     fn set_cursor(&self, name: &str) -> bool {
         let cursor = match name {
@@ -730,7 +672,7 @@ pub(super) fn handle(
         }
     };
     let id = match &event {
-        Event::Frame { id, .. }
+        Event::Frame(id)
         | Event::Loaded(id)
         | Event::Ended(id)
         | Event::Hovered(id, _)
@@ -749,15 +691,11 @@ pub(super) fn handle(
     }
     let editor = editor(id)?;
     match event {
-        Event::Frame {
-            width,
-            height,
-            full,
-            tiles,
-            ..
-        } => {
-            editor.take_frame(width, height, full, tiles);
-            redraw_of(&editor);
+        Event::Frame(_) => {
+            if let Some(drawn) = PENDING.take(id) {
+                editor.frame.borrow_mut().take(drawn);
+                redraw_of(&editor);
+            }
         }
         Event::Cursor(_, name) => {
             if editor.set_cursor(&name) {
@@ -800,17 +738,6 @@ impl Drop for WpeEditor {
     fn drop(&mut self) {
         let s = &self.shared;
         EDITORS.with(|editors| editors.borrow_mut().remove(&s.id));
-        let window = s.window;
-        let pictures: Vec<_> = s
-            .frame
-            .borrow_mut()
-            .tiles
-            .drain(..)
-            .flatten()
-            .chain(s.dropped.take())
-            .map(|image| (window, image))
-            .collect();
-        ORPHANS.with(|orphans| orphans.borrow_mut().extend(pictures));
         let id = s.id;
         run(move || {
             let Some((view, sink)) = MADE.with(|made| made.borrow_mut().remove(&id)) else {
@@ -822,6 +749,8 @@ impl Drop for WpeEditor {
             }
             // SAFETY: made in `new`, its view gone.
             drop(unsafe { Box::from_raw(sink) });
+            // No frame comes after: let go of one still waiting.
+            PENDING.take(id);
         });
     }
 }

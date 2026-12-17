@@ -2,6 +2,7 @@
 //! sheet that creates, renames and deletes them.
 
 use super::*;
+use crate::outbox;
 
 /// What the label sheet does with the name typed in it.
 #[derive(Clone, PartialEq)]
@@ -487,6 +488,22 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// Whether the sidebar's label at `index` is one of the server's own folders, which it
+    /// refuses to rename or delete (`Label::fixed`, NetEase's Ads or Subscriptions): the
+    /// open account's label (`own`), or under All inboxes, any account's by that name.
+    pub(super) fn label_row_fixed(&self, own: bool, index: usize) -> bool {
+        if own {
+            return self.labels.get(index).is_some_and(|l| l.fixed);
+        }
+        self.every_labels.get(index).is_some_and(|named| {
+            named.ids.iter().any(|(account, id)| {
+                self.labels_of(account)
+                    .iter()
+                    .any(|l| &l.id == id && l.fixed)
+            })
+        })
+    }
+
     /// Whether `account`'s labels are folders holding their mail (a server of its own that
     /// is not Gmail's): deleting one deletes the mail in it.
     pub(super) fn folders_hold_mail(&self, account: &str) -> bool {
@@ -601,7 +618,8 @@ impl Nimbra {
     }
 
     /// The labels on a thread, of its own account: label ids are each account's own, and
-    /// the same id in another account would be another label.
+    /// the same id in another account would be another label. Not a shared mailbox's
+    /// folders: those are where it is, as a mailbox is.
     pub(super) fn labels_on<'a>(
         &'a self,
         mail: &'a Mail,
@@ -609,7 +627,7 @@ impl Nimbra {
         self.labels_of(self.account_of(mail))
             .iter()
             .enumerate()
-            .filter(move |(_, label)| mail.labels.contains(&label.id))
+            .filter(move |(_, label)| label.shared.is_none() && mail.labels.contains(&label.id))
     }
 
     /// The one account the open or picked threads are from (the one shown when there are
@@ -627,11 +645,40 @@ impl Nimbra {
         accounts.all(|a| a == first).then_some(first)
     }
 
+    /// The labels of `account` the open or picked threads can be moved to or labelled with
+    /// (`in_scope`): those of the shared mailbox they are in, else the account's own. With
+    /// none, those of the shared mailbox open. A shared mailbox's are named inside it
+    /// (`shared_folder_name`), as the sidebar has them.
+    pub(super) fn target_labels(&self, account: &str) -> Vec<mail::Label> {
+        let labels = self.labels_of(account);
+        let on: Vec<String> = match self.targets().first().and_then(|i| self.mails.get(*i)) {
+            Some(mail) => mail.labels.clone(),
+            None => self
+                .open_label(account)
+                .map(str::to_string)
+                .into_iter()
+                .collect(),
+        };
+        let mut scoped = in_scope(labels, shared_group_of(labels, &on));
+        for label in &mut scoped {
+            if let Some(name) = self.shared_folder_name(label) {
+                label.name = name.to_string();
+            }
+        }
+        scoped
+    }
+
     /// They are in one account that keeps folders, where a label would only move them, as
-    /// Move to does: no Label button for them.
+    /// Move to does: no Label button for them (`only_folders`).
     pub(super) fn targets_in_folders(&self) -> bool {
         self.targets_account()
-            .is_some_and(|account| self.has_folders(&account))
+            .is_some_and(|account| self.only_folders(&account))
+    }
+
+    /// `account` keeps folders and no labels. Not Proton Mail Bridge's
+    /// (`keyboard::on_bridge`), which has labels beside its folders.
+    pub(super) fn only_folders(&self, account: &str) -> bool {
+        self.has_folders(account) && !keyboard::on_bridge(self.labels_of(account))
     }
 
     /// The first of them, which a row shows as its tag: not the label whose mailbox is
@@ -657,16 +704,59 @@ impl Nimbra {
     }
 
     /// A label of `account` by its name as shown (`keyboard::shown_label`): one kept inside
-    /// the inbox ("INBOX/Work") without the inbox's part ("Work").
+    /// the inbox ("INBOX/Work") without the inbox's part ("Work"), one of Proton Mail
+    /// Bridge's without Bridge's ("Work" for "Folders/Work").
     pub(super) fn label_shown<'a>(&self, account: &str, name: &'a str) -> &'a str {
-        let names = self.labels_of(account).iter().map(|l| l.name.as_str());
-        keyboard::shown_label(name, keyboard::inbox_holder(names))
+        keyboard::shown_label(name, keyboard::Holders::of(self.labels_of(account)))
     }
 
-    /// All inboxes' label by its name as shown (`label_shown`).
+    /// The shown account's label `view` is one of Proton Mail Bridge's labels ("Labels/Todo",
+    /// `keyboard::Sidebar::proton`): a label, where the account's others are folders.
+    pub(super) fn proton_tag(&self, view: View) -> bool {
+        let View::Label(index) = view else {
+            return false;
+        };
+        self.labels
+            .get(index)
+            .is_some_and(|label| label.proton == Some(keyboard::Proton::Labels))
+    }
+
+    /// What the shown account's label `view` is for in its shared mailbox, when it is a
+    /// shared mailbox's folder with a role (`mail::Shared::role`).
+    pub(super) fn shared_role(&self, view: View) -> Option<keyboard::Role> {
+        let View::Label(index) = view else {
+            return None;
+        };
+        self.labels.get(index)?.shared.as_ref()?.role
+    }
+
+    /// A shared mailbox's Inbox is open: Done archives, and Move to takes mail out, within
+    /// that mailbox, as the account's own inbox does.
+    pub(super) fn in_shared_inbox(&self) -> bool {
+        self.shared_role(self.mailbox) == Some(keyboard::Role::Inbox)
+    }
+
+    /// A shared mailbox's folder's name inside it: one with a role named as the account's
+    /// own mailbox of that kind (Archive for its archive), the rest by their names inside
+    /// it, as the engine names them. `None` for the account's own labels.
+    pub(super) fn shared_folder_name(&self, label: &mail::Label) -> Option<SharedString> {
+        let shared = label.shared.as_ref()?;
+        Some(match shared.role {
+            Some(keyboard::Role::Archive) => t!("app-view-archive"),
+            Some(role) => self.title(keyboard::role_view(role)),
+            None => label.name.clone().into(),
+        })
+    }
+
+    /// All inboxes' label by its name as shown (`label_shown`). Every account's are listed
+    /// together there, Proton Mail Bridge's by their whole names (`Sidebar::proton`).
     pub(super) fn every_label_shown<'a>(&self, name: &'a str) -> &'a str {
         let names = self.every_labels.iter().map(|l| l.name.as_str());
-        keyboard::shown_label(name, keyboard::inbox_holder(names))
+        let holders = keyboard::Holders {
+            inbox: keyboard::inbox_holder(names),
+            proton: false,
+        };
+        keyboard::shown_label(name, holders)
     }
 
     /// The colour given to a label of `account`: picked on this device, else as its server
@@ -821,25 +911,51 @@ impl Nimbra {
             return;
         };
         mail.labels.retain(|id| *id != label_id);
-        let (Some(client), Some(id)) = (client, mail.id.clone()) else {
-            cx.notify();
+        if let (Some(client), Some(id)) = (client, mail.id.clone()) {
+            let account = self.account_of(&self.mails[index]).to_string();
+            self.unlabel(client, account, id, label_id, cx);
+        }
+        cx.notify();
+    }
+
+    /// Takes a label off a thread on the server: written down first, and kept for the
+    /// connection when offline (`going_out`).
+    pub(super) fn unlabel(
+        &mut self,
+        client: Arc<mail::Client>,
+        account: String,
+        id: String,
+        label_id: String,
+        cx: &mut Context<Self>,
+    ) {
+        let taking = outbox::Action::Relabel {
+            add: Vec::new(),
+            remove: vec![label_id.clone()],
+        };
+        let Some(going) = self.going_out(&account, std::slice::from_ref(&id), taking, cx) else {
             return;
         };
         let working = self.writes.begin();
         cx.spawn(async move |this, cx| {
+            let write_down = going.write_down();
             let result = cx
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
+                    write_down();
                     client.remove_label(&id, &label_id)
                 })
                 .await;
-            if let Err(error) = result {
-                this.update(cx, |this, cx| this.fail(error, cx)).ok();
-            }
+            this.update(cx, |this, cx| {
+                if !this.came_back(going, result.as_ref().err(), cx)
+                    && let Err(error) = result
+                {
+                    this.fail(error, cx);
+                }
+            })
+            .ok();
         })
         .detach();
-        cx.notify();
     }
 
     /// Opens the label sheet to edit a label: its own name in the field, the label it is
@@ -852,7 +968,10 @@ impl Nimbra {
         self.label_color = self
             .label_color_of(&self.account_id, &label)
             .map(str::to_string);
-        let names = with_inbox(self.labels.iter().map(|l| l.name.as_str()).collect());
+        let names = with_holders(
+            self.labels.iter().map(|l| l.name.as_str()).collect(),
+            keyboard::on_bridge(&self.labels),
+        );
         let (parent, own) = parent_of(&label.name, &names);
         self.label_parent = parent;
         if let Some(input) = &self.new_label {
@@ -868,7 +987,10 @@ impl Nimbra {
         };
         self.open_label_sheet(LabelSheet::EditEvery(label.clone()), cx);
         self.label_color = self.every_label_color(index).map(str::to_string);
-        let names = with_inbox(self.every_labels.iter().map(|l| l.name.as_str()).collect());
+        let names = with_holders(
+            self.every_labels.iter().map(|l| l.name.as_str()).collect(),
+            false,
+        );
         let (parent, own) = parent_of(&label, &names);
         self.label_parent = parent;
         if let Some(input) = &self.new_label {
@@ -881,8 +1003,7 @@ impl Nimbra {
         let Some(parent) = self.labels.get(index).map(|l| l.name.clone()) else {
             return;
         };
-        self.open_label_sheet(LabelSheet::New { apply: false }, cx);
-        self.label_parent = Some(parent);
+        self.open_label_sheet_in(LabelSheet::New { apply: false }, Some(parent), cx);
     }
 
     /// Opens the New label sheet from the Labels menu, which also labels the open thread,
@@ -894,6 +1015,18 @@ impl Nimbra {
     }
 
     pub(super) fn open_label_sheet(&mut self, sheet: LabelSheet, cx: &mut Context<Self>) {
+        self.open_label_sheet_in(sheet, None, cx);
+    }
+
+    /// Opens the label sheet with the label nested under `parent` picked. A new one on
+    /// Proton Mail Bridge goes in its Folders or Labels, which Bridge keeps each one in: in
+    /// Labels when it is to go on the open thread, else in Folders.
+    pub(super) fn open_label_sheet_in(
+        &mut self,
+        sheet: LabelSheet,
+        parent: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
         // From All inboxes' sidebar, where a new label goes is picked in the sheet: every
         // account to start with, as All inboxes is every account's.
         self.label_account = (matches!(sheet, LabelSheet::New { apply: false })
@@ -901,7 +1034,14 @@ impl Nimbra {
             && self.several_accounts())
         .then_some(LabelAccounts::Every);
         self.label_sheet = sheet;
-        self.label_parent = None;
+        self.label_parent = parent.or_else(|| {
+            let place = match self.label_sheet {
+                LabelSheet::New { apply: true } if !self.label_moves => keyboard::Proton::Labels,
+                LabelSheet::New { .. } => keyboard::Proton::Folders,
+                _ => return None,
+            };
+            self.sheet_on_proton().then(|| place.holder().to_string())
+        });
         self.label_color = None;
         self.label_picking = false;
         if self.connection.is_none() {
@@ -950,7 +1090,8 @@ impl Nimbra {
         if own.is_empty() {
             return;
         }
-        // Inside the label picked: "Parent/Name".
+        // Inside the label picked: "Parent/Name". (On Proton Mail Bridge, the engine makes
+        // one named outside its Folders and Labels a folder.)
         let name = match self.label_parent.as_deref() {
             Some(parent) => format!("{parent}/{own}"),
             None => own,
@@ -1078,8 +1219,32 @@ impl Nimbra {
         }
     }
 
-    /// The sheet makes or edits one account's folder, not a label or every account's.
+    /// The sheet makes or edits a label of one account on Proton Mail Bridge
+    /// (`keyboard::on_bridge`).
+    fn sheet_on_proton(&self) -> bool {
+        let account = match (&self.label_account, &self.label_sheet) {
+            (Some(LabelAccounts::Every), _) | (None, LabelSheet::EditEvery(_)) => return false,
+            (Some(LabelAccounts::One(account)), _) => account.as_str(),
+            (None, _) => self.account_id.as_str(),
+        };
+        keyboard::on_bridge(self.labels_of(account))
+    }
+
+    /// Where on Proton Mail Bridge the sheet's label goes: Bridge's Folders or Labels, by
+    /// the one it is nested under. None for an account that is not Bridge's.
+    fn sheet_proton(&self) -> Option<keyboard::Proton> {
+        if !self.sheet_on_proton() {
+            return None;
+        }
+        in_proton(self.label_parent.as_deref()?).map(|(place, _)| place)
+    }
+
+    /// The sheet makes or edits one account's folder, not a label or every account's. On
+    /// Proton Mail Bridge, one in Bridge's Folders.
     fn sheet_folders(&self) -> bool {
+        if let Some(place) = self.sheet_proton() {
+            return place == keyboard::Proton::Folders;
+        }
         match (&self.label_account, &self.label_sheet) {
             (Some(LabelAccounts::One(account)), _) => self.has_folders(account),
             (Some(LabelAccounts::Every), _) | (None, LabelSheet::EditEvery(_)) => {
@@ -1224,7 +1389,11 @@ impl Nimbra {
                     }
                     if this.label_account.as_ref() != Some(&pick) {
                         this.label_account = Some(pick.clone());
-                        this.label_parent = None;
+                        // At the top, or on Proton Mail Bridge (which has no top) in its
+                        // Folders, as a new one from its sidebar starts.
+                        this.label_parent = this
+                            .sheet_on_proton()
+                            .then(|| keyboard::Proton::Folders.holder().to_string());
                         this.label_picking = false;
                         cx.notify();
                     }
@@ -1399,6 +1568,25 @@ impl Nimbra {
         }
     }
 
+    /// The labels the sheet's "Nest under" offers: All inboxes' by name, or the account's
+    /// own (`in_scope`), never a shared mailbox's folder.
+    pub(super) fn nest_labels(&self) -> Vec<mail::Label> {
+        if matches!(self.label_sheet, LabelSheet::EditEvery(_))
+            || self.label_account == Some(LabelAccounts::Every)
+        {
+            return self
+                .every_labels
+                .iter()
+                .map(|l| mail::Label::new(l.name.clone(), l.name.clone()))
+                .collect();
+        }
+        let labels = match &self.label_account {
+            Some(LabelAccounts::One(account)) => self.labels_of(account),
+            _ => &self.labels,
+        };
+        in_scope(labels, None)
+    }
+
     /// The sheet's "Nest under": the label it goes inside, and, once clicked, every label
     /// it can go inside as a tree (not itself, nor one inside it), to pick from.
     fn nest_under(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1411,22 +1599,8 @@ impl Nimbra {
             LabelSheet::EditEvery(name) => Some(name.clone()),
             LabelSheet::New { .. } => None,
         };
-        // All inboxes' labels by name, or the shown account's.
-        let every: Vec<mail::Label>;
-        let labels: &[mail::Label] = if matches!(self.label_sheet, LabelSheet::EditEvery(_))
-            || self.label_account == Some(LabelAccounts::Every)
-        {
-            every = self
-                .every_labels
-                .iter()
-                .map(|l| mail::Label::new(l.name.clone(), l.name.clone()))
-                .collect();
-            &every
-        } else if let Some(LabelAccounts::One(account)) = &self.label_account {
-            self.labels_of(account)
-        } else {
-            &self.labels
-        };
+        let labels = self.nest_labels();
+        let labels = labels.as_slice();
         let (none, glyph) = if self.sheet_folders() {
             (t!("labels-no-parent-folder"), "folder")
         } else {
@@ -1437,11 +1611,23 @@ impl Nimbra {
         let inbox = t!("app-view-inbox").to_string();
         let holder = keyboard::inbox_holder(labels.iter().map(|l| l.name.as_str()));
         let is_inbox = |name: &str| holder.is_some_and(|h| h.eq_ignore_ascii_case(name));
+        // On Proton Mail Bridge, each one is in its Folders or its Labels: by Nimbra's
+        // names for them, with no label at the top to pick.
+        let proton = self.sheet_on_proton();
         let picked_shown = picked.as_deref().map(|name| {
             if is_inbox(name) {
                 inbox.clone()
+            } else if let Some((place, rest)) = in_proton(name).filter(|_| proton) {
+                match rest {
+                    "" => proton_shown(place),
+                    rest => format!("{}/{rest}", proton_shown(place)),
+                }
             } else {
-                keyboard::shown_label(name, holder).to_string()
+                let holders = keyboard::Holders {
+                    inbox: holder,
+                    proton: false,
+                };
+                keyboard::shown_label(name, holders).to_string()
             }
         });
         let picking = self.label_picking;
@@ -1475,11 +1661,21 @@ impl Nimbra {
             }));
         let mut choices: Vec<AnyElement> = Vec::new();
         if picking {
-            let mut rows = vec![(None, 0, none.to_string())];
+            let mut rows = if proton {
+                Vec::new()
+            } else {
+                vec![(None, 0, none.to_string())]
+            };
             rows.extend(
                 nest_choices(labels, editing.as_deref(), &inbox)
                     .into_iter()
-                    .map(|(whole, depth, own)| (Some(whole), depth, own)),
+                    .filter(|(whole, _, _)| !proton || bridge_nest_ok(whole, editing.as_deref()))
+                    .map(
+                        |(whole, depth, own)| match keyboard::Proton::named(&whole) {
+                            Some(place) if proton => (Some(whole), depth, proton_shown(place)),
+                            _ => (Some(whole), depth, own),
+                        },
+                    ),
             );
             for (n, (whole, depth, own)) in rows.into_iter().enumerate() {
                 let chosen = whole == picked;
@@ -1501,7 +1697,11 @@ impl Nimbra {
                         .child(icon(
                             match whole.as_deref() {
                                 Some(name) if is_inbox(name) => "inbox",
-                                Some(_) => glyph,
+                                Some(name) => match in_proton(name).filter(|_| proton) {
+                                    Some((keyboard::Proton::Folders, _)) => "folder",
+                                    Some((keyboard::Proton::Labels, _)) => "tag",
+                                    None => glyph,
+                                },
                                 None => "x",
                             },
                             14.,
@@ -1544,7 +1744,7 @@ impl Nimbra {
 
     /// Move to: back to the inbox, into a label (out of the inbox), or to Spam.
     pub(super) fn move_selected(&mut self, target: MoveTarget, cx: &mut Context<Self>) {
-        let leaves = inbox_like(self.mailbox);
+        let leaves = inbox_like(self.mailbox) || self.in_shared_inbox();
         match target {
             MoveTarget::Spam => self.remove_selected(mail::Change::Spam, cx),
             MoveTarget::Inbox => self.move_to_inbox(cx),
@@ -1570,6 +1770,17 @@ impl Nimbra {
                     for thread in threads {
                         self.moved.insert(thread, label_id.clone());
                     }
+                    // In the queue as the move it is, not as Done.
+                    let name = self
+                        .labels_of(&account)
+                        .iter()
+                        .find(|l| l.id == label_id)
+                        .map(|l| l.name.clone())
+                        .unwrap_or_default();
+                    self.jobs.naming = Some(super::queue::Kind::Move {
+                        label: label_id.clone(),
+                        name,
+                    });
                     self.gather_after(Some(after), cx, |this, cx| {
                         this.remove_selected(mail::Change::Archive, cx)
                     });
@@ -1579,13 +1790,13 @@ impl Nimbra {
     }
 
     /// Move to Inbox (from the menu or a drag). Out of a label or Blocked it takes the label
-    /// off as well (`leave_label`), which the offline queue cannot keep: offline, it says so
-    /// instead of moving.
+    /// off as well (`leave_label`). Out of Blocked it unblocks the sender too, which needs
+    /// the server: offline, it says so instead of moving.
     pub(super) fn move_to_inbox(&mut self, cx: &mut Context<Self>) {
         let leaving = self
             .targets()
             .iter()
-            .any(|&index| self.label_to_leave(index).is_some());
+            .any(|&index| self.blocked_to_leave(index).is_some());
         if leaving && self.offline {
             self.notice = Some(t!("labels-leaving-offline"));
             cx.notify();
@@ -1644,21 +1855,49 @@ impl Nimbra {
             .store_of(&account)
             .filter(|_| self.blocked_label(index).as_ref() == Some(&label));
         let known = mail.sender_address.clone();
+        // A plain label's move is written down first and kept for the connection when
+        // offline (`going_out`); one out of Blocked needs the server to unblock.
+        let mut going = None;
+        if store.is_none() {
+            let moving = outbox::Action::Relabel {
+                add: vec!["INBOX".into()],
+                remove: vec![label.clone()],
+            };
+            match self.going_out(&account, std::slice::from_ref(&id), moving, cx) {
+                Some(out) => going = Some(out),
+                None => {
+                    self.leaving.remove(&id);
+                    return;
+                }
+            }
+        }
         let working = self.writes.begin();
         cx.spawn(async move |this, cx| {
+            let write_down = going.as_ref().map(super::mailbox::Going::write_down);
             let thread = id.clone();
             let leave = label.clone();
             let result = cx
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
+                    if let Some(write_down) = write_down {
+                        write_down();
+                    }
                     leave_label_now(&*client, store.as_deref(), &thread, &leave, &known)
                 })
                 .await;
             this.update(cx, |this, cx| {
                 this.tally.touch(&account);
                 this.leaving.remove(&id);
+                let kept =
+                    going.is_some_and(|going| this.came_back(going, result.as_ref().err(), cx));
                 let error = match result {
+                    Err(_) if kept => {
+                        if !this.left_label.contains_key(&id) {
+                            this.send_back(&account, id, label, cx);
+                        }
+                        return;
+                    }
                     Ok(unblocked) => {
                         match this.left_label.get_mut(&id) {
                             Some(left) => left.1 = unblocked,
@@ -1727,18 +1966,29 @@ impl Nimbra {
             return;
         };
         let account = account.to_string();
+        let back = outbox::Action::Relabel {
+            add: vec![label.clone()],
+            remove: vec!["INBOX".into()],
+        };
+        let Some(going) = self.going_out(&account, std::slice::from_ref(&id), back, cx) else {
+            return;
+        };
         let working = self.writes.begin();
         cx.spawn(async move |this, cx| {
+            let write_down = going.write_down();
             let result = cx
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
+                    write_down();
                     client.relabel(&id, &[&label], &["INBOX"])
                 })
                 .await;
             this.update(cx, |this, cx| {
                 this.tally.touch(&account);
-                if let Err(error) = result {
+                if !this.came_back(going, result.as_ref().err(), cx)
+                    && let Err(error) = result
+                {
                     this.fail(error, cx);
                 }
             })
@@ -1935,26 +2185,37 @@ impl Nimbra {
             labelling.push((client, account, id));
             return over;
         }
+        let adding = adding(&label_id);
+        let Some(going) = self.going_out(&account, std::slice::from_ref(&id), adding, cx) else {
+            end.send(()).ok();
+            return over;
+        };
         let working = self.writes.begin();
         let turn = self.turns.wait();
         cx.spawn(async move |this, cx| {
             let turn = turn.await;
+            let write_down = going.write_down();
             let result = cx
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
+                    write_down();
                     client.add_label(&id, &label_id)
                 })
                 .await;
             drop(turn);
-            this.update(cx, |this, cx| match result {
-                Ok(()) => {
-                    if let Some(name) = labelled {
-                        this.notice = Some(t!("labels-labelled", name = short(&name, 30)));
-                        cx.notify();
+            this.update(cx, |this, cx| {
+                let kept = this.came_back(going, result.as_ref().err(), cx);
+                match result {
+                    Ok(()) => {
+                        if let Some(name) = labelled {
+                            this.notice = Some(t!("labels-labelled", name = short(&name, 30)));
+                            cx.notify();
+                        }
                     }
+                    Err(_) if kept => {}
+                    Err(error) => this.fail(error, cx),
                 }
-                Err(error) => this.fail(error, cx),
             })
             .ok();
             end.send(()).ok();
@@ -2066,16 +2327,19 @@ impl Nimbra {
         }
         let waits: Vec<_> = batches
             .into_iter()
-            .map(|(client, _, ids)| {
+            .filter_map(|(client, account, ids)| {
+                let going = self.going_out(&account, &ids, adding(&label_id), cx)?;
                 let working = self.writes.begin();
                 let turn = self.turns.wait();
                 let label_id = label_id.clone();
-                cx.spawn(async move |_, cx| {
+                Some(cx.spawn(async move |this, cx| {
                     let turn = turn.await;
+                    let write_down = going.write_down();
                     let failed = cx
                         .background_executor()
                         .spawn(async move {
                             let _working = working;
+                            write_down();
                             client
                                 .relabel_many(&ids, &[&label_id], &[])
                                 .into_iter()
@@ -2083,8 +2347,12 @@ impl Nimbra {
                         })
                         .await;
                     drop(turn);
-                    failed
-                })
+                    let result = failed.map_or(Ok(()), Err);
+                    let kept = this.update(cx, |this, cx| {
+                        this.came_back(going, result.as_ref().err(), cx)
+                    });
+                    result.err().filter(|_| !matches!(kept, Ok(true)))
+                }))
             })
             .collect();
         cx.spawn(async move |this, cx| {
@@ -2139,6 +2407,14 @@ impl Nimbra {
         let over = self.label_row(index, label_id, Some(name), cx);
         cx.notify();
         over
+    }
+}
+
+/// Putting this label on a thread, as it waits for the server (`Nimbra::going_out`).
+fn adding(label_id: &str) -> outbox::Action {
+    outbox::Action::Relabel {
+        add: vec![label_id.to_string()],
+        remove: Vec::new(),
     }
 }
 
@@ -2198,6 +2474,44 @@ pub(super) fn leave_label_now(
 }
 
 /// Labels are each account's own, so one goes on one account's threads at a time.
+/// The shared mailbox a thread with labels `on` is in (`mail::Shared::group`), by its
+/// account's `labels`; `None` for the account's own mail.
+pub(super) fn shared_group_of<'a>(labels: &'a [mail::Label], on: &[String]) -> Option<&'a str> {
+    labels
+        .iter()
+        .filter(|label| on.contains(&label.id))
+        .find_map(|label| label.shared.as_ref())
+        .map(|shared| shared.group.as_str())
+}
+
+/// Those of `labels` mail in the shared mailbox `group` (`shared_group_of`) can be moved to
+/// or labelled with: that mailbox's folders, or for the account's own mail its own labels.
+/// Mail does not move between the account's own and a shared mailbox, nor between two.
+pub(super) fn in_scope(labels: &[mail::Label], group: Option<&str>) -> Vec<mail::Label> {
+    labels
+        .iter()
+        .filter(|label| label.shared.as_ref().map(|s| s.group.as_str()) == group)
+        .cloned()
+        .collect()
+}
+
+/// A shared mailbox's Inbox or Spam: Move to offers it once, as the Inbox and Spam it has
+/// for every mailbox (`MoveTarget::Inbox`, `MoveTarget::Spam`), which act within the
+/// shared mailbox the mail is in.
+pub(super) fn moved_to_as_built_in(label: &mail::Label) -> bool {
+    matches!(
+        label.shared.as_ref().and_then(|shared| shared.role),
+        Some(keyboard::Role::Inbox | keyboard::Role::Spam)
+    )
+}
+
+/// Whether the Labels and Move to menus offer a new label for mail whose labels in reach
+/// are `labels` (`Nimbra::target_labels`): not for a shared mailbox's mail, as a new label
+/// is the account's own, out of its reach.
+pub(super) fn offers_new_label(labels: &[mail::Label]) -> bool {
+    !labels.iter().any(|label| label.shared.is_some())
+}
+
 pub(super) fn one_account() -> SharedString {
     t!("labels-one-account")
 }
@@ -2206,7 +2520,7 @@ use nimbra_core::listing::{label_order, same_labels};
 
 /// The label a label is inside, as the sidebar's tree has it (the nearest of `names` its
 /// name starts with, then "/"), and its own part of the name; none and the whole name at
-/// the top. `names` may hold the inbox labels are kept inside (`with_inbox`), matched in
+/// the top. `names` may hold the inbox labels are kept inside (`with_holders`), matched in
 /// any case, as IMAP's INBOX is.
 fn parent_of(name: &str, names: &[&str]) -> (Option<String>, String) {
     let mut path = name;
@@ -2230,12 +2544,49 @@ fn listed(names: &[&str], head: &str) -> bool {
 }
 
 /// Labels' names, with the inbox when labels are kept inside it ("INBOX/Work",
-/// `keyboard::inbox_holder`): a label can be inside it, as inside a label.
-fn with_inbox(mut names: Vec<&str>) -> Vec<&str> {
+/// `keyboard::inbox_holder`), and Proton Mail Bridge's Folders and Labels on Bridge
+/// (`proton`, `keyboard::on_bridge`): a label can be inside those, as inside a label.
+fn with_holders(mut names: Vec<&str>, proton: bool) -> Vec<&str> {
     if let Some(holder) = keyboard::inbox_holder(names.iter().copied()) {
         names.push(holder);
     }
+    if proton {
+        names.extend(keyboard::Proton::BOTH.map(keyboard::Proton::holder));
+    }
     names
+}
+
+/// Which of Proton Mail Bridge's Folders and Labels `name` is, or is in, and the rest of
+/// its name there (empty for that one itself).
+fn in_proton(name: &str) -> Option<(keyboard::Proton, &str)> {
+    keyboard::Proton::named(name)
+        .map(|place| (place, ""))
+        .or_else(|| keyboard::Proton::part(name))
+}
+
+/// Proton Mail Bridge's Folders or Labels, by the name Nimbra gives it.
+pub(super) fn proton_shown(place: keyboard::Proton) -> String {
+    match place {
+        keyboard::Proton::Folders => t!("labels-proton-folders"),
+        keyboard::Proton::Labels => t!("labels-proton-labels"),
+    }
+    .to_string()
+}
+
+/// On Proton Mail Bridge, whether the sheet can nest a label under `whole`: never under
+/// one of Bridge's labels (they do not nest), and an edited one only where it is, a folder
+/// in Folders and a label in Labels (Bridge does not turn one into the other).
+fn bridge_nest_ok(whole: &str, editing: Option<&str>) -> bool {
+    let Some((place, rest)) = in_proton(whole) else {
+        return false;
+    };
+    if place == keyboard::Proton::Labels && !rest.is_empty() {
+        return false;
+    }
+    match editing.and_then(in_proton) {
+        Some((own, _)) => own == place,
+        None => true,
+    }
 }
 
 /// Every label one can go inside, as a tree: each with its whole name, how far in it is,
@@ -2251,7 +2602,7 @@ fn nest_choices(
         |name: &str| editing.is_some_and(|e| name == e || name.starts_with(&format!("{e}/")));
     let all: Vec<&str> = labels.iter().map(|l| l.name.as_str()).collect();
     let holder = keyboard::inbox_holder(all.iter().copied());
-    let mut names: Vec<&str> = with_inbox(all)
+    let mut names: Vec<&str> = with_holders(all, keyboard::on_bridge(labels))
         .into_iter()
         .filter(|name| !inside(name))
         .collect();
@@ -2302,8 +2653,8 @@ pub(super) struct PickLabel {
     pub(super) above: Vec<usize>,
     /// Labels are under it.
     pub(super) parent: bool,
-    /// Kept inside the inbox, at the top of its branch: the menu says so after its name,
-    /// as the inbox is not a label to pick.
+    /// Kept inside the inbox (or Proton Mail Bridge's Folders or Labels), at the top of its
+    /// branch: the menu says so after its name, as that is not a label to pick.
     pub(super) inbox: bool,
     /// Another name the search finds it by (a language's English name); empty for labels.
     pub(super) also: String,
@@ -2311,17 +2662,26 @@ pub(super) struct PickLabel {
 
 /// An account's labels as a tree, as the sidebar has them: each parent just before the
 /// labels inside it. Those kept inside the inbox come first, at the top (the inbox, named
-/// `inbox`, is not one to pick).
+/// `inbox`, is not one to pick). Proton Mail Bridge's are at the top too, without Bridge's
+/// Folders or Labels (not ones to pick either).
 pub(super) fn pick_tree(labels: &[mail::Label], inbox: &str) -> Vec<PickLabel> {
     let holder = keyboard::inbox_holder(labels.iter().map(|l| l.name.as_str()));
+    let proton = keyboard::on_bridge(labels);
     let mut tree: Vec<PickLabel> = Vec::new();
     for (whole, depth, own) in nest_choices(labels, None, inbox) {
         let Some(item) = labels.iter().position(|l| l.name == whole) else {
             continue;
         };
+        // Inside the inbox, or Proton Mail Bridge's Folders or Labels: that one's name as
+        // shown, and the rest of its own.
         let under_inbox = holder
             .and(keyboard::inside_inbox(&whole))
-            .map(str::to_string);
+            .map(|rest| (inbox.to_string(), rest.to_string()))
+            .or_else(|| {
+                keyboard::Proton::part(&whole)
+                    .filter(|_| proton)
+                    .map(|(place, rest)| (proton_shown(place), rest.to_string()))
+            });
         let depth = depth - usize::from(under_inbox.is_some());
         let parent = tree.iter().rposition(|l| l.depth + 1 == depth);
         let above = match parent.filter(|_| depth > 0) {
@@ -2336,7 +2696,7 @@ pub(super) fn pick_tree(labels: &[mail::Label], inbox: &str) -> Vec<PickLabel> {
             depth,
             own,
             whole: match &under_inbox {
-                Some(rest) => format!("{inbox}/{rest}"),
+                Some((holder, rest)) => format!("{holder}/{rest}"),
                 None => whole,
             },
             above,
@@ -2441,6 +2801,39 @@ mod blocked_tests {
             .enumerate()
             .map(|(i, name)| mail::Label::new(format!("Label_{i}"), *name))
             .collect()
+    }
+
+    #[test]
+    fn mail_moves_and_is_labelled_only_within_its_own_mailbox() {
+        let in_group = |id: &str, name: &str, group: &str, role| mail::Label {
+            shared: Some(mail::Shared {
+                group: group.into(),
+                name: group.into(),
+                role,
+            }),
+            ..mail::Label::new(id, name)
+        };
+        let all = vec![
+            mail::Label::new("L1", "Work"),
+            in_group("S1", "Inbox", "shared/team", Some(keyboard::Role::Inbox)),
+            in_group("S2", "Projects", "shared/team", None),
+            in_group("B1", "INBOX", "Other Users/bob", None),
+            mail::Label::new("L2", "Travel"),
+        ];
+        let ids = |labels: Vec<mail::Label>| -> Vec<String> {
+            labels.into_iter().map(|l| l.id).collect()
+        };
+        let on = |ids: &[&str]| -> Vec<String> { ids.iter().map(|id| id.to_string()).collect() };
+        // The account's own mail: its own labels, none of a shared mailbox's.
+        let own = shared_group_of(&all, &on(&["INBOX", "L1"]));
+        assert_eq!(own, None);
+        assert_eq!(ids(in_scope(&all, own)), ["L1", "L2"]);
+        // A shared mailbox's: that mailbox's folders alone.
+        let team = shared_group_of(&all, &on(&[mail::SHARED, "S1"]));
+        assert_eq!(team, Some("shared/team"));
+        assert_eq!(ids(in_scope(&all, team)), ["S1", "S2"]);
+        let bob = shared_group_of(&all, &on(&[mail::SHARED, "B1"]));
+        assert_eq!(ids(in_scope(&all, bob)), ["B1"]);
     }
 
     #[test]
@@ -2555,7 +2948,7 @@ mod blocked_tests {
         );
         // Editing one: the inbox is the label it is in, its own name the rest, so saved
         // as it is it keeps its whole name.
-        let names = with_inbox(all.iter().map(|l| l.name.as_str()).collect());
+        let names = with_holders(all.iter().map(|l| l.name.as_str()).collect(), false);
         assert_eq!(
             parent_of("INBOX/Work", &names),
             (Some("INBOX".into()), "Work".into())
@@ -2570,7 +2963,7 @@ mod blocked_tests {
         );
         // A label named INBOX: the inbox is not added, the label is the parent.
         let named = labels(&["INBOX", "INBOX/Work"]);
-        let names = with_inbox(named.iter().map(|l| l.name.as_str()).collect());
+        let names = with_holders(named.iter().map(|l| l.name.as_str()).collect(), false);
         assert_eq!(names, ["INBOX", "INBOX/Work"]);
         assert_eq!(
             nest_choices(&named, None, "Inbox")
@@ -2602,6 +2995,98 @@ mod blocked_tests {
         assert!(tree[1].parent);
         let open = std::collections::HashSet::new();
         assert_eq!(pick_rows(&tree, &open, "inbox").len(), 3);
+    }
+
+    #[test]
+    fn on_proton_bridge_labels_do_not_nest_and_keep_their_place() {
+        // A new one: in Folders or any folder, or in Labels, never inside a label.
+        assert!(bridge_nest_ok("Folders", None));
+        assert!(bridge_nest_ok("Folders/Work", None));
+        assert!(bridge_nest_ok("Labels", None));
+        assert!(!bridge_nest_ok("Labels/Todo", None));
+        assert!(!bridge_nest_ok("All Mail", None));
+        // An edited folder stays among the folders, and a label in Labels.
+        assert!(bridge_nest_ok("Folders/Work", Some("Folders/Plans")));
+        assert!(!bridge_nest_ok("Labels", Some("Folders/Plans")));
+        assert!(bridge_nest_ok("Labels", Some("Labels/Todo")));
+        assert!(!bridge_nest_ok("Folders", Some("Labels/Todo")));
+    }
+
+    #[test]
+    fn proton_bridge_labels_go_in_its_folders_or_labels_in_the_sheet_and_the_menus() {
+        // As the engine lists them on Bridge: each with its place.
+        let all: Vec<mail::Label> = labels(&[
+            "Labels/Todo",
+            "Folders/Work",
+            "Folders/Work/Clients",
+            "Folders/Receipts",
+        ])
+        .into_iter()
+        .map(|label| mail::Label {
+            proton: keyboard::Proton::part(&label.name).map(|(place, _)| place),
+            ..label
+        })
+        .collect();
+        // The sheet: Bridge's Folders and Labels are what a label is nested under.
+        let names = with_holders(all.iter().map(|l| l.name.as_str()).collect(), true);
+        assert!(names.ends_with(&["Folders", "Labels"]));
+        assert_eq!(
+            parent_of("Folders/Work/Clients", &names),
+            (Some("Folders/Work".into()), "Clients".into())
+        );
+        assert_eq!(
+            parent_of("Labels/Todo", &names),
+            (Some("Labels".into()), "Todo".into())
+        );
+        assert_eq!(
+            nest_choices(&all, None, "Inbox"),
+            [
+                ("Folders".to_string(), 0, "Folders".to_string()),
+                ("Folders/Receipts".into(), 1, "Receipts".into()),
+                ("Folders/Work".into(), 1, "Work".into()),
+                ("Folders/Work/Clients".into(), 2, "Clients".into()),
+                ("Labels".into(), 0, "Labels".into()),
+                ("Labels/Todo".into(), 1, "Todo".into()),
+            ]
+        );
+        // Not when editing one: it is not inside itself.
+        assert!(
+            nest_choices(&all, Some("Folders/Work"), "Inbox")
+                .iter()
+                .all(|(whole, ..)| !whole.starts_with("Folders/Work"))
+        );
+
+        // The menus: at the top without Bridge's part, marked as its Folders' or Labels'.
+        let folders = proton_shown(keyboard::Proton::Folders);
+        let tags = proton_shown(keyboard::Proton::Labels);
+        let tree = pick_tree(&all, "Inbox");
+        let rows: Vec<(usize, &str, &str, bool)> = tree
+            .iter()
+            .map(|l| (l.depth, l.own.as_str(), l.whole.as_str(), l.inbox))
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                (0, "Receipts", &*format!("{folders}/Receipts"), true),
+                (0, "Work", &*format!("{folders}/Work"), true),
+                (1, "Clients", &*format!("{folders}/Work/Clients"), false),
+                (0, "Todo", &*format!("{tags}/Todo"), true),
+            ]
+        );
+        assert_eq!(tree[2].above, [tree[1].item]);
+        assert!(tree[1].parent);
+
+        // Elsewhere (the engine gives no place) a folder named Folders is one like any.
+        let plain = labels(&["Folders", "Folders/Work"]);
+        let names = with_holders(plain.iter().map(|l| l.name.as_str()).collect(), false);
+        assert_eq!(names, ["Folders", "Folders/Work"]);
+        let named_only = labels(&["Folders/Work", "Labels/Todo"]);
+        assert!(pick_tree(&named_only, "Inbox").iter().all(|l| !l.inbox));
+        let rows: Vec<(usize, String)> = pick_tree(&plain, "Inbox")
+            .into_iter()
+            .map(|l| (l.depth, l.own))
+            .collect();
+        assert_eq!(rows, [(0, "Folders".to_string()), (1, "Work".to_string())]);
     }
 
     #[test]

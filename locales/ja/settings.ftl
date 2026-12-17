@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = デフォルトのメールアプリ
 settings-mail-app-make-default = デフォルトにする
+settings-mail-app-windows = Windowsの設定が開きます。そこでメールにNimbraを選択してください。
 
 # Settings › Accounts
 
@@ -169,6 +170,8 @@ settings-interface-size-detail = Nimbraのウインドウ内のすべて（{ -al
 settings-text-size = メールの文字サイズ
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = メール本文の文字：{ $size }（{ -mod }+と{ -mod }−）
+settings-scrollbars = スクロールバーを表示
+settings-scrollbars-detail = スクロールするリストやメールの横にバーを表示します。位置がわかり、ドラッグして移動できます。
 settings-app-icon = アプリのアイコン
 settings-inbox-type = 受信ボックスの種類
 settings-inbox-default = デフォルト
@@ -221,6 +224,9 @@ settings-app-icon-synthwave = シンセウェーブ
 settings-app-icon-sakura = 桜
 settings-app-icon-spectrum = スペクトル
 settings-app-icon-luxe = リュクス
+settings-app-icon-blue-moon = ブルームーン
+settings-app-icon-lunar-tide = 月の潮
+settings-app-icon-starlight = 星明かり
 settings-app-icon-detail = Nimbraを閉じているときも{ -dock }に表示されます。
 
 # Settings › Privacy & Security › Contacts and Profile Pictures
@@ -333,6 +339,16 @@ settings-signature-text-hint = メッセージと同じように書式を設定�
 settings-signature-html-hint = 保存時にスクリプト、フォーム、安全でないリンクは取り除かれます。
 settings-signature-preview-hint = 画像はこの{ -device }に保存されます。
 settings-signature-refresh-images = 画像を更新
+settings-signature-ai-tip = 文章作成サポートで作成
+settings-signature-ai-placeholder = 署名の内容を入力：名前、役職、電話番号、リンク…
+settings-signature-ai-change = 変更を依頼：小さく、リンクを追加、2列に…
+settings-signature-ai-hint = 入れたい内容を伝えてください：名前、役職、会社、電話番号、ウェブサイト、色。ロゴは https:// のアドレスを指定してください。回答ごとに署名が置き換わり、「取り消す」で前の署名に戻せます。
+settings-signature-ai-go = 作成
+settings-signature-ai-stop = 停止
+settings-signature-ai-writing = 署名を作成中…
+settings-signature-ai-notice = 依頼内容と現在の署名が { $provider } に送られ、その規約が適用されます。確認は一度だけです。
+settings-signature-ai-undo = 取り消す
+settings-signature-ai-undo-tip = 文章作成サポートが変更する前の署名に戻す
 settings-signature-html-only = この署名には、テキストエディタで保持できないHTMLが含まれています。HTMLで編集してください。
 settings-signature-edit-html = HTMLで編集
 settings-signature-empty = この署名は空です。
@@ -376,6 +392,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = 新着メールを通知
+settings-mute-new-mail = 新着メールの通知をミュート
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = { -notification-settings }でNimbraの通知がオフになっています。
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

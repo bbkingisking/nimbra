@@ -54,7 +54,7 @@ impl HtmlView {
     pub fn snapshot_top(&self, _height: f32, answer: impl Fn(Option<Vec<u8>>) + 'static) {
         answer(None);
     }
-    pub fn snapshot(&self, answer: impl Fn(Option<Vec<u8>>) + 'static) {
+    pub fn snapshot(&self, _per_point: f32, answer: impl Fn(Option<Vec<u8>>) + 'static) {
         answer(None);
     }
     pub fn focused(&self) -> bool {

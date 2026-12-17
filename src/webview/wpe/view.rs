@@ -19,15 +19,15 @@
 use std::cell::{Cell, RefCell};
 use std::ffi::{CString, c_char, c_int, c_void};
 use std::rc::Rc;
-use std::sync::Arc;
 
 use gpui::{
     App, Bounds, CursorStyle, DispatchPhase, FocusHandle, Hitbox, HitboxBehavior, KeyDownEvent,
     KeyUpEvent, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
-    RenderImage, ScrollDelta, ScrollEvent, Window, point, px, size,
+    ScrollDelta, ScrollEvent, Window, point, px,
 };
 
-use super::{Event, ORPHANS, Sink, VIEWS, fns, loader, run};
+use super::frames::{Frame, PENDING};
+use super::{Event, Sink, VIEWS, fns, loader, run};
 use crate::webview::{Bounds as Rect, anchor_for, dark_script, document_with, head, mark};
 
 /// The tallest the view is made, in points, and in device pixels: taller emails are shown
@@ -44,16 +44,6 @@ fn tallest(scale: f32) -> f32 {
 fn dark_surface() -> (f64, f64, f64) {
     let [r, g, b] = crate::theme::Theme::dark_surface();
     (r as f64 / 255., g as f64 / 255., b as f64 / 255.)
-}
-
-/// A frame, as pieces (`super::TILE` device pixels tall) the GPU draws.
-#[derive(Default)]
-struct Frame {
-    width: u32,
-    height: u32,
-    /// Where the page was scrolled to when it was drawn, in points (`anchor_for`).
-    tag: f32,
-    tiles: Vec<Option<Arc<RenderImage>>>,
 }
 
 /// The main thread's side of a view, shared with what draws it and its events (`super`).
@@ -81,9 +71,7 @@ pub(super) struct Shared {
     last: Cell<Option<(Rect, Rect)>>,
     /// How far down the email its page is asked to be scrolled (points; `anchor_for`).
     anchor: Cell<f32>,
-    frame: RefCell<Frame>,
-    /// Pictures replaced, let go of at the next paint.
-    dropped: RefCell<Vec<Arc<RenderImage>>>,
+    pub(super) frame: RefCell<Frame>,
     cursor: Cell<CursorStyle>,
     /// Made at its first paint (a focus handle needs the app).
     focus: RefCell<Option<FocusHandle>>,
@@ -288,7 +276,6 @@ impl WpeView {
             last: Cell::new(None),
             anchor: Cell::new(0.),
             frame: RefCell::default(),
-            dropped: RefCell::default(),
             cursor: Cell::new(CursorStyle::Arrow),
             focus: RefCell::new(None),
             keyboard: Cell::new(false),
@@ -405,7 +392,7 @@ impl WpeView {
 
     /// No picture to stand in for the email while things move: the app draws the email
     /// itself, in step with everything else.
-    pub fn snapshot(&self, answer: impl Fn(Option<Vec<u8>>) + 'static) {
+    pub fn snapshot(&self, _per_point: f32, answer: impl Fn(Option<Vec<u8>>) + 'static) {
         answer(None);
     }
 
@@ -529,9 +516,6 @@ impl WpeView {
         if let Ok(context) = gpui::KeyContext::parse("NimbraEmail") {
             window.set_key_context(context);
         }
-        for image in s.dropped.take() {
-            let _ = window.drop_image(image);
-        }
         // The keyboard went elsewhere in the app.
         let focused = s
             .focus
@@ -547,22 +531,9 @@ impl WpeView {
         if !s.shown.get() {
             return;
         }
-        let scale = window.scale_factor().max(0.5);
         {
             let frame = s.frame.borrow();
-            let top = full.1 + frame.tag;
-            let width = frame.width as f32 / scale;
-            for (index, tile) in frame.tiles.iter().enumerate() {
-                let Some(tile) = tile else {
-                    continue;
-                };
-                let y = (index as i32 * super::TILE) as f32 / scale;
-                let height = tile.size(0).height.0 as f32 / scale;
-                let bounds =
-                    Bounds::new(point(px(full.0), px(top + y)), size(px(width), px(height)));
-                let _ =
-                    window.paint_image(bounds, bounds, Default::default(), tile.clone(), 0, false);
-            }
+            frame.paint(point(px(full.0), px(full.1 + frame.tag)), None, window);
         }
         window.set_cursor_style(s.cursor.get(), &hitbox);
         self.listen(hitbox, window);
@@ -719,38 +690,6 @@ impl Shared {
         });
     }
 
-    /// Takes a frame in (`super::handle`): the tiles it changed replace the old ones.
-    pub(super) fn take_frame(
-        &self,
-        width: u32,
-        height: u32,
-        tag: f32,
-        full: bool,
-        tiles: Vec<(usize, u32, Vec<u8>)>,
-    ) {
-        let mut frame = self.frame.borrow_mut();
-        let mut dropped = self.dropped.borrow_mut();
-        let count = (height as usize).div_ceil(super::TILE as usize);
-        if full || frame.width != width || frame.height != height {
-            dropped.extend(frame.tiles.drain(..).flatten());
-        }
-        frame.tiles.resize(count, None);
-        frame.width = width;
-        frame.height = height;
-        frame.tag = tag;
-        for (index, rows, bytes) in tiles {
-            let Some(slot) = frame.tiles.get_mut(index) else {
-                continue;
-            };
-            // BGRA, as GPUI draws.
-            let Some(pixels) = image::RgbaImage::from_raw(width, rows, bytes) else {
-                continue;
-            };
-            let tile = Arc::new(RenderImage::new([image::Frame::new(pixels)]));
-            dropped.extend(slot.replace(tile));
-        }
-    }
-
     /// The pointer's shape WebKit asks for; true when it changed.
     pub(super) fn set_cursor(&self, name: &str) -> bool {
         let cursor = match name {
@@ -787,17 +726,6 @@ impl Drop for WpeView {
     fn drop(&mut self) {
         let s = &self.shared;
         VIEWS.with(|views| views.borrow_mut().remove(&s.id));
-        let window = s.window;
-        let pictures: Vec<_> = s
-            .frame
-            .borrow_mut()
-            .tiles
-            .drain(..)
-            .flatten()
-            .chain(s.dropped.take())
-            .map(|image| (window, image))
-            .collect();
-        ORPHANS.with(|orphans| orphans.borrow_mut().extend(pictures));
         let id = s.id;
         run(move || {
             let Some((view, sink)) = MADE.with(|made| made.borrow_mut().remove(&id)) else {
@@ -810,6 +738,8 @@ impl Drop for WpeView {
             }
             // SAFETY: made in `with_events`, its view gone.
             drop(unsafe { Box::from_raw(sink) });
+            // No frame comes after: let go of one still waiting.
+            PENDING.take(id);
         });
     }
 }

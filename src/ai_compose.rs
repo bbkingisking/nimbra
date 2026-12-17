@@ -184,7 +184,7 @@ fn action_icon(action: &Action) -> &'static str {
         Action::Translate { .. } | Action::TranslateMessage { .. } => "languages",
         Action::Write { .. } => "draft",
         Action::Reply { .. } => "reply",
-        Action::Ask { .. } | Action::Summarize => "sparkles",
+        Action::Ask { .. } | Action::Summarize | Action::Signature { .. } => "sparkles",
     }
 }
 
@@ -203,6 +203,7 @@ pub(super) fn action_name(action: &Action) -> SharedString {
         }
         Action::Ask { .. } => t!("ai-action-ask"),
         Action::Summarize => t!("ai-card-summary"),
+        Action::Signature { .. } => t!("ai-card-title"),
     }
 }
 
@@ -1161,5 +1162,147 @@ mod tests {
             instruction: "x".into(),
         };
         assert_eq!(target(&write, "a sentence"), Target::Body);
+    }
+}
+
+/// Writing help in the composer, answered by a model server on this machine.
+#[cfg(test)]
+mod window_tests {
+    use super::*;
+    use crate::ai::loopback::{Answer, LocalAi, Loopback};
+    use crate::app::app_tests::{signed_in, write_new};
+    use nimbra_core::testing::Fake;
+
+    /// The card's state and answer so far, once `done` says so (the provider answers on a
+    /// thread of its own).
+    fn card_when(
+        nimbra: &Entity<Nimbra>,
+        cx: &mut gpui::VisualTestContext,
+        done: impl Fn(&ReviewState, &str) -> bool,
+    ) -> String {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            cx.run_until_parked();
+            let seen = nimbra.read_with(cx, |nimbra, _| {
+                let card = nimbra.compose.as_ref()?.ai.card.as_ref()?;
+                done(&card.state, &card.text).then(|| card.text.clone())
+            });
+            if let Some(text) = seen {
+                return text;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the card never got there"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
+
+    fn typed(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> String {
+        nimbra.update(cx, |nimbra, cx| nimbra.compose.as_ref().unwrap().typed(cx))
+    }
+
+    fn review(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, action: Action) {
+        nimbra.update(cx, |nimbra, cx| nimbra.start_review(action, cx));
+    }
+
+    #[test]
+    fn an_improved_text_streams_in_and_replaces_the_message() {
+        let server = Loopback::start(|_| Answer::Stream(vec!["Hello".into(), " there.".into()]));
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        let _ai = LocalAi::on(&server);
+        write_new(cx, "mira@example.com", "Lunch", "hi there");
+        review(&nimbra, cx, Action::Improve);
+        let answer = card_when(&nimbra, cx, |state, _| matches!(state, ReviewState::Done));
+        assert_eq!(answer, "Hello there.");
+        assert!(
+            server.asked()[0].body.contains("hi there"),
+            "the message was asked about"
+        );
+        nimbra.update(cx, |nimbra, cx| nimbra.review_apply(cx));
+        assert_eq!(typed(&nimbra, cx), "Hello there.");
+        assert!(nimbra.read_with(cx, |nimbra, _| {
+            nimbra.compose.as_ref().unwrap().ai.card.is_none()
+        }));
+    }
+
+    #[test]
+    fn stopped_what_came_so_far_stays_on_the_card_and_the_message_is_left_alone() {
+        let server = Loopback::start(|_| Answer::Hang(vec!["Hel".into()]));
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        let _ai = LocalAi::on(&server);
+        write_new(cx, "mira@example.com", "Lunch", "hi there");
+        review(&nimbra, cx, Action::Improve);
+        card_when(&nimbra, cx, |state, text| {
+            matches!(state, ReviewState::Running(_)) && text == "Hel"
+        });
+        nimbra.update(cx, |nimbra, cx| nimbra.review_stop(cx));
+        let kept = card_when(&nimbra, cx, |state, _| {
+            matches!(state, ReviewState::Failed(AiError::Cancelled))
+        });
+        assert_eq!(kept, "Hel");
+        nimbra.update(cx, |nimbra, cx| nimbra.review_apply(cx));
+        assert_eq!(
+            typed(&nimbra, cx),
+            "hi there",
+            "a stopped answer is not put in"
+        );
+    }
+
+    #[test]
+    fn discarded_the_card_goes_and_the_message_is_as_it_was() {
+        let server = Loopback::start(|_| Answer::Stream(vec!["Hello there.".into()]));
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        let _ai = LocalAi::on(&server);
+        write_new(cx, "mira@example.com", "Lunch", "hi there");
+        review(&nimbra, cx, Action::Improve);
+        card_when(&nimbra, cx, |state, _| matches!(state, ReviewState::Done));
+        assert!(nimbra.update(cx, |nimbra, cx| nimbra.review_discard(cx)));
+        assert_eq!(typed(&nimbra, cx), "hi there");
+        assert!(nimbra.read_with(cx, |nimbra, _| {
+            nimbra.compose.as_ref().unwrap().ai.card.is_none()
+        }));
+    }
+
+    #[test]
+    fn a_refusal_shows_as_its_error() {
+        let server = Loopback::start(|_| Answer::Status(401));
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        let _ai = LocalAi::on(&server);
+        write_new(cx, "mira@example.com", "Lunch", "hi there");
+        review(&nimbra, cx, Action::Improve);
+        card_when(&nimbra, cx, |state, _| {
+            matches!(state, ReviewState::Failed(AiError::Unauthorized))
+        });
+        assert_eq!(typed(&nimbra, cx), "hi there");
+    }
+
+    #[test]
+    fn with_nothing_written_nothing_is_sent_to_change() {
+        let server = Loopback::start(|_| Answer::Stream(vec!["Hello".into()]));
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        let _ai = LocalAi::on(&server);
+        write_new(cx, "mira@example.com", "Lunch", "");
+        review(&nimbra, cx, Action::Improve);
+        card_when(&nimbra, cx, |state, _| matches!(state, ReviewState::Empty));
+        assert!(server.asked().is_empty());
+    }
+
+    #[test]
+    fn a_translation_remembers_its_language() {
+        let server = Loopback::start(|_| Answer::Stream(vec!["Hallo".into()]));
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        let _ai = LocalAi::on(&server);
+        write_new(cx, "mira@example.com", "Lunch", "hi there");
+        let language = "German".to_string();
+        review(&nimbra, cx, Action::Translate { language });
+        card_when(&nimbra, cx, |state, _| matches!(state, ReviewState::Done));
+        assert_eq!(ai_settings::load().last_language, "German");
     }
 }

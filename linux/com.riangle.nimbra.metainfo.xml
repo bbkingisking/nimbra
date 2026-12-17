@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Nimbra's AppStream entry: what software centers (GNOME Software, Discover, Flathub)
-     show. Installed to share/metainfo by the .deb, the tarball and the Flatpak. -->
+<!-- Nimbra's AppStream entry: what software centers (GNOME Software, Discover) show.
+     Installed to share/metainfo by the .deb and the tarball. -->
 <component type="desktop-application">
   <id>com.riangle.nimbra</id>
   <metadata_license>CC0-1.0</metadata_license>
@@ -26,7 +26,7 @@
   </description>
   <launchable type="desktop-id">com.riangle.nimbra.desktop</launchable>
   <!-- Window screenshots on Fedora (GNOME), on the sample data (NIMBRA_DEMO=1), served by
-       the website from public/flathub. Flathub copies them at build time. -->
+       the website from public/flathub. -->
   <screenshots>
     <screenshot type="default">
       <caption>A conversation, with the split inbox and the thread list</caption>
@@ -69,6 +69,15 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.70" date="2026-12-17">
+      <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/v0.1.70</url>
+    </release>
+    <release version="0.1.69" date="2026-12-17">
+      <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/v0.1.69</url>
+    </release>
+    <release version="0.1.68" date="2026-12-16">
+      <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/v0.1.68</url>
+    </release>
     <release version="0.1.67" date="2026-12-16">
       <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/v0.1.67</url>
     </release>

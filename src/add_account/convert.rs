@@ -72,6 +72,9 @@ fn replace_imap(
     if let Some(aliases) = settings.alias_signature.remove(old) {
         settings.alias_signature.insert(id.to_owned(), aliases);
     }
+    if settings.muted_accounts.remove(old) {
+        settings.muted_accounts.insert(id.to_owned());
+    }
     settings.forget_label_colors(old);
     settings.sidebar_order.remove(&format!("labels:{old}"));
     true
@@ -182,12 +185,7 @@ impl Interrupted {
     /// window's place is.
     fn write(&self) -> std::io::Result<()> {
         let path = Self::path().ok_or_else(|| std::io::Error::other("no data folder"))?;
-        let partial = path.with_extension("json.partial");
-        path.parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .and_then(|()| serde_json::to_vec(self).map_err(std::io::Error::other))
-            .and_then(|json| std::fs::write(&partial, json))
-            .and_then(|()| std::fs::rename(&partial, &path))
+        crate::folders::write_whole(&path, &serde_json::to_vec(self)?)
     }
 
     /// Deletes the record, when it is still this switch's: a later switch may have
@@ -715,6 +713,7 @@ mod tests {
             default_account: Some("ab".into()),
             ..Settings::default()
         };
+        settings.muted_accounts.insert("ab".into());
         let signature = settings.add_signature("ab").unwrap();
         settings.set_default_signature("ab", Some(&signature));
         settings.alias_signature.insert(
@@ -733,6 +732,7 @@ mod tests {
         expected.jmap = Some(session());
         assert_eq!(settings.accounts[1], expected);
         assert_eq!(settings.active, "ef");
+        assert_eq!(settings.muted_accounts, ["ef".into()].into());
         assert_eq!(settings.default_account.as_deref(), Some("ef"));
         assert_eq!(settings.signature(&signature).unwrap().account, "ef");
         assert_eq!(settings.default_signature["ef"], signature);

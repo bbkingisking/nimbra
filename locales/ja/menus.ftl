@@ -61,6 +61,10 @@ menu-window = ウインドウ
 menu-window-minimize = しまう
 menu-window-close-window = ウインドウを閉じる
 
+menu-window-button-minimize = 最小化
+menu-window-button-maximize = 最大化
+menu-window-button-restore = 元に戻す
+
 menu-help = ヘルプ
 menu-help-report-a-problem = 問題を報告…
 menu-help-keyboard-shortcuts = キーボードショートカット

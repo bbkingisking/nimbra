@@ -11,7 +11,11 @@ sidebar-check-mail = Kontrollo postën
 
 sidebar-offline = Jashtë linje
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = Jashtë linje · { $n } në pritje
+sidebar-offline-waiting =
+    { $n ->
+        [one] Jashtë linje · { $n } ndryshim në pritje
+       *[other] Jashtë linje · { $n } ndryshime në pritje
+    }
 sidebar-offline-detail = Ndryshimet ruhen dhe dërgohen kur të kthehet lidhja
 
 ## Search field
@@ -27,6 +31,7 @@ sidebar-section-mailbox = KUTIA POSTARE
 sidebar-section-labels = ETIKETAT
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = DOSJET
+sidebar-section-shared = TË PËRBASHKËTA
 
 ## Rows
 

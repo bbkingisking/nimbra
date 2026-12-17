@@ -11,7 +11,11 @@ sidebar-check-mail = Relever le courrier
 
 sidebar-offline = Hors ligne
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = Hors ligne · { $n } en attente
+sidebar-offline-waiting =
+    { $n ->
+        [one] Hors ligne · { $n } modification en attente
+       *[other] Hors ligne · { $n } modifications en attente
+    }
 sidebar-offline-detail = Les modifications sont conservées et envoyées au retour de la connexion
 
 ## Search field
@@ -27,6 +31,7 @@ sidebar-section-mailbox = BOÎTE AUX LETTRES
 sidebar-section-labels = LIBELLÉS
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = DOSSIERS
+sidebar-section-shared = PARTAGÉS
 
 ## Rows
 

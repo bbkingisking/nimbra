@@ -4,6 +4,7 @@ errors-offline = Offline állapotban van. A Nimbra pótolja a lemaradást, amiko
 errors-signed-out = A bejelentkezése lejárt
 errors-rate-limited = A Gmail most túlterhelt (túl sok kérés). Próbálja újra egy perc múlva.
 errors-busy = A levelezőszerver most túlterhelt. Próbálja újra egy pillanat múlva.
+errors-other-mailbox = A leveleket még nem lehet áthelyezni egy megosztott postafiók és egy másik postafiók között.
 errors-may-have-arrived = A Gmail válasza nem érkezett meg. Ellenőrizze a kapcsolatot.
 errors-draft-gone = Ez a piszkozat már nincs a Gmailben.
 # A password was refused where the provider takes only an app password. { $provider } is
@@ -13,6 +14,7 @@ errors-needs-app-password = { $provider ->
        *[other] Ehhez itt alkalmazásjelszó kell, nem a fiók saját jelszava: { $name }.
     }
 errors-auth-failed = A szerver nem fogadta el a felhasználónevet vagy a jelszót.
+errors-smtp-turned-off = Jelentkezzen be újra a Microsofthoz a fiók leveleinek küldéséhez: a szervezete kikapcsolta az SMTP-n keresztüli küldést.
 errors-needs-full-access = A végleges törléshez még egy engedély kell a Google-tól.
 errors-needs-consent = Jelentkezzen be újra a Microsofthoz a fiók fotójának megjelenítéséhez.
 errors-alias-not-an-address = Ez nem e-mail-cím.

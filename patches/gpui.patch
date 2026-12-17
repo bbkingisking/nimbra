@@ -559,11 +559,33 @@ index 2f0fa227a7b637b50e67ea2c6e9b3d281a72f755..c9b93ac82e17d26be742b57b8023d45b
              .build()
              .await?;
          changes.push(
+diff --git a/third_party/gpui/gpui_platform_linux/src/linux/wayland.rs b/third_party/gpui/gpui_platform_linux/src/linux/wayland.rs
+index cbc962bcffe742c4a2f7ba84906eaf68aa3ff77d..e7ac5463213fe4796447a10b01a2e83c7c4f692c 100644
+--- a/third_party/gpui/gpui_platform_linux/src/linux/wayland.rs
++++ b/third_party/gpui/gpui_platform_linux/src/linux/wayland.rs
+@@ -2,6 +2,7 @@ mod client;
+ mod clipboard;
+ mod cursor;
+ mod display;
++mod glide;
+ mod popup;
+ mod serial;
+ mod window;
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/wayland/client.rs b/third_party/gpui/gpui_platform_linux/src/linux/wayland/client.rs
-index 8b509e8b720b6b2123fba80b026cec869d9d013a..c7395aeb5fd50bd784ad4abd09e62d1c9c92a14d 100644
+index 8b509e8b720b6b2123fba80b026cec869d9d013a..e016ccab68d5792eefe75c7005ea3c7a10b7108e 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/wayland/client.rs
 +++ b/third_party/gpui/gpui_platform_linux/src/linux/wayland/client.rs
-@@ -93,7 +93,7 @@ use crate::linux::{
+@@ -19,6 +19,9 @@ use calloop::{
+     timer::{TimeoutAction, Timer},
+ };
+ use calloop_wayland_source::WaylandSource;
++use std::collections::VecDeque;
++
++use super::glide::{Glide, Step};
+ use filedescriptor::Pipe;
+ use gpui_util::{ResultExt as _, collections::FxHashMap};
+ use http_client::Url;
+@@ -93,7 +96,7 @@ use crate::linux::{
      keystroke_from_xkb, keystroke_underlying_dead_key, modifiers_from_xkb, new_xkb_context,
      open_uri_internal, read_fd_with_timeout, reveal_path_internal,
      wayland::{
@@ -572,7 +594,34 @@ index 8b509e8b720b6b2123fba80b026cec869d9d013a..c7395aeb5fd50bd784ad4abd09e62d1c
          cursor::Cursor,
          serial::{ActivationContext, Serial, SerialKind, SerialTracker},
          to_shape,
-@@ -1502,6 +1502,9 @@ impl WaylandConnection {
+@@ -402,6 +405,14 @@ pub(crate) struct WaylandClientState {
+     vertical_modifier: f32,
+     horizontal_modifier: f32,
+     scroll_event_received: bool,
++    /// Nimbra: a touchpad scroll's fingers are down (`TouchPhase::Started` was sent), what
++    /// they moved lately (for `Glide::fling`), whether `axis_stop` came in this frame, the
++    /// glide after a notch or a fling, and whether its timer runs (`start_glide`).
++    finger_scroll: bool,
++    finger_moved: VecDeque<(Instant, (f32, f32))>,
++    axis_stopped: bool,
++    glide: Option<Glide>,
++    glide_ticking: bool,
+     enter_token: Option<()>,
+     button_pressed: Option<MouseButton>,
+     mouse_focused_window: Option<WaylandWindowStatePtr>,
+@@ -1119,6 +1130,11 @@ impl WaylandConnection {
+             },
+             capslock: Capslock { on: false },
+             scroll_event_received: false,
++            finger_scroll: false,
++            finger_moved: VecDeque::new(),
++            axis_stopped: false,
++            glide: None,
++            glide_ticking: false,
+             axis_source: AxisSource::Wheel,
+             mouse_location: None,
+             continuous_scroll_delta: None,
+@@ -1502,6 +1518,9 @@ impl WaylandConnection {
              for mime_type in TEXT_MIME_TYPES {
                  data_source.offer(mime_type.to_string());
              }
@@ -582,6 +631,217 @@ index 8b509e8b720b6b2123fba80b026cec869d9d013a..c7395aeb5fd50bd784ad4abd09e62d1c
              data_source.offer(state.clipboard.self_mime());
              data_device.set_selection(Some(&data_source), serial.as_raw());
          }
+@@ -2471,6 +2490,8 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
+                     state.mouse_location = None;
+                     state.button_pressed = None;
+                     state.cursor_hidden_window = None;
++                    state.glide = None;
++                    state.finger_scroll = false;
+ 
+                     drop(state);
+                     focused_window.handle_input(input);
+@@ -2556,6 +2577,8 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
+                 }
+                 match button_state {
+                     wl_pointer::ButtonState::Pressed => {
++                        // A click stops a glide where it is.
++                        state.glide = None;
+                         if let Some(window) = state.keyboard_focused_window.clone() {
+                             if state.composing && state.text_input.is_some() {
+                                 drop(state);
+@@ -2640,6 +2663,8 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
+                 if state.axis_source == AxisSource::Wheel {
+                     return;
+                 }
++                // Fingers on the touchpad again stop a fling.
++                state.glide = None;
+                 let axis = if state.modifiers.shift {
+                     wl_pointer::Axis::HorizontalScroll
+                 } else {
+@@ -2665,6 +2690,11 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
+                     _ => unreachable!(),
+                 }
+             }
++            wl_pointer::Event::AxisStop { .. } => {
++                // The fingers lifted (or the scroll stopped): `Frame` ends the gesture.
++                state.scroll_event_received = true;
++                state.axis_stopped = true;
++            }
+             wl_pointer::Event::AxisDiscrete {
+                 axis: WEnum::Value(axis),
+                 discrete,
+@@ -2721,36 +2751,86 @@ impl Dispatch<wl_pointer::WlPointer, ()> for WaylandClientStatePtr {
+                 }
+             }
+             wl_pointer::Event::Frame => {
+-                if state.scroll_event_received {
+-                    state.scroll_event_received = false;
+-                    let continuous = state.continuous_scroll_delta.take();
+-                    let discrete = state.discrete_scroll_delta.take();
+-                    if let Some(continuous) = continuous {
+-                        if let Some(window) = state.mouse_focused_window.clone() {
+-                            let input = PlatformInput::Scroll(ScrollEvent {
+-                                position: state.mouse_location.unwrap(),
+-                                delta: ScrollDelta::Pixels(continuous),
+-                                modifiers: state.modifiers,
+-                                touch_phase: TouchPhase::Moved,
+-                                source: ScrollSource::Pointer,
+-                            });
+-                            drop(state);
+-                            window.handle_input(input);
+-                        }
+-                    } else if let Some(discrete) = discrete
+-                        && let Some(window) = state.mouse_focused_window.clone()
+-                    {
+-                        let input = PlatformInput::Scroll(ScrollEvent {
+-                            position: state.mouse_location.unwrap(),
++                if !state.scroll_event_received {
++                    return;
++                }
++                state.scroll_event_received = false;
++                let continuous = state.continuous_scroll_delta.take();
++                let discrete = state.discrete_scroll_delta.take();
++                let stopped = std::mem::take(&mut state.axis_stopped);
++                let Some(window) = state.mouse_focused_window.clone() else {
++                    return;
++                };
++                let position = state.mouse_location.unwrap_or_default();
++                let modifiers = state.modifiers;
++                let now = Instant::now();
++                let mut inputs = Vec::new();
++                if let Some(continuous) = continuous {
++                    // A touchpad scroll's first movement starts its gesture, as on macOS,
++                    // so pull to refresh and swipes hear it begin.
++                    let touch_phase = if state.finger_scroll {
++                        TouchPhase::Moved
++                    } else {
++                        state.finger_scroll = true;
++                        state.finger_moved.clear();
++                        TouchPhase::Started
++                    };
++                    state.finger_moved.push_back((
++                        now,
++                        (f32::from(continuous.x), f32::from(continuous.y)),
++                    ));
++                    while state.finger_moved.front().is_some_and(|(at, _)| {
++                        now.saturating_duration_since(*at) > super::glide::SPEED_WINDOW
++                    }) {
++                        state.finger_moved.pop_front();
++                    }
++                    inputs.push(ScrollEvent {
++                        position,
++                        delta: ScrollDelta::Pixels(continuous),
++                        modifiers,
++                        touch_phase,
++                        source: ScrollSource::Pointer,
++                    });
++                } else if let Some(discrete) = discrete {
++                    // A wheel notch glides, unless a modifier makes it a zoom or the like,
++                    // which takes it whole.
++                    if modifiers.control || modifiers.alt || modifiers.platform {
++                        state.glide = None;
++                        inputs.push(ScrollEvent {
++                            position,
+                             delta: ScrollDelta::Lines(discrete),
+-                            modifiers: state.modifiers,
++                            modifiers,
+                             touch_phase: TouchPhase::Moved,
+                             source: ScrollSource::Pointer,
+                         });
+-                        drop(state);
+-                        window.handle_input(input);
++                    } else {
++                        let before = state.glide.take();
++                        state.glide = Some(Glide::wheel((discrete.x, discrete.y), now, before));
+                     }
+                 }
++                if stopped && state.finger_scroll {
++                    state.finger_scroll = false;
++                    inputs.push(ScrollEvent {
++                        position,
++                        delta: ScrollDelta::Pixels(point(px(0.0), px(0.0))),
++                        modifiers,
++                        touch_phase: TouchPhase::Ended,
++                        source: ScrollSource::Pointer,
++                    });
++                    // Only fingers fling: a trackpoint or a knob stops where it is.
++                    if state.axis_source == AxisSource::Finger {
++                        state.glide = Glide::fling(&state.finger_moved, now);
++                    }
++                    state.finger_moved.clear();
++                }
++                let glides = state.glide.is_some();
++                drop(state);
++                for input in inputs {
++                    window.handle_input(PlatformInput::Scroll(input));
++                }
++                if glides {
++                    start_glide(this);
++                }
+             }
+             _ => {}
+         }
+@@ -3540,3 +3620,60 @@ mod tests {
+         );
+     }
+ }
++
++/// Nimbra: steps the glide (`WaylandClientState::glide`) every `glide::TICK`, scrolling the
++/// window under the pointer, until it ends or something stops it. One timer at a time.
++fn start_glide(this: &WaylandClientStatePtr) {
++    let Some(client) = this.0.upgrade() else {
++        return;
++    };
++    let mut state = client.borrow_mut();
++    if state.glide_ticking {
++        return;
++    }
++    state.glide_ticking = true;
++    let this = this.clone();
++    let registered = state.loop_handle.insert_source(
++        Timer::from_duration(super::glide::TICK),
++        move |deadline, _, _| {
++            let Some(client) = this.0.upgrade() else {
++                return TimeoutAction::Drop;
++            };
++            let mut state = client.borrow_mut();
++            let (Some(mut glide), Some(window)) =
++                (state.glide.take(), state.mouse_focused_window.clone())
++            else {
++                state.glide = None;
++                state.glide_ticking = false;
++                return TimeoutAction::Drop;
++            };
++            let (step, more) = glide.step(Instant::now());
++            if more {
++                state.glide = Some(glide);
++            } else {
++                state.glide_ticking = false;
++            }
++            let input = PlatformInput::Scroll(ScrollEvent {
++                position: state.mouse_location.unwrap_or_default(),
++                delta: match step {
++                    Step::Lines(x, y) => ScrollDelta::Lines(point(x, y)),
++                    Step::Pixels(x, y) => ScrollDelta::Pixels(point(px(x), px(y))),
++                },
++                modifiers: state.modifiers,
++                touch_phase: TouchPhase::Moved,
++                source: ScrollSource::Pointer,
++            });
++            drop(state);
++            window.handle_input(input);
++            if more {
++                TimeoutAction::ToInstant(deadline + super::glide::TICK)
++            } else {
++                TimeoutAction::Drop
++            }
++        },
++    );
++    if registered.is_err() {
++        state.glide_ticking = false;
++        state.glide = None;
++    }
++}
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/wayland/clipboard.rs b/third_party/gpui/gpui_platform_linux/src/linux/wayland/clipboard.rs
 index 86dc7da97b97834acc32206b4b31b143b77b4967..1e4e94c0a360658febdd707dc071763179ff25c4 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/wayland/clipboard.rs
@@ -638,6 +898,233 @@ index 86dc7da97b97834acc32206b4b31b143b77b4967..1e4e94c0a360658febdd707dc0717631
      pub fn send_primary(&self, _mime_type: String, fd: OwnedFd) {
          if let Some(text) = self
              .primary_contents
+diff --git a/third_party/gpui/gpui_platform_linux/src/linux/wayland/glide.rs b/third_party/gpui/gpui_platform_linux/src/linux/wayland/glide.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..52ea55cfb4a3f377424f8a258e57793fe9b1c236
+--- /dev/null
++++ b/third_party/gpui/gpui_platform_linux/src/linux/wayland/glide.rs
+@@ -0,0 +1,221 @@
++//! Smooth scrolling on Wayland (Nimbra). The compositor hands a client a wheel notch as
++//! one step and a touchpad scroll as raw finger movement that stops dead when the fingers
++//! lift: easing a notch out and carrying a fling on are the client's to draw, as GTK and
++//! the browsers do.
++//!
++//! - A wheel notch glides over `WHEEL_GLIDE`, slowing as it ends. A notch while one glides
++//!   adds to what is left of it.
++//! - Fingers lifted while moving carry on at their last speed (`fling`, over the last
++//!   `SPEED_WINDOW`), slowing with time constant `MOMENTUM_TAU` until it is too slow to see.
++//!
++//! The client steps a glide every `TICK` and stops it on a new touch, a notch or a click.
++
++use std::collections::VecDeque;
++use std::time::{Duration, Instant};
++
++/// How often a glide moves the content: above any screen's refresh rate, so each frame
++/// sees it move.
++pub(super) const TICK: Duration = Duration::from_millis(4);
++/// How long a wheel notch takes to glide.
++const WHEEL_GLIDE: Duration = Duration::from_millis(100);
++/// The fingers' movement a fling's speed is taken from: their last this much.
++pub(super) const SPEED_WINDOW: Duration = Duration::from_millis(80);
++/// A fling slows by e (about 63%) in this many seconds.
++const MOMENTUM_TAU: f32 = 0.325;
++/// Fingers slower than this (pixels a second) when they lift do not fling.
++const MIN_FLING: f32 = 300.0;
++/// A fling slower than this (pixels a second) has stopped.
++const STOP_SPEED: f32 = 15.0;
++/// Fingers that rested this long before lifting do not fling.
++const REST: Duration = Duration::from_millis(50);
++
++/// A scroll still moving after its input: a wheel notch easing out, or a fling.
++#[derive(Clone, Debug, PartialEq)]
++pub(super) enum Glide {
++    /// `total` lines (x, y) over `WHEEL_GLIDE` from `from`, `done` of them moved so far.
++    Wheel {
++        total: (f32, f32),
++        done: (f32, f32),
++        from: Instant,
++    },
++    /// Pixels a second (x, y), as they were at `at`.
++    Momentum { velocity: (f32, f32), at: Instant },
++}
++
++/// How far a glide moves the content in one step.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub(super) enum Step {
++    Lines(f32, f32),
++    Pixels(f32, f32),
++}
++
++/// Ease out (cubic): fast at first, slowing to a stop at 1.
++fn ease_out(t: f32) -> f32 {
++    let left = 1.0 - t.clamp(0.0, 1.0);
++    1.0 - left * left * left
++}
++
++impl Glide {
++    /// A notch of `lines` (x, y) at `now`, with what was left of the glide before it, if it
++    /// was a notch's.
++    pub(super) fn wheel(lines: (f32, f32), now: Instant, before: Option<Glide>) -> Glide {
++        let left = match before {
++            Some(Glide::Wheel { total, done, .. }) => (total.0 - done.0, total.1 - done.1),
++            _ => (0.0, 0.0),
++        };
++        Glide::Wheel {
++            total: (lines.0 + left.0, lines.1 + left.1),
++            done: (0.0, 0.0),
++            from: now,
++        }
++    }
++
++    /// The fling of fingers lifted at `now`, from what they moved (pixels, x and y) and
++    /// when: their speed over the last `SPEED_WINDOW`. None when they were slow, or rested
++    /// before lifting.
++    pub(super) fn fling(moved: &VecDeque<(Instant, (f32, f32))>, now: Instant) -> Option<Glide> {
++        let last = moved.back()?.0;
++        if now.saturating_duration_since(last) > REST {
++            return None;
++        }
++        let recent: Vec<_> = moved
++            .iter()
++            .filter(|(at, _)| now.saturating_duration_since(*at) <= SPEED_WINDOW)
++            .collect();
++        let first = recent.first()?.0;
++        // At least a frame's time: one event alone is not a speed of its own.
++        let span = now
++            .saturating_duration_since(first)
++            .max(Duration::from_millis(16))
++            .as_secs_f32();
++        let (x, y) = recent
++            .iter()
++            .fold((0.0, 0.0), |(x, y), (_, (dx, dy))| (x + dx, y + dy));
++        let velocity = (x / span, y / span);
++        (velocity.0.hypot(velocity.1) >= MIN_FLING).then_some(Glide::Momentum { velocity, at: now })
++    }
++
++    /// The movement from the last step to `now`, and whether the glide goes on after it.
++    pub(super) fn step(&mut self, now: Instant) -> (Step, bool) {
++        match self {
++            Glide::Wheel { total, done, from } => {
++                let t = now.saturating_duration_since(*from).as_secs_f32()
++                    / WHEEL_GLIDE.as_secs_f32();
++                let eased = ease_out(t);
++                let to = (total.0 * eased, total.1 * eased);
++                let step = Step::Lines(to.0 - done.0, to.1 - done.1);
++                *done = to;
++                (step, t < 1.0)
++            }
++            Glide::Momentum { velocity, at } => {
++                let dt = now.saturating_duration_since(*at).as_secs_f32();
++                // The distance covered while slowing: the integral of v·e^(-t/τ) over dt.
++                let decay = (-dt / MOMENTUM_TAU).exp();
++                let travel = MOMENTUM_TAU * (1.0 - decay);
++                let step = Step::Pixels(velocity.0 * travel, velocity.1 * travel);
++                *velocity = (velocity.0 * decay, velocity.1 * decay);
++                *at = now;
++                (step, velocity.0.hypot(velocity.1) >= STOP_SPEED)
++            }
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn ms(n: u64) -> Duration {
++        Duration::from_millis(n)
++    }
++
++    #[test]
++    fn a_notch_eases_out_over_its_glide_and_moves_it_all() {
++        let start = Instant::now();
++        let mut glide = Glide::wheel((0.0, 3.0), start, None);
++        let mut moved = 0.0;
++        let mut steps = Vec::new();
++        let mut at = start;
++        loop {
++            at += TICK;
++            let (step, more) = glide.step(at);
++            let Step::Lines(_, y) = step else {
++                panic!("a notch moves in lines")
++            };
++            moved += y;
++            steps.push(y);
++            if !more {
++                break;
++            }
++        }
++        assert!((moved - 3.0).abs() < 1e-4, "{moved}");
++        // About 100 ms of steps, faster first.
++        assert!((24..=26).contains(&steps.len()), "{}", steps.len());
++        assert!(steps[0] > steps[steps.len() - 2]);
++    }
++
++    #[test]
++    fn a_notch_while_one_glides_adds_what_was_left() {
++        let start = Instant::now();
++        let mut glide = Glide::wheel((0.0, 3.0), start, None);
++        glide.step(start + ms(50));
++        let next = Glide::wheel((0.0, 3.0), start + ms(50), Some(glide));
++        let Glide::Wheel { total, .. } = next else {
++            panic!("a notch's glide")
++        };
++        // 3 more, and the eighth or so of the first that was still to come.
++        assert!(total.1 > 3.0 && total.1 < 3.5, "{total:?}");
++        // After a fling, a notch starts afresh.
++        let fling = Glide::Momentum {
++            velocity: (0.0, 900.0),
++            at: start,
++        };
++        assert_eq!(
++            Glide::wheel((0.0, -3.0), start, Some(fling)),
++            Glide::wheel((0.0, -3.0), start, None)
++        );
++    }
++
++    #[test]
++    fn lifted_fingers_fling_at_their_last_speed_and_slow_down() {
++        let start = Instant::now();
++        // 20 px each 10 ms: 2000 px a second.
++        let moved: VecDeque<_> = (0..12).map(|i| (start + ms(10 * i), (0.0, 20.0))).collect();
++        let lifted = start + ms(115);
++        let Some(mut glide) = Glide::fling(&moved, lifted) else {
++            panic!("a quick lift flings")
++        };
++        let Glide::Momentum { velocity, .. } = glide else {
++            panic!("a fling")
++        };
++        assert!((velocity.1 - 2000.0).abs() < 300.0, "{velocity:?}");
++        let mut at = lifted;
++        let (mut travel, mut steps) = (0.0, 0);
++        loop {
++            at += TICK;
++            steps += 1;
++            let (Step::Pixels(_, y), more) = glide.step(at) else {
++                panic!("a fling moves in pixels")
++            };
++            travel += y;
++            if !more {
++                break;
++            }
++        }
++        // It goes on about v·τ, and stops within a couple of seconds.
++        assert!(travel > 500.0 && travel < 800.0, "{travel}");
++        assert!(steps < 600, "{steps}");
++    }
++
++    #[test]
++    fn fingers_that_rested_or_crept_do_not_fling() {
++        let start = Instant::now();
++        let quick: VecDeque<_> = (0..5).map(|i| (start + ms(10 * i), (0.0, 20.0))).collect();
++        // Held still for 100 ms before lifting.
++        assert!(Glide::fling(&quick, start + ms(140)).is_none());
++        // 1 px each 10 ms: too slow.
++        let slow: VecDeque<_> = (0..5).map(|i| (start + ms(10 * i), (0.0, 1.0))).collect();
++        assert!(Glide::fling(&slow, start + ms(45)).is_none());
++        assert!(Glide::fling(&VecDeque::new(), start).is_none());
++    }
++}
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/wayland/window.rs b/third_party/gpui/gpui_platform_linux/src/linux/wayland/window.rs
 index d3df641e19c1717b94cf0fd83d1de8899c7b6546..a83f803caa6e06a869c5effdf6ef8ea5e56c35d5 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/wayland/window.rs
@@ -850,6 +1337,8 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..386b39fbfd5427ae677ce9f2e5d304dc
              }
 +            Event::RandrScreenChangeNotify(_) => self.update_layout(None),
              Event::ConfigureNotify(event) => {
+-                let bounds = Bounds {
+-                    origin: Point {
 +                let window = self.get_window(event.window)?;
 +                // Under a window manager that frames its windows, a real ConfigureNotify gives
 +                // the window's place inside its frame (0,32 below the title bar), and only one
@@ -860,18 +1349,17 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..386b39fbfd5427ae677ce9f2e5d304dc
 +                let synthetic = event.response_type & 0x80 != 0;
 +                let origin = if synthetic {
 +                    Some(Point {
-+                        x: event.x.into(),
-+                        y: event.y.into(),
+                         x: event.x.into(),
+                         y: event.y.into(),
+-                    },
 +                    })
 +                } else {
 +                    window.root_origin()
 +                };
-                 let bounds = Bounds {
--                    origin: Point {
++                let bounds = Bounds {
 +                    origin: origin.unwrap_or(Point {
-                         x: event.x.into(),
-                         y: event.y.into(),
--                    },
++                        x: event.x.into(),
++                        y: event.y.into(),
 +                    }),
                      size: Size {
                          width: event.width.into(),

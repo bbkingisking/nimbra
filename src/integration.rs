@@ -36,7 +36,7 @@ pub enum Event {
     Online,
     /// Reduce Motion, Reduce Transparency or Increase Contrast changed.
     DisplayOptions,
-    /// The Mac switched between light and dark.
+    /// The system switched between light and dark.
     Appearance,
     /// Badges were allowed or disallowed in System Settings › Notifications.
     BadgeSetting,
@@ -65,6 +65,14 @@ pub enum NoteAction {
     Archive,
     MarkRead,
     Trash,
+}
+
+impl NoteAction {
+    /// Whether answering a notification this way brings Nimbra forward: only a click on the
+    /// notification itself does. Its buttons act in the background.
+    pub fn brings_forward(self) -> bool {
+        self == NoteAction::Open
+    }
 }
 
 struct Channel {
@@ -661,8 +669,7 @@ mod platform {
 
 #[cfg(not(target_os = "macos"))]
 mod platform {
-    #[cfg_attr(target_os = "linux", allow(unused_imports))]
-    use super::{DisplayOptions, MailApp};
+    use super::DisplayOptions;
 
     pub fn install() {
         #[cfg(target_os = "linux")]
@@ -691,12 +698,15 @@ mod platform {
     #[cfg(target_os = "linux")]
     pub use crate::freedesktop::{default_mail_app, make_default_mail_app};
 
-    #[cfg(not(target_os = "linux"))]
-    pub fn default_mail_app() -> Option<MailApp> {
+    #[cfg(target_os = "windows")]
+    pub use crate::mail_app_windows::{default_mail_app, make_default_mail_app};
+
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    pub fn default_mail_app() -> Option<super::MailApp> {
         None
     }
 
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
     pub fn make_default_mail_app() -> futures::channel::oneshot::Receiver<Result<(), String>> {
         let (done, answer) = futures::channel::oneshot::channel();
         done.send(Err("not available".into())).ok();

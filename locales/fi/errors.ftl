@@ -4,6 +4,7 @@ errors-offline = Olet offline-tilassa. Nimbra jatkaa, kun yhteys palaa.
 errors-signed-out = Kirjautumisesi on vanhentunut
 errors-rate-limited = Gmail on juuri nyt kiireinen (liian monta pyyntöä). Yritä uudelleen hetken päästä.
 errors-busy = Sähköpostipalvelin on kiireinen. Yritä hetken päästä uudelleen.
+errors-other-mailbox = Viestejä ei voi vielä siirtää yhteisen postilaatikon ja toisen postilaatikon välillä.
 errors-may-have-arrived = Gmailin vastaus ei tullut perille. Tarkista yhteys.
 errors-draft-gone = Luonnosta ei ole enää Gmailissa.
 # A password was refused where the provider takes only an app password. { $provider } is
@@ -13,6 +14,7 @@ errors-needs-app-password = { $provider ->
        *[other] Palvelu { $name } vaatii tässä sovellussalasanan, ei tilin omaa salasanaa.
     }
 errors-auth-failed = Palvelin ei hyväksynyt käyttäjänimeä tai salasanaa.
+errors-smtp-turned-off = Kirjaudu Microsoftiin uudelleen, jotta tilin postia voidaan lähettää: sen organisaatio on poistanut lähettämisen SMTP:n kautta käytöstä.
 errors-needs-full-access = Pysyvä poistaminen vaatii Googlelta vielä yhden luvan.
 errors-needs-consent = Kirjaudu Microsoftiin uudelleen, jotta tilin kuva voidaan näyttää.
 errors-alias-not-an-address = Se ei ole sähköpostiosoite.

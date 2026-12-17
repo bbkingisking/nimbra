@@ -7,7 +7,7 @@ use super::*;
 use crate::ai::{
     self, StopOnDrop, Update,
     actions::Action,
-    http, locate,
+    http,
     model::AiError,
     prompt::{self, Job},
     providers::{Key, claude_cli, codex_cli},
@@ -556,9 +556,6 @@ impl SettingsWindow {
                 .min_w(dp(0.))
                 .truncate()
                 .into_any_element(),
-            None if !locate::cli_allowed() => {
-                meta(t!("settings-ai-cli-flatpak"), t.amber).into_any_element()
-            }
             None => meta(t!("settings-ai-cli-missing"), t.amber).into_any_element(),
         };
         // The CLI's own names, which stay right as its models change; Codex has no list
@@ -790,4 +787,207 @@ fn field_box(t: &Theme, invalid: bool) -> Div {
         } else {
             t.border
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ERRORS: [AiError; 14] = [
+        AiError::NotSetUp,
+        AiError::BadEndpoint,
+        AiError::Unreachable,
+        AiError::Unauthorized,
+        AiError::RateLimited,
+        AiError::NoSuchModel,
+        AiError::TooLong,
+        AiError::Provider,
+        AiError::BadAnswer,
+        AiError::CliMissing,
+        AiError::CliSignedOut,
+        AiError::ToolRefused,
+        AiError::TimedOut,
+        AiError::Cancelled,
+    ];
+
+    fn with(provider: Provider, custom_base: &str) -> ai_settings::Settings {
+        ai_settings::Settings {
+            provider,
+            custom_base: custom_base.into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn the_text_says_which_company_or_host_gets_the_request() {
+        for (provider, to) in [
+            (Provider::Anthropic, "Anthropic"),
+            (Provider::ClaudeCode, "Anthropic"),
+            (Provider::OpenAi, "OpenAI"),
+            (Provider::Codex, "OpenAI"),
+        ] {
+            assert_eq!(where_to(&with(provider, "")), to, "{provider:?}");
+        }
+        let custom = with(Provider::Custom, "https://openrouter.ai/api/v1");
+        assert_eq!(where_to(&custom), "openrouter.ai");
+        let unreadable = with(Provider::Custom, "not an address");
+        assert_eq!(where_to(&unreadable), t!("ai-provider-custom").to_string());
+        let local = with(Provider::Local, "");
+        assert_eq!(where_to(&local), t!("ai-provider-local").to_string());
+    }
+
+    #[test]
+    fn each_provider_has_a_name_of_its_own() {
+        let names: std::collections::BTreeSet<_> =
+            Provider::ALL.into_iter().map(provider_name).collect();
+        assert_eq!(names.len(), Provider::ALL.len(), "{names:?}");
+    }
+
+    #[test]
+    fn every_ai_error_has_its_words_in_english() {
+        for error in ERRORS {
+            let key = error.message_key();
+            assert!(
+                crate::i18n::lookup_in(crate::i18n::Language::English, key).is_some(),
+                "no English for {key}"
+            );
+            assert_ne!(error_text(error).as_ref(), key, "{error:?} shows its key");
+        }
+    }
+
+    #[test]
+    fn a_failed_model_list_says_why_in_the_providers_terms() {
+        let local = models_failed(AiError::Unreachable, Provider::Local);
+        assert_eq!(local, t!("settings-ai-models-no-runtime"));
+        let away = models_failed(AiError::Unreachable, Provider::OpenAi);
+        assert_eq!(away, error_text(AiError::Unreachable));
+        let no_key = models_failed(AiError::NotSetUp, Provider::Anthropic);
+        assert_eq!(no_key, t!("settings-ai-models-no-key"));
+        let no_model = models_failed(AiError::NotSetUp, Provider::Local);
+        assert_eq!(no_model, error_text(AiError::NotSetUp));
+        for provider in Provider::ALL {
+            let refused = models_failed(AiError::Unauthorized, provider);
+            assert_eq!(refused, t!("settings-ai-models-refused"), "{provider:?}");
+        }
+    }
+
+    #[test]
+    fn an_alias_is_shown_with_a_capital() {
+        assert_eq!(alias_name("sonnet"), "Sonnet");
+        assert_eq!(alias_name(""), "");
+    }
+}
+
+/// Settings › AI with a service on this machine (`ai::loopback`) as the custom provider.
+#[cfg(test)]
+mod window_tests {
+    use super::*;
+    use crate::ai::loopback::{Answer, Loopback};
+    use crate::app::app_tests::signed_in;
+    use gpui::{VisualTestContext, WindowHandle};
+    use nimbra_core::testing::Fake;
+
+    /// Writing help on, through `server` as a custom service. The settings are the
+    /// process's: turned on once the app is open (`OneApp`), and off again when the test
+    /// ends, passed or not, before another test opens it.
+    struct CustomAi;
+
+    impl CustomAi {
+        fn on(server: &Loopback) -> Self {
+            ai_settings::change(|s| {
+                *s = ai_settings::Settings {
+                    on: true,
+                    provider: Provider::Custom,
+                    custom_base: server.base.clone(),
+                    ..Default::default()
+                }
+            });
+            Self
+        }
+    }
+
+    impl Drop for CustomAi {
+        fn drop(&mut self) {
+            ai_settings::change(|s| *s = Default::default());
+        }
+    }
+
+    fn settings_on_ai(
+        nimbra: &Entity<Nimbra>,
+        cx: &mut VisualTestContext,
+    ) -> WindowHandle<SettingsWindow> {
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.open_settings_on(Some(Tab::Ai), None, cx)
+        });
+        cx.run_until_parked();
+        nimbra
+            .read_with(cx, |nimbra, _| nimbra.settings_window)
+            .expect("the Settings window opens")
+    }
+
+    fn in_settings<R>(
+        settings: WindowHandle<SettingsWindow>,
+        cx: &mut VisualTestContext,
+        f: impl FnOnce(&mut SettingsWindow, &mut Context<SettingsWindow>) -> R,
+    ) -> R {
+        let r = settings
+            .update(cx, |settings, _, cx| f(settings, cx))
+            .expect("the Settings window is open");
+        cx.run_until_parked();
+        r
+    }
+
+    fn saved_key() -> Option<String> {
+        ai_settings::key(Provider::Custom)
+            .expect("the keys' store")
+            .map(|key| key.expose().to_string())
+    }
+
+    #[test]
+    fn a_key_typed_is_kept_and_forget_removes_it() {
+        let server = Loopback::start(|_| Answer::Json(r#"{"data":[]}"#.into()));
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        let _ai = CustomAi::on(&server);
+        let settings = settings_on_ai(&nimbra, cx);
+        in_settings(settings, cx, |settings, cx| {
+            assert_eq!(settings.ai.filled_for, Some(Provider::Custom));
+            settings
+                .ai
+                .key
+                .update(cx, |input, cx| input.set("sk-test".into(), 0, cx));
+            settings.ai_save_key(cx);
+        });
+        assert_eq!(saved_key().as_deref(), Some("sk-test"));
+        assert!(ai_settings::load().keys.contains(&Provider::Custom));
+        let field = in_settings(settings, cx, |settings, cx| settings.ai.key.read(cx).text());
+        assert_eq!(field, "", "a saved key is never shown again");
+        in_settings(settings, cx, |settings, cx| settings.ai_forget_key(cx));
+        assert_eq!(saved_key(), None);
+        assert!(!ai_settings::load().keys.contains(&Provider::Custom));
+    }
+
+    #[test]
+    fn the_models_listed_are_offered_and_the_cheapest_is_used_until_one_is_chosen() {
+        let list = r#"{"data":[
+            {"id":"dear","pricing":{"prompt":"0.01","completion":"0.01"}},
+            {"id":"cheap","pricing":{"prompt":"0.001","completion":"0.001"}}
+        ]}"#;
+        let server = Loopback::start(move |_| Answer::Json(list.into()));
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        let _ai = CustomAi::on(&server);
+        let settings = settings_on_ai(&nimbra, cx);
+        in_settings(settings, cx, |settings, cx| settings.ai_list_models(cx));
+        let offered = in_settings(settings, cx, |settings, _| settings.ai.models.clone());
+        let ids = vec!["cheap".to_string(), "dear".to_string()];
+        assert_eq!(offered, Some((Provider::Custom, Ok(ids))));
+        assert_eq!(ai_settings::load().custom_model, "cheap");
+        assert!(
+            server
+                .asked()
+                .iter()
+                .all(|asked| asked.path == "/v1/models")
+        );
+    }
 }

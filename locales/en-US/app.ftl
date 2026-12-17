@@ -39,6 +39,8 @@ app-view-drafts = Drafts
 app-view-sent = Sent
 app-view-done = Done
 app-view-all-mail = All Mail
+# A shared mailbox's archive folder.
+app-view-archive = Archive
 app-view-important = Important
 app-view-spam = Spam
 app-view-trash = Trash
@@ -118,6 +120,10 @@ app-empty-bin = { $bin ->
 app-delete-label-title = Delete “{ $name }”?
 app-delete-folder-body = It is a folder on this account's server: it is deleted with the mail in it.
 app-delete-label-body = The label is removed from Gmail. The mail it was on stays where it is.
+# A label of Proton Mail, through Proton Mail Bridge (not one of its folders).
+app-delete-proton-label-body = The label is removed from Proton Mail. The mail it was on stays where it is.
+# A folder of Proton Mail, through Proton Mail Bridge: its mail stays in Proton's All Mail.
+app-delete-proton-folder-body = The folder is removed from Proton Mail. The mail in it stays in All Mail.
 app-delete-folder = Delete folder
 app-delete-label = Delete label
 # { $n } is how many accounts have the label.
@@ -213,6 +219,13 @@ app-kept-through = Kept through { $date }
 app-kept-filling = { $n ->
         [one] Filling in: { $count } conversation so far
        *[other] Filling in: { $count } conversations so far
+    }
+# With conversations off, after the conversations: their messages one by one, listed
+# before they download. { $n } is the count, for the plural; { $count } is the same
+# count as shown ("12,350").
+app-kept-listing-messages = { $n ->
+        [one] Listing messages: { $count } message so far
+       *[other] Listing messages: { $count } messages so far
     }
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").

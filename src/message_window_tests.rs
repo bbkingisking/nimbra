@@ -108,6 +108,45 @@ fn the_windows_star_button_stars_the_thread_and_the_window_stays() {
 }
 
 #[test]
+fn s_in_the_window_stars_the_thread_and_the_window_stays() {
+    let work = server_with("me@work.example", "w1");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+    let window = open_in_window(&nimbra, cx);
+    keys(window, cx, "s");
+    assert_eq!(asked_of(&work, "w1"), ["Star"]);
+    assert_eq!(rows(&nimbra, cx), ["w1+"]);
+    assert!(is_open(window, cx));
+}
+
+#[test]
+fn u_in_the_window_marks_the_thread_unread_and_the_window_stays() {
+    let work = server_with("me@work.example", "w1");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+    let window = open_in_window(&nimbra, cx);
+    keys(window, cx, "u");
+    assert_eq!(asked_of(&work, "w1"), ["MarkUnread"]);
+    assert_eq!(rows(&nimbra, cx), ["w1*"]);
+    assert!(is_open(window, cx));
+}
+
+#[test]
+fn u_in_the_window_of_a_thread_no_longer_listed_marks_it_unread_by_its_id() {
+    let work = server_with("me@work.example", "w1");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+    let window = open_in_window(&nimbra, cx);
+    // The main window moves on to Starred, which has nothing.
+    cx.update(|window, _| window.activate_window());
+    cx.simulate_keystrokes("g s");
+    cx.run_until_parked();
+    keys(window, cx, "u");
+    assert_eq!(asked_of(&work, "w1"), ["MarkUnread"]);
+    assert!(is_open(window, cx));
+}
+
+#[test]
 fn r_in_the_window_writes_the_reply_there_not_in_the_main_window() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);

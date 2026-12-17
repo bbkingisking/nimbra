@@ -444,6 +444,12 @@ pub const ATTACHMENT_PILL_WIDTH: f32 = 6. + 12. + 6. + 2.;
 /// A square icon button. On hover the background lights up and the icon brightens; give it
 /// an id and `.press(t)` for the pressed state.
 pub fn icon_button(t: &Theme, name: &str) -> Div {
+    icon_button_nudged(t, name, 0., 0.)
+}
+
+/// `icon_button` with its glyph moved by `dx`, `dy` points in the box, for a glyph whose
+/// weight is off its middle (the send plane's tip pulls it up and right).
+pub fn icon_button_nudged(t: &Theme, name: &str, dx: f32, dy: f32) -> Div {
     let (hover, bright) = (t.hover, t.text);
     div()
         .group("icon-button")
@@ -456,7 +462,13 @@ pub fn icon_button(t: &Theme, name: &str) -> Div {
         .cursor_pointer()
         .own_press()
         .hover(move |s| s.bg(hover))
-        .child(icon(name, 16., t.text2).group_hover("icon-button", move |s| s.text_color(bright)))
+        .child(
+            icon(name, 16., t.text2)
+                .relative()
+                .left(dp(dx))
+                .top(dp(dy))
+                .group_hover("icon-button", move |s| s.text_color(bright)),
+        )
 }
 
 /// Whether the keyboard moved the focus last (Tab, the arrows), rather than a click: the

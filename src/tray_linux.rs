@@ -89,7 +89,7 @@ async fn serve(labels: Labels) -> zbus::Result<Connection> {
 }
 
 /// The icon: Nimbra's, as a 36 pixel ARGB picture (the tray scales it), so it shows the
-/// same from the AppImage, Flatpak or a build, whatever icon theme is installed.
+/// same from the AppImage or a build, whatever icon theme is installed.
 fn pixmap() -> Vec<(i32, i32, Vec<u8>)> {
     let Ok(image) = image::load_from_memory(include_bytes!("../assets/app-icon-36.png")) else {
         return Vec::new();

@@ -356,7 +356,7 @@ never builds WebKit: it downloads the build `linux/wpe.lock` pins and checks its
 nothing, it only leaves people on the older WebKit.
 
 1. `scripts/wpe-bump.sh source <version>` (for example `2.56.1`): checks the tarball's signature and writes its version
-   and SHA-256 to the lock and the Flatpak manifest. Commit and push it on a branch.
+   and SHA-256 to the lock. Commit and push it on a branch.
 2. `scripts/wpe-bump.sh build`: runs the `wpe` workflow on that branch (about two hours, on GitHub's free runners),
    waits for it, and pins the two builds it published as the pre-release `wpe-<version>-<build>`. Commit the lock and
    open a pull request; its Linux checks run the AppImage on Debian, Fedora, openSUSE and Arch with the new WebKit.

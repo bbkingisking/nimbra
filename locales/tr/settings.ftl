@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Varsayılan posta uygulaması
 settings-mail-app-make-default = Varsayılan yap
+settings-mail-app-windows = Windows Ayarlar’ı açar; orada e-posta için Nimbra’yı seçin.
 
 # Settings › Accounts
 
@@ -169,6 +170,8 @@ settings-interface-size-detail = Nimbra pencerelerindeki her şey ({ -alt }{ -mo
 settings-text-size = Posta metin boyutu
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = E-postalarınızın metni: { $size } ({ -mod }+ ve { -mod }−)
+settings-scrollbars = Kaydırma çubuklarını göster
+settings-scrollbars-detail = Kayan her listenin ve e-postanın yanında, nerede olduğunuzu gösteren ve sürüklenebilen bir çubuk.
 settings-app-icon = Uygulama Simgesi
 settings-inbox-type = Gelen Kutusu Türü
 settings-inbox-default = Varsayılan
@@ -221,6 +224,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Sakura
 settings-app-icon-spectrum = Tayf
 settings-app-icon-luxe = Lüks
+settings-app-icon-blue-moon = Mavi ay
+settings-app-icon-lunar-tide = Ay gelgiti
+settings-app-icon-starlight = Yıldız ışığı
 settings-app-icon-detail = Nimbra kapalıyken de { -dock } üzerinde gösterilir.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures
@@ -334,6 +340,16 @@ settings-signature-text-hint = İleti gibi biçimlendirilir: { -mod }B, { -mod }
 settings-signature-html-hint = Kaydedilirken betikler, formlar ve güvenli olmayan bağlantılar çıkarılır.
 settings-signature-preview-hint = Resimler bu { -device } üzerinde tutulur.
 settings-signature-refresh-images = Resimleri yenile
+settings-signature-ai-tip = Yazma yardımıyla oluştur
+settings-signature-ai-placeholder = İmzanı anlat: ad, unvan, telefon, bağlantılar…
+settings-signature-ai-change = Bir değişiklik iste: daha küçük, bir bağlantı, iki sütun…
+settings-signature-ai-hint = Neler olması gerektiğini söyle: adın, unvanın, şirketin, telefonun, web siten ve renkler. Logo için https:// adresini ver. Her yanıt imzanın yerini alır, Geri al da öncekini geri getirir.
+settings-signature-ai-go = Oluştur
+settings-signature-ai-stop = Durdur
+settings-signature-ai-writing = İmzan yazılıyor…
+settings-signature-ai-notice = Bu, istediğini ve mevcut imzanı { $provider } hizmetine, onun koşullarıyla gönderir. Yalnızca bir kez sorulur.
+settings-signature-ai-undo = Geri al
+settings-signature-ai-undo-tip = Yazma yardımı değiştirmeden önceki imzaya dön
 settings-signature-html-only = Bu imzada metin düzenleyicinin koruyamayacağı HTML var. HTML olarak düzenleyin.
 settings-signature-edit-html = HTML olarak düzenle
 settings-signature-empty = Bu imza boş.
@@ -381,6 +397,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Yeni postalar için bildirim gönder
+settings-mute-new-mail = Yeni e-posta bildirimlerini sessize al
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = { -notification-settings } bölümünde Nimbra için kapalı.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

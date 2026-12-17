@@ -280,7 +280,7 @@ impl TextInput {
                 .nth(offset / SECRET_DOT.len())
                 .map_or(self.content.len(), |(at, _)| at)
         } else {
-            offset
+            clamp_boundary(&self.content, offset)
         }
     }
 
@@ -722,6 +722,14 @@ impl EntityInputHandler for TextInput {
         _window: &mut Window,
         _cx: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
+        if self.content.is_empty() {
+            return Some(Bounds::from_corners(
+                point(bounds.left(), bounds.top()),
+                point(bounds.left(), bounds.bottom()),
+            ));
+        }
+        // A layout from before the last edit still answers (offsets are clamped), so an
+        // input method's candidate window stays by the text while it composes.
         let last_layout = self.last_layout.as_ref()?;
         let range = self.range_from_utf16(&range_utf16);
         Some(Bounds::from_corners(
@@ -746,8 +754,10 @@ impl EntityInputHandler for TextInput {
     ) -> Option<usize> {
         let line_point = self.last_bounds?.localize(&point)?;
         let last_layout = self.last_layout.as_ref()?;
+        if self.content.is_empty() || last_layout.text != self.shown() {
+            return None;
+        }
 
-        assert_eq!(last_layout.text, self.shown());
         let utf8_index = self.text_offset(last_layout.index_for_x(line_point.x + self.scroll_x)?);
         Some(self.offset_to_utf16(utf8_index))
     }
@@ -1636,5 +1646,86 @@ mod tests {
 
         // Clamping protects against any out-of-bounds or mid-character byte indices.
         assert_eq!(clamp_range("你好", 1..99), 0..6);
+    }
+
+    #[test]
+    fn character_index_for_point_handles_placeholder_and_stale_layout() {
+        let mut app = gpui::TestAppContext::single();
+        let (input, cx) = app.add_window_view(|_, cx| {
+            let mut input = TextInput::new(
+                cx,
+                "Paste your API key",
+                gpui::hsla(0., 0., 0.5, 1.),
+                gpui::hsla(0., 0., 1., 1.),
+            );
+            input.set_secret(true);
+            input
+        });
+        cx.run_until_parked();
+
+        let bounds = input
+            .read_with(cx, |input, _| input.last_bounds)
+            .expect("painted input records bounds");
+        let inside = point(bounds.left() + px(1.), bounds.top() + px(1.));
+
+        // Empty field showing placeholder: last_layout holds placeholder text while shown() is "".
+        let idx = input.update_in(cx, |input, window, cx| {
+            input.character_index_for_point(inside, window, cx)
+        });
+        assert_eq!(idx, None);
+
+        let caret = input.update_in(cx, |input, window, cx| {
+            input.bounds_for_range(0..0, bounds, window, cx)
+        });
+        assert_eq!(
+            caret,
+            Some(Bounds::from_corners(
+                point(bounds.left(), bounds.top()),
+                point(bounds.left(), bounds.bottom()),
+            ))
+        );
+
+        // Mutated content before the next paint: stale layout must not panic or return bogus bounds.
+        let far_right = point(bounds.right() - px(1.), bounds.top() + px(1.));
+        input.update_in(cx, |input, window, cx| {
+            input.set("sk-test".into(), 7, cx);
+            assert_eq!(input.character_index_for_point(inside, window, cx), None);
+            assert!(input.bounds_for_range(0..7, bounds, window, cx).is_some());
+            let mouse_idx = input.index_for_mouse_position(far_right);
+            assert!(mouse_idx <= "sk-test".len());
+            assert!("sk-test".is_char_boundary(mouse_idx));
+        });
+
+        // After repaint, last_layout matches shown() (secret dots) and lookup succeeds.
+        cx.run_until_parked();
+        let painted_idx = input.update_in(cx, |input, window, cx| {
+            input.character_index_for_point(inside, window, cx)
+        });
+        assert_eq!(painted_idx, Some(0));
+        let painted_bounds = input.update_in(cx, |input, window, cx| {
+            input.bounds_for_range(0..7, bounds, window, cx)
+        });
+        assert!(painted_bounds.is_some());
+
+        // Non-secret field shortened to multi-byte UTF-8 before repaint keeps mouse offset valid.
+        input.update_in(cx, |input, _window, cx| {
+            input.set_secret(false);
+            input.set("你好".into(), 6, cx);
+            let mouse_idx = input.index_for_mouse_position(far_right);
+            assert!(mouse_idx <= "你好".len());
+            assert!("你好".is_char_boundary(mouse_idx));
+        });
+        cx.run_until_parked();
+
+        // Clearing back to empty (as saving an API key does) stays safe before and after repaint.
+        input.update_in(cx, |input, window, cx| {
+            input.set(String::new(), 0, cx);
+            assert_eq!(input.character_index_for_point(inside, window, cx), None);
+        });
+        cx.run_until_parked();
+        let cleared_after_paint = input.update_in(cx, |input, window, cx| {
+            input.character_index_for_point(inside, window, cx)
+        });
+        assert_eq!(cleared_after_paint, None);
     }
 }

@@ -56,7 +56,6 @@ settings-ai-models-refused = The key was refused.
 settings-ai-refresh = Refresh
 settings-ai-cli-program = Program
 settings-ai-cli-missing = Not found. Install it and sign in, then open this again.
-settings-ai-cli-flatpak = Not available in the Flatpak. Use a model on this { -device } or an API key.
 settings-ai-cli-model-detail = Default is the model Claude Code picks. The others are always its latest of that kind.
 settings-ai-codex-model-detail = The model Codex picks for you.
 settings-ai-claude-code-note = Runs through your own Claude Code, on your Claude plan and under Anthropic's terms. Nimbra never reads your sign-in, and gives it no tools.

@@ -8,20 +8,22 @@
 //!   pointer, so a click on a button in the bar would have been lost to it. A double click
 //!   maximizes or restores it, and a right click opens the desktop's window menu;
 //! - resizes from a thin band along its edges, unless maximized or tiled to that edge;
-//! - has a close button at the right end of its top bar (`frame`), with the window menu's
-//!   own name for it.
+//! - has the window's buttons at the right end of its top bar (`frame`): the ones GNOME's
+//!   `button-layout` names, in its order (`set_layout`), or Close alone.
 //!
 //! On X11 and macOS, and on Wayland with the desktop's title bar, none of this is drawn.
 //! `frame` also counts the presses in the app's windows (`presses`): on Wayland a pop-up can
 //! see no pointer but its own, so it learns of a click in the window under it this way.
 
 use std::cell::Cell;
+use std::rc::Rc;
+use std::sync::{Mutex, PoisonError};
 
 use gpui::{
-    AnyElement, AnyWindowHandle, CursorStyle, Decorations, Hitbox, HitboxBehavior,
+    AnyElement, AnyWindowHandle, CursorStyle, Decorations, Div, Hitbox, HitboxBehavior,
     InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ParentElement, Pixels, Point, ResizeEdge, StatefulInteractiveElement, Styled, Window, canvas,
-    div, point, px,
+    ParentElement, Pixels, Point, ResizeEdge, SharedString, Stateful, StatefulInteractiveElement,
+    Styled, Window, canvas, div, point, px,
 };
 
 use crate::theme::Theme;
@@ -33,9 +35,24 @@ const EDGE: f32 = 6.;
 /// How far the pointer goes, held down on the top bar, before the window moves (points).
 const DRAG: f32 = 4.;
 
-/// The close button: its size and its distance from the window's right edge (design points).
+/// The window's buttons: their size, the space between them, their distance from the
+/// window's right edge, and the room kept clear before them, so the app's own controls
+/// (the reader's previous and next thread) are never taken for them (design points).
 const BUTTON: f32 = 28.;
+const BUTTON_GAP: f32 = 4.;
 const BUTTON_RIGHT: f32 = 10.;
+const BUTTON_CLEAR: f32 = 14.;
+
+/// A button the frame can draw, as GNOME names it in `button-layout`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Button {
+    Minimize,
+    Maximize,
+    Close,
+}
+
+/// The buttons the desktop asks for (`set_layout`), or none read yet.
+static LAYOUT: Mutex<Option<Vec<Button>>> = Mutex::new(None);
 
 thread_local! {
     /// Presses in the app's windows, counted (`presses`).
@@ -51,14 +68,75 @@ fn drawn_here(window: &Window) -> bool {
     crate::session::wayland() && matches!(window.window_decorations(), Decorations::Client { .. })
 }
 
-/// The width the top bar keeps clear at its right end for the close button (design
+/// The width the top bar keeps clear at its right end for the window's buttons (design
 /// points): none where the desktop draws the frame.
 pub fn reserve() -> f32 {
     if DRAWN.get() {
-        BUTTON + BUTTON_RIGHT
+        width(buttons().len())
     } else {
         0.
     }
+}
+
+/// The room `count` buttons take at the top bar's right end, with the clear space before
+/// them.
+fn width(count: usize) -> f32 {
+    if count == 0 {
+        return 0.;
+    }
+    let count = count as f32;
+    count * BUTTON + (count - 1.) * BUTTON_GAP + BUTTON_RIGHT + BUTTON_CLEAR
+}
+
+/// The buttons to draw: Close alone until the desktop says otherwise.
+fn buttons() -> Vec<Button> {
+    LAYOUT
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+        .unwrap_or_else(|| vec![Button::Close])
+}
+
+/// Takes in GNOME's `button-layout` (from the Settings portal). Whether the buttons
+/// changed.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn set_layout(layout: &str) -> bool {
+    let buttons = Some(parse_layout(layout));
+    let mut held = LAYOUT.lock().unwrap_or_else(PoisonError::into_inner);
+    let changed = *held != buttons;
+    *held = buttons;
+    changed
+}
+
+/// The buttons in a `button-layout` such as `appmenu:close` or `:minimize,maximize,close`
+/// (left of the colon, then right), in the order they go from left to right at the top
+/// bar's right end. Names the frame has no button for (appmenu, icon, spacer) are skipped.
+/// The left end of each window's top bar holds its own controls (the sidebar's, a title),
+/// so buttons placed on the left come to the right too, mirrored: the one at the window's
+/// edge stays at its edge.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn parse_layout(layout: &str) -> Vec<Button> {
+    let (left, right) = layout.split_once(':').unwrap_or(("", layout));
+    let named = |side: &str| -> Vec<Button> {
+        side.split(',')
+            .filter_map(|name| match name.trim() {
+                "minimize" => Some(Button::Minimize),
+                "maximize" => Some(Button::Maximize),
+                "close" => Some(Button::Close),
+                _ => None,
+            })
+            .collect()
+    };
+    let mut buttons = Vec::new();
+    for button in named(right)
+        .into_iter()
+        .chain(named(left).into_iter().rev())
+    {
+        if !buttons.contains(&button) {
+            buttons.push(button);
+        }
+    }
+    buttons
 }
 
 /// How many presses the app's windows have had (Wayland; 0 elsewhere).
@@ -225,24 +303,46 @@ pub fn frame(
     .top_0()
     .left_0()
     .size_full();
-    let hover = t.hover;
-    let button = drawn.then(|| {
+    let buttons = drawn.then(|| {
         div()
-            .id("window-close")
             .absolute()
             .top(dp((crate::ui::top_bar() - BUTTON) / 2.))
             .right(dp(BUTTON_RIGHT))
             .flex()
-            .items_center()
-            .justify_center()
-            .size(dp(BUTTON))
-            .rounded_full()
-            .cursor_pointer()
-            .hover(move |s| s.bg(hover))
-            .tooltip(crate::ui::tip(t.dark, t!("menu-window-close-window"), ""))
-            .own_press()
-            .on_click(move |_, window, cx| close(window, cx))
-            .child(icon("x", 15., t.text2))
+            .gap(dp(BUTTON_GAP))
+            .children(buttons().into_iter().map({
+                let close = Rc::new(close);
+                let maximized = window.is_maximized();
+                move |button| match button {
+                    Button::Minimize => window_button(
+                        t,
+                        "window-minimize",
+                        "minus",
+                        t!("menu-window-button-minimize"),
+                        |window, _| window.minimize_window(),
+                    ),
+                    Button::Maximize => {
+                        let (glyph, name) = if maximized {
+                            ("copy", t!("menu-window-button-restore"))
+                        } else {
+                            ("square", t!("menu-window-button-maximize"))
+                        };
+                        window_button(t, "window-maximize", glyph, name, |window, _| {
+                            window.zoom_window()
+                        })
+                    }
+                    Button::Close => {
+                        let close = close.clone();
+                        window_button(
+                            t,
+                            "window-close",
+                            "x",
+                            t!("menu-window-close-window"),
+                            move |window, cx| close(window, cx),
+                        )
+                    }
+                }
+            }))
     });
     Some(
         div()
@@ -251,9 +351,34 @@ pub fn frame(
             .left_0()
             .size_full()
             .child(edges)
-            .children(button)
+            .children(buttons)
             .into_any_element(),
     )
+}
+
+/// One of the window's buttons: round, its glyph in the secondary text color, and its
+/// name as a tooltip.
+fn window_button(
+    t: &Theme,
+    id: &'static str,
+    glyph: &str,
+    name: SharedString,
+    press: impl Fn(&mut Window, &mut gpui::App) + 'static,
+) -> Stateful<Div> {
+    let hover = t.hover;
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .justify_center()
+        .size(dp(BUTTON))
+        .rounded_full()
+        .cursor_pointer()
+        .hover(move |s| s.bg(hover))
+        .tooltip(crate::ui::tip(t.dark, name, ""))
+        .own_press()
+        .on_click(move |_, window, cx| press(window, cx))
+        .child(icon(glyph, 15., t.text2))
 }
 
 fn cursor(edge: ResizeEdge) -> CursorStyle {
@@ -262,5 +387,54 @@ fn cursor(edge: ResizeEdge) -> CursorStyle {
         ResizeEdge::Left | ResizeEdge::Right => CursorStyle::ResizeLeftRight,
         ResizeEdge::TopLeft | ResizeEdge::BottomRight => CursorStyle::ResizeUpLeftDownRight,
         ResizeEdge::TopRight | ResizeEdge::BottomLeft => CursorStyle::ResizeUpRightDownLeft,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Button::{Close, Maximize, Minimize};
+    use super::*;
+
+    #[test]
+    fn layout_takes_the_right_side_in_order() {
+        assert_eq!(
+            parse_layout(":minimize,maximize,close"),
+            [Minimize, Maximize, Close]
+        );
+        assert_eq!(parse_layout("appmenu:close"), [Close]);
+        assert_eq!(parse_layout("close,maximize"), [Close, Maximize]);
+    }
+
+    #[test]
+    fn layout_skips_what_has_no_button() {
+        assert_eq!(
+            parse_layout("icon,appmenu:spacer,minimize, close ,menu"),
+            [Minimize, Close]
+        );
+        assert_eq!(parse_layout("appmenu:"), []);
+        assert_eq!(parse_layout(""), []);
+    }
+
+    #[test]
+    fn layout_mirrors_the_left_side_to_the_right() {
+        assert_eq!(
+            parse_layout("close,minimize,maximize:"),
+            [Maximize, Minimize, Close]
+        );
+        assert_eq!(
+            parse_layout("close:minimize,maximize"),
+            [Minimize, Maximize, Close]
+        );
+        assert_eq!(parse_layout("close:close,maximize"), [Close, Maximize]);
+    }
+
+    #[test]
+    fn width_keeps_room_for_each_button() {
+        assert_eq!(width(0), 0.);
+        assert_eq!(width(1), BUTTON + BUTTON_RIGHT + BUTTON_CLEAR);
+        assert_eq!(
+            width(3),
+            3. * BUTTON + 2. * BUTTON_GAP + BUTTON_RIGHT + BUTTON_CLEAR
+        );
     }
 }

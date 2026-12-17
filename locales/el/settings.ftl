@@ -102,6 +102,7 @@ settings-auto-update-detail =
     }
 settings-mail-app = Προεπιλεγμένη εφαρμογή αλληλογραφίας
 settings-mail-app-make-default = Ορισμός ως προεπιλογής
+settings-mail-app-windows = Ανοίγει τις Ρυθμίσεις των Windows, όπου επιλέγετε το Nimbra για το email.
 
 # Settings › Accounts
 
@@ -169,6 +170,8 @@ settings-interface-size-detail = Όλα όσα υπάρχουν στα παρά�
 settings-text-size = Μέγεθος κειμένου μηνυμάτων
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Το κείμενο των email σας: { $size } ({ -mod }+ και { -mod }−)
+settings-scrollbars = Εμφάνιση γραμμών κύλισης
+settings-scrollbars-detail = Μια γραμμή δίπλα σε κάθε λίστα και email που κυλά, για να βλέπετε πού βρίσκεστε και να τη σύρετε.
 settings-app-icon = Εικονίδιο εφαρμογής
 settings-inbox-type = Τύπος εισερχομένων
 settings-inbox-default = Προεπιλογή
@@ -221,6 +224,9 @@ settings-app-icon-synthwave = Synthwave
 settings-app-icon-sakura = Sakura
 settings-app-icon-spectrum = Spectrum
 settings-app-icon-luxe = Luxe
+settings-app-icon-blue-moon = Blue Moon
+settings-app-icon-lunar-tide = Lunar Tide
+settings-app-icon-starlight = Starlight
 settings-app-icon-detail = Εμφανίζεται { -dock }, ακόμη και όταν το Nimbra είναι κλειστό.
 
 # Settings › Privacy & Security › Contacts and Profile Pictures
@@ -334,6 +340,16 @@ settings-signature-text-hint = Μορφοποίηση όπως σε μήνυμα
 settings-signature-html-hint = Τα σενάρια, οι φόρμες και οι μη ασφαλείς σύνδεσμοι αφαιρούνται κατά την αποθήκευση.
 settings-signature-preview-hint = Οι εικόνες φυλάσσονται σε αυτόν τον { -device }.
 settings-signature-refresh-images = Ανανέωση εικόνων
+settings-signature-ai-tip = Δημιουργία με τη βοήθεια γραφής
+settings-signature-ai-placeholder = Περιγράψτε την υπογραφή σας: όνομα, τίτλος, τηλέφωνο, σύνδεσμοι…
+settings-signature-ai-change = Ζητήστε μια αλλαγή: μικρότερη, ένας σύνδεσμος, δύο στήλες…
+settings-signature-ai-hint = Πείτε τι πρέπει να έχει: όνομα, τίτλο, εταιρεία, τηλέφωνο, ιστότοπο και χρώματα. Για λογότυπο, δώστε τη διεύθυνση https:// του. Κάθε απάντηση αντικαθιστά την υπογραφή, και η Αναίρεση φέρνει πίσω την προηγούμενη.
+settings-signature-ai-go = Δημιουργία
+settings-signature-ai-stop = Διακοπή
+settings-signature-ai-writing = Γράφεται η υπογραφή σας…
+settings-signature-ai-notice = Αυτό στέλνει ό,τι ζητάτε, και την υπογραφή που έχετε, στο { $provider }, με τους όρους του. Θα ερωτηθείτε μόνο μία φορά.
+settings-signature-ai-undo = Αναίρεση
+settings-signature-ai-undo-tip = Πίσω στην υπογραφή πριν την αλλάξει η βοήθεια γραφής
 settings-signature-html-only = Αυτή η υπογραφή έχει HTML που ο επεξεργαστής κειμένου δεν μπορεί να διατηρήσει. Επεξεργαστείτε την σε HTML.
 settings-signature-edit-html = Επεξεργασία σε HTML
 settings-signature-empty = Αυτή η υπογραφή είναι κενή.
@@ -381,6 +397,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Γνωστοποίηση για νέα μηνύματα
+settings-mute-new-mail = Σίγαση ειδοποιήσεων για νέα μηνύματα
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Απενεργοποιημένες για το Nimbra στις { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

@@ -107,8 +107,9 @@ impl Nimbra {
         let generation = self.account_gen;
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(wait).await;
-            // The try given up on still holds the connection: the next waits for it to
-            // end, rather than queue another behind it (each would keep a thread waiting).
+            // The try given up on was told to stop (`checking::within`), but holds the
+            // connection until its request out ends: the next waits for that, rather than
+            // queue another behind it (each would keep a thread waiting).
             if slow {
                 let longest = std::time::Instant::now() + SLOW_GIVE_UP;
                 while crate::checking::still_going() && std::time::Instant::now() < longest {
@@ -337,7 +338,9 @@ const UNLISTED_TRIES: u32 = 6;
 
 impl Nimbra {
     /// The open mailbox shows nothing, but more of it is out there that could not be
-    /// fetched just now: it keeps loading (the skeleton) while it is asked again.
+    /// fetched just now: it keeps loading (the skeleton) while it is asked again. A list
+    /// with threads in it is not held: All inboxes with an account's next page still to
+    /// come, as a large inbox always has, would keep its loading line on for minutes.
     pub(super) fn holding_unlisted(&self) -> bool {
         !self.is_demo()
             && self.unlisted_tries < UNLISTED_TRIES
@@ -345,6 +348,8 @@ impl Nimbra {
             && (self.inboxes_unlisted()
                 || (self.next_pages.contains_key(&self.mailbox)
                     && self.more_failed.contains(&self.mailbox)))
+            // Last: it goes through the whole list.
+            && !self.any_visible()
     }
 
     /// An inbox or a Split Inbox tab with nothing in it on this Mac (the kept mail lists

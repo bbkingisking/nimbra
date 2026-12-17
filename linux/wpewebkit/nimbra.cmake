@@ -1,6 +1,5 @@
 # WPE WebKit as Nimbra builds it: an initial CMake cache (`cmake -C nimbra.cmake`), read by
-# scripts/wpe-build.sh (the .deb, the .rpm, the tarball and the AppImage) and by the Flatpak
-# manifest (linux/com.riangle.nimbra.yml), so both build the same WebKit.
+# scripts/wpe-build.sh for the .deb, the .rpm, the tarball and the AppImage.
 #
 # The WPE port with the new WPE Platform API (wpe-webkit-2.0, wpe-platform-2.0), and only what
 # a mail client shows: no audio or video (no GStreamer), no gamepads, no WebDriver, no

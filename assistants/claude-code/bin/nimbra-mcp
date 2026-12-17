@@ -13,7 +13,5 @@ if [ "$(uname)" = Darwin ] && command -v mdfind >/dev/null; then
 fi
 command -v nimbra-mcp >/dev/null && exec nimbra-mcp "$@"
 [ -x "$HOME/.local/bin/nimbra-mcp" ] && exec "$HOME/.local/bin/nimbra-mcp" "$@"
-command -v flatpak >/dev/null && flatpak info com.riangle.nimbra >/dev/null 2>&1 &&
-  exec flatpak run --command=nimbra-mcp com.riangle.nimbra "$@"
 echo "nimbra-mcp: Nimbra isn't installed (https://nimbra.me/download)" >&2
 exit 1

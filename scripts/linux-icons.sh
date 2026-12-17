@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Makes the Linux app icons: linux/icons/<size>x<size>/com.riangle.nimbra.png, the hicolor
-# sizes the desktop file, the .deb, the tarball and the Flatpak install.
+# sizes the desktop file, the .deb and the tarball install.
 #
 #   scripts/linux-icons.sh              # on a Mac with Xcode's Icon Composer
 #   scripts/linux-icons.sh <icon.png>   # anywhere else: a square PNG of 512 px or more

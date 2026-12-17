@@ -4,7 +4,7 @@
 
 use super::*;
 
-use crate::outbox::{CaughtUp, Stuck, TRIES, catch_up, with_caught_up};
+use crate::outbox::{self, CaughtUp, Stuck, TRIES, catch_up, with_caught_up};
 use std::{cell::Cell, rc::Rc};
 
 /// Send, while From is changing and the files are still being read from the old account.
@@ -73,7 +73,8 @@ impl Nimbra {
     pub(super) fn queue_away(
         &mut self,
         account: &str,
-        changes: Vec<(String, mail::Change)>,
+        changes: Vec<(String, outbox::Action)>,
+        cx: &mut Context<Self>,
     ) -> bool {
         let Some(store) = self.other_stores.get(account) else {
             return false;
@@ -83,6 +84,7 @@ impl Nimbra {
         }));
         self.away_waiting.insert(account.to_string());
         self.away_queued += 1;
+        self.refresh_away(account, cx);
         true
     }
 
@@ -131,7 +133,7 @@ impl Nimbra {
             return;
         };
         let left = left.await;
-        this.update(cx, |this, _| {
+        this.update(cx, |this, cx| {
             // Not if something was put in it since, or it is shown (or gone) by now.
             let same = this
                 .other_stores
@@ -140,6 +142,13 @@ impl Nimbra {
             if same && this.away_queued == queued && matches!(left, Ok(Ok(false))) {
                 this.away_waiting.remove(account);
             }
+            if !matches!(left, Ok(Ok(_))) {
+                // Its writer said why (`Store::update_soon`).
+                eprintln!(
+                    "nimbra: could not take what went out of another account's offline queue"
+                );
+            }
+            this.refresh_away(account, cx);
         })
         .ok();
     }
@@ -514,6 +523,11 @@ impl Nimbra {
         let unsure = failed == crate::outbox::Failed::Unsure;
         let room = parked.is_some() && self.compose.is_none();
         let signed_out = self.shown_signed_out(&error);
+        // A Microsoft account whose organization turned SMTP off: signing in again, asking
+        // to send through Microsoft, lets it go out.
+        let sign_in = error
+            .is::<crate::smtp::TurnedOff>()
+            .then(|| NoticeAction::SignInToSend(job.account.clone()));
         match (not_sent(signed_out, waits, unsure, shown, room), parked) {
             (NotSent::SignedOut, _) => {
                 self.compose = None;
@@ -553,10 +567,15 @@ impl Nimbra {
                     composer.saved_thread = None;
                     super::composer::draft_gone_on_send()
                 } else {
-                    t!("sending-not-sent-error", error = error.to_string())
+                    t!("sending-not-sent-error", error = error_text(&error))
                 });
                 let serial = composer.serial;
                 self.unpark(serial, cx);
+                if let Some(action) = sign_in {
+                    let text: SharedString = error_text(&error).into();
+                    self.notice_action = Some((text.clone(), action));
+                    self.notice = Some(text);
+                }
             }
             // Not one to send again with a keystroke, or no room to show it.
             (NotSent::Reopened | NotSent::ToDrafts, parked) => {
@@ -566,10 +585,13 @@ impl Nimbra {
                 }
                 let why = if unsure {
                     t!("sending-maybe-sent", subject = subject).to_string()
+                } else if sign_in.is_some() {
+                    let not_sent = t!("sending-not-sent", subject = subject);
+                    format!("{not_sent} {}", error_text(&error))
                 } else {
                     t!("sending-not-sent", subject = subject).to_string()
                 };
-                self.send_to_drafts(job, why, cx);
+                self.send_to_drafts_then(job, why, sign_in, cx);
                 if unsure && shown && offline {
                     self.went_offline(cx);
                 }
@@ -602,6 +624,17 @@ impl Nimbra {
 
     /// A message that is not to be sent by itself goes to Drafts, and `why` says so.
     fn send_to_drafts(&self, job: Arc<Job>, why: String, cx: &mut Context<Self>) {
+        self.send_to_drafts_then(job, why, None, cx);
+    }
+
+    /// The same, with `action`'s button on the notice that says so.
+    fn send_to_drafts_then(
+        &self,
+        job: Arc<Job>,
+        why: String,
+        action: Option<NoticeAction>,
+        cx: &mut Context<Self>,
+    ) {
         cx.spawn(async move |this, cx| {
             let saving = job.clone();
             let saved = cx
@@ -617,6 +650,9 @@ impl Nimbra {
                     this.stranded.push(job);
                     t!("sending-why-lost", why = why)
                 };
+                if let Some(action) = action {
+                    this.notice_action = Some((said.clone(), action));
+                }
                 this.tell(said);
                 cx.notify();
             })
@@ -1667,6 +1703,21 @@ mod tests {
         );
         assert_eq!(back_online_notice(0, 2, &[]), set_aside_notice(2));
         assert_eq!(back_online_notice(0, 0, &[]), t!("sending-back-online"));
+    }
+
+    #[test]
+    fn smtp_turned_off_is_said_in_the_language_shown_and_offers_to_sign_in() {
+        let error = anyhow::Error::from(crate::smtp::TurnedOff);
+        assert_eq!(error_text(&error), t!("errors-smtp-turned-off").to_string());
+        // Refused, not offline: it goes back to its composer (or Drafts), not to the queue.
+        assert_eq!(
+            crate::outbox::failed(&error),
+            crate::outbox::Failed::Refused
+        );
+        assert_eq!(
+            NoticeAction::SignInToSend("a1".into()).label(),
+            t!("settings-account-sign-in-again")
+        );
     }
 
     #[test]

@@ -1,21 +1,36 @@
 #!/usr/bin/env python3
-"""The alternate app icons (Settings › Appearance › App Icon).
+"""The app icon and its alternates (Settings › Appearance › App Icon), and the pictures
+made from them.
 
-Each is an Icon Composer document, assets/app-icons/<key>.icon, made from the default
-icon's own layers (assets/AppIcon.icon) in the theme's colours, and rendered by Icon
-Composer to assets/app-icons/<key>.png, the picture the app puts in the Dock. The themes
-are designed in Figma (🎨 Brand · App icon › Alternate app icons).
+The icon is an Icon Composer document, assets/AppIcon.icon, with a Default (light), a Dark
+and a Tinted look. Its layers are designed in Figma (🎨 Brand · App icon: "Icon 1 · Square
+· Light" and "· Dark", built from the AppIcon/Fill, Glow, Corona, Eclipse and Flap
+components), each a full 1024 px square picture with its colours and shading in it. The
+alternates are the Alternate app icons grid: each one a single 1024 px picture.
 
-    scripts/app-icons.py          # write the documents and render them (needs Xcode's
-                                  # Icon Composer and ImageMagick)
+    scripts/app-icons.py                  # write icon.json and render the pictures
+    scripts/app-icons.py --import <dir>   # first take the layers from a Figma export
+
+An export is a folder holding default-light/ and default-dark/, each with every layer as
+<layer>.png (backdrop, glow, corona, eclipse, flap: 1024 px, transparent around the art),
+and each alternate as <key>.png (1024 px, square, opaque). The alternates' pictures are
+not kept in the repository: without --import only the default is rendered again.
+
+Rendering needs Xcode's Icon Composer (ictool) and ImageMagick. It writes:
+  assets/app-icons/<key>.png, nimbra.png, nimbra-dark.png   the Dock pictures (512 px, the
+                                                            icon 412 px, the Dock's margin)
+  assets/app-icon.png, app-icon-dark.png                    Settings › About (192 px)
+  assets/windows/nimbra.ico                                 Windows (16 to 256 px)
+  .github/assets/app-icon-512.png                           listings (512 px, a shadow)
+Linux's are made by scripts/linux-icons.sh, from the same document.
 """
 
+import argparse
 import json
-import random
-import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,59 +43,32 @@ ICTOOL = Path(
 SIZE = 512
 # The icon itself, centred in SIZE: the margin every Dock icon has (824 of 1024).
 BODY = 412
-# Settings makes its thumbnails from these at the pixels it draws them at, so the default is
-# rendered here too, in both appearances (nimbra.png, nimbra-dark.png).
 
-# Background (top, bottom); glow orbs (colour, strength) violet, rose, amber places;
-# corona (inner, outer); disc; rim stops; flap; extras. None hides a layer.
-THEMES = {
-    "daybreak": dict(bg=("#FFF7EE", "#F9D6C3"), orbs=[("#FF9A62", .7), ("#FF6F91", .55), ("#FFD36B", .7)],
-                     corona=("#FFB38A", "#FF7FA8"), disc="#2A1E2E",
-                     rim=[("#FFC85C", 0), ("#FF7A59", .55), ("#E0457B", 1)], flap="#2A1E2E"),
-    "borealis": dict(bg=("#06202A", "#020709"), orbs=[("#1FD1B0", .9), ("#6BEA8E", .6), ("#3D7BFF", .55)],
-                     corona=("#5CF2C2", "#2E9BFF"), disc="#03090B",
-                     rim=[("#3D7BFF", 0), ("#1FD1B0", .55), ("#B6FF7A", 1)], flap="#EFFFF9", stars=(26, 7, "#FFFFFF")),
-    "ember": dict(bg=("#22090A", "#080203"), orbs=[("#FF3B2F", .95), ("#FF7A1A", .7), ("#FFC93C", .6)],
-                  corona=("#FF8A3D", "#FF2E4D"), disc="#0A0304",
-                  rim=[("#FF2E4D", 0), ("#FF7A1A", .55), ("#FFE066", 1)], flap="#FFF4EA"),
-    "tide": dict(bg=("#0A2246", "#020A16"), orbs=[("#1E6BFF", .95), ("#18C1E0", .6), ("#7DF0FF", .45)],
-                 corona=("#7DE3FF", "#3D6BFF"), disc="#020814",
-                 rim=[("#3D6BFF", 0), ("#18C1E0", .55), ("#C8FBFF", 1)], flap="#F0FBFF"),
-    "graphite": dict(bg=("#3A3A3F", "#121214"), orbs=[("#FFFFFF", .28), ("#BFBFC6", .22), ("#FFFFFF", .14)],
-                     corona=("#FFFFFF", "#9A9AA3"), disc="#0B0B0D",
-                     rim=[("#8E8E96", 0), ("#FFFFFF", .55), ("#B9B9C0", 1)], flap="#F2F2F4"),
-    "paper": dict(bg=("#F7F4EE", "#ECE6DA"), orbs=None, corona=None, disc="#1C1729",
-                  rim=[("#E5484D", 0), ("#E5484D", 1)], flap="#1C1729"),
-    "full-moon": dict(bg=("#141A3D", "#05071A"), orbs=[("#3E4FD8", .7), ("#7A5CFF", .45), ("#2B7BD8", .35)],
-                      corona=("#E8ECFF", "#7F8CFF"), disc="moon",
-                      rim=[("#FFFFFF", 0), ("#E4E1FF", .55), ("#B9C2FF", 1)], flap="#F5F3EF", stars=(34, 3, "#FFFFFF")),
-    "synthwave": dict(bg=("#1D0636", "#07010F"), orbs=[("#B026FF", .9), ("#FF2E9A", .7), ("#22E4FF", .45)],
-                      corona=("#FF4FB0", "#7A2BFF"), disc="sun",
-                      rim=[("#22E4FF", 0), ("#B026FF", .55), ("#FF2E9A", 1)], flap="#E9FDFF", stars=(14, 11, "#FFB8E6")),
-    "sakura": dict(bg=("#FFF3F7", "#F8CFDF"), orbs=[("#FF7EB3", .55), ("#FFB3CF", .6), ("#C990FF", .4)],
-                   corona=("#FF9CC4", "#D9A6FF"), disc="#3A1631",
-                   rim=[("#C990FF", 0), ("#FF6FA5", .55), ("#FFB38A", 1)], flap="#3A1631"),
-    "spectrum": dict(bg=("#17141F", "#060509"), orbs=[("#6B4DFF", .8), ("#20C997", .5), ("#FF5FA2", .45)],
-                     corona=("#FFFFFF", "#8B7CFF"), disc="#08070C",
-                     rim=[("#7B61FF", 0), ("#2F80ED", .2), ("#20C997", .4), ("#F2C94C", .6), ("#FF8A3D", .8), ("#EB5757", 1)],
-                     flap="#F5F3EF"),
-    "luxe": dict(bg=("#121110", "#030303"), orbs=[("#C9973B", .35), ("#8A6420", .3), ("#F7E3A1", .2)],
-                 corona=("#F7E3A1", "#8A6420"), disc="#050505",
-                 rim=[("#8A6420", 0), ("#F7E3A1", .5), ("#C9973B", 1)], flap="gold"),
-}
+# The default's backgrounds (top, bottom): under the backdrop, as on its Figma boards.
+DEFAULT_BG = {"light": ("#FDFCFA", "#E3DAF7"), "dark": ("#2C2559", "#35225A")}
+# The alternates, in the order Settings shows them (src/app_icon.rs).
+THEMES = ["daybreak", "borealis", "ember", "tide", "graphite", "paper", "full-moon",
+          "synthwave", "sakura", "spectrum", "luxe", "blue-moon", "lunar-tide", "starlight"]
 
-HEAD = '<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">\n'
-DISC_PATH = re.search(r' d="([^"]+)"', (BASE / "Assets/eclipse-disc.svg").read_text()).group(1)
-SUN_PATH = (
-    "M512 760L404.908 714H619.092L512 760ZM674.966 690H349.034L297.816 668H726.184L674.966 690Z"
-    "M777.402 626C774.631 633.445 771.54 640.785 768.137 648H255.862C252.459 640.785 249.369 633.445 246.598 626H777.402Z"
-    "M789.023 586C787.308 594.082 785.239 602.09 782.82 610H241.18C238.761 602.09 236.691 594.082 234.976 586H789.023Z"
-    "M794.433 548C793.79 556.718 792.747 565.394 791.305 574H232.695C231.253 565.394 230.21 556.718 229.567 548H794.433Z"
-    "M512 243.991C559.957 243.991 607.128 256.169 649.092 279.384C691.055 302.599 726.436 336.091 751.917 376.718"
-    "C777.398 417.346 792.145 463.779 794.774 511.663C795.294 521.125 795.335 530.582 794.908 540H229.092"
-    "C228.665 530.582 228.706 521.125 229.226 511.663C231.855 463.779 246.602 417.346 272.083 376.718"
-    "C297.564 336.091 332.945 302.599 374.908 279.384C416.872 256.169 464.043 243.991 512 243.991Z"
+# Groups top to bottom, each with its layers; Icon Composer draws the first on top.
+GROUPS = [("Flap", ["flap"]), ("Eclipse", ["eclipse"]), ("Light", ["corona", "glow"]),
+          ("Background", ["backdrop"])]
+# Tinted (and Clear) show only the mark, in white, drawn as two shapes of their own: the
+# art's flap carries its shading and the rim is a hairline that tapers at its ends, so the
+# flap (flap-mark.svg) and a ring on the rim's circle (eclipse-ring.svg) take their place.
+TINTED = {}
+# The flap's outline, a filled shape, as Figma has it (the Chevron's fill on the square
+# boards, "Icon 1 · Square", node 7799:1020), and where it sits on the 1024 px canvas.
+FLAP_AT = (126.3887, 571.2797)
+FLAP_PATH = (
+    "M51.6713 7.4503L363.8413 148.8803C377.4313 154.9103 393.0213 154.8103 406.4713 148.6603"
+    "L715.4813 3.5903C733.6913 -5.1697 755.6013 2.6603 764.1613 20.9903"
+    "C772.5313 38.9103 765.3513 60.1903 747.7313 69.2703L412.9913 240.3903"
+    "C397.7013 248.2203 379.6513 248.4003 364.1613 240.8803L20.5213 73.8103"
+    "C2.6213 65.0903 -4.9587 43.7903 3.3913 25.6903C11.6813 7.7103 32.7113 -1.1997 51.6713 7.3803Z"
 )
+# The rim's circle in the art (centre, radius), the ring's width and where its ends sit.
+CENTRE, RADIUS, RING, END_Y = (507.5, 510.1), 278.5, 40, 636
 
 
 def srgb(hex_colour):
@@ -88,135 +76,187 @@ def srgb(hex_colour):
     return f"srgb:{r:.5f},{g:.5f},{b:.5f},1.00000"
 
 
-def glow(orbs):
-    svg = (BASE / "Assets/glow.svg").read_text()
-    for i, (colour, peak) in enumerate(orbs):
-        block = re.search(rf'(<radialGradient id="paint{i}_radial[^>]*>)(.*?)(</radialGradient>)', svg, re.S)
-        stops = (f'\n<stop stop-color="{colour}" stop-opacity="{peak}"/>'
-                 f'\n<stop offset="0.5" stop-color="{colour}" stop-opacity="{peak * .55:.4f}"/>'
-                 f'\n<stop offset="1" stop-color="{colour}" stop-opacity="0"/>\n')
-        svg = svg[:block.start(2)] + stops + svg[block.end(2):]
-    return svg
+def gradient(top, bottom):
+    return {"linear-gradient": [srgb(top), srgb(bottom)],
+            "orientation": {"start": {"x": 0.5, "y": 0}, "stop": {"x": 0.5, "y": 1}}}
 
 
-def corona(inner, outer):
-    svg = (BASE / "Assets/corona.svg").read_text()
-    stops = (f'\n<stop offset="0.5" stop-color="{inner}" stop-opacity="0.75"/>'
-             f'\n<stop offset="0.72" stop-color="{outer}" stop-opacity="0.4"/>'
-             f'\n<stop offset="1" stop-color="{outer}" stop-opacity="0"/>\n')
-    return re.sub(r'(<radialGradient[^>]*>).*?(</radialGradient>)', lambda m: m.group(1) + stops + m.group(2), svg, flags=re.S)
+# Importing from Figma
+
+def import_figma(export):
+    """The default's layers, with a -dark twin for each that differs in Dark."""
+    assets = BASE / "Assets"
+    shutil.rmtree(assets, ignore_errors=True)
+    assets.mkdir(parents=True)
+    for _, layers in GROUPS:
+        for layer in layers:
+            light = (export / "default-light" / f"{layer}.png").read_bytes()
+            dark = (export / "default-dark" / f"{layer}.png").read_bytes()
+            (assets / f"{layer}.png").write_bytes(light)
+            if dark != light:
+                (assets / f"{layer}-dark.png").write_bytes(dark)
 
 
-def rim(stops):
-    svg = (BASE / "Assets/eclipse-rim.svg").read_text()
-    body = "".join(f'\n<stop offset="{at}" stop-color="{colour}"/>' for colour, at in stops) + "\n"
-    return re.sub(r'(<linearGradient[^>]*>).*?(</linearGradient>)', lambda m: m.group(1) + body + m.group(2), svg, flags=re.S)
+def ring_svg():
+    """The ring Clear and Tinted show: a filled outline (an open stroke can't be filled the
+    same everywhere), RING px wide, its ends rounded under the flap."""
+    from math import asin, cos, pi, sin
+    cx, cy = CENTRE
+    outer, inner, half = RADIUS + RING / 2, RADIUS - RING / 2, RING / 2
+    a = asin((END_Y - cy) / RADIUS)  # below the horizontal, where each end's middle sits
+
+    def at(r, angle):
+        return f"{cx + r * cos(angle):.2f} {cy + r * sin(angle):.2f}"
+
+    left, right = pi - a, a
+    d = (f"M{at(outer, left)} A{outer} {outer} 0 1 1 {at(outer, right)} "
+         f"A{half} {half} 0 0 1 {at(inner, right)} "
+         f"A{inner} {inner} 0 1 0 {at(inner, left)} "
+         f"A{half} {half} 0 0 1 {at(outer, left)}Z")
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" '
+            f'viewBox="0 0 1024 1024" fill="none"><path d="{d}" fill="#FFFFFF"/></svg>\n')
 
 
-def disc(kind):
-    if kind == "moon":
-        craters = "".join(
-            f'<circle cx="{x}" cy="{y}" r="{r}" fill="#B4ADD6" fill-opacity="0.55"/>\n'
-            for x, y, r in [(420, 380, 64), (590, 450, 44), (520, 300, 30), (660, 345, 24), (455, 505, 26)]
-        )
-        return (HEAD + f'<path d="{DISC_PATH}" fill="url(#moon)"/>\n' + craters +
-                '<defs>\n<radialGradient id="moon" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" '
-                'gradientTransform="translate(444 430) scale(330)">\n'
-                '<stop stop-color="#FBFAFF"/>\n<stop offset="0.6" stop-color="#DCD7F2"/>\n'
-                '<stop offset="1" stop-color="#A9A2CF"/>\n</radialGradient>\n</defs>\n</svg>\n')
-    if kind == "sun":
-        return (HEAD + f'<path d="{SUN_PATH}" fill="url(#sun)"/>\n'
-                '<defs>\n<linearGradient id="sun" x1="512" y1="243.991" x2="512" y2="760" gradientUnits="userSpaceOnUse">\n'
-                '<stop stop-color="#FFE45C"/>\n<stop offset="0.45" stop-color="#FF8A3D"/>\n'
-                '<stop offset="1" stop-color="#FF2E9A"/>\n</linearGradient>\n</defs>\n</svg>\n')
-    return HEAD + f'<path d="{DISC_PATH}" fill="{kind}"/>\n</svg>\n'
+def flap_svg():
+    """The flap Clear and Tinted show: the art's outline, filled. Never a stroke: Icon
+    Composer fills an open stroke as a closed shape, which turns the V into a triangle."""
+    x, y = FLAP_AT
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" '
+            'viewBox="0 0 1024 1024" fill="none">'
+            f'<path transform="translate({x} {y})" d="{FLAP_PATH}" fill="#FFFFFF"/>'
+            '</svg>\n')
 
 
-def flap(fill):
-    svg = (BASE / "Assets/flap.svg").read_text()
-    if fill != "gold":
-        return svg.replace('fill="#F5F3EF"', f'fill="{fill}"')
-    svg = svg.replace('fill="#F5F3EF"', 'fill="url(#gold)"')
-    return svg.replace("</svg>", '<defs>\n<linearGradient id="gold" x1="124" y1="0" x2="900" y2="0" '
-                       'gradientUnits="userSpaceOnUse">\n<stop stop-color="#C9973B"/>\n'
-                       '<stop offset="0.5" stop-color="#F7E3A1"/>\n<stop offset="1" stop-color="#B07F2C"/>\n'
-                       '</linearGradient>\n</defs>\n</svg>')
+def mark_layer(name):
+    """A layer only Clear and Tinted show, in white."""
+    return {"name": name, "image-name": f"{name}.svg", "glass": False,
+            "hidden-specializations": [{"value": True}, {"appearance": "tinted", "value": False}],
+            "fill-specializations": [
+                {"appearance": "tinted", "value": {"solid": "extended-gray:1.00000,1.00000"}}]}
 
 
-def stars(count, seed, colour):
-    rng = random.Random(seed)
-    dots = "".join(
-        f'<circle cx="{60 + rng.random() * 900:.1f}" cy="{50 + rng.random() * 520:.1f}" '
-        f'r="{3.5 if rng.random() < .2 else 2}" fill="{colour}" fill-opacity="{.35 + rng.random() * .6:.2f}"/>\n'
-        for _ in range(count)
-    )
-    return HEAD + dots + "</svg>\n"
+# icon.json
+
+def group(name, layers):
+    g = {"name": name, "layers": layers,
+         "shadow": {"kind": "layer-color" if name == "Flap" else "none", "opacity": 0.5},
+         "translucency": {"enabled": False, "value": 0.5}}
+    if name == "Flap":
+        g["specular-specializations"] = [{"value": True}]
+    return g
 
 
-def document(theme):
-    """icon.json: the default's groups and glass, one look in every appearance (an
-    alternate is the colours it shows), the layers the theme has."""
-    gradient = {"linear-gradient": [srgb(theme["bg"][0]), srgb(theme["bg"][1])],
-                "orientation": {"start": {"x": 0.5, "y": 0}, "stop": {"x": 0.5, "y": 1}}}
-    light = []
-    if theme.get("stars"):
-        light.append({"name": "stars", "image-name": "stars.svg", "glass": False})
-    if theme["corona"]:
-        light.append({"name": "corona", "image-name": "corona.svg", "glass": False})
-    if theme["orbs"]:
-        light.append({"name": "glow", "image-name": "glow.svg", "glass": False})
-    groups = [
-        {"name": "Flap", "layers": [{"name": "flap", "image-name": "flap.svg", "glass": True}],
-         "shadow": {"kind": "layer-color", "opacity": 0.5},
-         "translucency": {"enabled": True, "value": 0.15},
-         "specular-specializations": [{"value": True}]},
-        {"name": "Eclipse", "layers": [
-            {"name": "eclipse-rim", "image-name": "eclipse-rim.svg", "glass": True},
-            {"name": "eclipse-disc", "image-name": "eclipse-disc.svg", "glass": False}],
-         "shadow": {"kind": "none", "opacity": 0.5},
-         "translucency": {"enabled": False, "value": 0.5},
-         "specular-specializations": [{"value": True}]},
-    ]
-    if light:
-        groups.append({"name": "Light", "layers": light, "shadow": {"kind": "none", "opacity": 0.5},
-                       "translucency": {"enabled": False, "value": 0.5}})
-    return {"fill-specializations": [{"value": gradient}], "groups": groups,
-            "supported-platforms": {"squares": "shared"}}
+def default_document():
+    """The default. The art carries its own shading, so no layer is glass; a layer that
+    differs in Dark has a -dark twin, shown only there."""
+    assets = BASE / "Assets"
+    groups = []
+    for name, names in GROUPS:
+        layers = []
+        for layer in names:
+            in_tinted = layer in TINTED
+            if (assets / f"{layer}-dark.png").exists():
+                layers.append({"name": f"{layer}-dark", "image-name": f"{layer}-dark.png",
+                               "glass": False,
+                               "hidden-specializations": [
+                                   {"value": True}, {"appearance": "dark", "value": False},
+                                   {"appearance": "tinted", "value": True}]})
+                hidden = [{"appearance": "dark", "value": True}]
+            else:
+                hidden = []
+            entry = {"name": layer, "image-name": f"{layer}.png", "glass": False}
+            if in_tinted:
+                grey = f"extended-gray:{TINTED[layer]:.5f},1.00000"
+                entry["fill-specializations"] = [
+                    {"appearance": "tinted", "value": {"solid": grey}}]
+            entry["hidden-specializations"] = hidden + [
+                {"appearance": "tinted", "value": not in_tinted}]
+            layers.append(entry)
+        if name == "Eclipse":
+            layers.insert(0, mark_layer("eclipse-ring"))
+        if name == "Flap":
+            layers.insert(0, mark_layer("flap-mark"))
+        groups.append(group(name, layers))
+    return {"fill-specializations": [{"value": gradient(*DEFAULT_BG["light"])},
+                                     {"appearance": "dark", "value": gradient(*DEFAULT_BG["dark"])}],
+            "groups": groups, "supported-platforms": {"squares": "shared"}}
 
 
-def render(doc, out, size, body, rendition="Default"):
-    """Icon Composer's picture of `doc`, `body` px, centred in a `size` px transparent one."""
+def alternate_document(doc, picture):
+    """An alternate as a throwaway Icon Composer document: its picture, edge to edge, one
+    look in every appearance. Icon Composer gives it the system's shape and edge."""
+    (doc / "Assets").mkdir(parents=True)
+    shutil.copyfile(picture, doc / "Assets/art.png")
+    art = {"name": "art", "image-name": "art.png", "glass": False}
+    (doc / "icon.json").write_text(json.dumps(
+        {"groups": [group("Art", [art])], "supported-platforms": {"squares": "shared"}},
+        indent=2) + "\n")
+
+
+# Rendering
+
+def ictool(doc, out, body, rendition="Default"):
+    """Icon Composer's picture of `doc`, `body` px, edge to edge."""
     subprocess.run([str(ICTOOL), str(doc), "--export-image", "--output-file", str(out),
                     "--platform", "macOS", "--rendition", rendition,
                     "--width", str(body), "--height", str(body), "--scale", "1"],
                    check=True, stdout=subprocess.DEVNULL)
-    # Icon Composer draws the icon edge to edge; the Dock's margin goes around it.
+
+
+def render(doc, out, size, body, rendition="Default"):
+    """`doc` at `body` px, centred in a `size` px transparent picture."""
+    ictool(doc, out, body, rendition)
     subprocess.run(["magick", str(out), "-background", "none", "-gravity", "center",
-                    "-extent", f"{size}x{size}", f"PNG32:{out}"], check=True)
+                    "-extent", f"{size}x{size}", "-strip", f"PNG32:{out}"], check=True)
+
+
+def render_extras(scratch):
+    # Settings › About: the icon edge to edge, light and dark.
+    render(BASE, ROOT / "assets/app-icon.png", 192, 192)
+    render(BASE, ROOT / "assets/app-icon-dark.png", 192, 192, "Dark")
+    # Windows: every size from one large picture, with a hair of margin like the old one.
+    big = scratch / "windows.png"
+    render(BASE, big, 256, 248)
+    frames = []
+    for s in (256, 128, 64, 48, 32, 24, 16):
+        f = scratch / f"ico-{s}.png"
+        subprocess.run(["magick", str(big), "-filter", "Lanczos", "-resize", f"{s}x{s}",
+                        f"PNG32:{f}"], check=True)
+        frames.append(str(f))
+    subprocess.run(["magick", *frames, str(ROOT / "assets/windows/nimbra.ico")], check=True)
+    # Listings: the dark icon on a soft shadow.
+    listing = scratch / "listing.png"
+    ictool(BASE, listing, 432, "Dark")
+    subprocess.run(["magick", str(listing), "(", "+clone", "-background", "black",
+                    "-shadow", "35x10+0+6", ")", "+swap", "-background", "none", "-layers",
+                    "merge", "+repage", "-gravity", "center", "-extent", "512x512", "-strip",
+                    f"PNG32:{ROOT / '.github/assets/app-icon-512.png'}"], check=True)
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--import", dest="export", type=Path,
+                        help="a Figma export to take the layers from first")
+    args = parser.parse_args()
     if not ICTOOL.exists():
         sys.exit(f"Icon Composer's ictool not found at {ICTOOL}")
+    if args.export:
+        import_figma(args.export)
+
+    (BASE / "Assets/eclipse-ring.svg").write_text(ring_svg())
+    (BASE / "Assets/flap-mark.svg").write_text(flap_svg())
+    (BASE / "icon.json").write_text(json.dumps(default_document(), indent=2) + "\n")
+
     render(BASE, OUT / "nimbra.png", SIZE, BODY)
     render(BASE, OUT / "nimbra-dark.png", SIZE, BODY, "Dark")
-    for key, theme in THEMES.items():
-        doc = OUT / f"{key}.icon"
-        shutil.rmtree(doc, ignore_errors=True)
-        (doc / "Assets").mkdir(parents=True)
-        layers = {"flap.svg": flap(theme["flap"]), "eclipse-rim.svg": rim(theme["rim"]),
-                  "eclipse-disc.svg": disc(theme["disc"])}
-        if theme["orbs"]:
-            layers["glow.svg"] = glow(theme["orbs"])
-        if theme["corona"]:
-            layers["corona.svg"] = corona(*theme["corona"])
-        if theme.get("stars"):
-            layers["stars.svg"] = stars(*theme["stars"])
-        for name, svg in layers.items():
-            (doc / "Assets" / name).write_text(svg)
-        (doc / "icon.json").write_text(json.dumps(document(theme), indent=2) + "\n")
-        render(doc, OUT / f"{key}.png", SIZE, BODY)
-        print(f"{key}: {OUT / f'{key}.png'}")
+    with tempfile.TemporaryDirectory() as scratch:
+        scratch = Path(scratch)
+        for key in THEMES if args.export else []:
+            doc = scratch / f"{key}.icon"
+            alternate_document(doc, args.export / f"{key}.png")
+            render(doc, OUT / f"{key}.png", SIZE, BODY)
+            print(f"{key}: {OUT / f'{key}.png'}")
+        render_extras(scratch)
 
 
 if __name__ == "__main__":

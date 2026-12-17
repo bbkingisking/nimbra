@@ -14,6 +14,9 @@ pub mod cheapest;
 pub mod context;
 pub mod http;
 pub mod locate;
+#[cfg(test)]
+#[path = "loopback_tests.rs"]
+pub mod loopback;
 pub mod model;
 pub mod process;
 pub mod prompt;
@@ -109,6 +112,7 @@ fn log(settings: &Settings, action: &Action, started: Instant, outcome: Result<(
         Action::Ask { .. } => "ask",
         Action::Summarize => "summarize",
         Action::TranslateMessage { .. } => "translate-message",
+        Action::Signature { .. } => "signature",
     };
     let how = match outcome {
         Ok(()) => "done",
