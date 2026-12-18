@@ -379,6 +379,12 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// ⌘0: the default text size, said in a toast as ⌘+ and ⌘- say theirs.
+    pub(super) fn default_text_size(&mut self, cx: &mut Context<Self>) {
+        self.set_text_size(TextSize::Default, cx);
+        self.step_text_size(0, cx);
+    }
+
     /// The Aa button over message `message`: opens the popover under it, or closes it.
     pub(super) fn toggle_text_size(
         &mut self,

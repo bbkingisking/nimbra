@@ -659,6 +659,7 @@ mod tests {
 
     fn imap() -> AccountRef {
         let mut account = AccountRef {
+            shared_mailboxes: Vec::new(),
             id: "ab".into(),
             email: "ana@Example.org".into(),
             name: "Ana".into(),

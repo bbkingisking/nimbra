@@ -82,6 +82,7 @@ compose-still-saving = Ce brouillon est encore en cours d’enregistrement. Rée
 compose-draft-deleted-elsewhere = Ce brouillon a été supprimé depuis un autre appareil. Continuez à écrire pour l’enregistrer comme nouveau brouillon.
 compose-draft-gone-on-send = Non envoyé : ce brouillon a été envoyé ou supprimé depuis un autre appareil. Envoyez à nouveau pour l’envoyer comme nouveau message.
 compose-sent-elsewhere = Ce message a déjà été envoyé depuis un autre appareil. Continuez à écrire pour enregistrer vos modifications comme nouveau brouillon.
+compose-forwarded-gone = Le message transféré n’est plus sur le serveur, ses pièces jointes ont donc été retirées. Envoyez votre message sans elles, ou transférez à nouveau le message depuis l’endroit où il se trouve maintenant.
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = Collez ou écrivez le HTML de la signature

@@ -52,10 +52,14 @@ impl Scrolled {
     /// screen ahead of the app's frame around it (`webview::moves_ahead_while_scrolling`),
     /// which its picture is drawn in step with until the scroll has stopped.
     pub fn moving(&self) -> bool {
-        crate::webview::moves_ahead_while_scrolling()
-            && self
-                .since
-                .is_some_and(|since| since.elapsed() < Self::STILL_AFTER)
+        crate::webview::moves_ahead_while_scrolling() && self.scrolling()
+    }
+
+    /// Whether it is scrolling, its emails with it or not: no pictures are taken meanwhile
+    /// (`MailViews::take_snapshots`).
+    pub fn scrolling(&self) -> bool {
+        self.since
+            .is_some_and(|since| since.elapsed() < Self::STILL_AFTER)
     }
 }
 

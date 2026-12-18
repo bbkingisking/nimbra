@@ -82,6 +82,7 @@ compose-still-saving = Esse rascunho ainda está a ser guardado. Tente novamente
 compose-draft-deleted-elsewhere = Este rascunho foi eliminado noutro dispositivo. Continue a escrever para o guardar como novo rascunho.
 compose-draft-gone-on-send = Não enviada: este rascunho foi enviado ou eliminado noutro dispositivo. Envie novamente para o enviar como nova mensagem.
 compose-sent-elsewhere = Esta mensagem já foi enviada noutro dispositivo. Continue a escrever para guardar as alterações como novo rascunho.
+compose-forwarded-gone = A mensagem reencaminhada já não está no servidor, por isso os respetivos anexos foram removidos. Envie a sua mensagem sem eles ou reencaminhe novamente a mensagem a partir do local onde está agora.
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = Cole ou escreva o HTML da assinatura

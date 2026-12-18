@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use super::super::model::{AiError, Cancel, Model, Request};
+use super::super::model::{AiError, Cancel, Ending, Model, Request};
 use super::super::process::{self, Run};
 
 const TIMEOUT: Duration = Duration::from_secs(180);
@@ -63,7 +63,7 @@ impl Model for CodexCli {
         request: &Request,
         cancel: &Cancel,
         on_text: &mut dyn FnMut(&str),
-    ) -> Result<(), AiError> {
+    ) -> Result<Ending, AiError> {
         let mut answer: Option<String> = None;
         let mut failed: Option<AiError> = None;
         let ok = process::run(
@@ -90,7 +90,7 @@ impl Model for CodexCli {
         match answer {
             Some(text) => {
                 on_text(&text);
-                Ok(())
+                Ok(Ending::Whole)
             }
             None if ok => Err(AiError::BadAnswer),
             None => Err(AiError::CliSignedOut),

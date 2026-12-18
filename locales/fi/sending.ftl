@@ -48,6 +48,7 @@ sending-set-aside =
 # A message that could not be sent.
 sending-maybe-sent = ”{ $subject }” on ehkä jo lähetetty: tarkista Lähetetyt ennen kuin lähetät sen uudelleen.
 sending-not-sent = Viestiä ”{ $subject }” ei lähetetty.
+sending-forwarded-gone = Viestiä ”{ $subject }” ei lähetetty: välitettävää viestiä ei ole enää palvelimella, joten sen liitteet poistettiin.
 # { $why } is one of the sentences above; these say where the message is now.
 sending-why-in-drafts = { $why } Se on luonnoksissa.
 sending-why-kept = { $why } Se säilytetään tässä { -device }.

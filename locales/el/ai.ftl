@@ -9,9 +9,11 @@
 ai-provider-local = Σε αυτόν τον { -device }
 ai-provider-anthropic = Anthropic API
 ai-provider-openai = OpenAI API
+ai-provider-gemini = Gemini API
 ai-provider-custom = Άλλη υπηρεσία
 ai-provider-claude-code = Claude Code
 ai-provider-codex = Codex
+ai-provider-antigravity = Antigravity
 # The card's line naming where it ran, before the model: "On this Mac · qwen3.5:9b".
 ai-source-local = Σε αυτόν τον { -device }
 
@@ -68,12 +70,17 @@ settings-ai-models-no-runtime = Δεν εκτελείται τίποτα. Ανο
 settings-ai-models-no-key = Αποθηκεύστε πρώτα το κλειδί API σας.
 settings-ai-models-refused = Το κλειδί απορρίφθηκε.
 settings-ai-refresh = Ανανέωση
+settings-ai-limit = Όριο μήκους απάντησης
+settings-ai-limit-detail = Το μέγιστο που μπορεί να γράψει ένα μοντέλο σε μία απάντηση, σε tokens, μαζί με τη σκέψη του. Αυξήστε το αν οι απαντήσεις σταματούν πριν τελειώσουν.
 settings-ai-cli-program = Πρόγραμμα
 settings-ai-cli-missing = Δεν βρέθηκε. Εγκαταστήστε το και συνδεθείτε, και μετά ανοίξτε το ξανά αυτό.
 settings-ai-cli-model-detail = Προεπιλογή είναι το μοντέλο που διαλέγει το Claude Code. Τα άλλα είναι πάντα το νεότερό του σε κάθε είδος.
 settings-ai-codex-model-detail = Το μοντέλο που διαλέγει για εσάς το Codex.
 settings-ai-claude-code-note = Εκτελείται μέσω του δικού σας Claude Code, με το πρόγραμμα Claude σας και τους όρους της Anthropic. Το Nimbra δεν διαβάζει ποτέ τη σύνδεσή σας και δεν του δίνει κανένα εργαλείο.
 settings-ai-codex-note = Εκτελείται μέσω του δικού σας Codex, με το πρόγραμμα ChatGPT ή το κλειδί σας και τους όρους της OpenAI. Το Nimbra δεν διαβάζει ποτέ τη σύνδεσή σας και το σταματά αν προσπαθήσει να χρησιμοποιήσει εργαλείο.
+settings-ai-gemini-note = Πάρτε ένα κλειδί από το Google AI Studio, από ένα έργο Cloud με ενεργή χρέωση. Στη δωρεάν βαθμίδα της Google, ό,τι στέλνετε μπορεί να χρησιμοποιηθεί για τη βελτίωση των προϊόντων της και να διαβαστεί από αξιολογητές της.
+settings-ai-antigravity-model-detail = Τα μοντέλα που προσφέρει το Antigravity σας. Προεπιλογή είναι αυτό που διαλέγει το ίδιο.
+settings-ai-antigravity-note = Εκτελείται μέσω του δικού σας Antigravity, με τον λογαριασμό Google ή το κλειδί σας και τους όρους της Google. Το Nimbra δεν διαβάζει ποτέ τη σύνδεσή σας και το σταματά αν προσπαθήσει να χρησιμοποιήσει εργαλείο. Χρειάζεται την έκδοση 1.5.1 ή νεότερη.
 settings-ai-try = Δοκιμή
 settings-ai-try-detail = Διορθώνει μια σύντομη πρόταση, για να ελέγξει ότι απαντά.
 settings-ai-try-button = Δοκιμή
@@ -158,5 +165,13 @@ ai-error-bad-answer = Δεν ήταν δυνατή η ανάγνωση της α
 ai-error-cli-missing = Το πρόγραμμα δεν είναι εγκατεστημένο εκεί που ψάχνει το Nimbra.
 ai-error-cli-signed-out = Δεν είναι συνδεδεμένο. Ανοίξτε το σε ένα τερματικό και συνδεθείτε πρώτα.
 ai-error-tool-refused = Προσπάθησε να χρησιμοποιήσει ένα εργαλείο, οπότε το Nimbra το σταμάτησε.
+ai-error-cli-outdated = Αυτή η έκδοση είναι πολύ παλιά για το Nimbra. Ενημερώστε την και δοκιμάστε ξανά.
+ai-error-cli-extras = Έχει ρυθμισμένα hooks ή διακομιστές MCP, που θα μπορούσαν να εκτελεστούν πριν τα σταματήσει το Nimbra. Αφαιρέστε τα ή διαλέξτε άλλον πάροχο.
 ai-error-timed-out = Δεν ήρθε απάντηση εγκαίρως.
 ai-error-cancelled = Διακόπηκε.
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = Η απάντηση έφτασε το όριο των { $limit } tokens και σταμάτησε πριν ολοκληρωθεί.
+ai-limit-change = Αλλαγή ορίου

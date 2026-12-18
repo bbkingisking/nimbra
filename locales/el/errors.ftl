@@ -5,6 +5,17 @@ errors-signed-out = Η σύνδεσή σας έληξε
 errors-rate-limited = Το Gmail είναι απασχολημένο αυτή τη στιγμή (πάρα πολλά αιτήματα). Δοκιμάστε ξανά σε ένα λεπτό.
 errors-busy = Ο διακομιστής αλληλογραφίας είναι απασχολημένος. Δοκιμάστε ξανά σε λίγο.
 errors-other-mailbox = Δεν είναι ακόμη δυνατή η μετακίνηση μηνυμάτων μεταξύ ενός κοινόχρηστου γραμματοκιβωτίου και άλλου γραμματοκιβωτίου.
+# A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
+# or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
+errors-shared-mailbox-unavailable = Η Microsoft δεν σας επέτρεψε να ανοίξετε το { $address }. Ελέγξτε ότι έχετε πλήρη πρόσβαση σε αυτό και ότι το IMAP είναι ενεργό για αυτό (ο διαχειριστής σας μπορεί να ελέγξει και τα δύο). Μια νέα άδεια μπορεί να χρειαστεί έως μία ώρα για να λειτουργήσει.
+# Why a shared mailbox typed in Settings › Accounts was not added.
+errors-shared-mailbox-not-an-address = Αυτή δεν είναι διεύθυνση email.
+errors-shared-mailbox-own-address = Αυτή είναι η διεύθυνση του ίδιου του λογαριασμού. Προσθέστε ένα γραμματοκιβώτιο κοινόχρηστο με αυτόν.
+errors-shared-mailbox-already-there = Αυτό το κοινόχρηστο γραμματοκιβώτιο υπάρχει ήδη.
+errors-shared-mailbox-not-microsoft = Μόνο ένας λογαριασμός Microsoft μπορεί να ανοίξει κοινόχρηστο γραμματοκιβώτιο με αυτόν τον τρόπο.
+# { $most } is how many shared mailboxes an account can open (10).
+errors-shared-mailbox-too-many = Ένας λογαριασμός μπορεί να ανοίξει έως { $most } κοινόχρηστα γραμματοκιβώτια.
+errors-shared-mailbox-no-id = Το Nimbra δεν μπόρεσε να το προσθέσει. Δοκιμάστε ξανά.
 errors-may-have-arrived = Η απάντηση του Gmail δεν έφτασε. Ελέγξτε τη σύνδεσή σας.
 errors-draft-gone = Αυτό το πρόχειρο δεν υπάρχει πια στο Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is

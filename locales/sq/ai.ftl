@@ -7,9 +7,11 @@
 ai-provider-local = Në këtë { -device }
 ai-provider-anthropic = Anthropic API
 ai-provider-openai = OpenAI API
+ai-provider-gemini = Gemini API
 ai-provider-custom = Shërbim tjetër
 ai-provider-claude-code = Claude Code
 ai-provider-codex = Codex
+ai-provider-antigravity = Antigravity
 # The card's line naming where it ran, before the model: "On this Mac · qwen3.5:9b".
 ai-source-local = Në këtë { -device }
 
@@ -54,12 +56,17 @@ settings-ai-models-no-runtime = Asgjë nuk po funksionon. Nisni Ollama ose LM St
 settings-ai-models-no-key = Ruani fillimisht çelësin tuaj API.
 settings-ai-models-refused = Çelësi u refuzua.
 settings-ai-refresh = Rifresko
+settings-ai-limit = Kufiri i gjatësisë së përgjigjes
+settings-ai-limit-detail = Sasia më e madhe që mund të shkruajë një model në një përgjigje, në tokenë, përfshirë të menduarit e tij. Rriteni nëse përgjigjet ndalen para se të mbarojnë.
 settings-ai-cli-program = Programi
 settings-ai-cli-missing = Nuk u gjet. Instalojeni dhe hyni, pastaj hapeni sërish këtë.
 settings-ai-cli-model-detail = I parazgjedhuri është modeli që zgjedh Claude Code. Të tjerët janë gjithmonë më të rinjtë e llojit të tyre.
 settings-ai-codex-model-detail = Modeli që zgjedh Codex për ju.
 settings-ai-claude-code-note = Funksionon përmes Claude Code-it tuaj, me planin tuaj Claude dhe sipas kushteve të Anthropic. Nimbra nuk e lexon kurrë hyrjen tuaj dhe nuk i jep asnjë mjet.
 settings-ai-codex-note = Funksionon përmes Codex-it tuaj, me planin ose çelësin tuaj ChatGPT dhe sipas kushteve të OpenAI. Nimbra nuk e lexon kurrë hyrjen tuaj dhe e ndal nëse provon të përdorë një mjet.
+settings-ai-gemini-note = Merrni një çelës te Google AI Studio, nga një projekt Cloud me faturimin të aktivizuar. Në nivelin falas të Google-it, ajo që dërgoni mund të përdoret për të përmirësuar produktet e Google-it dhe të lexohet nga shqyrtuesit e tij.
+settings-ai-antigravity-model-detail = Modelet që ofron Antigravity juaj. I parazgjedhuri është ai që zgjedh vetë.
+settings-ai-antigravity-note = Funksionon përmes Antigravity-t tuaj, me llogarinë ose çelësin tuaj Google dhe sipas kushteve të Google-it. Nimbra nuk e lexon kurrë hyrjen tuaj dhe e ndal nëse provon të përdorë një mjet. Kërkon versionin 1.5.1 ose më të ri.
 settings-ai-try = Provojeni
 settings-ai-try-detail = Ndreq një fjali të shkurtër, për të parë nëse përgjigjet.
 settings-ai-try-button = Provo
@@ -144,5 +151,13 @@ ai-error-bad-answer = Përgjigjja nuk mund të lexohej.
 ai-error-cli-missing = Programi nuk është i instaluar aty ku kërkon Nimbra.
 ai-error-cli-signed-out = Nuk keni hyrë. Hapeni në një terminal dhe hyni fillimisht.
 ai-error-tool-refused = Provoi të përdorë një mjet, ndaj Nimbra e ndaloi.
+ai-error-cli-outdated = Ky version është shumë i vjetër për Nimbra-n. Përditësojeni, pastaj provoni përsëri.
+ai-error-cli-extras = Ka të vendosur hooks ose serverë MCP, që mund të nisen para se Nimbra t’i ndalë. Hiqini, ose zgjidhni një ofrues tjetër.
 ai-error-timed-out = Nuk erdhi përgjigje në kohë.
 ai-error-cancelled = U ndal.
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = Përgjigjja arriti kufirin prej { $limit } tokenësh dhe u ndal para se të mbaronte.
+ai-limit-change = Ndrysho kufirin

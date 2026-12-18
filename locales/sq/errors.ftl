@@ -5,6 +5,17 @@ errors-signed-out = Hyrja juaj ka skaduar
 errors-rate-limited = Gmail është i zënë tani (shumë kërkesa). Provoni përsëri pas një minute.
 errors-busy = Serveri i postës është i zënë. Provoni përsëri pas pak.
 errors-other-mailbox = Posta nuk mund të zhvendoset ende mes një kutie postare të përbashkët dhe një kutie tjetër.
+# A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
+# or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
+errors-shared-mailbox-unavailable = Microsoft nuk ju la të hapni { $address }. Kontrolloni që keni Qasje të Plotë në të dhe që IMAP është i aktivizuar për të (administratori juaj mund t’i kontrollojë të dyja). Një leje e re mund të dojë deri në një orë që të funksionojë.
+# Why a shared mailbox typed in Settings › Accounts was not added.
+errors-shared-mailbox-not-an-address = Kjo nuk është adresë email-i.
+errors-shared-mailbox-own-address = Kjo është vetë adresa e kësaj llogarie. Shtoni një kuti postare të ndarë me të.
+errors-shared-mailbox-already-there = Kjo kuti postare e përbashkët është tashmë aty.
+errors-shared-mailbox-not-microsoft = Vetëm një llogari Microsoft mund të hapë një kuti postare të përbashkët në këtë mënyrë.
+# { $most } is how many shared mailboxes an account can open (10).
+errors-shared-mailbox-too-many = Një llogari mund të hapë deri në { $most } kuti postare të përbashkëta.
+errors-shared-mailbox-no-id = Nimbra nuk arriti ta shtonte. Provoni përsëri.
 errors-may-have-arrived = Përgjigjja e Gmail nuk mbërriti. Kontrolloni lidhjen.
 errors-draft-gone = Ajo skicë nuk është më në Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is

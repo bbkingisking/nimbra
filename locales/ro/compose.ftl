@@ -82,6 +82,7 @@ compose-still-saving = Ciorna încă se salvează. Încercați din nou peste câ
 compose-draft-deleted-elsewhere = Ciorna a fost ștearsă de pe alt dispozitiv. Continuați să scrieți pentru a o salva ca ciornă nouă.
 compose-draft-gone-on-send = Netrimis: ciorna a fost trimisă sau ștearsă de pe alt dispozitiv. Trimiteți din nou pentru a o trimite ca mesaj nou.
 compose-sent-elsewhere = Mesajul a fost deja trimis de pe alt dispozitiv. Continuați să scrieți pentru a salva modificările ca ciornă nouă.
+compose-forwarded-gone = Mesajul redirecționat nu mai este pe server, așa că atașamentele lui au fost eliminate. Trimiteți mesajul fără ele sau redirecționați din nou mesajul din locul în care se află acum.
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = Lipiți sau scrieți codul HTML al semnăturii

@@ -8,6 +8,17 @@ errors-rate-limited = Gmail is busy right now (too many requests). Try again in 
 errors-busy = The mail server is busy. Try again in a moment.
 # A move or label between a shared mailbox and the account's own (or another shared one).
 errors-other-mailbox = Mail can’t be moved between a shared mailbox and another mailbox yet.
+# A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
+# or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
+errors-shared-mailbox-unavailable = Microsoft didn’t let you open { $address }. Check that you have Full Access to it and that IMAP is on for it (your admin can check both). A new permission can take up to an hour to work.
+# Why a shared mailbox typed in Settings › Accounts was not added.
+errors-shared-mailbox-not-an-address = That is not an email address.
+errors-shared-mailbox-own-address = That is this account’s own address. Add a mailbox shared with it.
+errors-shared-mailbox-already-there = That shared mailbox is already there.
+errors-shared-mailbox-not-microsoft = Only a Microsoft account can open a shared mailbox this way.
+# { $most } is how many shared mailboxes an account can open (10).
+errors-shared-mailbox-too-many = An account can open at most { $most } shared mailboxes.
+errors-shared-mailbox-no-id = Nimbra could not add it. Try again.
 errors-may-have-arrived = Gmail’s answer did not arrive. Check your connection.
 errors-draft-gone = That draft is no longer in Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is

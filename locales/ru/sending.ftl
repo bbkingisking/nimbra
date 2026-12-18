@@ -53,6 +53,7 @@ sending-set-aside =
 # A message that could not be sent.
 sending-maybe-sent = Письмо «{ $subject }», возможно, уже отправлено: проверьте «Отправленные», прежде чем отправлять его снова.
 sending-not-sent = Письмо «{ $subject }» не отправлено.
+sending-forwarded-gone = Письмо «{ $subject }» не отправлено: пересылаемого письма больше нет на сервере, поэтому его вложения удалены.
 # { $why } is one of the sentences above; these say where the message is now.
 sending-why-in-drafts = { $why } Оно в черновиках.
 sending-why-kept = { $why } Оно хранится на этом { -device }.

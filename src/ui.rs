@@ -1181,3 +1181,49 @@ mod callout_tests {
         assert_eq!(sentence("".into()).as_ref(), "");
     }
 }
+
+/// Three dots that rise and brighten in turn: the sign that writing help is at work,
+/// wherever it is (the reader's card, the composer's, Settings). Still, when the system
+/// asks for less motion.
+pub fn ai_dots(color: gpui::Hsla) -> gpui::AnyElement {
+    let still = crate::system::reduces_motion();
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(dp(3.))
+        .h(dp(14.))
+        .children((0..3usize).map(move |i| {
+            let dot = div().size(dp(5.)).rounded_full().bg(color);
+            if still {
+                return dot.opacity(0.7).into_any_element();
+            }
+            dot.with_animation(
+                ("ai-dot", i),
+                gpui::Animation::new(std::time::Duration::from_millis(1200)).repeat(),
+                move |dot, delta| {
+                    // Each dot a sixth of a cycle after the one before: up and back once.
+                    let phase = (delta - i as f32 / 6.).rem_euclid(1.);
+                    let level = if phase < 0.5 {
+                        (phase * std::f32::consts::TAU).sin()
+                    } else {
+                        0.
+                    };
+                    dot.opacity(0.35 + 0.65 * level).mt(dp(-3. * level))
+                },
+            )
+            .into_any_element()
+        }))
+        .into_any_element()
+}
+
+/// Writing help at work: its dots, in the accent it answers in, and `label` ("Thinking…")
+/// beside them, as the place shows its text.
+pub fn ai_working(t: &crate::theme::Theme, label: impl IntoElement) -> gpui::Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(dp(8.))
+        .child(ai_dots(t.mint))
+        .child(label)
+}

@@ -120,12 +120,7 @@ pub fn install(cx: &mut App) {
     cx.on_action(move |_: &ActualSize, cx| with_main(cx, |n, cx| n.set_interface_zoom(100, cx)));
     cx.on_action(move |_: &TextBigger, cx| with_main(cx, |n, cx| n.step_text_size(1, cx)));
     cx.on_action(move |_: &TextSmaller, cx| with_main(cx, |n, cx| n.step_text_size(-1, cx)));
-    cx.on_action(move |_: &TextDefault, cx| {
-        with_main(cx, |n, cx| {
-            n.set_text_size(crate::settings::TextSize::Default, cx);
-            n.step_text_size(0, cx)
-        })
-    });
+    cx.on_action(move |_: &TextDefault, cx| with_main(cx, Nimbra::default_text_size));
     cx.on_action(move |_: &UseSystemAppearance, cx| {
         with_main(cx, |n, cx| n.set_theme(ThemeChoice::System, cx))
     });

@@ -5,6 +5,17 @@ errors-signed-out = Срок входа истёк
 errors-rate-limited = Gmail сейчас занят (слишком много запросов). Повторите через минуту.
 errors-busy = Почтовый сервер сейчас занят. Повторите чуть позже.
 errors-other-mailbox = Пока нельзя перемещать письма между общим почтовым ящиком и другим ящиком.
+# A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
+# or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
+errors-shared-mailbox-unavailable = Microsoft не дал открыть { $address }. Проверьте, что у вас есть полный доступ к нему и что для него включён IMAP (администратор может проверить и то, и другое). Новое разрешение может начать работать только через час.
+# Why a shared mailbox typed in Settings › Accounts was not added.
+errors-shared-mailbox-not-an-address = Это не адрес электронной почты.
+errors-shared-mailbox-own-address = Это собственный адрес этого аккаунта. Добавьте ящик, к которому ему дан доступ.
+errors-shared-mailbox-already-there = Этот общий почтовый ящик уже добавлен.
+errors-shared-mailbox-not-microsoft = Открыть общий почтовый ящик так может только аккаунт Microsoft.
+# { $most } is how many shared mailboxes an account can open (10).
+errors-shared-mailbox-too-many = Аккаунт может открыть не больше { $most } общих почтовых ящиков.
+errors-shared-mailbox-no-id = Nimbra не удалось его добавить. Попробуйте ещё раз.
 errors-may-have-arrived = Ответ от Gmail не пришёл. Проверьте подключение.
 errors-draft-gone = Этого черновика больше нет в Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is

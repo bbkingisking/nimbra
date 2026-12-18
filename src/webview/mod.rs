@@ -390,6 +390,14 @@ pub fn moves_ahead_while_scrolling() -> bool {
     MOVES_AHEAD_WHILE_SCROLLING
 }
 
+/// Whether a moved view reaches the screen a frame before the app's drawing around it, so
+/// it is placed where the next frame has the app while a panel slides or a message opens or
+/// folds (`App::pane_lead`, `FoldLead`). Not on the Mac, whose window presents a frame that
+/// moves a view in the commit that moves it.
+pub fn placed_a_frame_ahead() -> bool {
+    !cfg!(target_os = "macos")
+}
+
 // Tests run GPUI's test app off the main thread, where WebKit stops the process: there the
 // Mac gets the stand-in.
 #[cfg(all(target_os = "macos", not(test)))]

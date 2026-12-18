@@ -116,6 +116,17 @@ pub fn replace_late<T, K: Hash + Eq>(
     insert_by_date(list, late, key, at);
 }
 
+/// Every account's mailbox going on screen with the answers in so far (`fetch_every`):
+/// whether an account's rows already on screen stay there. Outside a search they are the
+/// mailbox as it was listed before, kept while the account is still to answer (`answered`)
+/// and the listing is not over (`done`). In a search they are the hits the mail on this Mac
+/// found for it (`search_kept_first`): they stay until the account's server has answered
+/// with its own (`heard`), also once it failed or ran out of time, so a slow server never
+/// takes away what is already found.
+pub fn earlier_rows_stay(search: bool, done: bool, answered: bool, heard: bool) -> bool {
+    if search { !heard } else { !done && !answered }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -234,5 +245,31 @@ mod tests {
             now,
             [("a", 5, "slow"), ("b", 4, "fast"), ("s", 3, "search")]
         );
+    }
+
+    #[test]
+    fn which_earlier_rows_stay_as_every_account_answers() {
+        // (search, done, answered, heard) => stays
+        let cases = [
+            // Another mailbox: the rows from before wait for their account.
+            ((false, false, false, false), true),
+            ((false, false, true, true), false),
+            ((false, false, true, false), false),
+            ((false, true, false, false), false),
+            // A search: the kept mail's hits wait for their account's server.
+            ((true, false, false, false), true),
+            ((true, false, true, true), false),
+            // It failed or ran out of time: what this Mac found stays.
+            ((true, false, true, false), true),
+            ((true, true, true, false), true),
+            ((true, true, true, true), false),
+        ];
+        for ((search, done, answered, heard), stays) in cases {
+            assert_eq!(
+                earlier_rows_stay(search, done, answered, heard),
+                stays,
+                "search {search}, done {done}, answered {answered}, heard {heard}"
+            );
+        }
     }
 }

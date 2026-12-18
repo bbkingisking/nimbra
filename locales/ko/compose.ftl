@@ -82,6 +82,7 @@ compose-still-saving = 해당 임시 저장 메일을 아직 저장하는 중입
 compose-draft-deleted-elsewhere = 이 임시 저장 메일은 다른 기기에서 삭제되었습니다. 계속 작성하면 새 임시 저장 메일로 저장됩니다.
 compose-draft-gone-on-send = 보내지 못함: 이 임시 저장 메일은 다른 기기에서 전송되었거나 삭제되었습니다. 새 메시지로 보내려면 다시 보내십시오.
 compose-sent-elsewhere = 이 메시지는 이미 다른 기기에서 전송되었습니다. 계속 작성하면 변경 사항이 새 임시 저장 메일로 저장됩니다.
+compose-forwarded-gone = 전달하려는 메시지가 더 이상 서버에 없어 해당 첨부 파일이 제거되었습니다. 첨부 파일 없이 보내거나, 메시지가 지금 있는 곳에서 다시 전달하십시오.
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = 서명의 HTML을 붙여넣거나 작성하십시오

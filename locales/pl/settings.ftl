@@ -183,6 +183,10 @@ settings-density = Gęstość
 settings-density-default = Domyślna
 settings-density-comfortable = Wygodna
 settings-density-compact = Zwarta
+settings-separation = Między wiadomościami
+settings-separation-none = Nic
+settings-separation-lines = Linie
+settings-separation-stripes = Paski
 settings-subject-own-line = Temat w osobnym wierszu
 settings-subject-own-line-detail = Na liście wiadomości początek wiadomości jest pod tematem.
 settings-row-buttons = Przyciski przy rozmowie, do czterech
@@ -361,6 +365,31 @@ settings-signature-html-only = Ten podpis zawiera HTML, którego edytor tekstu n
 settings-signature-edit-html = Edytuj w HTML
 settings-signature-empty = Ten podpis jest pusty.
 settings-signature-placeholder = Napisz swój podpis…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Obraz
+settings-signature-picture-detail = Logo lub zdjęcie: PNG, JPEG, GIF albo WebP. Trafia do treści każdej wiadomości, nie jako załącznik.
+settings-signature-picture-add = Dodaj obraz…
+settings-signature-picture-change = Zmień…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Dodawanie…
+settings-signature-picture-remove = Usuń obraz
+# The Open dialog's button.
+settings-signature-picture-prompt = Wybierz
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Położenie
+settings-signature-picture-beside = Obok tekstu
+settings-signature-picture-above = Nad tekstem
+settings-signature-picture-size = Rozmiar
+settings-signature-picture-small = Mały
+settings-signature-picture-medium = Średni
+settings-signature-picture-large = Duży
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = Nie udało się odczytać pliku.
+settings-signature-picture-too-large = Ten plik ma ponad 10 MB. Wybierz mniejszy.
+settings-signature-picture-not-picture = Nimbra nie może użyć tego pliku. Wybierz obraz PNG, JPEG, GIF albo WebP.
+settings-signature-picture-too-detailed = Ten obraz jest zbyt szczegółowy jak na podpis. Najlepiej sprawdzi się prostsze logo.
+settings-signature-picture-not-saved = Nie udało się zapisać obrazu na tym { -device }.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = Usunąć „{ $name }”?
@@ -569,6 +598,8 @@ settings-about-updating = Uaktualnianie…
 settings-about-check = Sprawdź uaktualnienia
 settings-about-checking = Sprawdzanie…
 settings-about-website = Odwiedź witrynę
+# Opens the newsletter question again.
+settings-about-news = Otrzymuj nowości o Nimbrze
 settings-about-privacy = Prywatność
 settings-about-terms = Warunki
 
@@ -602,6 +633,14 @@ settings-account-token-detail = Loguje się tokenem API z Fastmail. Utwórz nowy
 settings-account-password-detail = Loguje się hasłem lub kluczem API.
 settings-account-sign-in-microsoft = Loguje się przez Microsoft w przeglądarce.
 settings-account-sign-in-google = Loguje się przez Google w przeglądarce.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Udostępnione skrzynki
+settings-account-shared-detail = Skrzynki, do których masz pełny dostęp w Microsoft 365, na przykład support@. Są widoczne na pasku bocznym w sekcji Udostępnione.
+settings-account-shared-add = Dodaj
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Sprawdzanie…
+settings-account-shared-remove = Usuń udostępnioną skrzynkę
 # The group title above the account's mail on this device.
 settings-account-storage = Pamięć
 settings-account-storage-here = Na tym { -device }
@@ -629,6 +668,20 @@ settings-assistants-read-detail = Asystenci mogą wyszukiwać i czytać jego poc
 settings-assistants-triage-detail = Także archiwizować, przenosić do kosza, oznaczać gwiazdką i oznaczać pocztę jako przeczytaną lub nieprzeczytaną.
 settings-assistants-drafts-detail = Także pisać wersje robocze. Są one tylko zapisywane w Wersjach roboczych.
 settings-assistants-send-detail = Także prosić o wysłanie wersji roboczej. Nimbra pokazuje ci każdą wiadomość i wysyła ją tylko po twoim „tak”.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Pliki na tym { -device }
+settings-assistants-files-label = Dołączanie do wersji roboczych
+settings-assistants-files-none = Nic
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Wybierz folder…
+settings-assistants-files-any = Dowolny plik
+settings-assistants-files-none-detail = Asystenci mogą dołączać tylko pliki z Twojej poczty i pliki tekstowe, które sami napiszą.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Pliki w folderze { $folder } i w folderach w nim.
+settings-assistants-files-any-detail = Dowolny plik, który możesz otworzyć, z wyjątkiem plików ukrytych i tego, co system i aplikacje zachowują dla siebie.
+settings-assistants-files-any-warning = Asystent może dołączyć do wersji roboczej dowolny Twój plik, także gdy każe mu to e-mail. Przed wysłaniem sprawdź każdy plik.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Zezwól
 settings-assistants-connect-title = Połącz asystenta
 settings-assistants-claude-code = Uruchom to raz w terminalu, aby dodać Nimbrę do Claude Code.
 settings-assistants-copy = Kopiuj

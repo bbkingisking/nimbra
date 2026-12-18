@@ -82,6 +82,7 @@ compose-still-saving = Utkastet sparas fortfarande. Försök igen om en stund.
 compose-draft-deleted-elsewhere = Utkastet raderades från en annan enhet. Fortsätt skriva för att spara det som ett nytt utkast.
 compose-draft-gone-on-send = Inte skickat: utkastet skickades eller raderades från en annan enhet. Skicka igen för att skicka det som ett nytt meddelande.
 compose-sent-elsewhere = Meddelandet har redan skickats från en annan enhet. Fortsätt skriva för att spara dina ändringar som ett nytt utkast.
+compose-forwarded-gone = Det vidarebefordrade meddelandet finns inte längre på servern, så dess bilagor togs bort. Skicka ditt meddelande utan dem, eller vidarebefordra meddelandet igen från där det ligger nu.
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = Klistra in eller skriv signaturens HTML

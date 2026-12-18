@@ -5,6 +5,7 @@
 use super::*;
 use crate::mcp::access::{self, Access, Entry, Level, Outcome};
 use crate::mcp::connect::{self, App as ConnectApp};
+use crate::mcp::local::Files;
 
 /// The levels in the order the choice shows them.
 const LEVELS: [Level; 5] = [
@@ -120,6 +121,7 @@ impl SettingsWindow {
         }
         let title = t!("settings-assistants-accounts");
         out.push(group(t, Some(&title), rows));
+        out.push(self.files_group(t, cx));
         if let Some(clients) = self.clients_group(t, cx) {
             out.push(clients);
         }
@@ -134,7 +136,11 @@ impl SettingsWindow {
         }
         self.assistants_loading = true;
         // The screenshot state: sample answers, nothing read.
-        if std::env::var("NIMBRA_SCREEN").as_deref() == Ok("settings-assistants") {
+        let screen = std::env::var("NIMBRA_SCREEN").unwrap_or_default();
+        if matches!(
+            screen.as_str(),
+            "settings-assistants" | "settings-assistants-files"
+        ) {
             let accounts: Vec<String> = self
                 .owner
                 .read(cx)
@@ -143,7 +149,7 @@ impl SettingsWindow {
                 .iter()
                 .map(|a| a.id.clone())
                 .collect();
-            self.assistants = Some(sample(&accounts));
+            self.assistants = Some(sample(&accounts, screen == "settings-assistants-files"));
             return;
         }
         cx.spawn(async move |this, cx| {
@@ -224,6 +230,118 @@ impl SettingsWindow {
                         }
                     })
                 })
+                .await;
+            this.update(cx, |this, cx| {
+                let said = result.err().map(|e| SharedString::from(format!("{e:#}")));
+                this.reload_assistants(said, cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Files on this computer: none (the default), one folder chosen in the system's folder
+    /// picker, or any file, with a warning under it.
+    fn files_group(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let files = self
+            .assistants
+            .as_ref()
+            .map(|s| s.access.files.clone())
+            .unwrap_or_default();
+        // The folder chosen by its name (picking it again changes it), else the way to pick one.
+        let folder = match &files {
+            Files::Folder(folder) => short(&crate::saving::folder_name(folder), 18).to_string(),
+            _ => t!("settings-assistants-files-folder").to_string(),
+        };
+        let (none, any) = (
+            t!("settings-assistants-files-none"),
+            t!("settings-assistants-files-any"),
+        );
+        let detail = match &files {
+            Files::Off => t!("settings-assistants-files-none-detail").to_string(),
+            Files::Folder(folder) => t!(
+                "settings-assistants-files-folder-detail",
+                folder = folder.display().to_string()
+            )
+            .to_string(),
+            Files::Any => t!("settings-assistants-files-any-detail").to_string(),
+        };
+        let label = t!("settings-assistants-files-label");
+        let line = row(
+            t,
+            &label,
+            &detail,
+            self.choice_with(
+                t,
+                "mcp-files",
+                &label,
+                &[none.as_ref(), folder.as_str(), any.as_ref()],
+                match files {
+                    Files::Off => 0,
+                    Files::Folder(_) => 1,
+                    Files::Any => 2,
+                },
+                cx,
+                |this, i, cx| this.pick_files(i, cx),
+            ),
+        );
+        // Any file: what it lets an email ask for, across the row, under it.
+        let line = if files == Files::Any {
+            div()
+                .flex()
+                .flex_col()
+                .child(line)
+                .child(div().px(dp(16.)).pb(dp(12.)).child(crate::ui::callout(
+                    t,
+                    t.amber,
+                    t!("settings-assistants-files-any-warning"),
+                    None,
+                )))
+                .into_any_element()
+        } else {
+            line
+        };
+        let title = t!("settings-assistants-files");
+        group(t, Some(&title), vec![line])
+    }
+
+    /// Files on this computer: none (0), a folder picked in the system's folder picker (1;
+    /// cancelling keeps what was there), or any file (2).
+    fn pick_files(&mut self, i: usize, cx: &mut Context<Self>) {
+        match i {
+            0 => self.set_files(Files::Off, cx),
+            2 => self.set_files(Files::Any, cx),
+            _ => {
+                let picked = cx.prompt_for_paths(gpui::PathPromptOptions {
+                    files: false,
+                    directories: true,
+                    multiple: false,
+                    prompt: Some(t!("settings-assistants-files-choose")),
+                });
+                cx.spawn(async move |this, cx| {
+                    let Ok(Ok(Some(mut folders))) = picked.await else {
+                        return;
+                    };
+                    let Some(folder) = folders.pop().filter(|f| f.is_dir()) else {
+                        return;
+                    };
+                    this.update(cx, |this, cx| this.set_files(Files::Folder(folder), cx))
+                        .ok();
+                })
+                .detach();
+            }
+        }
+    }
+
+    fn set_files(&mut self, files: Files, cx: &mut Context<Self>) {
+        if let Some(state) = &mut self.assistants {
+            state.access.files = files.clone();
+            cx.notify();
+        }
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move { access::change(|a| a.files = files) })
                 .await;
             this.update(cx, |this, cx| {
                 let said = result.err().map(|e| SharedString::from(format!("{e:#}")));
@@ -796,9 +914,13 @@ fn read_assistants() -> Assistants {
 }
 
 /// What the screenshot state shows: assistants on, the first accounts at Send and Read,
-/// Claude allowed and connected to Claude Desktop, and a little activity.
-fn sample(accounts: &[String]) -> Assistants {
+/// Claude allowed and connected to Claude Desktop, and a little activity. With
+/// `any_file`, assistants may attach any file on this computer (its warning).
+fn sample(accounts: &[String], any_file: bool) -> Assistants {
     let mut access = Access::default();
+    if any_file {
+        access.files = Files::Any;
+    }
     for (account, level) in accounts.iter().zip([Level::Send, Level::Read]) {
         access.levels.insert(account.clone(), level);
     }

@@ -183,6 +183,10 @@ settings-density = Yoğunluk
 settings-density-default = Varsayılan
 settings-density-comfortable = Rahat
 settings-density-compact = Sıkı
+settings-separation = İletiler arasında
+settings-separation-none = Hiçbiri
+settings-separation-lines = Çizgiler
+settings-separation-stripes = Şeritler
 settings-subject-own-line = Konu ayrı satırda
 settings-subject-own-line-detail = İleti listesinde e-postanın başı konunun altında görünür.
 settings-row-buttons = Bir konuşmadaki düğmeler, en fazla dört
@@ -354,6 +358,31 @@ settings-signature-html-only = Bu imzada metin düzenleyicinin koruyamayacağı 
 settings-signature-edit-html = HTML olarak düzenle
 settings-signature-empty = Bu imza boş.
 settings-signature-placeholder = İmzanızı yazın…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Resim
+settings-signature-picture-detail = Bir logo veya fotoğraf: PNG, JPEG, GIF ya da WebP. Ek olarak değil, her iletinin içinde gönderilir.
+settings-signature-picture-add = Resim ekle…
+settings-signature-picture-change = Değiştir…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Ekleniyor…
+settings-signature-picture-remove = Resmi kaldır
+# The Open dialog's button.
+settings-signature-picture-prompt = Seç
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Konum
+settings-signature-picture-beside = Metnin yanında
+settings-signature-picture-above = Metnin üstünde
+settings-signature-picture-size = Boyut
+settings-signature-picture-small = Küçük
+settings-signature-picture-medium = Orta
+settings-signature-picture-large = Büyük
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = Dosya okunamadı.
+settings-signature-picture-too-large = Bu dosya 10 MB’tan büyük. Daha küçük bir dosya seçin.
+settings-signature-picture-not-picture = Nimbra bu dosyayı kullanamıyor. PNG, JPEG, GIF veya WebP biçiminde bir resim seçin.
+settings-signature-picture-too-detailed = Bu resim bir imza için fazla ayrıntılı. En iyisi daha sade bir logo.
+settings-signature-picture-not-saved = Resim bu { -device } üzerine kaydedilemedi.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = “{ $name }” silinsin mi?
@@ -546,6 +575,8 @@ settings-about-updating = Güncelleniyor…
 settings-about-check = Güncellemeleri denetle
 settings-about-checking = Denetleniyor…
 settings-about-website = Web sitesini ziyaret et
+# Opens the newsletter question again.
+settings-about-news = Nimbra haberlerini al
 settings-about-privacy = Gizlilik
 settings-about-terms = Koşullar
 
@@ -579,6 +610,14 @@ settings-account-token-detail = Fastmail'den bir API belirteciyle oturum açar. 
 settings-account-password-detail = Parolası veya bir API anahtarıyla oturum açar.
 settings-account-sign-in-microsoft = Tarayıcınızda Microsoft ile oturum açar.
 settings-account-sign-in-google = Tarayıcınızda Google ile oturum açar.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Paylaşılan posta kutuları
+settings-account-shared-detail = Microsoft 365’te Tam Erişim izniniz olan posta kutuları, örneğin support@. Kenar çubuğunda Paylaşılan altında görünürler.
+settings-account-shared-add = Ekle
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Denetleniyor…
+settings-account-shared-remove = Paylaşılan posta kutusunu kaldır
 # The group title above the account's mail on this device.
 settings-account-storage = Depolama
 settings-account-storage-here = Bu { -device } üzerinde
@@ -606,6 +645,20 @@ settings-assistants-read-detail = Asistanlar bu hesabın postalarında ve ekleri
 settings-assistants-triage-detail = Ayrıca postaları arşivleyebilir, çöpe atabilir, yıldızlayabilir ve okundu ya da okunmadı olarak işaretleyebilir.
 settings-assistants-drafts-detail = Ayrıca taslak yazabilir. Taslaklar yalnızca Taslaklar’a kaydedilir.
 settings-assistants-send-detail = Ayrıca bir taslağın gönderilmesini isteyebilir. Nimbra her iletiyi size gösterir ve yalnızca siz “evet” derseniz gönderir.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Bu { -device } üzerindeki dosyalar
+settings-assistants-files-label = Taslaklara ekle
+settings-assistants-files-none = Hiçbiri
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Klasör seç…
+settings-assistants-files-any = Herhangi bir dosya
+settings-assistants-files-none-detail = Asistanlar yalnızca postalarınızdaki dosyaları ve kendi yazdıkları metin dosyalarını ekleyebilir.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = { $folder } klasöründeki ve içindeki klasörlerdeki dosyalar.
+settings-assistants-files-any-detail = Açabildiğiniz herhangi bir dosya; gizli dosyalar ve sistemin ve uygulamaların kendine ayırdıkları hariç.
+settings-assistants-files-any-warning = Bir asistan, bir e-posta ona bunu söylediğinde bile dosyalarınızdan herhangi birini bir taslağa ekleyebilir. Göndermeden önce her dosyaya bakın.
+# The button of the system's folder picker.
+settings-assistants-files-choose = İzin ver
 settings-assistants-connect-title = Bir asistan bağlayın
 settings-assistants-claude-code = Nimbra’yı Claude Code’a eklemek için bunu bir terminalde bir kez çalıştırın.
 settings-assistants-copy = Kopyala

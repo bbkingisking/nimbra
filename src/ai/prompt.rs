@@ -47,7 +47,7 @@ Rules:
 - It must look right in every email app, including Outlook and Gmail, in light and in dark mode:
   - Layout with tables only: <table role="presentation" cellpadding="0" cellspacing="0" border="0">. Never flexbox, grid, float, position, CSS classes, ids or <style> rules. Columns are <td>s with vertical-align and padding.
   - Inline style attributes only, and only these properties: color, background-color, font-family, font-size, font-weight, font-style, line-height, letter-spacing, text-decoration, text-transform, text-align, vertical-align, margin, padding, border and its sides, border-radius, width, height, max-width.
-  - Font sizes in px (12px to 16px for text; the name may be up to 18px). Fonts from the safe stacks: Arial, Helvetica, sans-serif; Georgia, 'Times New Roman', serif; Verdana, Geneva, sans-serif. No web fonts.
+  - No font-size on the text, so the signature shows at the size of the email it ends, in every app; only the name may be larger, up to 18px. Fonts from the safe stacks: Arial, Helvetica, sans-serif; Georgia, 'Times New Roman', serif; Verdana, Geneva, sans-serif. No web fonts.
   - Dark mode: many readers see mail on a near-black background (#1E1E1E), and Apple Mail and Gmail show the signature's colors as they are. So give the main text (the name, the title, plain lines) no color at all: the reader's app then shows it black on white and white on dark. Colors only for accents (a divider, links, a secondary line), as 6-digit hex in mid-tones readable on both white and near-black, such as #7C5CFF, #2F80ED, #E5484D, #12A594 or #8A8A8A for a muted line. Never near-black (#000000 to #555555) or near-white text, and no background colors unless the user asks.
   - At most 600px wide, compact: a signature is a few short lines, not a page. Keep the HTML under 8 KB and nest tables at most two deep.
 - Links: only https://, mailto: and tel: URLs. Write a link's visible text plainly ("riangle.com", not the full URL).
@@ -56,14 +56,14 @@ Rules:
 - Changing the current signature: keep everything in it the user did not ask to change.
 - Keep the user's language for any words. No greeting or closing line ("Best,"), no quotes, no slogans or disclaimers unless asked. Do not use em dashes."#;
 
-/// Builds the request for `action` on `job`.
-pub fn request(action: &Action, job: &Job) -> Request {
+/// Builds the request for `action` on `job`, its answer at most `limit` tokens long.
+pub fn request(action: &Action, job: &Job, limit: u32) -> Request {
     if let Action::Signature {
         instruction,
         earlier,
     } = action
     {
-        return signature_request(instruction, earlier, job);
+        return signature_request(instruction, earlier, job, limit);
     }
     let tag = tag();
     let system = SYSTEM.replace("{tag}", &tag);
@@ -134,13 +134,13 @@ pub fn request(action: &Action, job: &Job) -> Request {
     Request {
         system,
         user,
-        max_tokens: action.max_tokens(input_chars(action, job)),
+        max_tokens: limit,
     }
 }
 
 /// A signature's request (`Action::Signature`): who it is for, the signature as it is now,
 /// what was asked before, then the new ask.
-fn signature_request(instruction: &str, earlier: &[String], job: &Job) -> Request {
+fn signature_request(instruction: &str, earlier: &[String], job: &Job, limit: u32) -> Request {
     let tag = tag();
     let system = SIGNATURE_SYSTEM.replace("{tag}", &tag);
     let mut user = String::new();
@@ -173,11 +173,7 @@ fn signature_request(instruction: &str, earlier: &[String], job: &Job) -> Reques
     Request {
         system,
         user,
-        max_tokens: Action::Signature {
-            instruction: String::new(),
-            earlier: Vec::new(),
-        }
-        .max_tokens(job.text.chars().count()),
+        max_tokens: limit,
     }
 }
 
@@ -299,19 +295,6 @@ fn luminance((r, g, b): (u8, u8, u8)) -> f64 {
         }
     };
     0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
-}
-
-/// How long the text the answer is made from is, for the answer's length limit.
-fn input_chars(action: &Action, job: &Job) -> usize {
-    match action {
-        Action::TranslateMessage { .. } => job
-            .thread
-            .as_ref()
-            .and_then(Thread::latest)
-            .map(|m| m.text.chars().count())
-            .unwrap_or(0),
-        _ => job.text.chars().count(),
-    }
 }
 
 fn task(action: &Action, job: &Job) -> String {
@@ -444,7 +427,7 @@ mod tests {
             me: "Luan Gjokaj".into(),
             ..Default::default()
         };
-        request(&action, &job)
+        request(&action, &job, 10_000)
     }
 
     #[test]
@@ -508,7 +491,7 @@ mod tests {
                 .trim_end()
                 .ends_with("Answer with the whole signature's HTML only.")
         );
-        assert!(made.max_tokens >= 4000);
+        assert_eq!(made.max_tokens, 10_000);
     }
 
     #[test]
@@ -560,7 +543,7 @@ mod tests {
             budget: 10_000,
             ..Default::default()
         };
-        let r = request(&Action::Summarize, &job);
+        let r = request(&Action::Summarize, &job, 10_000);
         let tag_line = r
             .user
             .lines()
@@ -574,7 +557,7 @@ mod tests {
         let end = r.user.find("<<<END NIMBRA-").unwrap();
         assert!(r.user.find("Task:").unwrap() > end);
         // A new tag every time.
-        let again = request(&Action::Summarize, &job);
+        let again = request(&Action::Summarize, &job, 10_000);
         assert_ne!(again.system, r.system);
     }
 
@@ -586,7 +569,7 @@ mod tests {
             budget: 10_000,
             ..Default::default()
         };
-        let r = request(&Action::FixGrammar, &job);
+        let r = request(&Action::FixGrammar, &job, 10_000);
         assert!(r.user.contains("friday works"));
         assert!(
             !r.user.contains("Can you confirm"),
@@ -607,6 +590,7 @@ mod tests {
                 intent: "yes, but\nonly after 2pm".into(),
             },
             &job,
+            10_000,
         );
         assert!(r.user.contains("Can you confirm Friday?"));
         assert!(r.user.contains("\"yes, but only after 2pm\""));
@@ -625,9 +609,10 @@ mod tests {
                 instruction: "invite the team".into(),
             },
             &job,
+            10_000,
         );
         assert!(r.user.contains("subject is: Offsite plans"));
-        let improve = request(&Action::Improve, &job);
+        let improve = request(&Action::Improve, &job, 10_000);
         assert!(!improve.user.contains("subject is"));
     }
 
@@ -643,6 +628,7 @@ mod tests {
                 language: "Shqip".into(),
             },
             &job,
+            10_000,
         );
         assert!(r.user.contains("into Shqip"));
     }

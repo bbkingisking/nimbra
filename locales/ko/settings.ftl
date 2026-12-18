@@ -183,6 +183,10 @@ settings-density = 밀도
 settings-density-default = 기본
 settings-density-comfortable = 여유 있게
 settings-density-compact = 조밀하게
+settings-separation = 메시지 구분
+settings-separation-none = 없음
+settings-separation-lines = 선
+settings-separation-stripes = 줄무늬
 settings-subject-own-line = 제목을 별도의 줄에 표시
 settings-subject-own-line-detail = 메시지 목록에서 이메일의 앞부분이 제목 아래에 표시됩니다.
 settings-row-buttons = 대화의 버튼, 최대 4개
@@ -353,6 +357,31 @@ settings-signature-html-only = 이 서명에는 텍스트 편집기에서 유지
 settings-signature-edit-html = HTML에서 편집
 settings-signature-empty = 이 서명은 비어 있습니다.
 settings-signature-placeholder = 서명 작성…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = 이미지
+settings-signature-picture-detail = 로고나 사진: PNG, JPEG, GIF 또는 WebP. 첨부 파일이 아니라 각 메시지 안에 들어갑니다.
+settings-signature-picture-add = 이미지 추가…
+settings-signature-picture-change = 변경…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = 추가 중…
+settings-signature-picture-remove = 이미지 삭제
+# The Open dialog's button.
+settings-signature-picture-prompt = 선택
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = 위치
+settings-signature-picture-beside = 텍스트 옆
+settings-signature-picture-above = 텍스트 위
+settings-signature-picture-size = 크기
+settings-signature-picture-small = 작게
+settings-signature-picture-medium = 보통
+settings-signature-picture-large = 크게
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = 파일을 읽을 수 없습니다.
+settings-signature-picture-too-large = 이 파일은 10MB를 넘습니다. 더 작은 파일을 선택하세요.
+settings-signature-picture-not-picture = Nimbra에서 이 파일을 사용할 수 없습니다. PNG, JPEG, GIF 또는 WebP 이미지를 선택하세요.
+settings-signature-picture-too-detailed = 이 이미지는 서명에 쓰기에 너무 세밀합니다. 더 단순한 로고가 가장 좋습니다.
+settings-signature-picture-not-saved = 이미지를 이 { -device }에 저장할 수 없습니다.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = “{ $name }”을(를) 삭제하겠습니까?
@@ -537,6 +566,8 @@ settings-about-updating = 업데이트 중…
 settings-about-check = 업데이트 확인
 settings-about-checking = 확인 중…
 settings-about-website = 웹 사이트 방문
+# Opens the newsletter question again.
+settings-about-news = Nimbra 소식 받기
 settings-about-privacy = 개인정보 처리방침
 settings-about-terms = 이용 약관
 
@@ -570,6 +601,14 @@ settings-account-token-detail = Fastmail API 토큰으로 로그인합니다. �
 settings-account-password-detail = 암호 또는 API 키로 로그인합니다.
 settings-account-sign-in-microsoft = 브라우저에서 Microsoft로 로그인합니다.
 settings-account-sign-in-google = 브라우저에서 Google로 로그인합니다.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = 공유 메일함
+settings-account-shared-detail = Microsoft 365에서 모든 권한이 있는 메일함입니다(예: support@). 사이드바의 공유 아래에 표시됩니다.
+settings-account-shared-add = 추가
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = 확인 중…
+settings-account-shared-remove = 공유 메일함 제거
 # The group title above the account's mail on this device.
 settings-account-storage = 저장 공간
 settings-account-storage-here = 이 { -device }
@@ -597,6 +636,20 @@ settings-assistants-read-detail = 어시스턴트가 이 계정의 메일과 첨
 settings-assistants-triage-detail = 메일을 보관하고, 휴지통으로 옮기고, 별표를 표시하고, 읽음 또는 읽지 않음으로 표시할 수도 있습니다.
 settings-assistants-drafts-detail = 임시 저장 메일도 작성할 수 있습니다. 임시 보관함에만 저장됩니다.
 settings-assistants-send-detail = 임시 저장 메일을 보내도록 요청할 수도 있습니다. Nimbra가 각 메시지를 보여 주며, 사용자가 승인해야만 보내집니다.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = 이 { -device }의 파일
+settings-assistants-files-label = 임시 저장 메일에 첨부
+settings-assistants-files-none = 없음
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = 폴더 선택…
+settings-assistants-files-any = 모든 파일
+settings-assistants-files-none-detail = 어시스턴트는 메일에 있는 파일과 직접 작성한 텍스트 파일만 첨부할 수 있습니다.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = { $folder } 및 그 안의 폴더에 있는 파일.
+settings-assistants-files-any-detail = 열 수 있는 모든 파일. 단, 숨김 파일과 시스템 및 앱이 자체적으로 보관하는 항목은 제외됩니다.
+settings-assistants-files-any-warning = 어시스턴트는 이메일이 지시하는 경우에도 사용자의 어떤 파일이든 임시 저장 메일에 첨부할 수 있습니다. 보내기 전에 모든 파일을 확인하십시오.
+# The button of the system's folder picker.
+settings-assistants-files-choose = 허용
 settings-assistants-connect-title = 어시스턴트 연결
 settings-assistants-claude-code = 터미널에서 이 명령을 한 번 실행하면 Claude Code에 Nimbra가 추가됩니다.
 settings-assistants-copy = 복사

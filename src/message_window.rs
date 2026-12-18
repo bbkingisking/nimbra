@@ -508,13 +508,13 @@ impl Render for MessageWindow {
         self.mail_views.measure_waiting();
         // Pictures of the open emails, for while the conversation moves (`email_frame`).
         self.scrolled.note(self.scroll.offset());
-        let scrolling = self.scrolled.moving();
-        if scrolling {
-            // Once it holds still, a frame gives the emails their views back.
+        if self.scrolled.scrolling() {
+            // Once it holds still, a frame gives the emails their views back and takes
+            // the pictures put off meanwhile.
             window.request_animation_frame();
         }
         self.mail_views
-            .take_snapshots(moving || scrolling, window.scale_factor());
+            .take_snapshots(moving || self.scrolled.scrolling(), window.scale_factor());
         // Its content, when the app does not have it (dropped since, or never fetched):
         // asked for here, as the main window only fetches the thread selected in it.
         let failed = self.fetch_if_missing(&m, cx);
@@ -744,7 +744,7 @@ impl Render for MessageWindow {
                 widest,
                 lead: 0.,
                 fold_lead: &self.fold_lead,
-                scrolling,
+                scrolling: self.scrolled.moving(),
             };
             // Remote images held back: the buttons that load them here, or their sender's
             // from now on, as in the pane.

@@ -82,6 +82,7 @@ compose-still-saving = Der Entwurf wird noch gespeichert. Versuch es gleich noch
 compose-draft-deleted-elsewhere = Dieser Entwurf wurde auf einem anderen Gerät gelöscht. Schreib weiter, um ihn als neuen Entwurf zu speichern.
 compose-draft-gone-on-send = Nicht gesendet: Dieser Entwurf wurde auf einem anderen Gerät gesendet oder gelöscht. Sende erneut, um ihn als neue Nachricht zu senden.
 compose-sent-elsewhere = Diese Nachricht wurde bereits von einem anderen Gerät gesendet. Schreib weiter, um deine Änderungen als neuen Entwurf zu speichern.
+compose-forwarded-gone = Die weitergeleitete Nachricht ist nicht mehr auf dem Server, deshalb wurden ihre Anhänge entfernt. Sende deine Nachricht ohne sie oder leite die Nachricht dort erneut weiter, wo sie jetzt liegt.
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = HTML der Signatur einfügen oder schreiben

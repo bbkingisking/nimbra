@@ -47,6 +47,7 @@ sending-set-aside =
 # A message that could not be sent.
 sending-maybe-sent = “{ $subject }” 메시지는 이미 전송되었을 수 있습니다. 다시 보내기 전에 보낸 편지함을 확인하십시오.
 sending-not-sent = “{ $subject }” 메시지를 보내지 못했습니다.
+sending-forwarded-gone = “{ $subject }” 메시지를 보내지 못했습니다: 전달하려는 메시지가 더 이상 서버에 없어 해당 첨부 파일이 제거되었습니다.
 # { $why } is one of the sentences above; these say where the message is now.
 sending-why-in-drafts = { $why } 임시 보관함에 있습니다.
 sending-why-kept = { $why } 이 { -device }에 보관되어 있습니다.

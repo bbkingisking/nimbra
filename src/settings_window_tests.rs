@@ -399,3 +399,167 @@ fn a_signature_asked_for_streams_in_cleaned_and_takes_the_old_ones_place() {
         .expect("the Settings window is open");
     assert_eq!((open, undo), (false, true));
 }
+
+/// Settings › Accounts on the page of the account shown, drawn.
+fn account_page(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut VisualTestContext,
+) -> WindowHandle<SettingsWindow> {
+    let id = nimbra.read_with(cx, |n, _| n.account_id.clone());
+    nimbra.update(cx, |n, cx| n.open_account_page(id, cx));
+    cx.run_until_parked();
+    let settings = nimbra
+        .read_with(cx, |nimbra, _| nimbra.settings_window)
+        .expect("the Settings window opens");
+    settings
+        .update(cx, |_, _, cx| cx.notify())
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    settings
+}
+
+/// `address` typed in Shared mailboxes, and Return.
+fn add_shared(settings: WindowHandle<SettingsWindow>, cx: &mut VisualTestContext, address: &str) {
+    let address = address.to_string();
+    settings
+        .update(cx, |settings, window, cx| {
+            settings
+                .shared_address
+                .update(cx, |input, cx| input.set(address, usize::MAX, cx));
+            let focus = settings.shared_address.read(cx).focus_handle(cx);
+            window.focus(&focus, cx);
+        })
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    keys(settings, cx, "enter");
+}
+
+/// The shared mailboxes of the account shown, in the app and as saved.
+fn shared(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> (Vec<String>, Vec<String>) {
+    let id = nimbra.read_with(cx, |n, _| n.account_id.clone());
+    let addresses = |account: Option<&crate::settings::AccountRef>| -> Vec<String> {
+        account
+            .map(|a| {
+                a.shared_mailboxes
+                    .iter()
+                    .map(|m| m.address.clone())
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let shown = nimbra.read_with(cx, |n, _| {
+        addresses(n.settings.accounts.iter().find(|a| a.id == id))
+    });
+    let saved = saved();
+    (shown, addresses(saved.accounts.iter().find(|a| a.id == id)))
+}
+
+/// Why the last shared mailbox typed was not added, as the page says.
+fn shared_error(
+    settings: WindowHandle<SettingsWindow>,
+    cx: &mut VisualTestContext,
+) -> Option<String> {
+    settings
+        .read_with(cx, |s, _| s.shared_error.as_ref().map(|e| e.to_string()))
+        .expect("the Settings window is open")
+}
+
+#[test]
+fn only_a_microsoft_accounts_page_has_shared_mailboxes() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = account_page(&nimbra, cx);
+    let shown_for = |cx: &mut VisualTestContext| {
+        settings
+            .read_with(cx, |s, _| s.shared_for.clone())
+            .expect("the Settings window is open")
+    };
+    // An IMAP account's page has none.
+    assert_eq!(shown_for(cx), None);
+    crate::app::app_tests::as_microsoft(&nimbra, cx);
+    settings
+        .update(cx, |_, _, cx| cx.notify())
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    assert_eq!(shown_for(cx), Some(ids[0].clone()));
+}
+
+#[test]
+fn a_shared_mailbox_is_checked_then_added_and_saved() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    crate::app::app_tests::as_microsoft(&nimbra, cx);
+    let settings = account_page(&nimbra, cx);
+    // Refused before Microsoft is asked, in the page's words.
+    for (address, why) in [
+        ("support", t!("errors-shared-mailbox-not-an-address")),
+        ("ME@work.example", t!("errors-shared-mailbox-own-address")),
+    ] {
+        add_shared(settings, cx, address);
+        assert_eq!(
+            shared_error(settings, cx),
+            Some(why.to_string()),
+            "{address}"
+        );
+        assert_eq!(shared(&nimbra, cx), (vec![], vec![]));
+    }
+    // Microsoft doesn't let the user in: said under the field, and nothing is added.
+    add_shared(settings, cx, "noaccess@work.example");
+    let why = shared_error(settings, cx).expect("why it was not added");
+    assert!(
+        why.contains("noaccess@work.example") && why.contains("Full Access"),
+        "{why}"
+    );
+    assert_eq!(shared(&nimbra, cx), (vec![], vec![]));
+    // Typing again clears it.
+    add_shared(settings, cx, "support@work.example");
+    assert_eq!(shared_error(settings, cx), None);
+    let added = vec!["support@work.example".to_string()];
+    assert_eq!(shared(&nimbra, cx), (added.clone(), added.clone()));
+    let (busy, left) = settings
+        .read_with(cx, |s, cx| {
+            (
+                s.shared_checking.clone(),
+                s.shared_address.read(cx).text().to_string(),
+            )
+        })
+        .expect("the Settings window is open");
+    assert_eq!((busy, left.as_str()), (None, ""), "ready for another");
+    // Twice: already there.
+    add_shared(settings, cx, "Support@work.example");
+    assert_eq!(
+        shared_error(settings, cx),
+        Some(t!("errors-shared-mailbox-already-there").to_string())
+    );
+    assert_eq!(shared(&nimbra, cx), (added.clone(), added));
+}
+
+#[test]
+fn a_shared_mailbox_removed_is_saved_without_it() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    crate::app::app_tests::as_microsoft(&nimbra, cx);
+    let settings = account_page(&nimbra, cx);
+    add_shared(settings, cx, "support@work.example");
+    add_shared(settings, cx, "billing@work.example");
+    // The first one's Remove, from the keyboard.
+    settings
+        .update(cx, |settings, window, cx| {
+            let focus = settings.stops.handle(("shared-remove", 0usize), cx);
+            window.focus(&focus, cx);
+        })
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    keys(settings, cx, "space");
+    let up = gpui::KeyUpEvent {
+        keystroke: gpui::Keystroke::parse("space").expect("a key"),
+    };
+    cx.cx
+        .update_window(settings.into(), |_, window, cx| {
+            window.dispatch_event(gpui::PlatformInput::KeyUp(up), cx);
+        })
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    let left = vec!["billing@work.example".to_string()];
+    assert_eq!(shared(&nimbra, cx), (left.clone(), left));
+}

@@ -5,6 +5,17 @@ errors-signed-out = Tvé přihlášení vypršelo
 errors-rate-limited = Gmail je teď zaneprázdněný (příliš mnoho požadavků). Zkus to znovu za minutu.
 errors-busy = Poštovní server je teď zaneprázdněný. Zkus to znovu za chvíli.
 errors-other-mailbox = Poštu zatím nelze přesouvat mezi sdílenou schránkou a jinou schránkou.
+# A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
+# or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
+errors-shared-mailbox-unavailable = Microsoft ti nedovolil otevřít { $address }. Zkontroluj, že k ní máš úplný přístup a že je pro ni zapnutý IMAP (správce může ověřit obojí). Nové oprávnění může začít fungovat až za hodinu.
+# Why a shared mailbox typed in Settings › Accounts was not added.
+errors-shared-mailbox-not-an-address = To není e-mailová adresa.
+errors-shared-mailbox-own-address = To je vlastní adresa tohoto účtu. Přidej schránku, která je s ním sdílená.
+errors-shared-mailbox-already-there = Tato sdílená schránka už tu je.
+errors-shared-mailbox-not-microsoft = Sdílenou schránku takto může otevřít jen účet Microsoft.
+# { $most } is how many shared mailboxes an account can open (10).
+errors-shared-mailbox-too-many = Účet může otevřít nejvýše { $most } sdílených schránek.
+errors-shared-mailbox-no-id = Nimbra ji nemohla přidat. Zkus to znovu.
 errors-may-have-arrived = Odpověď od Gmailu nedorazila. Zkontroluj připojení.
 errors-draft-gone = Tento koncept už v Gmailu není.
 # A password was refused where the provider takes only an app password. { $provider } is

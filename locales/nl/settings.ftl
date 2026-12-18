@@ -183,6 +183,10 @@ settings-density = Dichtheid
 settings-density-default = Standaard
 settings-density-comfortable = Ruim
 settings-density-compact = Compact
+settings-separation = Tussen berichten
+settings-separation-none = Niets
+settings-separation-lines = Lijnen
+settings-separation-stripes = Strepen
 settings-subject-own-line = Onderwerp op eigen regel
 settings-subject-own-line-detail = In de berichtenlijst staat het begin van de e-mail onder het onderwerp.
 settings-row-buttons = Knoppen bij een gesprek, maximaal vier
@@ -354,6 +358,31 @@ settings-signature-html-only = Deze handtekening bevat HTML die de teksteditor n
 settings-signature-edit-html = Wijzig in HTML
 settings-signature-empty = Deze handtekening is leeg.
 settings-signature-placeholder = Schrijf je handtekening…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Afbeelding
+settings-signature-picture-detail = Een logo of foto: PNG, JPEG, GIF of WebP. Hij staat in elk bericht, niet als bijlage.
+settings-signature-picture-add = Voeg afbeelding toe…
+settings-signature-picture-change = Wijzig…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Toevoegen…
+settings-signature-picture-remove = Verwijder afbeelding
+# The Open dialog's button.
+settings-signature-picture-prompt = Kies
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Plaatsing
+settings-signature-picture-beside = Naast tekst
+settings-signature-picture-above = Boven tekst
+settings-signature-picture-size = Grootte
+settings-signature-picture-small = Klein
+settings-signature-picture-medium = Middel
+settings-signature-picture-large = Groot
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = Het bestand kon niet worden gelezen.
+settings-signature-picture-too-large = Dat bestand is groter dan 10 MB. Kies een kleiner bestand.
+settings-signature-picture-not-picture = Nimbra kan dat bestand niet gebruiken. Kies een PNG-, JPEG-, GIF- of WebP-afbeelding.
+settings-signature-picture-too-detailed = Die afbeelding is te gedetailleerd voor een handtekening. Een eenvoudiger logo werkt het best.
+settings-signature-picture-not-saved = De afbeelding kon niet op deze { -device } worden bewaard.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = “{ $name }” verwijderen?
@@ -546,6 +575,8 @@ settings-about-updating = Bijwerken…
 settings-about-check = Zoek naar updates
 settings-about-checking = Zoeken…
 settings-about-website = Bezoek website
+# Opens the newsletter question again.
+settings-about-news = Nimbra-nieuws ontvangen
 settings-about-privacy = Privacy
 settings-about-terms = Voorwaarden
 
@@ -579,6 +610,14 @@ settings-account-token-detail = Logt in met een API-token van Fastmail. Maak een
 settings-account-password-detail = Logt in met zijn wachtwoord of een API-sleutel.
 settings-account-sign-in-microsoft = Logt in bij Microsoft, in je browser.
 settings-account-sign-in-google = Logt in bij Google, in je browser.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Gedeelde mailboxen
+settings-account-shared-detail = Mailboxen waartoe je volledige toegang hebt in Microsoft 365, zoals support@. Ze staan onder Gedeeld in de zijbalk.
+settings-account-shared-add = Voeg toe
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Controleren…
+settings-account-shared-remove = Verwijder gedeelde mailbox
 # The group title above the account's mail on this device.
 settings-account-storage = Opslag
 settings-account-storage-here = Op deze { -device }
@@ -606,6 +645,20 @@ settings-assistants-read-detail = Assistenten kunnen de e-mail en bijlagen ervan
 settings-assistants-triage-detail = Ook archiveren, naar de prullenmand verplaatsen, een ster geven en e-mail als gelezen of ongelezen markeren.
 settings-assistants-drafts-detail = Ook concepten schrijven. Die worden alleen in Concepten bewaard.
 settings-assistants-send-detail = Ook vragen om een concept te versturen. Nimbra laat je elk bericht zien, en alleen jouw ja verstuurt het.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Bestanden op deze { -device }
+settings-assistants-files-label = Bijvoegen bij concepten
+settings-assistants-files-none = Niets
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Kies map…
+settings-assistants-files-any = Elk bestand
+settings-assistants-files-none-detail = Assistenten kunnen alleen bestanden uit je e-mail bijvoegen en tekstbestanden die ze zelf schrijven.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Bestanden in { $folder } en de mappen erin.
+settings-assistants-files-any-detail = Elk bestand dat je kunt openen, behalve verborgen bestanden en wat het systeem en apps voor zichzelf houden.
+settings-assistants-files-any-warning = Een assistent kan elk van je bestanden bij een concept voegen, ook als een e-mail dat vraagt. Bekijk elk bestand voordat je verstuurt.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Sta toe
 settings-assistants-connect-title = Verbind een assistent
 settings-assistants-claude-code = Voer dit één keer uit in een terminal om Nimbra aan Claude Code toe te voegen.
 settings-assistants-copy = Kopieer

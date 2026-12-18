@@ -82,6 +82,7 @@ compose-still-saving = Det utkastet lagres fortsatt. Prøv igjen om et øyeblikk
 compose-draft-deleted-elsewhere = Dette utkastet ble slettet fra en annen enhet. Fortsett å skrive for å lagre det som et nytt utkast.
 compose-draft-gone-on-send = Ikke sendt: dette utkastet ble sendt eller slettet fra en annen enhet. Send igjen for å sende det som en ny melding.
 compose-sent-elsewhere = Denne meldingen er allerede sendt fra en annen enhet. Fortsett å skrive for å lagre endringene som et nytt utkast.
+compose-forwarded-gone = Den videresendte meldingen finnes ikke lenger på serveren, så vedleggene ble fjernet. Send meldingen din uten dem, eller videresend meldingen på nytt fra der den ligger nå.
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = Lim inn eller skriv HTML-koden for signaturen

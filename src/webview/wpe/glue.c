@@ -257,6 +257,11 @@ int nimbra_wpe_init(const NimbraWpeHost *callbacks) {
     session = webkit_network_session_new_ephemeral();
     g_signal_connect(session, "download-started", G_CALLBACK(download_started), NULL);
     g_weak_ref_init(&related, NULL);
+    // The views (and printing's) use WebKit's default web context, made here on WebKit's
+    // thread. WebKit holds it in a static that the process's main thread releases at exit,
+    // off WebKit's thread, and WebKit aborts there: every quit ended in SIGABRT. A reference
+    // of our own, never released, keeps it for the life of the process.
+    g_object_ref(webkit_web_context_get_default());
     return 1;
 }
 

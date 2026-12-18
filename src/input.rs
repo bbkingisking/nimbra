@@ -164,6 +164,8 @@ pub struct TextInput {
     /// Tells the parent when the field loses focus (`InputEvent::Blur`); set up on first draw,
     /// which is the first time a window is at hand.
     blur: Option<gpui::Subscription>,
+    /// Shown but not usable (`set_disabled`): no cursor, no typing, no clicks.
+    disabled: bool,
 }
 
 /// How long the cursor stays on and off as it blinks, and how long it holds still after
@@ -196,6 +198,17 @@ impl TextInput {
             focused: false,
             tab_moves_focus: false,
             blur: None,
+            disabled: false,
+        }
+    }
+
+    /// Turns the field off (while what it asked for runs, say) or on again. Off, it shows
+    /// its text without a cursor and takes no typing or clicks. It keeps the focus, so keys
+    /// it does not take (Escape) still reach what holds it.
+    pub fn set_disabled(&mut self, disabled: bool, cx: &mut Context<Self>) {
+        if self.disabled != disabled {
+            self.disabled = disabled;
+            cx.notify();
         }
     }
 
@@ -984,14 +997,18 @@ impl Element for TextElement {
         cx: &mut App,
     ) {
         let focus_handle = self.input.read(cx).focus_handle.clone();
-        window.handle_input(
-            &focus_handle,
-            ElementInputHandler::new(bounds, self.input.clone()),
-            cx,
-        );
+        let disabled = self.input.read(cx).disabled;
+        // Off, nothing typed reaches it.
+        if !disabled {
+            window.handle_input(
+                &focus_handle,
+                ElementInputHandler::new(bounds, self.input.clone()),
+                cx,
+            );
+        }
         let line = prepaint.line.take().unwrap();
         let scroll_x = prepaint.scroll_x;
-        let focused = focus_handle.is_focused(window);
+        let focused = focus_handle.is_focused(window) && !disabled;
         let shown = self.input.read(cx).cursor_shown;
         // Everything stays inside the field's own box.
         window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
@@ -1030,6 +1047,22 @@ impl Render for TextInput {
         if self.blur.is_none() {
             let focus = self.focus_handle.clone();
             self.blur = Some(cx.on_blur(&focus, window, |_, _, cx| cx.emit(InputEvent::Blur)));
+        }
+        if self.disabled {
+            // Its cursor's blink ends (`hold_cursor`), and starts again once it is on.
+            self.focused = false;
+            return div()
+                .flex()
+                .track_focus(&self.focus_handle(cx))
+                .w_full()
+                .line_height(px(24.))
+                .child(
+                    div()
+                        .h(px(24.))
+                        .w_full()
+                        .child(TextElement { input: cx.entity() }),
+                )
+                .into_any_element();
         }
         if self.focused && !self.blinking {
             self.hold_cursor(cx);
@@ -1100,6 +1133,7 @@ impl Render for TextInput {
                     .w_full()
                     .child(TextElement { input: cx.entity() }),
             )
+            .into_any_element()
     }
 }
 

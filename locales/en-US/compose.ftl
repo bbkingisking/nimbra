@@ -109,6 +109,9 @@ compose-still-saving = That draft is still saving. Try again in a moment.
 compose-draft-deleted-elsewhere = This draft was deleted from another device. Keep writing to save it as a new draft.
 compose-draft-gone-on-send = Not sent: this draft was sent or deleted from another device. Send again to send it as a new message.
 compose-sent-elsewhere = This message was already sent from another device. Keep writing to save your changes as a new draft.
+# A forward was not saved or sent: the message it forwards was moved or deleted on the server,
+# so the attachments read from it were taken off.
+compose-forwarded-gone = The forwarded message is no longer on the server, so its attachments were removed. Send your message without them, or forward that message again from where it is now.
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = Paste or write the signature's HTML

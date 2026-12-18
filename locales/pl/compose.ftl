@@ -82,6 +82,7 @@ compose-still-saving = Ta wersja robocza wciąż się zapisuje. Spróbuj ponowni
 compose-draft-deleted-elsewhere = Ta wersja robocza została usunięta na innym urządzeniu. Pisz dalej, aby zapisać ją jako nową.
 compose-draft-gone-on-send = Nie wysłano: ta wersja robocza została wysłana lub usunięta na innym urządzeniu. Wyślij ponownie, aby wysłać ją jako nową wiadomość.
 compose-sent-elsewhere = Ta wiadomość została już wysłana z innego urządzenia. Pisz dalej, aby zapisać zmiany jako nową wersję roboczą.
+compose-forwarded-gone = Przekazywanej wiadomości nie ma już na serwerze, więc jej załączniki zostały usunięte. Wyślij swoją wiadomość bez nich albo przekaż wiadomość ponownie z miejsca, w którym jest teraz.
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = Wklej lub napisz kod HTML podpisu

@@ -48,6 +48,7 @@ sending-set-aside =
 # A message that could not be sent.
 sending-maybe-sent = Το «{ $subject }» ίσως έχει ήδη σταλεί: ελέγξτε τα Απεσταλμένα πριν το στείλετε ξανά.
 sending-not-sent = Το «{ $subject }» δεν στάλθηκε.
+sending-forwarded-gone = Το «{ $subject }» δεν στάλθηκε: το μήνυμα που προωθείται δεν υπάρχει πλέον στον διακομιστή, οπότε τα συνημμένα του αφαιρέθηκαν.
 # { $why } is one of the sentences above; these say where the message is now.
 sending-why-in-drafts = { $why } Βρίσκεται στα Πρόχειρα.
 sending-why-kept = { $why } Φυλάσσεται σε αυτόν τον { -device }.

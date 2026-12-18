@@ -94,6 +94,9 @@ mod first_sync;
 // Settings › Diagnostics: a report to copy or send to support.
 #[path = "diagnostics.rs"]
 mod diagnostics;
+// Labels and folders dragged among the sidebar's.
+#[path = "drag_labels.rs"]
+mod drag_labels;
 // Conversations dragged from the list onto the sidebar.
 #[path = "drag_threads.rs"]
 mod drag_threads;
@@ -110,6 +113,11 @@ use finder::*;
 #[path = "labels.rs"]
 mod labels;
 use labels::*;
+
+// The newsletter question (`crate::news`).
+#[path = "news_sheet.rs"]
+mod news_sheet;
+use news_sheet::NewsSheet;
 
 #[path = "threads.rs"]
 mod threads;
@@ -131,6 +139,9 @@ use list::*;
 #[cfg(test)]
 #[path = "app_tests.rs"]
 mod app_tests;
+#[cfg(test)]
+#[path = "place_tests.rs"]
+mod place_tests;
 #[path = "swiping.rs"]
 mod swiping;
 
@@ -507,6 +518,13 @@ pub(crate) fn error_text(error: &anyhow::Error) -> String {
         t!("errors-busy")
     } else if own::<mail::OtherMailbox>(error).is_some() {
         t!("errors-other-mailbox")
+    } else if let Some(unavailable) = own::<nimbra_core::delegated::Unavailable>(error) {
+        t!(
+            "errors-shared-mailbox-unavailable",
+            address = unavailable.address.as_str()
+        )
+    } else if let Some(refused) = own::<settings::SharedMailboxRefused>(error) {
+        shared_mailbox_refused(*refused)
     } else if own::<mail::DraftGone>(error).is_some() {
         t!("errors-draft-gone")
     } else if own::<smtp::AuthFailed>(error).is_some() {
@@ -530,6 +548,24 @@ pub(crate) fn error_text(error: &anyhow::Error) -> String {
     };
     text.to_string()
 }
+/// Why a shared mailbox was not added (`SharedMailboxRefused`'s own words are English).
+pub(crate) fn shared_mailbox_refused(
+    refused: nimbra_core::settings::SharedMailboxRefused,
+) -> SharedString {
+    use nimbra_core::settings::SharedMailboxRefused;
+    match refused {
+        SharedMailboxRefused::NotAnAddress => t!("errors-shared-mailbox-not-an-address"),
+        SharedMailboxRefused::OwnAddress => t!("errors-shared-mailbox-own-address"),
+        SharedMailboxRefused::AlreadyThere => t!("errors-shared-mailbox-already-there"),
+        SharedMailboxRefused::NotMicrosoft => t!("errors-shared-mailbox-not-microsoft"),
+        SharedMailboxRefused::TooMany => t!(
+            "errors-shared-mailbox-too-many",
+            most = nimbra_core::settings::MOST_SHARED_MAILBOXES
+        ),
+        SharedMailboxRefused::NoId => t!("errors-shared-mailbox-no-id"),
+    }
+}
+
 /// The account and sidebar state saved alongside the mailboxes (the engine's record).
 type Saved = nimbra_core::listing::Meta;
 
@@ -1049,8 +1085,9 @@ pub struct Nimbra {
     jobs: queue::Jobs,
     /// Bumped whenever `jobs` changes, so Actions, if open, is drawn again.
     queue_gen: u64,
-    /// Requests about one thread each go out a few at a time (`turns.rs`).
-    turns: crate::turns::Turns,
+    /// Requests about one thread each go out a few at a time, each account's in a line of
+    /// its own (`turns.rs`).
+    turns: crate::turns::Lines,
     /// While an action on a selection is made: the changes it would start one by one,
     /// started together after (`start_steps`).
     gathering: Option<Vec<mailbox::Gathered>>,
@@ -1157,6 +1194,10 @@ pub struct Nimbra {
     /// The search the servers are asked for even though the kept mail could answer it
     /// (`search_kept_only`): it filled a page.
     server_search: Option<String>,
+    /// The accounts whose servers have answered every account's search, for its check
+    /// (`Checks::start`): the kept mail's hits of the others stay on screen until they do
+    /// (`listing::earlier_rows_stay`).
+    search_heard: Option<(u64, HashSet<String>)>,
     /// The words of the search listed, lit in its rows (`finder::found_words`).
     search_words: Vec<String>,
     /// The mail on this Mac, ready to search, while the search panel is open.
@@ -1266,6 +1307,12 @@ pub struct Nimbra {
     /// Threads snoozed from a mailbox that keeps listing them (All Mail, Starred, a label,
     /// search results): what Undo puts back, as `Z` would for a row taken out.
     undo_in_place: Option<Vec<threads::InPlace>>,
+    /// A label dropped in another (`drag_labels`): where Undo puts it back.
+    undo_nested: Option<drag_labels::Nested>,
+    /// The label being dragged in the sidebar, for its rows to show where it would go.
+    dragged_label: Option<View>,
+    /// The row that label is held over the middle of, and since when (`drag_labels`).
+    nest_holding: drag_labels::Holding,
     /// Where each mailbox's next page starts, when Gmail has more.
     next_pages: HashMap<View, String>,
     /// Mailboxes whose next page could not be loaded: not asked again until a refresh.
@@ -1297,6 +1344,10 @@ pub struct Nimbra {
     label_sheet: LabelSheet,
     /// The New label sheet's name field, while it is open.
     new_label: Option<Entity<TextInput>>,
+    /// The newsletter question, while it is open (`news_sheet.rs`).
+    news: Option<NewsSheet>,
+    /// How many launches there have been and whether it has asked (`crate::news`).
+    news_prefs: crate::news::NewsPrefs,
     /// The label the sheet's label goes inside (its whole name), or none at the top.
     label_parent: Option<String>,
     /// The sheet's list of labels to nest it under is open.
@@ -1417,6 +1468,8 @@ pub struct Nimbra {
     text_size_anchors: text_size::Anchors,
     /// The Snooze menu, while it is open (`snooze_menu.rs`).
     snooze_window: Option<gpui::WindowHandle<SnoozeMenu>>,
+    /// Waits for the menu's old window to close before it opens anew (`reopen_snooze_window`).
+    snooze_reopen: Option<gpui::Subscription>,
     /// Where the reader's Snooze button's menu drops from (its bottom-left), as last drawn.
     snooze_anchor: std::rc::Rc<std::cell::Cell<Option<gpui::Point<gpui::Pixels>>>>,
     /// The open Snooze menu's "Only if nobody replies" switch (off in each new menu, kept
@@ -1620,6 +1673,9 @@ pub struct Nimbra {
     /// top, and whether the current trackpad gesture started at the top.
     list_scroll: gpui::ScrollHandle,
     sidebar_scroll: gpui::ScrollHandle,
+    /// Something dragged near the sidebar's top or bottom edge scrolls it
+    /// (`sidebar::EdgeScroll`).
+    sidebar_edge: Option<sidebar::EdgeScroll>,
     /// When each mailbox was last checked, by its record.
     checked: HashMap<String, Asked>,
     /// When the sidebar's counts were last fetched (131 units, with 8 labels).
@@ -1713,6 +1769,8 @@ impl Nimbra {
         // A switch to JMAP that a quit or crash cut short: the account it left behind goes.
         if !sample {
             add_account::finish_interrupted_switch(&settings);
+            // Signature pictures taken out or changed in an earlier run.
+            settings.forget_unused_pictures();
         }
         crate::ui::set_zoom_to_fit(settings.zoom(), cx);
         crate::usage::opened(settings.usage_counts);
@@ -1843,6 +1901,7 @@ impl Nimbra {
             finder_place: None,
             search_total: None,
             server_search: None,
+            search_heard: None,
             search_words: Vec::new(),
             finder_index: None,
             finder_sel: 0,
@@ -1908,7 +1967,7 @@ impl Nimbra {
             steps: Steps::default(),
             jobs: queue::Jobs::default(),
             queue_gen: 0,
-            turns: crate::turns::Turns::default(),
+            turns: crate::turns::Lines::default(),
             gathering: None,
             labelling: None,
             must_show: None,
@@ -1980,6 +2039,9 @@ impl Nimbra {
             waking: HashSet::new(),
             wake_failures: HashMap::new(),
             undo_in_place: None,
+            undo_nested: None,
+            dragged_label: None,
+            nest_holding: Default::default(),
             next_pages: HashMap::new(),
             more_failed: HashSet::new(),
             body_failed: HashSet::new(),
@@ -1995,6 +2057,8 @@ impl Nimbra {
             ai_typed: String::new(),
             label_sheet: LabelSheet::New { apply: true },
             new_label: None,
+            news: None,
+            news_prefs: crate::news::NewsPrefs::default(),
             label_parent: None,
             label_color: None,
             label_picking: false,
@@ -2108,6 +2172,7 @@ impl Nimbra {
             text_size_dismissed: None,
             text_size_anchors: Default::default(),
             snooze_window: None,
+            snooze_reopen: None,
             snooze_anchor: Default::default(),
             snooze_alert: false,
             snooze_time: (9, 0),
@@ -2158,10 +2223,11 @@ impl Nimbra {
             config,
             microsoft,
             connection: None,
+            // The shown account's address once one is added; none yet.
             account: if demo {
                 "Luan Gjokaj".into()
             } else {
-                "Gmail".into()
+                "".into()
             },
             me_initials: if demo { "LG".into() } else { "ME".into() },
             photos: HashMap::new(),
@@ -2220,6 +2286,7 @@ impl Nimbra {
             list_gen: 0,
             list_scroll: gpui::ScrollHandle::new(),
             sidebar_scroll: gpui::ScrollHandle::new(),
+            sidebar_edge: None,
             checked: HashMap::new(),
             counted: None,
             feed_changes: 0,
@@ -2568,6 +2635,10 @@ impl Nimbra {
                 ],
             ));
         }
+        // NIMBRA_SCREEN=news: the newsletter question, as it asks by itself.
+        if screen == "news" {
+            this.open_news(true, cx);
+        }
         // NIMBRA_SCREEN=edit-label: the label sheet editing a label, Blue picked (the sample
         // mail has no account, so the sheet opens without one).
         if screen == "edit-label" {
@@ -2605,6 +2676,7 @@ impl Nimbra {
         .detach();
         this.watch_for_updates(cx);
         this.greet_new_version(cx);
+        this.watch_news(cx);
         // Already signed in on a previous run: go straight to the inbox. The keychain is
         // read off the main thread because macOS may show a permission prompt for it, and
         // the window should not freeze (or fail to appear) while that is open.
@@ -2676,7 +2748,10 @@ impl Nimbra {
     /// the message editor, a native view that would draw over it and take the typing, steps
     /// aside (`sync_editor`). When it closes, the keyboard goes back where it was.
     pub(super) fn modal_open(&self) -> bool {
-        self.account_sheet_over_main() || self.confirm.is_some() || self.new_label.is_some()
+        self.account_sheet_over_main()
+            || self.confirm.is_some()
+            || self.new_label.is_some()
+            || self.news.is_some()
     }
 
     /// Follows a sheet or dialog opening and closing over the main window (`modal_open`),
@@ -3100,7 +3175,7 @@ impl Nimbra {
     /// window is drawn; moving it by this much in advance keeps it in step with the slide.
     fn pane_lead(&self) -> f32 {
         let (now, end) = self.pane_layout();
-        if (now - end).abs() < 0.5 {
+        if !crate::webview::placed_a_frame_ahead() || (now - end).abs() < 0.5 {
             return 0.;
         }
         self.pane_layout_at(self.frame_interval.get()).0 - now
@@ -3338,7 +3413,10 @@ impl Nimbra {
     /// account's signatures and addresses picked), or under All inboxes the Settings window
     /// as ⌘, opens it.
     pub(super) fn open_shown_account_settings(&mut self, cx: &mut Context<Self>) {
-        if self.every_mode() || self.account_id.is_empty() {
+        if self.settings.accounts.is_empty() && !self.is_demo() {
+            // No account yet: where one is added.
+            self.open_settings_on(Some(settings_window::Tab::Accounts), None, cx);
+        } else if self.every_mode() || self.account_id.is_empty() {
             self.open_settings(cx);
         } else {
             let account = self.account_id.clone();
@@ -4906,6 +4984,8 @@ impl Nimbra {
                 } else if this.compose.is_none() && this.close_reader_ai_card(cx) {
                 } else if this.new_label.is_some() {
                     this.close_new_label(cx);
+                } else if this.news.is_some() {
+                    this.close_news(cx);
                 } else if this.account_sheet_over_main() {
                     this.close_account_sheet(cx);
                 } else if this.pane == Pane::Sidebar && !this.palette {
@@ -4965,6 +5045,9 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &ZoomIn, _, cx| this.step_zoom(1, cx)))
             .on_action(cx.listener(|this, _: &ZoomOut, _, cx| this.step_zoom(-1, cx)))
             .on_action(cx.listener(|this, _: &ActualSize, _, cx| this.set_interface_zoom(100, cx)))
+            .on_action(cx.listener(|this, _: &TextBigger, _, cx| this.step_text_size(1, cx)))
+            .on_action(cx.listener(|this, _: &TextSmaller, _, cx| this.step_text_size(-1, cx)))
+            .on_action(cx.listener(|this, _: &TextDefault, _, cx| this.default_text_size(cx)))
             .on_action(cx.listener(|this, _: &OpenSettings, _, cx| this.open_settings(cx)))
             .on_action(cx.listener(|this, _: &Diagnostics, _, cx| {
                 this.open_settings_on(Some(settings_window::Tab::Diagnostics), None, cx)
@@ -5115,9 +5198,29 @@ impl Nimbra {
                         .occlude()
                         .when(floating, |d| d.rounded(dp(radius)).bg(t.sidebar))
                         // Conversations dragged over it shrink, so its rows show past them.
-                        .on_drag_move::<drag_threads::DraggedThreads>(|event, _, _| {
-                            crate::glide::over_zone(event.bounds.contains(&event.event.position));
-                        })
+                        .on_drag_move::<drag_threads::DraggedThreads>(cx.listener(
+                            |this, event: &gpui::DragMoveEvent<_>, _, cx| {
+                                let over = event.bounds.contains(&event.event.position);
+                                crate::glide::over_zone(over);
+                                this.dragged_label = None;
+                                this.drag_over_sidebar(event, false, cx);
+                            },
+                        ))
+                        // Its own rows too: near its top or bottom edge, it scrolls.
+                        .on_drag_move::<sidebar::DraggedView>(cx.listener(
+                            |this, event: &gpui::DragMoveEvent<sidebar::DraggedView>, _, cx| {
+                                let view = event.drag(cx).view;
+                                this.dragged_label =
+                                    matches!(view.base(), View::Label(_)).then_some(view);
+                                this.drag_over_sidebar(event, true, cx);
+                            },
+                        ))
+                        .on_drag_move::<sidebar::DraggedAccountRow>(cx.listener(
+                            |this, event: &gpui::DragMoveEvent<_>, _, cx| {
+                                this.dragged_label = None;
+                                this.drag_over_sidebar(event, true, cx);
+                            },
+                        ))
                         // Moved up by the gap, so that docking shifts nothing vertically.
                         .child(
                             div()
@@ -5203,6 +5306,9 @@ impl Nimbra {
             })
             .when(self.confirm.is_some(), |d| {
                 d.child(self.confirm_view(&t, cx))
+            })
+            .when(self.news.is_some(), |d| {
+                d.child(self.news_view(&t, viewport, cx))
             })
             .when(self.finder_open, |d| d.child(self.finder_view(&t, cx)))
             // On Linux the notices at the bottom are drawn here, over everything else

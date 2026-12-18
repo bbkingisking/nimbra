@@ -82,6 +82,7 @@ compose-still-saving = Dat concept wordt nog bewaard. Probeer het zo opnieuw.
 compose-draft-deleted-elsewhere = Dit concept is op een ander apparaat verwijderd. Schrijf verder om het als nieuw concept te bewaren.
 compose-draft-gone-on-send = Niet verstuurd: dit concept is op een ander apparaat verstuurd of verwijderd. Verstuur opnieuw om het als nieuw bericht te versturen.
 compose-sent-elsewhere = Dit bericht is al vanaf een ander apparaat verstuurd. Schrijf verder om je wijzigingen als nieuw concept te bewaren.
+compose-forwarded-gone = Het doorgestuurde bericht staat niet meer op de server, dus de bijlagen ervan zijn verwijderd. Verstuur je bericht zonder ze, of stuur het bericht opnieuw door vanaf de plek waar het nu staat.
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = Plak of schrijf de HTML van de handtekening

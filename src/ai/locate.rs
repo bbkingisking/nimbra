@@ -1,4 +1,4 @@
-//! Finding an installed CLI (`claude`, `codex`) without a shell: the path the user set, the
+//! Finding an installed CLI (`claude`, `codex`, `agy`) without a shell: the path the user set, the
 //! absolute folders on PATH, then where their installers put them. An app opened from the
 //! Dock or a launcher gets a short PATH, so the usual install folders are looked in too.
 //! Relative PATH entries are skipped, so the current folder is never searched.
@@ -75,12 +75,14 @@ fn install_folders() -> Vec<PathBuf> {
         if let Some(local) = std::env::var_os("LOCALAPPDATA") {
             let local = PathBuf::from(local);
             out.push(local.join("Programs\\OpenAI\\Codex\\bin"));
+            // Antigravity's installer.
+            out.push(local.join("agy\\bin"));
         }
     }
     out
 }
 
-fn home() -> Option<PathBuf> {
+pub fn home() -> Option<PathBuf> {
     let var = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
     std::env::var_os(var)
         .map(PathBuf::from)

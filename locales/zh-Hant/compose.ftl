@@ -82,6 +82,7 @@ compose-still-saving = 該草稿仍在儲存中。請稍後再試一次。
 compose-draft-deleted-elsewhere = 此草稿已在其他裝置上刪除。繼續撰寫即可將它儲存為新草稿。
 compose-draft-gone-on-send = 未寄出：此草稿已在其他裝置上寄出或刪除。再次寄出即可將它作為新郵件寄出。
 compose-sent-elsewhere = 此郵件已從其他裝置寄出。繼續撰寫即可將你的變更儲存為新草稿。
+compose-forwarded-gone = 所轉寄的郵件已不在伺服器上，因此其附件已被移除。你可以不帶附件寄出，或從該郵件目前所在的位置重新轉寄。
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = 貼上或撰寫簽名的 HTML

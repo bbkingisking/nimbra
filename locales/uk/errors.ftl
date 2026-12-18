@@ -5,6 +5,17 @@ errors-signed-out = Термін дії входу минув
 errors-rate-limited = Gmail зараз зайнятий (забагато запитів). Спробуйте ще раз за хвилину.
 errors-busy = Поштовий сервер зараз зайнятий. Спробуйте ще раз трохи згодом.
 errors-other-mailbox = Поки що не можна переміщувати листи між спільною поштовою скринькою та іншою скринькою.
+# A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
+# or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
+errors-shared-mailbox-unavailable = Microsoft не дав відкрити { $address }. Перевірте, що у вас є повний доступ до неї і що для неї ввімкнено IMAP (адміністратор може перевірити і те, і те). Новий дозвіл може запрацювати лише за годину.
+# Why a shared mailbox typed in Settings › Accounts was not added.
+errors-shared-mailbox-not-an-address = Це не адреса електронної пошти.
+errors-shared-mailbox-own-address = Це власна адреса цього облікового запису. Додайте скриньку, до якої йому надано доступ.
+errors-shared-mailbox-already-there = Ця спільна поштова скринька вже є.
+errors-shared-mailbox-not-microsoft = Відкрити спільну поштову скриньку так може лише обліковий запис Microsoft.
+# { $most } is how many shared mailboxes an account can open (10).
+errors-shared-mailbox-too-many = Обліковий запис може відкрити не більше { $most } спільних поштових скриньок.
+errors-shared-mailbox-no-id = Nimbra не вдалося її додати. Спробуйте ще раз.
 errors-may-have-arrived = Відповідь від Gmail не надійшла. Перевірте з’єднання.
 errors-draft-gone = Цієї чернетки вже немає в Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is

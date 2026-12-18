@@ -81,10 +81,46 @@ Accounts are named by their email address.
 | `list_attachments` | Read   | Names, types and sizes of a thread's files.                     |
 | `get_attachment`   | Read   | Small text and pictures inline; larger files saved (up to 50 MB). |
 | `change_threads`   | Triage | Archive, unarchive, trash, untrash, star, unstar, read, unread. |
-| `create_draft`     | Drafts | A new message, reply, reply-all or forward, as the composer makes it. |
-| `update_draft`     | Drafts | Changes a draft it wrote.                                       |
+| `create_draft`     | Drafts | A new message, reply, reply-all or forward, as the composer makes it, with files ([Files](#files)). |
+| `update_draft`     | Drafts | Changes a draft it wrote, and adds or takes off its files.      |
 | `delete_draft`     | Drafts | Deletes a draft it wrote.                                       |
 | `send_draft`       | Send   | Asks you to send a draft it wrote.                              |
+
+## Files
+
+A draft can carry files of three kinds:
+
+- **From your mail:** a file of the same account, named by its thread, message and
+  attachment id (as `list_attachments` gives them). A forward carries its message's files
+  already.
+- **Written by the assistant:** a small text file (up to 1 MB) of plain data only, ending
+  in `.txt .md .csv .tsv .json .xml .yaml .yml .ics` or `.vcf`. Nothing that runs or
+  renders where it's opened (scripts, web pages, programs).
+- **On your computer:** a file of any kind (a PDF, a photo…) named by its whole path, such
+  as `~/Documents/report.pdf`, only where you allow it.
+
+**Settings › Assistants MCP › Files on this Mac** (this PC, this computer) chooses which:
+
+| Choice        | An assistant can attach                                                    |
+| ------------- | -------------------------------------------------------------------------- |
+| None          | No file from your computer. This is the default.                           |
+| Choose folder | Files in the folder you pick and the folders in it.                        |
+| Any file      | Any file you can open, except the places below. Settings warns you first. |
+
+Whatever you choose, Nimbra never attaches hidden files or files in hidden folders (such
+as `~/.ssh` or `.env`), Nimbra's own folders, and with **Any file** what the system and
+apps keep for themselves: `~/Library` on a Mac (but iCloud Drive and the drives in
+`~/Library/CloudStorage`), `AppData` on Windows, and the system's folders (`/etc`,
+`/proc`…). A path is resolved before it's checked, so a link or `..` can't lead out of the
+folder you chose. When an assistant asks for a file you don't allow, Nimbra tells it why
+and where you'd change it, so it can tell you.
+
+The assistant gets the file's name back, never its content. The choice is kept in the
+encrypted record with each account's level, so another program can't widen it. Each file
+an assistant took from your computer is in **Recent activity**, by its path.
+
+A call adds at most 10 files, and a draft's files come to at most 25 MB. The send sheet
+lists every file before anything goes out.
 
 Search takes `from: to: cc: bcc: subject: is:unread is:read is:starred has:attachment
 newer_than: older_than:` and words everywhere; `label:`, `in:`, `before:`, `after:` and `OR`

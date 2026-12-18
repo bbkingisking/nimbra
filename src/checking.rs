@@ -230,6 +230,12 @@ impl Checks {
             .is_some_and(|check| check.serial == serial && check.is_for(view, query))
     }
 
+    /// Whether `serial` is the newest check, running or not: no other was started since
+    /// (nor all of them let go of, `forget`).
+    pub fn is_latest(&self, serial: u64) -> bool {
+        self.last == serial
+    }
+
     pub fn running_for(&self, view: View, query: &str) -> bool {
         self.running
             .as_ref()
@@ -246,6 +252,8 @@ impl Checks {
 
     pub fn forget(&mut self) {
         self.running = None;
+        // No check from before is the newest any more (`is_latest`).
+        self.last += 1;
     }
 }
 

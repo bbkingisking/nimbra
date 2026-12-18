@@ -79,6 +79,7 @@ sidebar-dismiss = Παράβλεψη
 ## The Settings row at the bottom
 
 sidebar-settings = Ρυθμίσεις
+sidebar-add-account = Προσθήκη λογαριασμού
 # Under every account's mailboxes: how many accounts there are.
 sidebar-accounts =
     { $n ->

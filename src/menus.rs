@@ -1951,6 +1951,7 @@ impl Nimbra {
         let t = self.theme();
         // Each in its own colour, by where it is among the account's labels (Bridge's
         // folders are left out of Label above).
+        let lt = t.label_icons();
         let tints: Vec<Hsla> = account_labels
             .iter()
             .enumerate()
@@ -1961,9 +1962,9 @@ impl Nimbra {
                         .iter()
                         .position(|l| l.id == label.id)
                         .unwrap_or(index);
-                    self.label_tint(&t, account, at)
+                    self.label_tint(&lt, account, at)
                 }
-                None => t.label_tint(None, index),
+                None => lt.label_tint(None, index),
             })
             .collect();
         // Labels and Move to list the labels as the sidebar's tree, each in the colour of
@@ -3718,7 +3719,7 @@ impl Nimbra {
                                 index,
                                 "tag",
                                 short(self.label_shown(&self.account_id, &label.name), 28),
-                                self.label_tint(t, &self.account_id, at),
+                                self.label_tint(&t.label_icons(), &self.account_id, at),
                             )
                             .on_click(cx.listener(
                                 move |this, _, _, cx| this.menu_choice(Menu::Labels, index, cx),

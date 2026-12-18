@@ -352,7 +352,7 @@ index 1e993e6493892a51fa90956743cc259efdbeb32e..5418f277b5a71149fb4b8b6b80acd642
      pub fn request_attention(&self) {
          self.platform_window.request_attention();
 diff --git a/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs b/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
-index 72f4643735e328de3c14b7de7143b794fe757399..cf0d5a9a0f3f332c5e2bee0e5b2dde247ccf4848 100644
+index 72f4643735e328de3c14b7de7143b794fe757399..a98cab1fb065053a10fe3069b6c22b919ea47f56 100644
 --- a/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
 +++ b/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
 @@ -62,10 +62,14 @@ pub struct InstanceBufferPool {
@@ -371,7 +371,7 @@ index 72f4643735e328de3c14b7de7143b794fe757399..cf0d5a9a0f3f332c5e2bee0e5b2dde24
              buffers: Vec::new(),
          }
      }
-@@ -111,12 +115,29 @@ impl InstanceBufferPool {
+@@ -111,18 +115,40 @@ impl InstanceBufferPool {
      }
  
      fn release(&mut self, buffer: InstanceBuffer) {
@@ -402,7 +402,18 @@ index 72f4643735e328de3c14b7de7143b794fe757399..cf0d5a9a0f3f332c5e2bee0e5b2dde24
  pub struct MetalRenderer {
      device: Retained<ProtocolObject<dyn MTLDevice>>,
      layer: Option<Retained<CAMetalLayer>>,
-@@ -147,6 +168,12 @@ pub struct MetalRenderer {
+     is_apple_gpu: bool,
+     is_unified_memory: bool,
+     presents_with_transaction: bool,
++    /// Nimbra: whether native views move with the frame being drawn
++    /// (`set_in_step_with_views`).
++    in_step_with_views: bool,
++    /// Whether the layer presents with the transaction now.
++    layer_in_transaction: bool,
+     /// For headless rendering, tracks whether output should be opaque
+     opaque: bool,
+     /// Whether the last scene drawn to the layer let native views show through it.
+@@ -147,6 +173,12 @@ pub struct MetalRenderer {
      /// rendering headlessly without reading pixels back.
      #[cfg(any(test, feature = "bench-support", feature = "test-support"))]
      headless_render_target: Option<Retained<ProtocolObject<dyn MTLTexture>>>,
@@ -415,7 +426,7 @@ index 72f4643735e328de3c14b7de7143b794fe757399..cf0d5a9a0f3f332c5e2bee0e5b2dde24
  }
  
  impl MetalRenderer {
-@@ -196,7 +223,10 @@ impl MetalRenderer {
+@@ -196,7 +228,10 @@ impl MetalRenderer {
          // Support direct-to-display rendering if the window is not transparent
          // https://developer.apple.com/documentation/metal/managing-your-game-window-for-metal-in-macos
          layer.setOpaque(!transparent);
@@ -427,7 +438,16 @@ index 72f4643735e328de3c14b7de7143b794fe757399..cf0d5a9a0f3f332c5e2bee0e5b2dde24
          // Allow texture reading for visual tests and UI automation screenshots
          // (captures without ScreenCaptureKit). Only debug builds pay the
          // presentation cost, even when `test-support` is compiled in.
-@@ -412,9 +442,39 @@ impl MetalRenderer {
+@@ -390,6 +425,8 @@ impl MetalRenderer {
+             device,
+             layer,
+             presents_with_transaction: false,
++            in_step_with_views: false,
++            layer_in_transaction: false,
+             is_apple_gpu,
+             is_unified_memory,
+             opaque,
+@@ -412,9 +449,39 @@ impl MetalRenderer {
              core_video_texture_cache,
              #[cfg(any(test, feature = "bench-support", feature = "test-support"))]
              headless_render_target: None,
@@ -467,7 +487,39 @@ index 72f4643735e328de3c14b7de7143b794fe757399..cf0d5a9a0f3f332c5e2bee0e5b2dde24
      pub fn layer(&self) -> Option<&CAMetalLayer> {
          self.layer.as_deref()
      }
-@@ -475,6 +535,14 @@ impl MetalRenderer {
+@@ -436,8 +503,29 @@ impl MetalRenderer {
+ 
+     pub fn set_presents_with_transaction(&mut self, presents_with_transaction: bool) {
+         self.presents_with_transaction = presents_with_transaction;
+-        if let Some(layer) = &self.layer {
+-            layer.setPresentsWithTransaction(presents_with_transaction);
++        self.sync_layer_transaction();
++    }
++
++    /// Nimbra: native views that move with the next frame, as a web view scrolling with the
++    /// page around it, show when Core Animation commits their move. The frame is presented in
++    /// that commit too, so the two stay together. Other frames are presented as soon as the
++    /// GPU is done, as before, without the main thread waiting for it.
++    pub fn set_in_step_with_views(&mut self, in_step: bool) {
++        self.in_step_with_views = in_step;
++        self.sync_layer_transaction();
++    }
++
++    fn in_transaction(&self) -> bool {
++        self.presents_with_transaction || self.in_step_with_views
++    }
++
++    fn sync_layer_transaction(&mut self) {
++        let in_transaction = self.in_transaction();
++        if in_transaction != self.layer_in_transaction
++            && let Some(layer) = &self.layer
++        {
++            layer.setPresentsWithTransaction(in_transaction);
++            self.layer_in_transaction = in_transaction;
+         }
+     }
+ 
+@@ -475,6 +563,14 @@ impl MetalRenderer {
              self.shows_native_views = shows_native_views;
              layer.setOpaque(self.opaque && !shows_native_views);
          }
@@ -482,6 +534,15 @@ index 72f4643735e328de3c14b7de7143b794fe757399..cf0d5a9a0f3f332c5e2bee0e5b2dde24
          let Some(drawable) = layer.nextDrawable() else {
              log::error!(
                  "failed to retrieve next drawable, drawable size: {:?}",
+@@ -498,7 +594,7 @@ impl MetalRenderer {
+             }
+         };
+ 
+-        if self.presents_with_transaction {
++        if self.in_transaction() {
+             command_buffer.commit();
+             command_buffer.waitUntilScheduled();
+             drawable.present();
 diff --git a/third_party/gpui/gpui_platform_linux/Cargo.toml b/third_party/gpui/gpui_platform_linux/Cargo.toml
 index 58286d27e63ce8c3de2c679a4a2631d0fc942797..03c2335954ff81943af4bed7fdb9a9f13db080e1 100644
 --- a/third_party/gpui/gpui_platform_linux/Cargo.toml
@@ -2765,10 +2826,21 @@ index e8d35bb8da2a9377cc4ac48bcb86525da1fecd7d..f0cda8f802b7c244b8d9811ad8a9c619
                      let item = NSMenuItem::new(self.1);
                      let submenu = NSMenu::new(self.1);
 diff --git a/third_party/gpui/gpui_platform_macos/src/window.rs b/third_party/gpui/gpui_platform_macos/src/window.rs
-index 17d89dfcf9384fa5c9766ab9f4b1bc1dadb5fe0c..88b5ed2397250e269e03514f9a6c75149d610839 100644
+index 17d89dfcf9384fa5c9766ab9f4b1bc1dadb5fe0c..bed859e978505b51dc3e10f37b36d781cc118a0a 100644
 --- a/third_party/gpui/gpui_platform_macos/src/window.rs
 +++ b/third_party/gpui/gpui_platform_macos/src/window.rs
-@@ -3753,7 +3753,12 @@ extern "C" fn step(view: *mut c_void) {
+@@ -2255,6 +2255,10 @@ impl PlatformWindow for MacWindow {
+         }
+         let mut this = self.0.lock();
+         let native_view_layout = native_views::plan_layout(&this, scene);
++        // Nimbra: a scene that native views move with shows in the same Core
++        // Animation commit as they do.
++        let views_moved = native_views::views_moved(&mut this) || !native_view_layout.is_empty();
++        this.renderer.set_in_step_with_views(views_moved);
+         native_views::update_background(&mut this, scene);
+         native_views::scene_drawn(&mut this, scene);
+         this.renderer.draw(scene);
+@@ -3753,7 +3757,12 @@ extern "C" fn step(view: *mut c_void) {
              signal_source,
              ..Default::default()
          });
@@ -2782,7 +2854,7 @@ index 17d89dfcf9384fa5c9766ab9f4b1bc1dadb5fe0c..88b5ed2397250e269e03514f9a6c7514
          native_views::check_pointer_after_frame(&window_state);
      }
  }
-@@ -3775,8 +3780,17 @@ fn display_link_frame(window_state: &Rc<Mutex<MacWindowState>>) {
+@@ -3775,8 +3784,17 @@ fn display_link_frame(window_state: &Rc<Mutex<MacWindowState>>) {
          signal_source: FrameRequestSource::NativeCallback,
          ..Default::default()
      });
@@ -2802,6 +2874,93 @@ index 17d89dfcf9384fa5c9766ab9f4b1bc1dadb5fe0c..88b5ed2397250e269e03514f9a6c7514
      native_views::check_pointer_after_frame(window_state);
  }
  
+diff --git a/third_party/gpui/gpui_platform_macos/src/window/native_views.rs b/third_party/gpui/gpui_platform_macos/src/window/native_views.rs
+index ac7407c7374c6895aa38dbc08c357ed217cc1a80..a1e5c5fa9cd670af4fd2b57579006e594f92d2fc 100644
+--- a/third_party/gpui/gpui_platform_macos/src/window/native_views.rs
++++ b/third_party/gpui/gpui_platform_macos/src/window/native_views.rs
+@@ -80,6 +80,9 @@ pub(super) struct NativeViews {
+     passed_up_key_equivalent: Option<Retained<AnyObject>>,
+     /// The views the last scene showed, from back to front.
+     stacking: Vec<NativeViewId>,
++    /// The frames of the views beside and in the GPUI view, at the last scene
++    /// (`views_moved`).
++    view_frames: Vec<(usize, [f64; 4], bool)>,
+     /// The color the window was last given behind its native views.
+     pub(super) background: Option<Rgba>,
+     pub(super) hit_test_callback: Option<HitTestCallback>,
+@@ -428,6 +431,12 @@ pub(super) fn plan_layout(state: &MacWindowState, scene: &Scene) -> Layout {
+     }
+ }
+ 
++impl Layout {
++    pub(super) fn is_empty(&self) -> bool {
++        self.placements.is_empty() && self.stacking.is_none()
++    }
++}
++
+ /// Applies a planned layout. The window state must be unlocked, because AppKit
+ /// calls back into it when a view's frame or first responder changes.
+ pub(super) fn apply_layout(window_state: &Rc<Mutex<MacWindowState>>, layout: Layout) {
+@@ -1011,6 +1020,59 @@ fn update_pointer_over_view(window_state: &Rc<Mutex<MacWindowState>>, position_i
+     }
+ }
+ 
++/// Whether a view beside or in the GPUI view, or one in such a view (as a web
++/// view in a clipping view), moved, resized, showed, or hid since the last
++/// scene. Those changes show when Core Animation commits them, and a scene
++/// drawn with them should show at that commit too, or the two parts of the
++/// window shift against each other for a frame or two.
++pub(super) fn views_moved(state: &mut MacWindowState) -> bool {
++    /// Notes the frames of `view`'s subviews, and theirs.
++    fn add(view: &NSView, frames: &mut Vec<(usize, [f64; 4], bool)>) {
++        for subview in view.subviews().iter() {
++            note(&subview, frames);
++            if !subview.isHidden() {
++                for inner in subview.subviews().iter() {
++                    note(&inner, frames);
++                }
++            }
++        }
++    }
++    fn note(view: &NSView, frames: &mut Vec<(usize, [f64; 4], bool)>) {
++        let frame = view.frame();
++        frames.push((
++            ptr::from_ref(view) as usize,
++            [
++                frame.origin.x,
++                frame.origin.y,
++                frame.size.width,
++                frame.size.height,
++            ],
++            view.isHidden(),
++        ));
++    }
++    let gpui_view = state.native_view.as_ptr().cast::<NSView>().cast_const();
++    let mut frames = Vec::new();
++    // SAFETY: The GPUI view is live for as long as the window state; drawing runs on the
++    // main thread.
++    unsafe {
++        let gpui_view = &*gpui_view;
++        add(gpui_view, &mut frames);
++        if let Some(content_view) = gpui_view.superview() {
++            for subview in content_view.subviews().iter() {
++                if !ptr::eq(Retained::as_ptr(&subview), gpui_view) {
++                    note(&subview, &mut frames);
++                    if !subview.isHidden() {
++                        add(&subview, &mut frames);
++                    }
++                }
++            }
++        }
++    }
++    let moved = frames != state.native_views.view_frames;
++    state.native_views.view_frames = frames;
++    moved
++}
++
+ /// Notes that a scene was drawn, after which [`check_pointer_after_frame`]
+ /// looks for the pointer again.
+ pub(super) fn scene_drawn(state: &mut MacWindowState, scene: &Scene) {
 diff --git a/third_party/gpui/gpui_platform_windows/src/direct_write.rs b/third_party/gpui/gpui_platform_windows/src/direct_write.rs
 index 9c55262ce920a58b6c395b9528460abd9e7a2073..cb471f1ab8d9c463d983310357b008312f977a7c 100644
 --- a/third_party/gpui/gpui_platform_windows/src/direct_write.rs

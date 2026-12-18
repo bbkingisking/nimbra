@@ -98,6 +98,9 @@ pub enum EditorEvent {
     },
     /// ⌘J in the editor (or the key Settings gives it): writing help's menu.
     Ai,
+    /// A wheel turn the page had no room to scroll (pixels, down positive): for what holds
+    /// the editor to scroll instead.
+    Overscroll(f32),
 }
 
 /// The largest message the page may send back (HTML of what the user wrote).
@@ -147,6 +150,9 @@ enum Raw {
     },
     Pointer {
         on: bool,
+    },
+    Wheel {
+        dy: f64,
     },
     Sigedit {
         s: u64,
@@ -203,6 +209,10 @@ fn parse(body: &str) -> Option<EditorEvent> {
             state: [b, i, u, ul, ol, st, un, re],
         },
         Raw::Painted => EditorEvent::Painted,
+        Raw::Wheel { dy } if dy.is_finite() && dy.abs() <= 10_000. => {
+            EditorEvent::Overscroll(dy as f32)
+        }
+        Raw::Wheel { .. } => return None,
         Raw::Focus => EditorEvent::Focused,
         Raw::Key { k } => match k.as_str() {
             "up" => EditorEvent::Up,
@@ -901,6 +911,12 @@ mod tests {
             Some(EditorEvent::Pointer(true))
         ));
         assert!(parse(r#"{"t":"pointer","on":"yes"}"#).is_none());
+        assert!(matches!(
+            parse(r#"{"t":"wheel","dy":-120}"#),
+            Some(EditorEvent::Overscroll(dy)) if dy == -120.
+        ));
+        assert!(parse(r#"{"t":"wheel","dy":1e300}"#).is_none());
+        assert!(parse(r#"{"t":"wheel"}"#).is_none());
         assert!(matches!(
             parse(r#"{"t":"sigedit","s":4,"html":"<b>Luan</b>"}"#),
             Some(EditorEvent::SignatureEdited { session: 4, .. })

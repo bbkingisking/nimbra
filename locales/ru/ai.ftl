@@ -9,9 +9,11 @@
 ai-provider-local = На этом { -device }
 ai-provider-anthropic = API Anthropic
 ai-provider-openai = API OpenAI
+ai-provider-gemini = API Gemini
 ai-provider-custom = Другой сервис
 ai-provider-claude-code = Claude Code
 ai-provider-codex = Codex
+ai-provider-antigravity = Antigravity
 # The card's line naming where it ran, before the model: "On this Mac · qwen3.5:9b".
 ai-source-local = На этом { -device }
 
@@ -68,12 +70,17 @@ settings-ai-models-no-runtime = Ничего не запущено. Запуст
 settings-ai-models-no-key = Сначала сохраните ключ API.
 settings-ai-models-refused = Ключ отклонён.
 settings-ai-refresh = Обновить
+settings-ai-limit = Ограничение длины ответа
+settings-ai-limit-detail = Сколько модель может написать в одном ответе, в токенах, включая её размышления. Увеличьте, если ответы обрываются, не закончившись.
 settings-ai-cli-program = Программа
 settings-ai-cli-missing = Не найдено. Установите программу и войдите в неё, затем откройте это снова.
 settings-ai-cli-model-detail = Стандартная: модель, которую выбирает Claude Code. Остальные всегда его последние модели своего типа.
 settings-ai-codex-model-detail = Модель, которую выбирает для вас Codex.
 settings-ai-claude-code-note = Работает через ваш собственный Claude Code, по вашему плану Claude и на условиях Anthropic. Nimbra никогда не читает ваши данные для входа и не даёт ему никаких инструментов.
 settings-ai-codex-note = Работает через ваш собственный Codex, по вашему плану ChatGPT или ключу и на условиях OpenAI. Nimbra никогда не читает ваши данные для входа и останавливает его, если он пытается использовать инструмент.
+settings-ai-gemini-note = Получите ключ в Google AI Studio, в проекте Cloud с включённой оплатой. На бесплатном тарифе Google отправленное вами может использоваться для улучшения продуктов Google и читаться его проверяющими.
+settings-ai-antigravity-model-detail = Модели, которые предлагает ваш Antigravity. Стандартная: та, которую он выбирает сам.
+settings-ai-antigravity-note = Работает через ваш собственный Antigravity, с вашим аккаунтом Google или ключом и на условиях Google. Nimbra никогда не читает ваши данные для входа и останавливает его, если он пытается использовать инструмент. Нужна версия 1.5.1 или новее.
 settings-ai-try = Проверка
 settings-ai-try-detail = Исправляет короткое предложение, чтобы проверить, что модель отвечает.
 settings-ai-try-button = Проверить
@@ -158,5 +165,13 @@ ai-error-bad-answer = Не удалось прочитать ответ.
 ai-error-cli-missing = Программа не установлена там, где её ищет Nimbra.
 ai-error-cli-signed-out = Вход не выполнен. Откройте программу в терминале и сначала войдите.
 ai-error-tool-refused = Программа попыталась использовать инструмент, поэтому Nimbra её остановила.
+ai-error-cli-outdated = Эта версия слишком старая для Nimbra. Обновите её и попробуйте снова.
+ai-error-cli-extras = В нём настроены хуки или серверы MCP, которые могут запуститься раньше, чем Nimbra успеет их остановить. Удалите их или выберите другого поставщика.
 ai-error-timed-out = Ответ не пришёл вовремя.
 ai-error-cancelled = Остановлено.
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = Ответ достиг ограничения в { $limit } токенов и оборвался, не закончившись.
+ai-limit-change = Изменить ограничение

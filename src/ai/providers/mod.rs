@@ -1,6 +1,7 @@
 //! The backends a request can go to. Each is a `Model`.
 
 pub mod anthropic;
+pub mod antigravity;
 pub mod claude_cli;
 pub mod codex_cli;
 pub mod openai_compat;

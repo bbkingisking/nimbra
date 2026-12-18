@@ -8,7 +8,7 @@ use url::Url;
 
 use super::super::cheapest::Listed;
 use super::super::http;
-use super::super::model::{AiError, Cancel, Model, Request};
+use super::super::model::{AiError, Cancel, Ending, Model, Request};
 use super::super::stream;
 use super::Key;
 
@@ -20,10 +20,6 @@ pub struct OpenAiCompat {
     pub key: Option<Key>,
 }
 
-/// Extra token headroom for models whose `max_completion_tokens` budget covers both
-/// hidden reasoning tokens and the visible answer.
-const REASONING_HEADROOM: u32 = 2048;
-
 impl OpenAiCompat {
     fn body(&self, request: &Request) -> Value {
         let mut body = json!({
@@ -34,15 +30,17 @@ impl OpenAiCompat {
                 { "role": "user", "content": request.user },
             ],
         });
+        // The user's limit, the same for every model: a thinking model's thinking counts
+        // against it too.
         if self.uses_completion_tokens() {
-            let limit = if is_openai_reasoning_family(&self.model) {
-                request.max_tokens.saturating_add(REASONING_HEADROOM)
-            } else {
-                request.max_tokens
-            };
-            body["max_completion_tokens"] = json!(limit);
+            body["max_completion_tokens"] = json!(request.max_tokens);
         } else {
             body["max_tokens"] = json!(request.max_tokens);
+        }
+        // Gemini thinks at length by default, and mail needs little of it: a little is
+        // quicker and cheaper, and every Gemini model takes `low`.
+        if is_gemini_host(&self.base) {
+            body["reasoning_effort"] = json!("low");
         }
         body
     }
@@ -56,6 +54,14 @@ impl OpenAiCompat {
         }
         is_openai_host(&self.base) || is_openai_reasoning_family(&self.model)
     }
+}
+
+/// Google's Gemini API (`settings::GEMINI`), chosen as itself or as another service.
+fn is_gemini_host(url: &Url) -> bool {
+    url.host_str().is_some_and(|h| {
+        h.trim_end_matches('.')
+            .eq_ignore_ascii_case("generativelanguage.googleapis.com")
+    })
 }
 
 fn is_openai_host(url: &Url) -> bool {
@@ -105,7 +111,7 @@ impl Model for OpenAiCompat {
         request: &Request,
         cancel: &Cancel,
         on_text: &mut dyn FnMut(&str),
-    ) -> Result<(), AiError> {
+    ) -> Result<Ending, AiError> {
         if self.model.trim().is_empty() {
             return Err(AiError::NotSetUp);
         }
@@ -118,35 +124,31 @@ impl Model for OpenAiCompat {
         }
         let response = call.send_json(self.body(request)).map_err(http::failed)?;
         let mut reader = BufReader::new(response.into_body().into_reader());
-        let mut done = false;
+        let mut ending = None;
         stream::lines(&mut reader, cancel, &mut |line| {
             let Some(data) = stream::sse_data(line) else {
                 return Ok(true);
             };
             if data.trim() == "[DONE]" {
-                done = true;
+                ending.get_or_insert(Ending::Whole);
                 return Ok(false);
             }
             match event(data)? {
                 Event::Text(text) => on_text(&text),
-                Event::Finished => done = true,
+                Event::Finished(end) => ending = Some(end),
                 Event::Nothing => {}
             }
             Ok(true)
         })?;
         // Some servers end with `finish_reason` and no `[DONE]`; either is an ending.
-        if done {
-            Ok(())
-        } else {
-            Err(AiError::BadAnswer)
-        }
+        ending.ok_or(AiError::BadAnswer)
     }
 }
 
 #[derive(Debug, PartialEq)]
 enum Event {
     Text(String),
-    Finished,
+    Finished(Ending),
     Nothing,
 }
 
@@ -161,11 +163,11 @@ fn event(data: &str) -> Result<Event, AiError> {
     {
         return Ok(Event::Text(text.to_string()));
     }
-    if choice["finish_reason"].is_string() {
-        return Ok(match choice["finish_reason"].as_str() {
-            Some("length") | Some("stop") | Some(_) => Event::Finished,
-            None => Event::Nothing,
-        });
+    // `length`: stopped at `max_tokens`, unfinished. Anything else is the model's own end.
+    match choice["finish_reason"].as_str() {
+        Some("length") => return Ok(Event::Finished(Ending::Cut)),
+        Some(_) => return Ok(Event::Finished(Ending::Whole)),
+        None => {}
     }
     Ok(Event::Nothing)
 }
@@ -224,7 +226,7 @@ mod tests {
         }
     }
 
-    fn ask(model: &OpenAiCompat) -> (Vec<String>, Result<(), AiError>) {
+    fn ask(model: &OpenAiCompat) -> (Vec<String>, Result<Ending, AiError>) {
         let request = Request {
             system: "Be brief.".into(),
             user: "Make this nicer: hi".into(),
@@ -243,7 +245,7 @@ mod tests {
         let (parts, ended) = ask(&on(&server, Some("sk-test")));
         assert_eq!(
             (parts, ended),
-            (vec!["Hello".into(), " there.".into()], Ok(()))
+            (vec!["Hello".into(), " there.".into()], Ok(Ending::Whole))
         );
         let asked = server.asked();
         assert_eq!(asked.len(), 1);
@@ -286,7 +288,20 @@ mod tests {
     fn an_answer_ending_with_a_finish_reason_and_no_done_is_whole() {
         let stop = r#"data: {"choices":[{"delta":{},"finish_reason":"stop"}]}"#;
         let server = Loopback::start(move |_| Answer::Lines(vec![stop.into()]));
-        assert_eq!(ask(&on(&server, None)).1, Ok(()));
+        assert_eq!(ask(&on(&server, None)).1, Ok(Ending::Whole));
+    }
+
+    #[test]
+    fn an_answer_stopped_at_the_limit_is_cut() {
+        let part = r#"data: {"choices":[{"delta":{"content":"Szia"}}]}"#;
+        let length = r#"data: {"choices":[{"delta":{},"finish_reason":"length"}]}"#;
+        let server = Loopback::start(move |_| {
+            Answer::Lines(vec![part.into(), length.into(), "data: [DONE]".into()])
+        });
+        assert_eq!(
+            ask(&on(&server, None)),
+            (vec!["Szia".into()], Ok(Ending::Cut))
+        );
     }
 
     #[test]
@@ -319,7 +334,7 @@ mod tests {
         let role_only = r#"{"choices":[{"index":0,"delta":{"role":"assistant"}}]}"#;
         assert_eq!(event(role_only), Ok(Event::Nothing));
         let stop = r#"{"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}"#;
-        assert_eq!(event(stop), Ok(Event::Finished));
+        assert_eq!(event(stop), Ok(Event::Finished(Ending::Whole)));
     }
 
     #[test]
@@ -352,6 +367,32 @@ mod tests {
     }
 
     #[test]
+    fn only_gemini_is_asked_to_think_little() {
+        let req = Request {
+            system: "s".into(),
+            user: "u".into(),
+            max_tokens: 10_000,
+        };
+        let gemini = OpenAiCompat {
+            base: http::endpoint(super::super::super::settings::GEMINI).unwrap(),
+            model: "models/gemini-3.5-flash-lite".into(),
+            key: Some(Key::new("k")),
+        };
+        let body = gemini.body(&req);
+        assert_eq!(body["reasoning_effort"], "low");
+        assert_eq!(body["max_tokens"], 10_000);
+        assert!(body.get("max_completion_tokens").is_none());
+        for base in ["https://openrouter.ai/api/v1", "http://localhost:11434/v1"] {
+            let other = OpenAiCompat {
+                base: http::endpoint(base).unwrap(),
+                model: "google/gemini-3.5-flash-lite".into(),
+                key: None,
+            };
+            assert!(other.body(&req).get("reasoning_effort").is_none(), "{base}");
+        }
+    }
+
+    #[test]
     fn openai_uses_max_completion_tokens() {
         let req = Request {
             system: "s".into(),
@@ -365,7 +406,7 @@ mod tests {
         };
         let body = nano.body(&req);
         assert!(body.get("max_tokens").is_none());
-        assert_eq!(body["max_completion_tokens"], 400 + REASONING_HEADROOM);
+        assert_eq!(body["max_completion_tokens"], 400);
 
         let o4 = OpenAiCompat {
             base: http::endpoint("https://api.openai.com/v1").unwrap(),
@@ -374,7 +415,7 @@ mod tests {
         };
         let body = o4.body(&req);
         assert!(body.get("max_tokens").is_none());
-        assert_eq!(body["max_completion_tokens"], 400 + REASONING_HEADROOM);
+        assert_eq!(body["max_completion_tokens"], 400);
 
         let gpt4o = OpenAiCompat {
             base: http::endpoint("https://api.openai.com/v1").unwrap(),
@@ -408,11 +449,7 @@ mod tests {
             };
             let body = m.body(&req);
             assert!(body.get("max_tokens").is_none(), "{model}");
-            assert_eq!(
-                body["max_completion_tokens"],
-                400 + REASONING_HEADROOM,
-                "{model}"
-            );
+            assert_eq!(body["max_completion_tokens"], 400, "{model}");
         }
 
         for model in [

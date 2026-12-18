@@ -79,6 +79,7 @@ sidebar-dismiss = Lukk
 ## The Settings row at the bottom
 
 sidebar-settings = Innstillinger
+sidebar-add-account = Legg til konto
 # Under every account's mailboxes: how many accounts there are.
 sidebar-accounts =
     { $n ->

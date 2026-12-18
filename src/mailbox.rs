@@ -179,12 +179,16 @@ impl Nimbra {
 
     /// The list as it is kept for the mailbox: without the threads cleared from it.
     pub(super) fn listed(&self) -> Vec<Mail> {
+        self.listed_rows().cloned().collect()
+    }
+
+    /// `listed`, without copying the rows.
+    pub(super) fn listed_rows(&self) -> impl Iterator<Item = &Mail> {
         self.mails
             .iter()
             .zip(&self.done)
             .filter(|(_, done)| !**done)
-            .map(|(mail, _)| mail.clone())
-            .collect()
+            .map(|(mail, _)| mail)
     }
 
     /// `listed` as the cache keeps it: without the messages' text and HTML of threads the
@@ -324,6 +328,7 @@ impl Nimbra {
         self.server_search = None;
         self.open_when_listed = None;
         self.undo_in_place = None;
+        self.undo_nested = None;
         self.picked.clear();
         self.reader_idle = true;
         if self.is_demo() || matches!(self.status, Status::SignedOut | Status::SigningIn) {
@@ -393,6 +398,7 @@ impl Nimbra {
         self.history.clear();
         self.history_groups.clear();
         self.undo_in_place = None;
+        self.undo_nested = None;
         self.selected = 0;
         if found {
             self.loaded();
@@ -2400,14 +2406,7 @@ impl Nimbra {
                     .count();
                 let db = self.db_of(&id);
                 let store = self.store_of(&id);
-                (
-                    id,
-                    client,
-                    label,
-                    listing::all_inboxes_count(listed),
-                    db,
-                    store,
-                )
+                (id, client, label, listed, db, store)
             })
             .collect();
         let inbox = view == View::ALL_INBOXES;
@@ -2456,9 +2455,11 @@ impl Nimbra {
                 .into_iter()
                 .zip(stops)
                 .enumerate()
-                .map(|(order, ((id, client, label, count, db, store), stop))| {
+                .map(|(order, ((id, client, label, listed, db, store), stop))| {
                     let account = id.clone();
                     let ids = counted.clone();
+                    // From the server, only so far.
+                    let count = listing::all_inboxes_count(listed);
                     let listing = within_unless(&executor, stop, move || {
                         let (mut part, refills) = match db {
                             // Kept: the account's feed applied, then its kept rows.
@@ -2475,7 +2476,7 @@ impl Nimbra {
                                     &account,
                                     view,
                                     label.as_deref(),
-                                    count,
+                                    listed.max(listing::PAGE),
                                     messages,
                                 )?
                             }
@@ -2558,9 +2559,16 @@ impl Nimbra {
         let mut fresh = HashSet::new();
         let mut counted = Vec::new();
         let mut refilled = Vec::new();
-        for (id, result) in results {
+        for (id, mut result) in results {
             listing.answered += 1;
             answering.insert(id.clone());
+            if let Ok(((rows, next, _), ..)) = &mut result
+                && self.mailbox == view
+            {
+                let own = self.listed_rows().filter(|m| self.account_of(m) == id);
+                let from = self.all_next.get(&view).and_then(|pages| pages.get(&id));
+                *next = kept::with_rows_below(rows, next.take(), own, from);
+            }
             if let Ok((_, _, true)) = &result {
                 refilled.push(id.clone());
             }
@@ -2591,6 +2599,15 @@ impl Nimbra {
         }
         for id in counted {
             self.keep_tally(&id);
+        }
+        let search = view.base() == View::Search;
+        // Only the latest search's answers say who has been heard from: a late answer to a
+        // search since replaced must not take the place of the current one's.
+        if search && self.checks.is_latest(listing.check) {
+            match &mut self.search_heard {
+                Some((check, heard)) if *check == listing.check => heard.extend(fresh.clone()),
+                _ => self.search_heard = Some((listing.check, fresh.clone())),
+            }
         }
         // Kept whether or not this answer is still wanted.
         if !refilled.is_empty() {
@@ -2676,13 +2693,22 @@ impl Nimbra {
         }
         if !listing.listed {
             let mut rows = rows;
-            if !done && view.base() != View::Search {
+            if search || !done {
                 // Some accounts are still to answer: their rows from before stay on screen
-                // until they do, rather than leaving the list for a moment.
+                // until they do, rather than leaving the list for a moment. In a search,
+                // the kept mail's hits of an account stay until its server has answered.
                 let waiting: Vec<Mail> = self
                     .listed()
                     .into_iter()
-                    .filter(|m| !answering.contains(self.account_of(m)))
+                    .filter(|m| {
+                        let id = self.account_of(m);
+                        crate::listing::earlier_rows_stay(
+                            search,
+                            done,
+                            answering.contains(id),
+                            self.search_heard_from(listing.check, id),
+                        )
+                    })
                     .collect();
                 listing.carried = waiting
                     .iter()
@@ -2698,11 +2724,17 @@ impl Nimbra {
             self.install(rows, cx);
             listing.listed = true;
         } else {
-            // A carried account's rows from before give way to what it answered.
-            let replaced: HashSet<String> = listing.carried.intersection(&fresh).cloned().collect();
+            // A carried account's rows from before give way to what it answered. In a search
+            // every account's rows on screen are the kept mail's hits, carried or put in
+            // later (`search_kept_first`): its server's answer takes their place.
+            let replaced: HashSet<String> = if search {
+                fresh.clone()
+            } else {
+                listing.carried.intersection(&fresh).cloned().collect()
+            };
             listing.carried.retain(|id| !replaced.contains(id));
             if !rows.is_empty() || !replaced.is_empty() {
-                // Late rows: in at their dates, with what is on screen held where it is.
+                // Late rows: in at their dates.
                 self.insert_late_rows(rows, &replaced, cx);
             }
         }
@@ -2732,17 +2764,23 @@ impl Nimbra {
         !done
     }
 
+    /// Whether `account`'s server has answered every account's search of `check`.
+    pub(super) fn search_heard_from(&self, check: u64, account: &str) -> bool {
+        self.search_heard
+            .as_ref()
+            .is_some_and(|(of, heard)| *of == check && heard.contains(account))
+    }
+
     /// A slower account's rows, put in at their dates (`fetch_every`), in place of its rows
     /// from before when it is one of `replaced`; the open thread, the
     /// picked ones and the undo history follow their threads, and the thread held in place
     /// (`list_anchor`) stays where it is on screen.
-    fn insert_late_rows(
+    pub(super) fn insert_late_rows(
         &mut self,
         rows: Vec<Mail>,
         replaced: &HashSet<String>,
         cx: &mut Context<Self>,
     ) {
-        let anchor = self.list_anchor();
         let mut list = self.listed();
         crate::listing::replace_late(
             &mut list,
@@ -2752,9 +2790,6 @@ impl Nimbra {
             |m| m.timestamp_ms,
         );
         self.install(list, cx);
-        if let Some(anchor) = anchor {
-            self.hold_anchor(anchor);
-        }
     }
 
     /// The account shown's sidebar counts as the server has them, asked for at `stamp`
@@ -3618,7 +3653,7 @@ impl Nimbra {
             // In line now, behind the changes made before it (`turns.rs`), so what is made
             // after it (an Undo, which waits for it) never takes its place. What it waits
             // for (`after`) is ahead of it in line.
-            let turn = self.turns.wait();
+            let turn = self.turns.wait(&account);
             let after = after.clone();
             cx.spawn(async move |this, cx| {
                 let turn = turn.await;
@@ -4272,7 +4307,7 @@ fn every_kept(
 ) -> anyhow::Result<(EveryPart, bool)> {
     let view = view.base();
     nimbra_core::mailstore::sync(client, db, &[])?;
-    let page = kept::page_of(client, db, view, label_id, None, count, messages)?;
+    let page = kept::rows_down_to(client, db, view, label_id, count, messages)?;
     let refills = kept::refills(&page, messages);
     let unread = listing::mailbox_count(client, view, label_id);
     let rows = page

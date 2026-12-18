@@ -82,6 +82,7 @@ compose-still-saving = Ajo skicë ende po ruhet. Provoni përsëri pas pak.
 compose-draft-deleted-elsewhere = Kjo skicë u fshi nga një pajisje tjetër. Vazhdoni të shkruani për ta ruajtur si skicë të re.
 compose-draft-gone-on-send = Nuk u dërgua: kjo skicë u dërgua ose u fshi nga një pajisje tjetër. Dërgojeni përsëri për ta dërguar si mesazh të ri.
 compose-sent-elsewhere = Ky mesazh është dërguar tashmë nga një pajisje tjetër. Vazhdoni të shkruani për t’i ruajtur ndryshimet si skicë të re.
+compose-forwarded-gone = Mesazhi që përcillet nuk është më në server, ndaj bashkëngjitjet e tij u hoqën. Dërgojeni mesazhin tuaj pa to, ose përcilleni sërish mesazhin nga vendi ku ndodhet tani.
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = Ngjitni ose shkruani HTML-në e nënshkrimit

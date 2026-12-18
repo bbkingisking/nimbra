@@ -50,6 +50,7 @@ sending-set-aside =
 # A message that could not be sent.
 sending-maybe-sent = „{ $subject }” poate a fost deja trimis: verificați Trimise înainte de a-l trimite din nou.
 sending-not-sent = „{ $subject }” nu a fost trimis.
+sending-forwarded-gone = „{ $subject }” nu a fost trimis: mesajul redirecționat nu mai este pe server, așa că atașamentele lui au fost eliminate.
 # { $why } is one of the sentences above; these say where the message is now.
 sending-why-in-drafts = { $why } Este în Ciorne.
 sending-why-kept = { $why } Este păstrat pe acest { -device }.

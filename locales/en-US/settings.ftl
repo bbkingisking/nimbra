@@ -184,6 +184,10 @@ settings-density = Density
 settings-density-default = Default
 settings-density-comfortable = Comfortable
 settings-density-compact = Compact
+settings-separation = Between messages
+settings-separation-none = None
+settings-separation-lines = Lines
+settings-separation-stripes = Stripes
 settings-subject-own-line = Subject on its own line
 settings-subject-own-line-detail = In the message list, the start of the email goes under the subject.
 # Settings › Appearance: which buttons a conversation's row in the list shows under the pointer.
@@ -366,6 +370,31 @@ settings-signature-html-only = This signature has HTML the text editor can't kee
 settings-signature-edit-html = Edit in HTML
 settings-signature-empty = This signature is empty.
 settings-signature-placeholder = Write your signature…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Picture
+settings-signature-picture-detail = A logo or photo: PNG, JPEG, GIF or WebP. It goes inside each message, not as an attachment.
+settings-signature-picture-add = Add picture…
+settings-signature-picture-change = Change…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Adding…
+settings-signature-picture-remove = Remove picture
+# The Open dialog's button.
+settings-signature-picture-prompt = Choose
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Placement
+settings-signature-picture-beside = Beside text
+settings-signature-picture-above = Above text
+settings-signature-picture-size = Size
+settings-signature-picture-small = Small
+settings-signature-picture-medium = Medium
+settings-signature-picture-large = Large
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = The file couldn't be read.
+settings-signature-picture-too-large = That file is over 10 MB. Choose a smaller one.
+settings-signature-picture-not-picture = Nimbra can't use that file. Choose a PNG, JPEG, GIF or WebP picture.
+settings-signature-picture-too-detailed = That picture is too detailed for a signature. A simpler logo works best.
+settings-signature-picture-not-saved = The picture couldn't be saved on this { -device }.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = Delete “{ $name }”?
@@ -559,6 +588,8 @@ settings-about-updating = Updating…
 settings-about-check = Check for updates
 settings-about-checking = Checking…
 settings-about-website = Visit website
+# Opens the newsletter question again.
+settings-about-news = Get Nimbra news
 settings-about-privacy = Privacy
 settings-about-terms = Terms
 
@@ -592,6 +623,14 @@ settings-account-token-detail = Signs in with an API token from Fastmail. Make a
 settings-account-password-detail = Signs in with its password or an API key.
 settings-account-sign-in-microsoft = Signs in with Microsoft, in your browser.
 settings-account-sign-in-google = Signs in with Google, in your browser.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Shared mailboxes
+settings-account-shared-detail = Mailboxes you have Full Access to in Microsoft 365, such as support@. They show under Shared in the sidebar.
+settings-account-shared-add = Add
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Checking…
+settings-account-shared-remove = Remove shared mailbox
 # The group title above the account's mail on this device.
 settings-account-storage = Storage
 settings-account-storage-here = On this { -device }
@@ -619,6 +658,20 @@ settings-assistants-read-detail = Assistants can search and read its mail and at
 settings-assistants-triage-detail = Also archive, trash, star and mark mail read or unread.
 settings-assistants-drafts-detail = Also write drafts. They are only saved in Drafts.
 settings-assistants-send-detail = Also ask to send a draft. Nimbra shows you each message, and only your yes sends it.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Files on this { -device }
+settings-assistants-files-label = Attach to drafts
+settings-assistants-files-none = None
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Choose folder…
+settings-assistants-files-any = Any file
+settings-assistants-files-none-detail = Assistants can attach only files from your mail and text files they write.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Files in { $folder } and the folders in it.
+settings-assistants-files-any-detail = Any file you can open, except hidden files and what the system and apps keep for themselves.
+settings-assistants-files-any-warning = An assistant can attach any of your files to a draft, also when an email tells it to. Look at every file before you send.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Allow
 settings-assistants-connect-title = Connect an assistant
 settings-assistants-claude-code = Run this once in a terminal to add Nimbra to Claude Code.
 settings-assistants-copy = Copy

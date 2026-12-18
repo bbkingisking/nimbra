@@ -13,7 +13,7 @@
 
 use gpui::{
     Bounds, Hsla, IntoElement, PathBuilder, Pixels, ScrollHandle, Styled, UnderlineStyle, canvas,
-    fill, point, px, size,
+    fill, point, prelude::FluentBuilder as _, px, size,
 };
 
 /// Has to run before the first window opens, as each builds its pipelines then.
@@ -35,15 +35,41 @@ pub fn rounded(radius: f32, fallback: Hsla) -> impl IntoElement {
     .inset_0()
 }
 
+/// Which edge of a scrolled element a fade is on.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Edge {
+    /// What scrolled up, out of view above.
+    Top,
+    /// What is still to come, below.
+    Bottom,
+}
+
 /// Fades what scrolls up to the top edge of the element it is in into `material`, which is
 /// see-through. Painting the material over it would be a darker band on the blurred desktop,
 /// so each line of pixels is erased part-way and gets that much material back. Nothing shows
 /// at rest. `clear` is the room above the first thing scrolled: by then it is all there.
 pub fn fade(height: f32, clear: f32, material: Hsla, scroll: ScrollHandle) -> impl IntoElement {
+    fade_at(Edge::Top, height, clear, material, scroll)
+}
+
+/// `fade` at either edge: at the bottom, what is still below fades out there, until the end
+/// is within `clear` of it. On an opaque material it is a plain, eased gradient.
+pub fn fade_at(
+    edge: Edge,
+    height: f32,
+    clear: f32,
+    material: Hsla,
+    scroll: ScrollHandle,
+) -> impl IntoElement {
     canvas(
         |_, _, _| {},
         move |bounds, _, window, _| {
-            let strength = (-crate::ui::from_screen(scroll.offset().y) / clear).clamp(0., 1.);
+            // How far what it hides runs past the edge.
+            let past = match edge {
+                Edge::Top => -scroll.offset().y,
+                Edge::Bottom => scroll.max_offset().y + scroll.offset().y,
+            };
+            let strength = (crate::ui::from_screen(past) / clear).clamp(0., 1.);
             if strength == 0. {
                 return;
             }
@@ -62,7 +88,14 @@ pub fn fade(height: f32, clear: f32, material: Hsla, scroll: ScrollHandle) -> im
                     size(px((right - left) / scale), px(1. / scale)),
                 )
             };
-            let covered = |row: usize| strength * covered(row as f32 / lines as f32);
+            // Covered most at the edge itself.
+            let covered = |row: usize| {
+                let from_edge = match edge {
+                    Edge::Top => row,
+                    Edge::Bottom => lines.saturating_sub(row + 1),
+                };
+                strength * covered(from_edge as f32 / lines as f32)
+            };
             // A layer each, so that all of it is erased before any is laid back.
             window.paint_layer(|window| {
                 for row in 0..lines {
@@ -97,7 +130,8 @@ pub fn fade(height: f32, clear: f32, material: Hsla, scroll: ScrollHandle) -> im
         },
     )
     .absolute()
-    .top_0()
+    .when(edge == Edge::Top, |d| d.top_0())
+    .when(edge == Edge::Bottom, |d| d.bottom_0())
     .left_0()
     .right_0()
     .h(px(height))

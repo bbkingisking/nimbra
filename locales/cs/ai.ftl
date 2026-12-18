@@ -13,9 +13,11 @@ ai-provider-local = { $os ->
     }
 ai-provider-anthropic = API Anthropic
 ai-provider-openai = API OpenAI
+ai-provider-gemini = API Gemini
 ai-provider-custom = Jiná služba
 ai-provider-claude-code = Claude Code
 ai-provider-codex = Codex
+ai-provider-antigravity = Antigravity
 # The card's line naming where it ran, before the model: "On this Mac · qwen3.5:9b".
 ai-source-local = { $os ->
         [macos] Na tomto Macu
@@ -88,12 +90,17 @@ settings-ai-models-no-runtime = Nic neběží. Spusť Ollamu nebo LM Studio a pa
 settings-ai-models-no-key = Nejdřív ulož svůj klíč API.
 settings-ai-models-refused = Klíč byl odmítnut.
 settings-ai-refresh = Obnovit
+settings-ai-limit = Limit délky odpovědi
+settings-ai-limit-detail = Nejvíc, co model smí napsat v jedné odpovědi, v tokenech, včetně přemýšlení. Zvyš ho, pokud odpovědi končí dřív, než jsou hotové.
 settings-ai-cli-program = Program
 settings-ai-cli-missing = Nenalezeno. Nainstaluj ho, přihlas se a pak tohle otevři znovu.
 settings-ai-cli-model-detail = Výchozí je model, který zvolí Claude Code. Ostatní jsou vždy jeho nejnovější model daného druhu.
 settings-ai-codex-model-detail = Model, který za tebe zvolí Codex.
 settings-ai-claude-code-note = Běží přes tvůj vlastní Claude Code, v rámci tvého plánu Claude a podle podmínek Anthropic. Nimbra nikdy nečte tvoje přihlášení a nedává mu žádné nástroje.
 settings-ai-codex-note = Běží přes tvůj vlastní Codex, v rámci tvého plánu ChatGPT nebo klíče a podle podmínek OpenAI. Nimbra nikdy nečte tvoje přihlášení a zastaví ho, když se pokusí použít nástroj.
+settings-ai-gemini-note = Klíč získáš v Google AI Studiu, z projektu Cloud se zapnutou fakturací. Na bezplatné úrovni Googlu může být to, co odešleš, použito ke zlepšování jeho produktů a mohou to číst jeho posuzovatelé.
+settings-ai-antigravity-model-detail = Modely, které tvůj Antigravity nabízí. Výchozí je ten, který zvolí sám.
+settings-ai-antigravity-note = Běží přes tvůj vlastní Antigravity, v rámci tvého účtu Google nebo klíče a podle podmínek Googlu. Nimbra nikdy nečte tvoje přihlášení a zastaví ho, když se pokusí použít nástroj. Potřebuje verzi 1.5.1 nebo novější.
 settings-ai-try = Vyzkoušet
 settings-ai-try-detail = Opraví krátkou větu, aby se ověřilo, že odpovídá.
 settings-ai-try-button = Vyzkoušet
@@ -182,5 +189,13 @@ ai-error-bad-answer = Odpověď se nepodařilo přečíst.
 ai-error-cli-missing = Program není nainstalovaný tam, kde ho Nimbra hledá.
 ai-error-cli-signed-out = Není přihlášený. Otevři ho v terminálu a nejdřív se přihlas.
 ai-error-tool-refused = Pokusil se použít nástroj, a tak ho Nimbra zastavila.
+ai-error-cli-outdated = Tato verze je pro Nimbru příliš stará. Aktualizuj ji a zkus to znovu.
+ai-error-cli-extras = Má nastavené hooky nebo servery MCP, které by se mohly spustit dřív, než je Nimbra zastaví. Odeber je, nebo zvol jiného poskytovatele.
 ai-error-timed-out = Odpověď nepřišla včas.
 ai-error-cancelled = Zastaveno.
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = Odpověď dosáhla limitu { $limit } tokenů a skončila dřív, než byla hotová.
+ai-limit-change = Změnit limit

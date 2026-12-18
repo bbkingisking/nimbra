@@ -240,6 +240,9 @@ pub(super) struct ReviewCard {
     /// The answer so far.
     text: String,
     state: ReviewState,
+    /// Done, but stopped at the limit (Settings › AI) before the answer was finished: it
+    /// can still be put in, under a warning.
+    cut: bool,
     /// Where it runs: "On this computer · qwen3.5:9b".
     source: String,
     run: u64,
@@ -432,6 +435,7 @@ impl Nimbra {
             input: String::new(),
             text: String::new(),
             state,
+            cut: false,
             source: super::ai_ui::source(&settings),
             run: 0,
             field,
@@ -572,6 +576,7 @@ impl Nimbra {
         let mut running = ai::start(action, job, settings);
         let run = RUNS.fetch_add(1, Ordering::Relaxed) + 1;
         card.text.clear();
+        card.cut = false;
         card.source = source;
         card.run = run;
         card.state = ReviewState::Running(StopOnDrop(running.cancel.clone()));
@@ -594,8 +599,9 @@ impl Nimbra {
                             };
                             match update {
                                 Update::Text(text) => card.text.push_str(&text),
-                                Update::Done => {
+                                Update::Done | Update::Cut => {
                                     card.text = prompt::tidy(&card.text);
+                                    card.cut = matches!(update, Update::Cut);
                                     card.state = ReviewState::Done;
                                 }
                                 Update::Failed(e) => card.state = ReviewState::Failed(e),
@@ -898,7 +904,10 @@ impl Nimbra {
                 };
                 let mut column = div().flex().flex_col().gap(dp(10.));
                 if running && text.is_none() {
-                    column = column.child(words(t!("ai-card-thinking"), t.text3));
+                    column = column.child(crate::ui::ai_working(
+                        t,
+                        words(t!("ai-card-thinking"), t.text3),
+                    ));
                 }
                 if let Some(text) = text {
                     column = column.child(
@@ -909,14 +918,17 @@ impl Nimbra {
                             .child(text),
                     );
                 }
+                if done && card.cut {
+                    column = column.child(settings_window::settings_ai::limit_callout(t, None));
+                }
                 if let Some(e) = failed {
                     let message = settings_window::settings_ai::error_text(e);
-                    let color = if e == AiError::Cancelled {
-                        t.text3
+                    // Stopped is no error: said plainly. Anything else in the error's box.
+                    column = if e == AiError::Cancelled {
+                        column.child(words(message, t.text3))
                     } else {
-                        t.rose
+                        column.child(crate::ui::error_callout(t, &message, None))
                     };
-                    column = column.child(words(message, color));
                 }
                 let set_up = failed.is_some_and(|e| {
                     matches!(
@@ -959,6 +971,18 @@ impl Nimbra {
                             t!("ai-card-again"),
                         )
                         .on_click(cx.listener(|this, _, _, cx| this.run_review(cx))),
+                    );
+                }
+                if done && card.cut {
+                    buttons = buttons.child(
+                        small(
+                            "ai-review-change-limit",
+                            ButtonKind::Secondary,
+                            t!("ai-limit-change"),
+                        )
+                        .on_click(
+                            cx.listener(|this, _, _, cx| this.open_ai_settings_from_composer(cx)),
+                        ),
                     );
                 }
                 if set_up {
@@ -1035,14 +1059,15 @@ fn review_frame(t: &Theme, inner: Div) -> Div {
         )
 }
 
-/// The answer as plain text: each line its own, more room between paragraphs.
+/// The answer as plain text: each line its own, more room between paragraphs. At the size
+/// of the message it goes into (`editor.html`: 15px, 1.6 lines).
 fn answer_text(text: &str, t: &Theme) -> Div {
     div()
         .flex()
         .flex_col()
         .gap(dp(6.))
-        .text_size(dp(14.))
-        .line_height(dp(22.))
+        .text_size(dp(15.))
+        .line_height(dp(24.))
         .text_color(t.text)
         .children(
             text.split("\n\n")
@@ -1249,6 +1274,47 @@ mod window_tests {
             "hi there",
             "a stopped answer is not put in"
         );
+    }
+
+    #[test]
+    fn an_answer_cut_at_the_limit_says_so_and_can_still_be_put_in() {
+        let part = r#"data: {"choices":[{"delta":{"content":"Szia Mandro!"}}]}"#;
+        let length = r#"data: {"choices":[{"delta":{},"finish_reason":"length"}]}"#;
+        let server = Loopback::start(move |_| {
+            Answer::Lines(vec![part.into(), length.into(), "data: [DONE]".into()])
+        });
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        let _ai = LocalAi::on(&server);
+        write_new(
+            cx,
+            "mira@example.com",
+            "Lunch",
+            "Hi Mandro, no need to apologize.",
+        );
+        let language = "Hungarian".to_string();
+        review(&nimbra, cx, Action::Translate { language });
+        let answer = card_when(&nimbra, cx, |state, _| matches!(state, ReviewState::Done));
+        assert_eq!(answer, "Szia Mandro!");
+        assert!(nimbra.read_with(cx, |nimbra, _| {
+            nimbra
+                .compose
+                .as_ref()
+                .unwrap()
+                .ai
+                .card
+                .as_ref()
+                .unwrap()
+                .cut
+        }));
+        let body: serde_json::Value = serde_json::from_str(&server.asked()[0].body).unwrap();
+        assert_eq!(
+            body["max_tokens"],
+            ai_settings::DEFAULT_LIMIT,
+            "the limit is asked for"
+        );
+        nimbra.update(cx, |nimbra, cx| nimbra.review_apply(cx));
+        assert_eq!(typed(&nimbra, cx), "Szia Mandro!");
     }
 
     #[test]

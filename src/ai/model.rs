@@ -13,8 +13,18 @@ pub struct Request {
     pub system: String,
     /// The user's turn: the framed mail and the task (`prompt::user`).
     pub user: String,
-    /// The longest answer wanted, in tokens.
+    /// The longest answer allowed, in tokens, a thinking model's thinking included: the
+    /// user's limit (Settings › AI).
     pub max_tokens: u32,
+}
+
+/// How an answer that came whole ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ending {
+    /// The model said all it had to say.
+    Whole,
+    /// The model was stopped at `max_tokens`: what came is all there is, unfinished.
+    Cut,
 }
 
 /// Set from any thread to stop a request; the provider returns `AiError::Cancelled`.
@@ -63,6 +73,10 @@ pub enum AiError {
     CliSignedOut,
     /// The CLI tried to use a tool, which Nimbra never allows; it was stopped.
     ToolRefused,
+    /// The CLI is older than the first version Nimbra can talk with.
+    CliOutdated,
+    /// The CLI has hooks or MCP servers set up, which could run before Nimbra can stop them.
+    CliExtras,
     /// No answer in time.
     TimedOut,
     /// The user stopped it.
@@ -85,6 +99,8 @@ impl AiError {
             Self::CliMissing => "ai-error-cli-missing",
             Self::CliSignedOut => "ai-error-cli-signed-out",
             Self::ToolRefused => "ai-error-tool-refused",
+            Self::CliOutdated => "ai-error-cli-outdated",
+            Self::CliExtras => "ai-error-cli-extras",
             Self::TimedOut => "ai-error-timed-out",
             Self::Cancelled => "ai-error-cancelled",
         }
@@ -110,7 +126,7 @@ pub trait Model: Send + Sync {
         request: &Request,
         cancel: &Cancel,
         on_text: &mut dyn FnMut(&str),
-    ) -> Result<(), AiError>;
+    ) -> Result<Ending, AiError>;
 }
 
 #[cfg(test)]

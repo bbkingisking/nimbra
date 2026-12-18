@@ -52,6 +52,7 @@ sending-set-aside =
 # A message that could not be sent.
 sending-maybe-sent = Wiadomość „{ $subject }” mogła już zostać wysłana: sprawdź Wysłane, zanim wyślesz ją ponownie.
 sending-not-sent = Wiadomość „{ $subject }” nie została wysłana.
+sending-forwarded-gone = Wiadomość „{ $subject }” nie została wysłana: przekazywanej wiadomości nie ma już na serwerze, więc jej załączniki zostały usunięte.
 # { $why } is one of the sentences above; these say where the message is now.
 sending-why-in-drafts = { $why } Jest w wersjach roboczych.
 sending-why-kept = { $why } Jest zachowana na tym { -device }.

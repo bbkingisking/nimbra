@@ -445,6 +445,37 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     const breaks = parts.querySelectorAll('br').length;
     return breaks === 0 || (forward && breaks === 1);
   }
+  // The cursor is on the first line, which is empty: Backspace there has nothing before it
+  // for WebKit to join the line to, so it would stay (with more after it, or as the only
+  // line, its line break left behind).
+  function onEmptyFirstLine() {
+    const selection = window.getSelection();
+    if (!selection.rangeCount || !selection.isCollapsed || !editor.contains(selection.anchorNode)) return false;
+    let line = selection.anchorNode === editor
+      ? editor.childNodes[selection.anchorOffset]
+      : selection.anchorNode;
+    while (line && line.parentNode !== editor) line = line.parentNode;
+    return !!line && line === editor.firstChild
+      && line.textContent.length === 0
+      && !(line.nodeType === 1 && line.querySelector('img'));
+  }
+  // A wheel turn the page has no room for (nothing to scroll that way under the pointer:
+  // at its top or bottom, or shorter than the view) goes to the app, so what holds the
+  // editor scrolls instead (Settings' page).
+  addEventListener('wheel', (event) => {
+    if (event.ctrlKey || !event.deltaY || Math.abs(event.deltaY) < Math.abs(event.deltaX)) return;
+    const dy = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1);
+    let el = event.target instanceof Element ? event.target : event.target?.parentElement;
+    for (; el; el = el.parentElement) {
+      const scrolls = el === document.scrollingElement
+        || /(auto|scroll)/.test(getComputedStyle(el).overflowY);
+      if (!scrolls || el.scrollHeight <= el.clientHeight + 1) continue;
+      const room = dy < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+      if (room) return;
+    }
+    post({ t: 'wheel', dy });
+  }, { passive: true });
+
   const BACK = ['ArrowLeft', 'ArrowUp'];
   const ON = ['ArrowRight', 'ArrowDown'];
   // On a Mac, Home, End and the Page keys scroll the message and leave the cursor be, as in
@@ -1304,6 +1335,24 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       } else {
         document.execCommand('insertText', false, '\t');
       }
+    } else if (event.key === 'Backspace' && !mod && !event.altKey && onEmptyFirstLine()) {
+      // The line after takes its place instead, or with none the editor is empty: one
+      // step Undo takes back.
+      event.preventDefault();
+      if (editor.firstChild.nextSibling) {
+        document.execCommand('forwardDelete');
+      } else {
+        const all = document.createRange();
+        all.selectNodeContents(editor);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(all);
+        document.execCommand('delete');
+        // WebKit may keep a line break to hold the empty line open: nothing is written.
+        if (!editor.textContent.length && !editor.querySelector('img')) editor.replaceChildren();
+      }
+      changed();
+      state();
     } else if (event.key === 'ArrowUp' && !mod && !event.shiftKey && atStart()) {
       event.preventDefault();
       post({ t: 'key', k: 'up' });

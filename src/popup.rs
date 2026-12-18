@@ -204,7 +204,11 @@ mod platform {
     }
 
     /// The Mac's pop-ups are tied to their window by `attach_to_front` and `enter`.
-    pub fn belong(_window: &gpui::Window) {}
+    pub struct Opener;
+    pub fn opener() -> Opener {
+        Opener
+    }
+    pub fn belong(_window: &gpui::Window, _opener: Opener) {}
 
     /// Keeps a pop-up on the desktop (Space) it opened on, as the window it belongs to.
     /// GPUI opens pop-ups able to join every Space, so a notice still on screen followed
@@ -520,15 +524,27 @@ mod platform {
         !ours && !crate::notify::accepts_notifications()
     }
 
+    /// The Nimbra window in front as a pop-up is about to open (this thread's active one),
+    /// which it is to belong to (`belong`).
+    pub struct Opener(isize);
+
+    /// Taken before the pop-up opens: one that takes the keyboard is already the active
+    /// window once it exists, and owned by the main window instead, it brought the main
+    /// window up over the one it opened from (Settings' lists).
+    pub fn opener() -> Opener {
+        // SAFETY: a plain query on the main thread.
+        Opener(unsafe { GetActiveWindow() }.0 as isize)
+    }
+
     /// Makes the pop-up Nimbra's (see the module): called for every pop-up as it opens.
-    pub fn belong(window: &gpui::Window) {
+    pub fn belong(window: &gpui::Window, opener: Opener) {
         let Some(popup) = hwnd(window) else {
             return;
         };
         // SAFETY: plain Win32 calls on the main thread, with live windows of this process.
         unsafe {
-            // The Nimbra window in front (this thread's active one), else the main window.
-            let active = GetActiveWindow();
+            // The Nimbra window it opened from, else the main window.
+            let active = HWND(opener.0 as *mut _);
             let owner = if !active.is_invalid() && active != popup {
                 active
             } else {
@@ -570,7 +586,11 @@ mod platform {
         false
     }
     pub fn note_main(_window: &gpui::Window) {}
-    pub fn belong(_window: &gpui::Window) {}
+    pub struct Opener;
+    pub fn opener() -> Opener {
+        Opener
+    }
+    pub fn belong(_window: &gpui::Window, _opener: Opener) {}
     pub fn screen_number_of(_window: &gpui::Window) -> Option<u32> {
         None
     }
@@ -749,6 +769,7 @@ pub fn open<V: 'static + gpui::Render>(
     let kind = anchored(bounds, focus, cx);
     let attached = kind.is_some();
     let grabs = attached && focus;
+    let opener = platform::opener();
     let opened = cx.open_window_sync(
         gpui::WindowOptions {
             window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
@@ -765,7 +786,7 @@ pub fn open<V: 'static + gpui::Render>(
         |window, cx| {
             crate::blur::no_window_shadow(window);
             platform::stay_on_its_desktop(window);
-            platform::belong(window);
+            platform::belong(window, opener);
             if attach {
                 platform::attach_to_front(window);
             }

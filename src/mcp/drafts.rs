@@ -134,7 +134,7 @@ pub fn outgoing(
     }
     let signature = settings
         .default_signature_from(&account.id, from.as_ref().map(|p| p.address.as_str()))
-        .map(|s| s.html.clone())
+        .map(|s| s.full_html())
         .filter(|html| !html.trim().is_empty());
     Ok(Outgoing {
         to: to.join(", "),
@@ -187,7 +187,7 @@ pub fn rewritten(
         .filter(|p| account.alias(&p.address).is_some());
     let signature = settings
         .default_signature_from(&account.id, from.as_ref().map(|p| p.address.as_str()))
-        .map(|s| s.html.clone())
+        .map(|s| s.full_html())
         .filter(|html| !html.trim().is_empty());
     let written = body.unwrap_or_else(|| written_part(&draft.body, signature.as_deref()));
     let quoted = draft.quoted.as_deref();

@@ -775,10 +775,14 @@ impl Nimbra {
         // would take it back to that mailbox (its Drafts, say) once its store opens.
         self.restore_place = None;
         let left = self.account_id.clone();
-        self.inbox_saved_empty = crate::store::Store::saved_empty(
-            &id,
-            &record(View::Inbox, self.messages_in(View::Inbox)),
-        );
+        // Its record can say empty from before mail came while another account was shown
+        // (it is written while its Inbox is listed): mail known here goes first, or the
+        // switch flashes Inbox zero until its store opens.
+        self.inbox_saved_empty = !self.inbox_known_full(&id)
+            && crate::store::Store::saved_empty(
+                &id,
+                &record(View::Inbox, self.messages_in(View::Inbox)),
+            );
         self.account_id = id.clone();
         self.settings.active = id;
         self.save_settings(cx);
@@ -836,6 +840,7 @@ impl Nimbra {
         self.details = None;
         self.open_when_listed = None;
         self.undo_in_place = None;
+        self.undo_nested = None;
         self.wake_failures.clear();
         self.search_opened = None;
         self.html_shown = None;
@@ -860,6 +865,17 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// Whether `id`'s Inbox is known to hold mail without asking its store: unread counted
+    /// for it, or its threads in All inboxes.
+    fn inbox_known_full(&self, id: &str) -> bool {
+        let unread = self.account_unread.get(id).is_some_and(|n| *n > 0);
+        let listed = self
+            .cache
+            .get(&View::ALL_INBOXES)
+            .is_some_and(|mails| mails.iter().any(|mail| mail.account.as_deref() == Some(id)));
+        unread || listed
+    }
+
     /// Remembers the account shown in the account list (once its address is known). Signing
     /// in to an account that is already listed keeps the existing entry.
     pub(super) fn remember_account(&mut self, email: &str, cx: &mut Context<Self>) {
@@ -879,6 +895,7 @@ impl Nimbra {
             Some(entry) => entry.email = email.to_string(),
             None => {
                 self.settings.accounts.push(crate::settings::AccountRef {
+                    shared_mailboxes: Vec::new(),
                     nickname: String::new(),
                     color: None,
                     id: id.clone(),
@@ -1246,8 +1263,10 @@ impl Nimbra {
     }
 
     /// Puts a new listing on screen, keeping downloaded thread contents, the open thread and
-    /// threads cleared in the meantime, then saves it.
+    /// threads cleared in the meantime, then saves it. Scrolled down, what is on screen
+    /// stays where it is (`list_anchor`).
     pub(super) fn install(&mut self, fresh: Vec<Mail>, cx: &mut Context<Self>) {
+        let anchor = self.list_anchor();
         let mut fresh = fresh;
         // With what was changed here and is not listed yet (`pending`): what left this
         // mailbox elsewhere is left out, but the rows cleared here stay for Undo.
@@ -1335,6 +1354,9 @@ impl Nimbra {
         }
         if self.done.get(self.selected) == Some(&true) {
             self.selected = self.visible().first().copied().unwrap_or(0);
+        }
+        if let Some(anchor) = anchor {
+            self.hold_anchor(anchor);
         }
         self.back.clear();
         self.forward.clear();
@@ -1674,6 +1696,164 @@ impl Nimbra {
             .downcast_ref::<mail::SignedOut>()
             .is_some_and(|e| e.account.is_empty() || e.account == self.account_id)
     }
+
+    /// Settings › Accounts › a Microsoft account › Shared mailboxes › Add: what checks that
+    /// Microsoft lets the account's user into `address` (`check_shared_mailbox`), to run
+    /// off the main thread. `Err` with why it can't be asked: no such account here, or
+    /// Microsoft's sign-in not set up on this Mac.
+    pub(super) fn shared_mailbox_check(
+        &self,
+        account: &str,
+        address: String,
+    ) -> Result<impl FnOnce() -> anyhow::Result<()> + Send + 'static, SharedString> {
+        let entry = self
+            .settings
+            .accounts
+            .iter()
+            .find(|a| a.id == account)
+            .cloned()
+            .ok_or_else(|| t!("errors-signed-out"))?;
+        let microsoft = self
+            .credential_setup(account)
+            .map_err(|()| no_microsoft())?;
+        Ok(move || check_shared_mailbox(&entry, microsoft.as_ref(), &address))
+    }
+
+    /// Adds a shared mailbox to a Microsoft account (`AccountRef::add_shared_mailbox`),
+    /// once checked, saves it, and connects the account again with it. Refused as
+    /// `add_shared_mailbox` refuses.
+    pub(super) fn add_shared_mailbox(
+        &mut self,
+        account: &str,
+        address: &str,
+        cx: &mut Context<Self>,
+    ) -> Result<(), crate::settings::SharedMailboxRefused> {
+        let Some(entry) = self.settings.accounts.iter_mut().find(|a| a.id == account) else {
+            return Ok(());
+        };
+        entry.add_shared_mailbox(address)?;
+        self.save_settings(cx);
+        self.reconnect(account, cx);
+        cx.notify();
+        Ok(())
+    }
+
+    /// Takes a shared mailbox off a Microsoft account, saves it, and connects the account
+    /// again without it (which deletes what was kept of its mail).
+    pub(super) fn remove_shared_mailbox(
+        &mut self,
+        account: &str,
+        address: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(entry) = self.settings.accounts.iter_mut().find(|a| a.id == account) else {
+            return;
+        };
+        if !entry.remove_shared_mailbox(address) {
+            return;
+        }
+        self.save_settings(cx);
+        self.reconnect(account, cx);
+        cx.notify();
+    }
+
+    /// Builds `account`'s connection anew from its settings and saved sign-in, as at launch
+    /// (`stored_connection`): after a change to what it reads (its shared mailboxes). One
+    /// not shown is dropped and connected again (`connect_others`); the one shown has its
+    /// new connection take up its store, then its labels and mailbox are listed again. One
+    /// not connected yet is left alone: it is built from the settings when it is.
+    pub(super) fn reconnect(&mut self, account: &str, cx: &mut Context<Self>) {
+        if account != self.account_id {
+            if self.others.remove(account).is_some() {
+                self.connect_others(cx);
+            }
+            return;
+        }
+        if self.connection.is_none() {
+            return;
+        }
+        let Some(entry) = self
+            .settings
+            .accounts
+            .iter()
+            .find(|a| a.id == account)
+            .cloned()
+        else {
+            return;
+        };
+        let Ok(microsoft) = self.credential_setup(account) else {
+            return;
+        };
+        let generation = self.account_gen;
+        let store = self.store.clone();
+        let id = account.to_string();
+        cx.spawn(async move |this, cx| {
+            let built = cx
+                .background_executor()
+                .spawn(async move {
+                    let connection = stored_connection(&entry, microsoft.as_ref()).ok()??;
+                    if let Some(store) = &store {
+                        connection.keep_rows_in(store);
+                    }
+                    Some((connection, store))
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                let Some((connection, kept_in)) = built else {
+                    return;
+                };
+                if this.account_gen != generation
+                    || this.account_id != id
+                    || this.connection.is_none()
+                {
+                    return;
+                }
+                // The store opened meanwhile: the new connection takes that one up too.
+                if let Some(store) = this.store.clone()
+                    && !kept_in.is_some_and(|kept| Arc::ptr_eq(&kept, &store))
+                {
+                    let connection = connection.clone();
+                    cx.background_executor()
+                        .spawn(async move { connection.keep_rows_in(&store) })
+                        .detach();
+                }
+                this.connection = Some(connection);
+                this.refresh_labels(true, cx);
+                this.refresh(cx);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+}
+
+/// Checks that Microsoft lets a Microsoft account's user into the shared mailbox at
+/// `address` (`accounts::check_shared_mailbox`), with the account's saved sign-in.
+/// Blocking: the keychain, then Microsoft's IMAP server.
+#[cfg(not(test))]
+fn check_shared_mailbox(
+    account: &AccountRef,
+    microsoft: Option<&crate::microsoft::Config>,
+    address: &str,
+) -> anyhow::Result<()> {
+    let credential = stored_credential(&account.id, microsoft)?.ok_or_else(|| mail::SignedOut {
+        account: account.id.clone(),
+    })?;
+    nimbra_core::accounts::check_shared_mailbox(account, credential, address)
+}
+
+/// In tests, what a test said Microsoft answers for the address (`app_tests::
+/// shared_mailbox_answer`). No test signs in to a real server.
+#[cfg(test)]
+fn check_shared_mailbox(
+    account: &AccountRef,
+    _: Option<&crate::microsoft::Config>,
+    address: &str,
+) -> anyhow::Result<()> {
+    // Refused as the engine refuses before it asks the server.
+    account.clone().add_shared_mailbox(address)?;
+    super::app_tests::shared_mailbox_answer(address)
 }
 
 /// Whether a message from `account` is on its way to its server: being sent, not waiting in

@@ -1,7 +1,8 @@
 //! Running an installed CLI for one request, safely:
 //!
 //! - no shell: the program by absolute path, with arguments Nimbra wrote (never mail text);
-//! - the prompt goes in on stdin, then stdin is closed;
+//! - the prompt goes in on stdin, then stdin is closed; or, for an agent Nimbra talks with
+//!   (`talk`, the Agent Client Protocol), only Nimbra's own messages go in, one a line;
 //! - an empty folder of its own as the working folder, removed after;
 //! - the environment Nimbra was started with, minus Nimbra's own variables;
 //! - its own process group (a job's whole tree on Windows), ended on Stop, on time-out, or
@@ -42,32 +43,7 @@ pub fn run(
     on_line: &mut dyn FnMut(&str) -> Result<(), AiError>,
 ) -> Result<bool, AiError> {
     let folder = TempFolder::new().map_err(|_| AiError::Provider)?;
-    let mut command = Command::new(run.program);
-    command
-        .args(&run.args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    #[cfg(target_os = "linux")]
-    gpui::restore_host_environment(&mut command);
-    command.current_dir(&folder.0);
-    for (name, _) in std::env::vars_os() {
-        let text = name.to_string_lossy();
-        if text.starts_with("NIMBRA_") || text == "CLAUDECODE" || text == "CLAUDE_CODE_ENTRYPOINT" {
-            command.env_remove(&name);
-        }
-    }
-    command.env("PATH", locate::child_path(run.program));
-    for (name, value) in &run.env {
-        command.env(name, value);
-    }
-    own_group(&mut command);
-
-    let mut child = command.spawn().map_err(|e| match e.kind() {
-        std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied => AiError::CliMissing,
-        _ => AiError::Provider,
-    })?;
-    let mut guard = Guard(Some(child.id()));
+    let (mut child, mut guard) = spawn(run.program, &run.args, &run.env, &folder.0)?;
 
     // The prompt, then end of input. On its own thread so a CLI that doesn't read stdin
     // until it has printed something can't deadlock us.
@@ -77,6 +53,161 @@ pub fn run(
             let _ = stdin.write_all(prompt.as_bytes());
         });
     }
+    let lines_rx = read_lines(&mut child)?;
+
+    let deadline = Instant::now() + run.timeout;
+    let outcome = loop {
+        if cancel.is_cancelled() {
+            break Err(AiError::Cancelled);
+        }
+        if Instant::now() >= deadline {
+            break Err(AiError::TimedOut);
+        }
+        match lines_rx.recv_timeout(TICK) {
+            Ok(Ok(line)) => {
+                if let Err(e) = on_line(&line) {
+                    break Err(e);
+                }
+            }
+            Ok(Err(e)) => break Err(e),
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => break Ok(()),
+        }
+    };
+    match outcome {
+        Ok(()) => {
+            let status = wait(&mut child, deadline, cancel)?;
+            guard.0 = None;
+            Ok(status)
+        }
+        Err(e) => {
+            // `guard` ends the whole group.
+            drop(guard);
+            let _ = child.kill();
+            let _ = child.wait();
+            Err(e)
+        }
+    }
+}
+
+/// What a conversation with an agent (`talk`) does after a line.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Next {
+    /// Keep listening.
+    More,
+    /// It has all it needs: the agent is ended.
+    Done,
+}
+
+/// One side of a conversation with an agent over stdin and stdout, a message a line: Nimbra
+/// writes its own messages only, through `say`.
+pub trait Conversation {
+    /// The agent has started in `folder`, its empty working folder: the first messages.
+    fn start(&mut self, folder: &Path, say: &mut dyn FnMut(String)) -> Result<(), AiError>;
+    /// A line the agent wrote.
+    fn line(&mut self, line: &str, say: &mut dyn FnMut(String)) -> Result<Next, AiError>;
+    /// Done, the agent ended: a last look at `folder` before it is removed.
+    fn after(&mut self, folder: &Path) -> Result<(), AiError>;
+}
+
+/// Runs an agent Nimbra talks with until `conversation` says it's done, then ends the
+/// agent's whole group, whatever it was still doing. The agent ending first, a line that
+/// is too long, Stop and the time limit all end it with an error.
+pub fn talk(
+    run: Run<'_>,
+    cancel: &Cancel,
+    conversation: &mut dyn Conversation,
+) -> Result<(), AiError> {
+    let folder = TempFolder::new().map_err(|_| AiError::Provider)?;
+    let (mut child, guard) = spawn(run.program, &run.args, &run.env, &folder.0)?;
+    // Nimbra's messages, each written on its own thread's turn so a full pipe can't block
+    // reading the agent.
+    let (say_tx, say_rx) = mpsc::channel::<String>();
+    if let Some(mut stdin) = child.stdin.take() {
+        std::thread::spawn(move || {
+            for message in say_rx {
+                let written = stdin
+                    .write_all(message.as_bytes())
+                    .and_then(|()| stdin.write_all(b"\n"))
+                    .and_then(|()| stdin.flush());
+                if written.is_err() {
+                    return;
+                }
+            }
+        });
+    }
+    let mut say = |message: String| {
+        let _ = say_tx.send(message);
+    };
+    let lines_rx = read_lines(&mut child)?;
+    let deadline = Instant::now() + run.timeout;
+    let outcome = conversation.start(&folder.0, &mut say).and_then(|()| {
+        loop {
+            if cancel.is_cancelled() {
+                break Err(AiError::Cancelled);
+            }
+            if Instant::now() >= deadline {
+                break Err(AiError::TimedOut);
+            }
+            match lines_rx.recv_timeout(TICK) {
+                Ok(Ok(line)) => match conversation.line(&line, &mut say) {
+                    Ok(Next::More) => {}
+                    Ok(Next::Done) => break Ok(()),
+                    Err(e) => break Err(e),
+                },
+                Ok(Err(e)) => break Err(e),
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                // It ended before the answer was done.
+                Err(mpsc::RecvTimeoutError::Disconnected) => break Err(AiError::BadAnswer),
+            }
+        }
+    });
+    drop(say_tx);
+    drop(guard);
+    let _ = child.kill();
+    let _ = child.wait();
+    outcome?;
+    conversation.after(&folder.0)
+}
+
+/// Starts `program` in `folder`, with its own process group and the environment cleaned.
+fn spawn(
+    program: &Path,
+    args: &[String],
+    env: &[(&'static str, &'static str)],
+    folder: &Path,
+) -> Result<(Child, Guard), AiError> {
+    let mut command = Command::new(program);
+    command
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(target_os = "linux")]
+    gpui::restore_host_environment(&mut command);
+    command.current_dir(folder);
+    for (name, _) in std::env::vars_os() {
+        let text = name.to_string_lossy();
+        if text.starts_with("NIMBRA_") || text == "CLAUDECODE" || text == "CLAUDE_CODE_ENTRYPOINT" {
+            command.env_remove(&name);
+        }
+    }
+    command.env("PATH", locate::child_path(program));
+    for (name, value) in env {
+        command.env(name, value);
+    }
+    own_group(&mut command);
+
+    let child = command.spawn().map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied => AiError::CliMissing,
+        _ => AiError::Provider,
+    })?;
+    let guard = Guard(Some(child.id()));
+    Ok((child, guard))
+}
+
+/// The child's stdout a line at a time, capped; its stderr read and thrown away.
+fn read_lines(child: &mut Child) -> Result<mpsc::Receiver<Result<String, AiError>>, AiError> {
     if let Some(mut stderr) = child.stderr.take() {
         std::thread::spawn(move || {
             let mut sink = [0u8; 8192];
@@ -114,39 +245,7 @@ pub fn run(
         }
     });
 
-    let deadline = Instant::now() + run.timeout;
-    let outcome = loop {
-        if cancel.is_cancelled() {
-            break Err(AiError::Cancelled);
-        }
-        if Instant::now() >= deadline {
-            break Err(AiError::TimedOut);
-        }
-        match lines_rx.recv_timeout(TICK) {
-            Ok(Ok(line)) => {
-                if let Err(e) = on_line(&line) {
-                    break Err(e);
-                }
-            }
-            Ok(Err(e)) => break Err(e),
-            Err(mpsc::RecvTimeoutError::Timeout) => {}
-            Err(mpsc::RecvTimeoutError::Disconnected) => break Ok(()),
-        }
-    };
-    match outcome {
-        Ok(()) => {
-            let status = wait(&mut child, deadline, cancel)?;
-            guard.0 = None;
-            Ok(status)
-        }
-        Err(e) => {
-            // `guard` ends the whole group.
-            drop(guard);
-            let _ = child.kill();
-            let _ = child.wait();
-            Err(e)
-        }
-    }
+    Ok(lines_rx)
 }
 
 fn wait(child: &mut Child, deadline: Instant, cancel: &Cancel) -> Result<bool, AiError> {

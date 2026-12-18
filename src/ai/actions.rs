@@ -99,36 +99,11 @@ impl Action {
     pub fn edits_draft(&self) -> bool {
         !matches!(self, Action::Summarize | Action::TranslateMessage { .. })
     }
-
-    /// The longest answer to allow, in tokens, for `input_chars` of text to work on.
-    pub fn max_tokens(&self, input_chars: usize) -> u32 {
-        // About four characters a token; room for the text to grow a little.
-        let as_long = (input_chars / 4) as u32;
-        let wanted = match self {
-            Action::Summarize => 700,
-            Action::Shorten => as_long + 200,
-            Action::Expand => as_long * 2 + 600,
-            Action::Write { .. } | Action::Reply { .. } => 1500,
-            // A signature's HTML, inline styles and all, at most about 10 KB.
-            Action::Signature { .. } => 4000,
-            Action::TranslateMessage { .. } | Action::Translate { .. } => as_long * 2 + 400,
-            _ => as_long + as_long / 2 + 400,
-        };
-        wanted.clamp(256, 8000)
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn budgets_are_bounded() {
-        assert_eq!(Action::Summarize.max_tokens(1_000_000), 700);
-        assert_eq!(Action::Improve.max_tokens(0), 400);
-        assert_eq!(Action::Expand.max_tokens(10_000_000), 8000);
-        assert!(Action::Shorten.max_tokens(4000) < Action::Expand.max_tokens(4000));
-    }
 
     #[test]
     fn reader_actions_do_not_edit() {

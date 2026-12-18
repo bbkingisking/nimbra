@@ -80,6 +80,8 @@ sidebar-dismiss = Dismiss
 ## The Settings row at the bottom
 
 sidebar-settings = Settings
+# Under Settings before any account is added; the row opens Settings › Accounts.
+sidebar-add-account = Add account
 # Under every account's mailboxes: how many accounts there are.
 sidebar-accounts =
     { $n ->

@@ -79,6 +79,7 @@ sidebar-dismiss = Dispensar
 ## The Settings row at the bottom
 
 sidebar-settings = Ajustes
+sidebar-add-account = Adicionar conta
 # Under every account's mailboxes: how many accounts there are.
 sidebar-accounts =
     { $n ->

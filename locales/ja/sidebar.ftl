@@ -75,6 +75,7 @@ sidebar-dismiss = 閉じる
 ## The Settings row at the bottom
 
 sidebar-settings = 設定
+sidebar-add-account = アカウントを追加
 # Under every account's mailboxes: how many accounts there are.
 sidebar-accounts =
     { $n ->

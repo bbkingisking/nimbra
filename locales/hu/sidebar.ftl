@@ -75,6 +75,7 @@ sidebar-dismiss = Elvetés
 ## The Settings row at the bottom
 
 sidebar-settings = Beállítások
+sidebar-add-account = Fiók hozzáadása
 # Under every account's mailboxes: how many accounts there are.
 sidebar-accounts =
     { $n ->

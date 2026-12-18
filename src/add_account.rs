@@ -955,6 +955,7 @@ impl Nimbra {
             }
             None => {
                 self.settings.accounts.push(crate::settings::AccountRef {
+                    shared_mailboxes: Vec::new(),
                     nickname: String::new(),
                     color: None,
                     id: id.clone(),
@@ -978,11 +979,9 @@ impl Nimbra {
             || self.connection.is_none()
             || matches!(self.status, Status::SignedOut | Status::SigningIn)
         {
-            self.reset_account(id.clone(), cx);
-            self.connection = Some(crate::contacts::wrap(
-                crate::imap_mail::Client::new(id, email.clone(), servers, credential),
-                &email,
-            ));
+            let account = self.settings.accounts.iter().find(|a| a.id == id).cloned();
+            self.reset_account(id, cx);
+            self.connection = account.and_then(|account| signed_in(&account, credential));
             self.status = Status::Loading;
             self.open_store(cx);
         }
@@ -1110,6 +1109,7 @@ impl Nimbra {
             }
             None => {
                 let account = AccountRef {
+                    shared_mailboxes: Vec::new(),
                     nickname: String::new(),
                     color: None,
                     id: id.clone(),
@@ -2161,6 +2161,14 @@ fn icloud_wants_its_address(
             .rsplit_once('@')
             .is_some_and(|(local, _)| username == local);
     provider == Some(AppPasswordProvider::Apple) && !on_icloud && its_own
+}
+
+/// The connection to an account with its own servers once it is signed in to (again):
+/// built as at launch (`accounts::imap_connection`), so a Microsoft account reads its
+/// shared mailboxes, kept in its settings, beside its own again. Nothing is asked of the
+/// server.
+fn signed_in(account: &AccountRef, credential: Credential) -> Option<Arc<mail::Client>> {
+    nimbra_core::accounts::imap_connection(account, Some(credential))
 }
 
 fn refused(error: &anyhow::Error) -> bool {
@@ -3796,6 +3804,7 @@ mod tests {
     #[test]
     fn an_address_already_here_is_refused_however_it_signs_in() {
         let account = |id: &str, email: &str, servers: Option<Servers>| AccountRef {
+            shared_mailboxes: Vec::new(),
             nickname: String::new(),
             color: None,
             id: id.into(),
@@ -4272,5 +4281,100 @@ mod window_tests {
         let (_, imap, smtp, certificates) = fields(&nimbra, cx);
         assert_eq!((imap.as_str(), smtp.as_str()), ("localhost", "127.0.0.1"));
         assert_eq!(certificates, (None, None));
+    }
+}
+
+#[cfg(test)]
+mod signing_in_again_tests {
+    use super::*;
+    use crate::app::app_tests::{as_microsoft, launched_with, server_with};
+
+    /// The shared mailboxes of `id`, in the app and as saved.
+    fn shared(
+        nimbra: &Entity<Nimbra>,
+        cx: &mut gpui::VisualTestContext,
+        id: &str,
+    ) -> [Vec<String>; 2] {
+        let addresses = |account: Option<&AccountRef>| -> Vec<String> {
+            account
+                .map(|a| {
+                    a.shared_mailboxes
+                        .iter()
+                        .map(|m| m.address.clone())
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        let shown = nimbra.read_with(cx, |n, _| {
+            addresses(n.settings.accounts.iter().find(|a| a.id == id))
+        });
+        crate::settings::flush();
+        let saved = crate::settings::load();
+        [shown, addresses(saved.accounts.iter().find(|a| a.id == id))]
+    }
+
+    #[test]
+    fn signing_in_to_a_microsoft_account_again_keeps_its_shared_mailboxes() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        let id = as_microsoft(&nimbra, cx);
+        nimbra.update(cx, |n, cx| {
+            n.add_shared_mailbox(&id, "support@work.example", cx)
+                .expect("a shared mailbox")
+        });
+        cx.run_until_parked();
+        let kept = vec!["support@work.example".to_string()];
+        assert_eq!(shared(&nimbra, cx, &id), [kept.clone(), kept.clone()]);
+        // Signed in again, with Microsoft's new sign-in.
+        nimbra.update(cx, |n, cx| {
+            n.imap_account_kept(
+                id.clone(),
+                "me@work.example".to_string(),
+                Credential::Password("new".into()),
+                Some(crate::microsoft::PROVIDER.to_string()),
+                crate::microsoft::servers("me@work.example"),
+                cx,
+            )
+        });
+        cx.run_until_parked();
+        assert_eq!(shared(&nimbra, cx, &id), [kept.clone(), kept]);
+    }
+
+    #[test]
+    fn the_connection_after_signing_in_again_reads_the_shared_mailboxes() {
+        let mut app = gpui::TestAppContext::single();
+        // For the tests' folders and keychain alone: the account here is another.
+        let (_one, _, _, _) = launched_with(&mut app, &[]);
+        let id = mail::new_account_id().expect("an account id");
+        let mut account = AccountRef {
+            shared_mailboxes: Vec::new(),
+            nickname: String::new(),
+            color: None,
+            id: id.clone(),
+            email: "me@contoso.com".into(),
+            name: String::new(),
+            servers: Some(crate::microsoft::servers("me@contoso.com")),
+            oauth: Some(crate::microsoft::PROVIDER.into()),
+            aliases: Vec::new(),
+            jmap: None,
+            own: Default::default(),
+        };
+        let share = account
+            .add_shared_mailbox("support@contoso.com")
+            .expect("a shared mailbox")
+            .id
+            .clone();
+        let connection =
+            signed_in(&account, Credential::Password("pw".into())).expect("a connection");
+        let store = Arc::new(crate::store::Store::open(&id).expect("its store"));
+        // Taking up the account's store, it keeps the shared mailbox's inside it: the
+        // connection reads it.
+        connection.keep_rows_in(&store);
+        let folder = nimbra_core::paths::data_dir()
+            .expect("the tests' folder")
+            .join(format!("store-{id}"))
+            .join(format!("shared-{share}"));
+        assert!(folder.is_dir(), "{}", folder.display());
     }
 }

@@ -554,6 +554,21 @@ impl Composer {
         self.edits != self.saved_edits
     }
 
+    /// A save or send failed as the forwarded message is no longer on the server
+    /// (`mail::ForwardedGone`): the files read from there are taken off, all of them, as
+    /// the error does not say which one is gone. Then it saves and sends without them, and
+    /// it says why. False when there were none to take off.
+    pub(super) fn drop_forwarded_files(&mut self) -> bool {
+        if self.kept.is_empty() {
+            return false;
+        }
+        self.kept.clear();
+        self.edits += 1;
+        self.error = Some(t!("compose-forwarded-gone"));
+        self.save_failed = false;
+        true
+    }
+
     /// What was typed, without the signature or the quoted earlier message.
     pub(super) fn typed(&self, cx: &App) -> String {
         if self.rich {
@@ -1289,6 +1304,8 @@ impl Nimbra {
                 }
             }
             EditorEvent::Ai => self.ai_menu_from_editor(cx),
+            // The message's own scroll is the page's: nothing around it scrolls.
+            EditorEvent::Overscroll(_) => {}
             EditorEvent::Send => self.send_mail(cx),
             EditorEvent::Attach => self.pick_files(cx),
             // The menu opens in the window, which this event does not come with.
@@ -1336,8 +1353,8 @@ impl Nimbra {
     ) -> Option<(String, String)> {
         self.settings
             .default_signature_from(account, from.map(|p| p.address.as_str()))
-            .filter(|s| !s.html.trim().is_empty())
-            .map(|s| (s.id.clone(), s.html.clone()))
+            .map(|s| (s.id.clone(), s.full_html()))
+            .filter(|(_, html)| !html.trim().is_empty())
     }
 
     /// Who a new message from `account` is from: the alias Gmail starts new mail from, or
@@ -1373,7 +1390,7 @@ impl Nimbra {
         let signature = id.and_then(|id| {
             self.settings
                 .signature(&id)
-                .map(|s| (s.id.clone(), s.html.clone()))
+                .map(|s| (s.id.clone(), s.full_html()))
         });
         let Some(composer) = &mut self.compose else {
             return;
@@ -2647,11 +2664,12 @@ impl Nimbra {
             .default_signature_for(&from, composer.from.as_ref())
             .map(|(id, _)| id);
         composer.signature = signature.map(|html| {
-            let html = crate::signature::clean(&html);
+            // Its picture is a `data:` image again: the kept one it was.
+            let html = crate::signature::from_message(&html);
             let id = self
                 .settings
                 .signatures_of(&from)
-                .find(|s| s.html == html)
+                .find(|s| s.full_html() == html)
                 .map(|s| s.id.clone())
                 .or(fallback)
                 .unwrap_or_default();
@@ -2857,6 +2875,7 @@ impl Nimbra {
         let mut resaved: Option<String> = None;
         let mut moved: Option<(String, String)> = None;
         let mut elsewhere = false;
+        let mut dropped = false;
         let ok = match result {
             // Its From changed while this was saving: that draft is in the wrong account's
             // Drafts. Delete it there and save again from the account chosen.
@@ -2901,6 +2920,13 @@ impl Nimbra {
                 composer.error = Some(SentElsewhere.to_string().into());
                 composer.save_failed = true;
                 composer.after_save = None;
+                false
+            }
+            // The forwarded message is gone from the server: its files are taken off. It is
+            // saved again without them, or, closing, comes back on screen to say so.
+            Err(error) if error.is::<mail::ForwardedGone>() && composer.drop_forwarded_files() => {
+                composer.after_save = None;
+                dropped = true;
                 false
             }
             Err(error) => {
@@ -2964,7 +2990,14 @@ impl Nimbra {
                     refresh = true;
                 }
             }
-            (Some(Parked::Closing), _) if !ok => self.unpark(serial, cx),
+            // Back on screen with what went wrong. Closing it asks again (Save or Discard),
+            // even for a draft kept before: saving the same way would only fail again.
+            (Some(Parked::Closing), _) if !ok => {
+                if let Some(composer) = self.composer_mut(serial) {
+                    composer.keep_draft = false;
+                }
+                self.unpark(serial, cx)
+            }
             (Some(Parked::Closing), _) if again => self.save_composer(serial, elsewhere, cx),
             (Some(Parked::Closing), _) => {
                 if let Some(pos) = self.parked.iter().position(|(_, c)| c.serial == serial) {
@@ -2980,7 +3013,7 @@ impl Nimbra {
                 }
                 refresh = true;
             }
-            (None, _) if again => self.save_composer(serial, elsewhere, cx),
+            (None, _) if again || dropped => self.save_composer(serial, elsewhere, cx),
             _ => {}
         }
         if let Some((id, account)) = made_up {
@@ -4151,7 +4184,7 @@ impl Nimbra {
             .is_some_and(|(id, html)| {
                 self.settings
                     .signature(id)
-                    .is_some_and(|saved| &saved.html != html)
+                    .is_some_and(|saved| &saved.full_html() != html)
             })
     }
 
@@ -6315,7 +6348,8 @@ fn edited_signature_with(shown: &str, kept: &str, copy: impl Fn(&str) -> Option<
             html = html.replace(&data, &url);
         }
     }
-    crate::signature::clean(&html)
+    // The signature's own pictures are shown as `data:` images too: the kept ones again.
+    crate::signature::from_message(&html)
 }
 
 /// The first of the words that say a file comes with a message (the language's, then
@@ -6453,6 +6487,47 @@ mod tests {
     }
 
     #[test]
+    fn a_signature_picture_stays_through_edits_and_drafts() {
+        crate::folders::sandbox();
+        let logo = image::RgbaImage::from_pixel(120, 60, image::Rgba([120, 80, 230, 255]));
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgba8(logo)
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        let kept = nimbra_core::signature_pictures::add(png.get_ref()).unwrap();
+        let src = nimbra_core::signature_pictures::src(&kept.id);
+        let signature = crate::settings::Signature {
+            id: "s".into(),
+            account: String::new(),
+            name: "Work".into(),
+            html: "<div><b>Ana</b></div><div>ana@example.com</div>".into(),
+            shared: false,
+            picture: Some(crate::settings::SignaturePicture {
+                id: kept.id.clone(),
+                width: kept.width,
+                height: kept.height,
+                alt: "Logo".into(),
+                placement: crate::settings::PicturePlacement::Beside,
+                size: crate::settings::PictureSize::Medium,
+            }),
+        };
+        let full = signature.full_html();
+        // The composer shows the picture itself, and an edit there keeps it as kept.
+        let shown = crate::signature::for_display(&full);
+        assert!(shown.contains("src=\"data:image/png;base64,"), "{shown}");
+        let edited = edited_signature(&shown.replace("ana@example.com", "ana@example.org"), &full);
+        assert!(
+            edited.contains(&src) && edited.contains("ana@example.org"),
+            "{edited}"
+        );
+        // A draft comes back with the picture as a `data:` image: the same signature again.
+        let data = nimbra_core::signature_pictures::data_uri(&src).unwrap();
+        let saved = crate::editor::message_html("<p>Hi</p>", Some(&full), None);
+        let (_, from_server) = crate::editor::split_signature(&saved.replace(&src, &data));
+        assert_eq!(crate::signature::from_message(&from_server.unwrap()), full);
+    }
+
+    #[test]
     fn a_draft_gone_elsewhere_is_saved_again_as_a_new_one() {
         use mail::Provider as _;
         let fake = nimbra_core::testing::Fake::new("me@example.com");
@@ -6482,6 +6557,7 @@ mod tests {
 
     fn account_with(email: &str, aliases: &[(&str, &str)]) -> crate::settings::AccountRef {
         let mut account = crate::settings::AccountRef {
+            shared_mailboxes: Vec::new(),
             nickname: String::new(),
             color: None,
             id: email.into(),
@@ -6738,6 +6814,7 @@ mod tests {
             name: name.into(),
             mime: "text/plain".into(),
             size: 3,
+            rfc_message_id: None,
         }
     }
 
@@ -6783,7 +6860,9 @@ mod tests {
 #[cfg(test)]
 mod window_tests {
     use super::*;
-    use crate::app::app_tests::{sent, signed_in, undo_time, wait, write_new};
+    use crate::app::app_tests::{
+        ForwardGone, sent, signed_in, signed_in_to, undo_time, wait, write_new,
+    };
     use nimbra_core::mail::Provider as _;
     use nimbra_core::testing::Fake;
 
@@ -6961,6 +7040,161 @@ mod window_tests {
 
     fn error(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Option<SharedString> {
         nimbra.read_with(cx, |n, _| n.compose.as_ref().and_then(|c| c.error.clone()))
+    }
+
+    /// Signed in to `fake` on a server where the message being forwarded is gone.
+    fn forward_gone(
+        app: &mut gpui::TestAppContext,
+        fake: Arc<Fake>,
+    ) -> (
+        crate::app::app_tests::OneApp,
+        Entity<Nimbra>,
+        &mut gpui::VisualTestContext,
+    ) {
+        let email = fake.email.clone();
+        signed_in_to(app, &email, Arc::new(ForwardGone(fake)))
+    }
+
+    /// The open composer forwards a message's file, read from the server when it is saved
+    /// or sent.
+    fn forwarding(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
+        nimbra.update(cx, |n, _| {
+            if let Some(c) = &mut n.compose {
+                c.kept = vec![mail::Attachment {
+                    message_id: "494e424f58.7.145041".into(),
+                    attachment_id: "2".into(),
+                    name: "menu.pdf".into(),
+                    mime: "application/pdf".into(),
+                    size: 4,
+                    rfc_message_id: None,
+                }];
+            }
+        });
+    }
+
+    fn kept(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Option<usize> {
+        nimbra.read_with(cx, |n, _| n.compose.as_ref().map(|c| c.kept.len()))
+    }
+
+    #[test]
+    fn a_forward_whose_message_is_gone_saves_without_its_files() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = forward_gone(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        forwarding(&nimbra, cx);
+        // Saved as it is written: that fails, and once its files are off it works.
+        wait(cx, Duration::from_secs(5));
+        assert_eq!(kept(&nimbra, cx), Some(0));
+        assert_eq!(error(&nimbra, cx), Some(t!("compose-forwarded-gone")));
+        assert_eq!(drafts(&fake), lunch());
+        assert!(
+            fake.drafts
+                .lock()
+                .unwrap()
+                .values()
+                .all(|d| d.kept.is_empty())
+        );
+    }
+
+    #[test]
+    fn closing_a_forward_whose_message_is_gone_brings_it_back_then_saves() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = forward_gone(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        forwarding(&nimbra, cx);
+        // Save this draft? Save.
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert!(open(&nimbra, cx), "back on screen, not closed or lost");
+        assert_eq!(kept(&nimbra, cx), Some(0));
+        assert_eq!(error(&nimbra, cx), Some(t!("compose-forwarded-gone")));
+        assert!(drafts(&fake).is_empty());
+        // Asked again, and saved without the files this time.
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(asking(&nimbra, cx));
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert!(!open(&nimbra, cx));
+        assert_eq!(drafts(&fake), lunch());
+    }
+
+    #[test]
+    fn a_draft_that_fails_to_save_on_close_asks_again_and_can_be_discarded() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        fake.offline
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert!(open(&nimbra, cx), "back with what went wrong");
+        assert!(error(&nimbra, cx).is_some());
+        // Kept as a draft before, closing still asks: not the same save failing again.
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(open(&nimbra, cx));
+        assert!(asking(&nimbra, cx));
+        cx.simulate_keystrokes(DONT_SAVE);
+        cx.run_until_parked();
+        assert!(!open(&nimbra, cx));
+        assert!(drafts(&fake).is_empty());
+    }
+
+    #[test]
+    fn a_forward_whose_message_is_gone_comes_back_and_sends_without_its_files() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = forward_gone(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        forwarding(&nimbra, cx);
+        cx.simulate_keystrokes("cmd-enter");
+        let undo = undo_time(&nimbra, cx);
+        wait(cx, undo);
+        assert!(open(&nimbra, cx), "not sent: back in its composer");
+        assert!(sent(&fake).is_empty());
+        assert_eq!(kept(&nimbra, cx), Some(0));
+        assert_eq!(error(&nimbra, cx), Some(t!("compose-forwarded-gone")));
+        cx.simulate_keystrokes("cmd-enter");
+        wait(cx, undo);
+        assert!(!open(&nimbra, cx));
+        assert_eq!(sent(&fake), lunch());
+    }
+
+    #[test]
+    fn a_forward_whose_message_is_gone_goes_to_drafts_without_its_files() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = forward_gone(&mut app, fake.clone());
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        forwarding(&nimbra, cx);
+        cx.simulate_keystrokes("cmd-enter");
+        cx.run_until_parked();
+        // Another message is being written when it fails: no room to bring it back.
+        cx.simulate_keystrokes("c");
+        cx.run_until_parked();
+        assert!(open(&nimbra, cx));
+        let undo = undo_time(&nimbra, cx);
+        wait(cx, undo);
+        assert!(sent(&fake).is_empty());
+        assert_eq!(drafts(&fake), lunch());
+        assert!(
+            fake.drafts
+                .lock()
+                .unwrap()
+                .values()
+                .all(|d| d.kept.is_empty())
+        );
+        let notice = nimbra.read_with(cx, |n, _| n.notice.clone());
+        let why = t!("sending-forwarded-gone", subject = "Lunch").to_string();
+        assert_eq!(notice, Some(t!("sending-why-in-drafts", why = why)));
     }
 
     #[test]

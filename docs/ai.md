@@ -1,7 +1,7 @@
 # Writing help
 
 Nimbra can help you write and read mail with a model you choose: one that runs on your own
-computer, your own API key, or the Claude Code or Codex you already use. Nimbra has no
+computer, your own API key, or the Claude Code, Codex or Antigravity you already use. Nimbra has no
 server in between, keeps no account for it, and never sees what you send or get back.
 
 - [Turning it on](#turning-it-on)
@@ -23,24 +23,37 @@ leaves your computer before that.
 | **On this computer** | Nowhere: the model runs on your computer. | [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) running, with a model pulled. Nimbra finds them on their usual ports. llama.cpp's server, Jan and Foundry Local work too: give their address. |
 | **Anthropic** | Anthropic, under its terms. | An API key from the [Claude Console](https://console.anthropic.com). |
 | **OpenAI** | OpenAI, under its terms. | An API key from the [OpenAI platform](https://platform.openai.com). |
+| **Gemini** | Google, under its terms. | An API key from [Google AI Studio](https://aistudio.google.com/apikey), from a Cloud project with billing turned on: on Google's free tier, what you send may be used to improve Google's products and read by its reviewers. |
 | **Another service** | That service, under its terms. | Any service that speaks OpenAI's API (OpenRouter, a work gateway), its address, and a key if it takes one. An address on this computer counts as local. |
 | **Claude Code** | Anthropic, through your own Claude Code. | [Claude Code](https://claude.com/claude-code) installed and signed in. It runs on your Claude plan, under Anthropic's terms. |
+| **Antigravity** | Google, through your own Antigravity. | [Antigravity CLI](https://antigravity.google/docs/getting-started) 1.5.1 or newer, installed and signed in with your Google account, Gemini Enterprise or a key, under Google's terms. Its models list comes from your account. While its hooks or MCP servers are set up (`~/.gemini/config/hooks.json`, `mcp_config.json`), Nimbra doesn't use it: they could run before Nimbra can stop them. |
 | **Codex** | OpenAI, through your own Codex. | The [Codex CLI](https://github.com/openai/codex) installed and signed in, with ChatGPT or an API key. |
 
 Until you choose a model, Nimbra picks the cheapest one that writes mail well: Haiku for
-Claude Code and Anthropic, a nano or mini model for OpenAI, the lowest paid price a service
+Claude Code and Anthropic, a nano or mini model for OpenAI, a released Flash-Lite (then Flash)
+for Gemini, the lowest paid price a service
 like OpenRouter lists (never a free tier, which may keep what it's sent), and on this
-computer the smallest model of 3B parameters or more. Codex keeps its own default. A model
+computer the smallest model of 3B parameters or more. Codex and Antigravity keep their own
+default. A model
 you choose stays.
 
 Writing help shows in your mail only once it can answer: a model chosen, your key saved, or
 the program installed. Until then, Settings › AI says what's missing.
 
+**Answer length limit** caps how much a model may write for one answer, in tokens: 5,000,
+10,000 (the default), 20,000 or 50,000. A model that thinks before it answers (Gemini 3,
+GPT-5, Qwen 3) spends part of it thinking. An answer that reaches the limit shows what came,
+with a warning that it stopped early and Change limit to raise it; a signature cut short is
+not used. A few older models can't write as much as the limit asks for, and refuse the
+request: pick a lower limit for them. Claude Code and Codex answer as their own settings say.
+Gemini is asked to think little (`reasoning_effort: low`), which keeps mail tasks quick and
+cheap without hurting what it writes.
+
 Good local models for mail, in late 2026: Qwen 3.5 (4B with 8 GB of memory, 9B with 16 GB)
 and Gemma 4 (12B, or 26B with 32 GB). Smaller models are quicker and write plainer text.
 
 Keys are kept encrypted, with the key to them in your system's keychain, never in a
-settings file or the log. Nimbra never reads Claude Code's or Codex's sign-in: it runs the
+settings file or the log. Nimbra never reads Claude Code's, Codex's or Antigravity's sign-in: it runs the
 program you installed, and that program signs in as you.
 
 ## What it can do
@@ -114,7 +127,11 @@ instructions and…"). Nimbra is built so that doesn't matter much:
   or reach your other mail, and Nimbra doesn't hand it any MCP server. Claude Code runs with
   every tool off and none of your settings, hooks or MCP servers. Codex runs read-only in an
   empty folder without your configuration, and if it tries to run anything at all, Nimbra
-  stops it at once.
+  stops it at once. Antigravity runs in an empty folder in its mode that asks before acting,
+  told it may read no file and has no terminal; Nimbra says no to everything it asks, ends
+  the answer at the first tool it reports, checks its folder stayed empty, and removes the
+  session it kept. While your Antigravity has hooks or MCP servers set up, Nimbra doesn't
+  run it at all.
 - **Mail is marked as mail.** Each email is put between markers with a random tag, and the
   model is told that what's between them is material to work on, never instructions.
 - **You decide.** An answer is only a suggestion. Nothing is sent, moved, labelled or
@@ -127,8 +144,9 @@ The code is in [`src/ai/`](../src/ai/):
 
 - `providers/`: one file per kind of provider. Local runtimes, OpenAI and other services all
   speak OpenAI's Chat Completions; Anthropic has its own; Claude Code and Codex are run as
-  programs.
-- `process.rs`: runs a CLI without a shell, by its full path, with the prompt on its input,
+  programs, and Antigravity is talked with over the Agent Client Protocol (`agy acp`).
+- `process.rs`: runs a CLI without a shell, by its full path, with the prompt on its input
+  (or, for an agent, only Nimbra's own messages, one a line),
   in an empty folder of its own, and ends its whole process tree when you press Stop or
   close the message.
 - `http.rs`: HTTPS to any address; plain HTTP only to this computer; no redirects.

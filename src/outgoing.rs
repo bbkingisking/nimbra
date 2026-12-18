@@ -514,6 +514,8 @@ impl Nimbra {
             self.close_undo(cx);
         }
         let offline = error.is::<mail::Offline>();
+        // The forwarded message is gone from the server: its files can't go along.
+        let forwarded_gone = error.is::<mail::ForwardedGone>();
         let failed = crate::outbox::failed(&error);
         // Offline, or the server had no room for it (`mail::Busy`): nothing left, and the
         // engine keeps it to send again. One the busy server had no room for waits only when
@@ -566,6 +568,9 @@ impl Nimbra {
                     composer.draft_id = None;
                     composer.saved_thread = None;
                     super::composer::draft_gone_on_send()
+                } else if forwarded_gone && composer.drop_forwarded_files() {
+                    // Sent again without them when asked again.
+                    t!("compose-forwarded-gone")
                 } else {
                     t!("sending-not-sent-error", error = error_text(&error))
                 });
@@ -585,11 +590,19 @@ impl Nimbra {
                 }
                 let why = if unsure {
                     t!("sending-maybe-sent", subject = subject).to_string()
+                } else if forwarded_gone {
+                    t!("sending-forwarded-gone", subject = subject).to_string()
                 } else if sign_in.is_some() {
                     let not_sent = t!("sending-not-sent", subject = subject);
                     format!("{not_sent} {}", error_text(&error))
                 } else {
                     t!("sending-not-sent", subject = subject).to_string()
+                };
+                // Saved with the forwarded message's files, it would fail the same way.
+                let job = if forwarded_gone {
+                    self.without_kept_files(&job, cx).unwrap_or(job)
+                } else {
+                    job
                 };
                 self.send_to_drafts_then(job, why, sign_in, cx);
                 if unsure && shown && offline {
@@ -620,6 +633,31 @@ impl Nimbra {
         let text = text.into();
         self.must_show = Some(text.clone());
         self.notice = Some(text);
+    }
+
+    /// A message not sent as the forwarded message is gone from the server
+    /// (`mail::ForwardedGone`): the same message without the files read from there, in its
+    /// place, refused as it was. `None` when its account is not connected.
+    fn without_kept_files(&self, job: &Arc<Job>, cx: &mut Context<Self>) -> Option<Arc<Job>> {
+        let client = self.client_for(Some(&job.account))?;
+        let (draft_id, outgoing) = job.mail();
+        let mut outgoing = (*outgoing).clone();
+        outgoing.kept.clear();
+        let mail = QueuedMail { draft_id, outgoing };
+        let store = self.store_of(&job.account);
+        let serial = job.composer.unwrap_or_default();
+        let account = job.account.clone();
+        let stripped =
+            Job::unfinished(account, serial, client, store, mail, Stage::Refused).ok()?;
+        // On disk in its place until Drafts has it, as it was, before it goes.
+        let (keeping, old) = (stripped.clone(), job.clone());
+        cx.background_executor()
+            .spawn(async move {
+                keeping.keep();
+                old.forget();
+            })
+            .detach();
+        Some(stripped)
     }
 
     /// A message that is not to be sent by itself goes to Drafts, and `why` says so.

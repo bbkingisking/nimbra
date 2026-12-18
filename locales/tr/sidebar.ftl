@@ -75,6 +75,7 @@ sidebar-dismiss = Kapat
 ## The Settings row at the bottom
 
 sidebar-settings = Ayarlar
+sidebar-add-account = Hesap ekle
 # Under every account's mailboxes: how many accounts there are.
 sidebar-accounts =
     { $n ->

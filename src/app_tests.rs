@@ -57,6 +57,7 @@ fn account(
     servers: Option<crate::servers::Servers>,
 ) -> crate::settings::AccountRef {
     crate::settings::AccountRef {
+        shared_mailboxes: Vec::new(),
         nickname: String::new(),
         color: None,
         id: id.to_string(),
@@ -78,6 +79,38 @@ fn imap_servers(email: &str) -> crate::servers::Servers {
         imap: Server::new("imap.example.com", 993, Security::Tls),
         smtp: Server::new("smtp.example.com", 465, Security::Tls),
     }
+}
+
+/// What Microsoft answers the tests when a shared mailbox is checked (`accounts::
+/// check_shared_mailbox`): it lets the user into every one but those at `noaccess@`.
+pub(super) fn shared_mailbox_answer(address: &str) -> anyhow::Result<()> {
+    if address.starts_with("noaccess@") {
+        return Err(nimbra_core::delegated::Unavailable {
+            address: address.to_string(),
+        }
+        .into());
+    }
+    Ok(())
+}
+
+/// Makes the account shown a Microsoft one (its servers and sign-in Microsoft's, and
+/// Microsoft's sign-in set up here), still connected to the server in memory it was
+/// launched on. Its id.
+pub(super) fn as_microsoft(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> String {
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.microsoft = crate::microsoft::Config::new(crate::microsoft::Config::PLACEHOLDER);
+        let id = nimbra.account_id.clone();
+        let entry = nimbra
+            .settings
+            .accounts
+            .iter_mut()
+            .find(|a| a.id == id)
+            .expect("the account shown");
+        entry.servers = Some(crate::microsoft::servers(&entry.email));
+        entry.oauth = Some(crate::microsoft::PROVIDER.to_string());
+        nimbra.save_settings(cx);
+        id
+    })
 }
 
 /// The app launched with an account for each of `servers`, as an earlier run saved them:
@@ -141,6 +174,8 @@ fn one_app() -> OneApp {
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).expect("the tests' folders");
     }
+    // The AI keys' store was in the folder just emptied: opened again when next used.
+    crate::ai::settings::forget_store();
     sign_ins().clear();
     // Keys a test changed in Settings › Shortcuts are the process's own: back to the defaults.
     crate::shortcuts::set_current(Default::default());
@@ -153,25 +188,200 @@ pub(super) fn signed_in(
     app: &mut gpui::TestAppContext,
     fake: Arc<Fake>,
 ) -> (OneApp, Entity<Nimbra>, &mut gpui::VisualTestContext) {
+    let email = fake.email.clone();
+    signed_in_to(app, &email, fake)
+}
+
+/// The same, connected to `client` for `email`'s account.
+pub(super) fn signed_in_to<'a>(
+    app: &'a mut gpui::TestAppContext,
+    email: &str,
+    client: Arc<mail::Client>,
+) -> (OneApp, Entity<Nimbra>, &'a mut gpui::VisualTestContext) {
     let (one, nimbra, cx) = open(app);
     nimbra.update(cx, |nimbra, cx| {
         let id = mail::new_account_id().expect("an account id");
-        nimbra
-            .settings
-            .accounts
-            .push(account(&id, &fake.email, None));
+        nimbra.settings.accounts.push(account(&id, email, None));
         nimbra.reset_account(id.clone(), cx);
         let generation = nimbra.account_gen;
-        nimbra.connected(
-            generation,
-            &id,
-            Ok(Some(fake as Arc<mail::Client>)),
-            false,
-            cx,
-        );
+        nimbra.connected(generation, &id, Ok(Some(client)), false, cx);
     });
     cx.run_until_parked();
     (one, nimbra, cx)
+}
+
+/// `Fake` on a server where the message being forwarded is gone: a draft or a message with
+/// files read from the server (`kept`) is neither saved nor sent, as an IMAP account answers
+/// then (`mail::ForwardedGone`). Everything else is the fake's.
+pub(super) struct ForwardGone(pub(super) Arc<Fake>);
+
+impl ForwardGone {
+    fn refuse(outgoing: &mail::Outgoing) -> anyhow::Result<()> {
+        if outgoing.kept.is_empty() {
+            Ok(())
+        } else {
+            Err(mail::ForwardedGone.into())
+        }
+    }
+}
+
+impl mail::Provider for ForwardGone {
+    fn profile(&self) -> anyhow::Result<(String, String)> {
+        self.0.profile()
+    }
+    fn writes(&self) -> u64 {
+        self.0.writes()
+    }
+    fn forget_rows(&self) {
+        self.0.forget_rows()
+    }
+    fn keep_rows_in(&self, store: &Arc<crate::store::Store>) {
+        self.0.keep_rows_in(store)
+    }
+    fn history(&self, start: &str) -> anyhow::Result<mail::Changes> {
+        self.0.history(start)
+    }
+    fn wait_for_change(&self, timeout: Duration) -> bool {
+        self.0.wait_for_change(timeout)
+    }
+    fn attachment_flags(
+        &self,
+        view: View,
+        label_id: Option<&str>,
+        ids: &[String],
+        newest_ms: i64,
+    ) -> anyhow::Result<Vec<Option<bool>>> {
+        self.0.attachment_flags(view, label_id, ids, newest_ms)
+    }
+    fn search_count(&self, query: &str) -> anyhow::Result<Option<mail::SearchCount>> {
+        self.0.search_count(query)
+    }
+    fn threads_page(
+        &self,
+        view: View,
+        label_id: Option<&str>,
+        limit: usize,
+        page: Option<&str>,
+    ) -> anyhow::Result<(Vec<mail::Summary>, Option<String>)> {
+        self.0.threads_page(view, label_id, limit, page)
+    }
+    fn lists_messages(&self) -> bool {
+        self.0.lists_messages()
+    }
+    fn lists_messages_cheaply(&self) -> bool {
+        self.0.lists_messages_cheaply()
+    }
+    fn fill_page(&self) -> usize {
+        self.0.fill_page()
+    }
+    fn messages_page(
+        &self,
+        view: View,
+        label_id: Option<&str>,
+        limit: usize,
+        page: Option<&str>,
+    ) -> anyhow::Result<(Vec<mail::Summary>, Option<String>)> {
+        self.0.messages_page(view, label_id, limit, page)
+    }
+    fn message_rows(
+        &self,
+        threads: &[String],
+        recipient: bool,
+    ) -> anyhow::Result<Vec<Option<Vec<mail::Summary>>>> {
+        self.0.message_rows(threads, recipient)
+    }
+    fn message(&self, id: &str) -> anyhow::Result<mail::Message> {
+        self.0.message(id)
+    }
+    fn page_after(
+        &self,
+        view: View,
+        label_id: Option<&str>,
+        count: usize,
+    ) -> anyhow::Result<Option<String>> {
+        self.0.page_after(view, label_id, count)
+    }
+    fn summary(&self, id: &str, recipient: bool) -> anyhow::Result<mail::Summary> {
+        self.0.summary(id, recipient)
+    }
+    fn thread(&self, id: &str) -> anyhow::Result<Vec<mail::Message>> {
+        self.0.thread(id)
+    }
+    fn download(&self, message_id: &str, attachment_id: &str) -> anyhow::Result<Vec<u8>> {
+        self.0.download(message_id, attachment_id)
+    }
+    fn change(&self, id: &str, change: mail::Change) -> anyhow::Result<()> {
+        self.0.change(id, change)
+    }
+    fn draft_for_thread(&self, thread_id: &str) -> anyhow::Result<mail::Draft> {
+        self.0.draft_for_thread(thread_id)
+    }
+    fn draft(&self, id: &str) -> anyhow::Result<mail::Draft> {
+        self.0.draft(id)
+    }
+    fn save_draft(
+        &self,
+        id: Option<&str>,
+        outgoing: &mail::Outgoing,
+    ) -> anyhow::Result<mail::SavedDraft> {
+        Self::refuse(outgoing)?;
+        self.0.save_draft(id, outgoing)
+    }
+    fn send_draft(&self, id: &str, outgoing: &mail::Outgoing) -> anyhow::Result<()> {
+        Self::refuse(outgoing)?;
+        self.0.send_draft(id, outgoing)
+    }
+    fn keep_as_draft(
+        &self,
+        id: Option<&str>,
+        outgoing: &mail::Outgoing,
+    ) -> anyhow::Result<mail::SavedDraft> {
+        Self::refuse(outgoing)?;
+        self.0.keep_as_draft(id, outgoing)
+    }
+    fn send_saved_draft(&self, id: &str) -> anyhow::Result<()> {
+        self.0.send_saved_draft(id)
+    }
+    fn delete_draft(&self, id: &str) -> anyhow::Result<()> {
+        self.0.delete_draft(id)
+    }
+    fn send_message(&self, outgoing: &mail::Outgoing) -> anyhow::Result<()> {
+        Self::refuse(outgoing)?;
+        self.0.send_message(outgoing)
+    }
+    fn delete_thread(&self, id: &str) -> anyhow::Result<()> {
+        self.0.delete_thread(id)
+    }
+    fn labels(&self) -> anyhow::Result<Vec<mail::Label>> {
+        self.0.labels()
+    }
+    fn create_label(&self, name: &str) -> anyhow::Result<mail::Label> {
+        self.0.create_label(name)
+    }
+    fn rename_label(&self, id: &str, name: &str) -> anyhow::Result<()> {
+        self.0.rename_label(id, name)
+    }
+    fn delete_label(&self, id: &str) -> anyhow::Result<()> {
+        self.0.delete_label(id)
+    }
+    fn add_label(&self, id: &str, label_id: &str) -> anyhow::Result<()> {
+        self.0.add_label(id, label_id)
+    }
+    fn remove_label(&self, id: &str, label_id: &str) -> anyhow::Result<()> {
+        self.0.remove_label(id, label_id)
+    }
+    fn relabel(&self, id: &str, add: &[&str], remove: &[&str]) -> anyhow::Result<()> {
+        self.0.relabel(id, add, remove)
+    }
+    fn counts(&self, label_ids: &[String]) -> HashMap<String, (u32, u32)> {
+        self.0.counts(label_ids)
+    }
+    fn count_clock(&self) -> Option<&nimbra_core::listing::CountClock> {
+        self.0.count_clock()
+    }
+    fn unread_elsewhere(&self) -> anyhow::Result<u32> {
+        self.0.unread_elsewhere()
+    }
 }
 
 #[test]
@@ -386,6 +596,7 @@ fn an_invitation_that_could_not_be_read_is_read_again_on_reload() {
         name: "invite.ics".into(),
         mime: "text/calendar".into(),
         size: 4,
+        rfc_message_id: None,
     };
     let key = ("m1".to_string(), "a1".to_string());
     let read = |cx: &mut gpui::VisualTestContext| {
@@ -1492,4 +1703,305 @@ fn an_account_left_offline_keeps_its_changes_listed_until_they_go_out() {
         waiting_row_of(&nimbra, cx, &ids[0]).is_none(),
         "gone once it went out"
     );
+}
+
+/// The window's next frames: each is drawn, and what it asked for with it.
+fn frames(cx: &mut gpui::VisualTestContext, n: usize) {
+    for _ in 0..n {
+        std::thread::sleep(Duration::from_millis(4));
+        cx.update(|window, cx| window.simulate_next_frame(cx));
+        cx.run_until_parked();
+    }
+}
+
+#[test]
+fn a_row_held_at_the_sidebars_edge_scrolls_it() {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    // Too short for its rows: the sidebar scrolls.
+    cx.simulate_resize(gpui::size(px(1200.), px(420.)));
+    cx.run_until_parked();
+    let scroll = nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_scroll.clone());
+    let view = scroll.bounds();
+    assert!(scroll.max_offset().y > px(0.), "more rows than fit");
+    // The first row that can be picked up.
+    let none = Modifiers::none();
+    let x = view.center().x;
+    let mut y = view.top() + px(50.);
+    loop {
+        assert!(y < view.bottom(), "a row to drag");
+        cx.simulate_mouse_down(point(x, y), MouseButton::Left, none);
+        cx.simulate_mouse_move(point(x, y + px(6.)), MouseButton::Left, none);
+        if cx.update(|_, cx| cx.has_active_drag()) {
+            break;
+        }
+        cx.simulate_mouse_up(point(x, y), MouseButton::Left, none);
+        y += px(10.);
+    }
+    // In the middle it stays where it is.
+    cx.simulate_mouse_move(view.center(), MouseButton::Left, none);
+    frames(cx, 4);
+    assert_eq!(scroll.offset().y, px(0.));
+    // Held still at the bottom it goes on scrolling, to the end and no further.
+    let bottom = point(x, view.bottom() - px(2.));
+    cx.simulate_mouse_move(bottom, MouseButton::Left, none);
+    frames(cx, 4);
+    let some = scroll.offset().y;
+    assert!(some < px(0.), "it scrolls down");
+    frames(cx, 4);
+    assert!(scroll.offset().y < some, "and on, with the pointer still");
+    for _ in 0..200 {
+        frames(cx, 1);
+    }
+    assert_eq!(scroll.offset().y, -scroll.max_offset().y);
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_edge.is_none()));
+    // And back up, until it is let go.
+    cx.simulate_mouse_move(point(x, view.top() + px(2.)), MouseButton::Left, none);
+    frames(cx, 4);
+    let up = scroll.offset().y;
+    assert!(up > -scroll.max_offset().y, "it scrolls up");
+    cx.simulate_mouse_up(point(x, view.top() + px(2.)), MouseButton::Left, none);
+    frames(cx, 1);
+    let let_go = scroll.offset().y;
+    frames(cx, 4);
+    assert_eq!(scroll.offset().y, let_go, "let go, it stops");
+}
+
+#[test]
+fn a_folder_can_be_dropped_past_the_sidebars_bottom() {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = launched_with(&mut app, &[Fake::new("me@example.com")]);
+    cx.run_until_parked();
+    cx.simulate_resize(gpui::size(px(1200.), px(420.)));
+    // Folders as a tree: some are inside others.
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.labels = (0..31)
+            .map(|n| match n % 5 {
+                4 => mail::Label::new(format!("L{n}"), format!("Folder {:02}/Inside", n - 1)),
+                _ => mail::Label::new(format!("L{n}"), format!("Folder {n:02}")),
+            })
+            .collect();
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let scroll = nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_scroll.clone());
+    let (view, none) = (scroll.bounds(), Modifiers::none());
+    // The folders in view, with many more below.
+    scroll.set_offset(point(px(0.), px(-500.)));
+    nimbra.update(cx, |_, cx| cx.notify());
+    cx.run_until_parked();
+    let (x, end) = (view.center().x, scroll.max_offset().y);
+    assert!(end > px(700.), "folders out of view: {end:?}");
+    cx.simulate_mouse_down(view.center(), MouseButton::Left, none);
+    cx.simulate_mouse_move(
+        view.center() + point(px(0.), px(6.)),
+        MouseButton::Left,
+        none,
+    );
+    assert!(cx.update(|_, cx| cx.has_active_drag()), "a folder drags");
+    // Held at the bottom until the last folder is in view, and let go on its lower edge.
+    let last = point(x, view.bottom() - px(12.));
+    cx.simulate_mouse_move(last, MouseButton::Left, none);
+    for _ in 0..600 {
+        if scroll.offset().y == -end {
+            break;
+        }
+        frames(cx, 1);
+    }
+    assert_eq!(scroll.offset().y, -end);
+    cx.simulate_mouse_up(last, MouseButton::Left, none);
+    cx.run_until_parked();
+    let order = nimbra.read_with(cx, |nimbra, _| {
+        let order = nimbra.settings.sidebar_order.values().next().cloned();
+        order.expect("the folders in a new order")
+    });
+    assert_eq!(order.len(), 31);
+    assert_eq!(order[29], "L30", "the dragged one is after it: {order:?}");
+}
+
+/// The app on an account with the folders `names`, and where each one's row is.
+fn with_folders<'a>(
+    app: &'a mut gpui::TestAppContext,
+    fake: &Arc<Fake>,
+    names: &[&str],
+) -> (
+    OneApp,
+    Entity<Nimbra>,
+    Vec<gpui::Point<gpui::Pixels>>,
+    &'a mut gpui::VisualTestContext,
+) {
+    use gpui::{Modifiers, point, px};
+    for name in names {
+        mail::Client::create_label(&**fake, name).expect("a folder");
+    }
+    let (one, _, nimbra, cx) = launched_with(app, std::slice::from_ref(fake));
+    cx.simulate_resize(gpui::size(px(1200.), px(1300.)));
+    let listed = mail::Client::labels(&**fake).expect("the folders");
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.labels = listed;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    // Up from the end of the sidebar: the folders come last.
+    let view = nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_scroll.bounds());
+    let mut rows: HashMap<String, Vec<f32>> = HashMap::new();
+    // On a row's icon, clear of the arrow that folds it.
+    let x = view.left() + px(30.);
+    let mut y = view.bottom() - px(2.);
+    while rows.len() < names.len() || rows.values().any(|ys| ys.len() < 13) {
+        assert!(y > view.top(), "every folder has a row: {rows:?}");
+        cx.simulate_click(point(x, y), Modifiers::none());
+        nimbra.update(cx, |nimbra, _| {
+            if let View::Label(index) = nimbra.mailbox {
+                let name = nimbra.labels[index].name.clone();
+                rows.entry(name).or_default().push(y.into());
+            }
+            nimbra.mailbox = View::Inbox;
+        });
+        y -= px(2.);
+    }
+    let middle = |ys: &Vec<f32>| ys.iter().sum::<f32>() / ys.len() as f32;
+    let at = names
+        .iter()
+        .map(|name| point(x, px(middle(&rows[*name]))))
+        .collect();
+    (one, nimbra, at, cx)
+}
+
+/// Drags what is at `from` to `to`, and lets it go there.
+fn drag(
+    cx: &mut gpui::VisualTestContext,
+    from: gpui::Point<gpui::Pixels>,
+    to: gpui::Point<gpui::Pixels>,
+) {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let (left, none) = (MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_down(from, left, none);
+    cx.simulate_mouse_move(from + point(px(0.), px(6.)), left, none);
+    cx.simulate_mouse_move(to, left, none);
+    cx.simulate_mouse_move(to, left, none);
+    cx.simulate_mouse_up(to, left, none);
+    cx.run_until_parked();
+}
+
+/// `drag`, held over `to` before it is let go, as long as going inside a row takes.
+fn drag_held(
+    cx: &mut gpui::VisualTestContext,
+    from: gpui::Point<gpui::Pixels>,
+    to: gpui::Point<gpui::Pixels>,
+) {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let (left, none) = (MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_down(from, left, none);
+    cx.simulate_mouse_move(from + point(px(0.), px(6.)), left, none);
+    cx.simulate_mouse_move(to, left, none);
+    // Drawn every few frames' time while it is held, as the window would.
+    for _ in 0..10 {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        cx.simulate_mouse_move(to, left, none);
+        cx.run_until_parked();
+    }
+    cx.simulate_mouse_up(to, left, none);
+    cx.run_until_parked();
+}
+
+/// The folders' names on the server, by name.
+fn folder_names(fake: &Fake) -> Vec<String> {
+    let labels = mail::Client::labels(fake).expect("the folders");
+    let mut names: Vec<String> = labels.into_iter().map(|l| l.name).collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn a_folder_dropped_on_another_goes_inside_and_undo_takes_it_out() {
+    let mut app = gpui::TestAppContext::single();
+    let fake = Fake::new("me@example.com");
+    let (_one, nimbra, at, cx) = with_folders(&mut app, &fake, &["Bank", "Clients", "Tech"]);
+    drag_held(cx, at[0], at[2]);
+    assert_eq!(folder_names(&fake), ["Clients", "Tech", "Tech/Bank"]);
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.can_undo()));
+    nimbra.update(cx, |nimbra, cx| nimbra.undo(cx));
+    cx.run_until_parked();
+    assert_eq!(folder_names(&fake), ["Bank", "Clients", "Tech"]);
+    assert!(!nimbra.read_with(cx, |nimbra, _| nimbra.can_undo()));
+}
+
+#[test]
+fn a_folder_let_go_at_once_on_another_is_only_put_beside_it() {
+    let mut app = gpui::TestAppContext::single();
+    let fake = Fake::new("me@example.com");
+    let (_one, nimbra, at, cx) = with_folders(&mut app, &fake, &["Bank", "Clients", "Tech"]);
+    // On the middle of Tech, but not held there: a near miss renames nothing on the server.
+    drag(cx, at[0], at[2]);
+    assert_eq!(folder_names(&fake), ["Bank", "Clients", "Tech"]);
+    assert!(!nimbra.read_with(cx, |nimbra, _| nimbra.can_undo()));
+}
+
+#[test]
+fn a_folder_dropped_on_anothers_edge_is_put_beside_it() {
+    use gpui::{point, px};
+    let mut app = gpui::TestAppContext::single();
+    let fake = Fake::new("me@example.com");
+    let (_one, nimbra, at, cx) = with_folders(&mut app, &fake, &["Bank", "Clients", "Tech"]);
+    let order = |cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |nimbra, _| {
+            let views = nimbra.sidebar_now().section("labels").into_iter();
+            let names = views.filter_map(|view| match view {
+                View::Label(index) => Some(nimbra.labels[index].name.clone()),
+                _ => None,
+            });
+            names.collect::<Vec<_>>()
+        })
+    };
+    drag(cx, at[0], at[2] - point(px(0.), px(12.)));
+    assert_eq!(order(cx), ["Clients", "Bank", "Tech"]);
+    // Where the rows are now: Clients, Bank, Tech.
+    drag(cx, at[0], at[2] + point(px(0.), px(12.)));
+    assert_eq!(order(cx), ["Bank", "Tech", "Clients"]);
+    drag(cx, at[2], at[0] - point(px(0.), px(12.)));
+    assert_eq!(order(cx), ["Clients", "Bank", "Tech"]);
+    // Only here: nothing is renamed, and there is nothing to undo.
+    assert_eq!(folder_names(&fake), ["Bank", "Clients", "Tech"]);
+    assert!(!nimbra.read_with(cx, |nimbra, _| nimbra.can_undo()));
+}
+
+#[test]
+fn a_nested_folder_dropped_on_the_title_goes_back_to_the_top() {
+    use gpui::{point, px};
+    let mut app = gpui::TestAppContext::single();
+    let fake = Fake::new("me@example.com");
+    let (_one, _nimbra, at, cx) = with_folders(&mut app, &fake, &["Clients", "Clients/Acme"]);
+    let title = at[0] - point(px(0.), px(30.));
+    // One at the top has nowhere to go from there.
+    drag(cx, at[0], title);
+    assert_eq!(folder_names(&fake), ["Clients", "Clients/Acme"]);
+    drag(cx, at[1], title);
+    assert_eq!(folder_names(&fake), ["Acme", "Clients"]);
+}
+
+#[test]
+fn a_folder_the_server_does_not_move_stays_where_it_was() {
+    let mut app = gpui::TestAppContext::single();
+    let fake = Fake::new("me@example.com");
+    let (_one, nimbra, at, cx) = with_folders(&mut app, &fake, &["Bank", "Tech", "Tech/Bank"]);
+    // Tech has a Bank already.
+    drag_held(cx, at[0], at[1]);
+    assert_eq!(folder_names(&fake), ["Bank", "Tech", "Tech/Bank"]);
+    // Nor does a folder go inside one of its own.
+    drag_held(cx, at[1], at[2]);
+    assert_eq!(folder_names(&fake), ["Bank", "Tech", "Tech/Bank"]);
+    // Offline, nothing changes here either.
+    fake.offline
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    drag_held(cx, at[2], at[0]);
+    fake.offline
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(folder_names(&fake), ["Bank", "Tech", "Tech/Bank"]);
+    nimbra.read_with(cx, |nimbra, _| {
+        assert!(nimbra.labels.iter().any(|l| l.name == "Tech/Bank"));
+        assert!(nimbra.undo_nested.is_none());
+    });
 }

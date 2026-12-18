@@ -18,6 +18,8 @@ const CAL_HEAD: f32 = 36.;
 const CAL_DAYS: f32 = 22.;
 /// The footer with Quick times and the Snooze button.
 const CAL_FOOT: f32 = 44.;
+/// How tall the fade is where the calendar scrolls past its top or bottom.
+const FADE: f32 = 24.;
 /// The height of the footer's two buttons.
 const FOOT_BUTTON: f32 = 30.;
 /// The field to type any time in, above the hours.
@@ -303,6 +305,8 @@ pub(super) struct SnoozeMenu {
     ring: bool,
     /// The hour the keyboard is on while the hours are the stop.
     chip: u32,
+    /// The calendar's month, time and hours, when they scroll (a short window).
+    scroll: gpui::ScrollHandle,
     dark: bool,
     focus: gpui::FocusHandle,
     was_active: bool,
@@ -337,11 +341,19 @@ impl SnoozeMenu {
         let (origin, purpose) = (window.bounds().origin, self.purpose);
         let display = crate::popup::display_of(window, cx);
         let keys = self.ring.then_some(self.stop);
+        let old = window.window_handle().window_id();
         window.remove_window();
         self.owner
             .update(cx, |owner, cx| {
                 owner.snooze_keys = keys;
-                owner.open_snooze_window(origin, display, Mode::Calendar(month, hours), purpose, cx)
+                owner.reopen_snooze_window(
+                    old,
+                    origin,
+                    display,
+                    Mode::Calendar(month, hours),
+                    purpose,
+                    cx,
+                )
             })
             .ok();
     }
@@ -429,11 +441,12 @@ impl SnoozeMenu {
         let (origin, purpose) = (window.bounds().origin, self.purpose);
         let display = crate::popup::display_of(window, cx);
         let keys = self.ring.then_some(Stop::Grid);
+        let old = window.window_handle().window_id();
         window.remove_window();
         self.owner
             .update(cx, |owner, cx| {
                 owner.snooze_keys = keys;
-                owner.open_snooze_window(origin, display, Mode::List, purpose, cx)
+                owner.reopen_snooze_window(old, origin, display, Mode::List, purpose, cx)
             })
             .ok();
     }
@@ -846,9 +859,15 @@ impl SnoozeMenu {
             }
             cell
         });
-        div()
+        // The month, the time and the hours scroll when the window is too short for them;
+        // the buttons under them always show.
+        let days = div()
+            .id("snooze-calendar")
             .flex()
             .flex_col()
+            .size_full()
+            .overflow_y_scroll()
+            .track_scroll(&self.scroll)
             .child(
                 div()
                     .flex_none()
@@ -1001,7 +1020,23 @@ impl SnoozeMenu {
                                 }))
                         })),
                 )
-            })
+            });
+        // What scrolls fades out at the edge it runs past, as the sidebar's list does.
+        let fade = |edge| crate::erase::fade_at(edge, FADE, FADE, t.raised, self.scroll.clone());
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h(dp(0.))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h(dp(0.))
+                    .child(days)
+                    .child(fade(crate::erase::Edge::Top))
+                    .child(fade(crate::erase::Edge::Bottom)),
+            )
             .child(
                 div()
                     .flex_none()
@@ -1314,6 +1349,37 @@ impl Nimbra {
         }
     }
 
+    /// The menu again, in `mode`, once its window `old` has closed. On Wayland a menu holds
+    /// the pointer's grab until its window is gone, and it fades out first: one that grabs
+    /// meanwhile is closed by the desktop with it (Pick a date's calendar flashed and went).
+    fn reopen_snooze_window(
+        &mut self,
+        old: gpui::WindowId,
+        origin: gpui::Point<gpui::Pixels>,
+        display: Option<gpui::DisplayId>,
+        mode: Mode,
+        purpose: Purpose,
+        cx: &mut Context<Self>,
+    ) {
+        // Already going: not faded and removed again (`close_snooze_window`).
+        self.snooze_window = None;
+        let this = cx.weak_entity();
+        self.snooze_reopen = Some(cx.on_window_closed(move |cx, closed| {
+            if closed != old {
+                return;
+            }
+            // After the window's own teardown, which ends its grab.
+            let this = this.clone();
+            cx.defer(move |cx| {
+                this.update(cx, |this, cx| {
+                    this.snooze_reopen = None;
+                    this.open_snooze_window(origin, display, mode, purpose, cx)
+                })
+                .ok();
+            });
+        }));
+    }
+
     /// The menu's window, its top-left corner (margin included) at `origin` on screen.
     pub(super) fn open_snooze_window(
         &mut self,
@@ -1325,7 +1391,12 @@ impl Nimbra {
     ) {
         self.close_snooze_window(cx);
         let choices = purpose.times();
-        let height = mode.height(choices.len(), purpose.has_switch());
+        let mut height = mode.height(choices.len(), purpose.has_switch());
+        // Never taller than its screen (less a little room): what doesn't fit scrolls.
+        if let Some(screen) = display.and_then(|id| cx.find_display(id)) {
+            let room = crate::ui::from_screen(screen.bounds().size.height) - 16.;
+            height = height.min(room - 2. * MENU_MARGIN).max(0.);
+        }
         let bounds = gpui::Bounds::new(
             origin,
             gpui::size(
@@ -1419,6 +1490,7 @@ impl Nimbra {
                     typed,
                     typed_bad: false,
                     _typing,
+                    scroll: gpui::ScrollHandle::new(),
                     // Back from the calendar with the keys: on Pick a date.
                     sel,
                     stop,

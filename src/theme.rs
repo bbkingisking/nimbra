@@ -480,6 +480,20 @@ impl Theme {
         }
     }
 
+    /// Behind every other message of a striped list (Settings › Appearance).
+    pub fn stripe(&self) -> Hsla {
+        self.hover
+    }
+
+    /// A striped list's row under the pointer: as far from a stripe as a stripe is from the
+    /// rows beside it.
+    pub fn hover_striped(&self) -> Hsla {
+        Hsla {
+            a: self.hover.a * 2.,
+            ..self.hover
+        }
+    }
+
     /// The theme in the sidebar: its own text, hover and lines that show on it (light
     /// ones on a dark sidebar), and with plain icons, every label in its plain colour.
     pub fn in_sidebar(self) -> Self {
@@ -508,6 +522,19 @@ impl Theme {
                 self.tints
             },
             mono: self.mono || self.side_plain,
+            ..self
+        }
+    }
+
+    /// With one-colour sidebar icons, every label in the plain icon colour, so menus that
+    /// list labels match the sidebar.
+    pub fn label_icons(self) -> Self {
+        if !self.side_plain {
+            return self;
+        }
+        Self {
+            tints: [self.text2; 5],
+            mono: true,
             ..self
         }
     }

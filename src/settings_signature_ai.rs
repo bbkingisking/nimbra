@@ -36,6 +36,9 @@ pub(super) enum SigAiState {
     Notice,
     /// Asked; the answer is on its way (stopped when dropped).
     Running(#[allow(dead_code)] StopOnDrop),
+    /// The answer stopped at the limit (Settings › AI) before the signature was finished:
+    /// nothing was changed.
+    Cut,
     Failed(AiError),
 }
 
@@ -249,11 +252,17 @@ impl SettingsWindow {
             use futures::StreamExt as _;
             let mut text = String::new();
             let mut ended = Err(AiError::BadAnswer);
+            let mut cut = false;
             while let Some(update) = running.updates.next().await {
                 match update {
                     Update::Text(more) => text.push_str(&more),
                     Update::Done => {
                         ended = Ok(());
+                        break;
+                    }
+                    // Half a signature's HTML is no signature: none of it is used.
+                    Update::Cut => {
+                        cut = true;
                         break;
                     }
                     Update::Failed(error) => {
@@ -268,6 +277,13 @@ impl SettingsWindow {
                     .as_ref()
                     .is_some_and(|chat| chat.id == id && chat.run == run);
                 if !current {
+                    return;
+                }
+                if cut {
+                    if let Some(chat) = &mut this.sig_ai {
+                        chat.state = SigAiState::Cut;
+                    }
+                    cx.notify();
                     return;
                 }
                 match ended.and_then(|()| prompt::signature_html(&text).ok_or(AiError::BadAnswer)) {
@@ -439,25 +455,28 @@ impl SettingsWindow {
             }
             SigAiState::Asking => None,
             SigAiState::Running(_) => Some(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(dp(8.))
-                    .child(
-                        icon("sparkles", 14., t.mint).with_animation(
-                            "sig-ai-thinking",
-                            gpui::Animation::new(std::time::Duration::from_millis(1200))
-                                .repeat()
-                                .with_easing(gpui::pulsating_between(0.35, 1.)),
-                            |icon, delta| icon.opacity(delta),
-                        ),
-                    )
-                    .child(meta(t!("settings-signature-ai-writing"), t.text2))
+                crate::ui::ai_working(t, meta(t!("settings-signature-ai-writing"), t.text2))
                     .into_any_element(),
             ),
-            SigAiState::Failed(error) => {
-                Some(meta(settings_ai::error_text(*error), t.rose).into_any_element())
-            }
+            SigAiState::Cut => Some(settings_ai::limit_callout(
+                t,
+                Some(
+                    button(t, ButtonKind::Secondary, &t!("ai-limit-change"), None)
+                        .id("sig-ai-change-limit")
+                        .stop(self.stops.get("sig-ai-change-limit", cx), t)
+                        .press_soft()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.show(Tab::Ai, None, cx);
+                            cx.notify();
+                        }))
+                        .into_any_element(),
+                ),
+            )),
+            SigAiState::Failed(error) => Some(crate::ui::error_callout(
+                t,
+                &settings_ai::error_text(*error),
+                None,
+            )),
             SigAiState::Notice => {
                 let settings = ai_settings::load();
                 Some(
@@ -520,6 +539,9 @@ impl SettingsWindow {
             )
             .id("sig-ai-stop")
             .stop(self.stops.get("sig-ai-stop", cx), t)
+            .py(dp(3.))
+            .px(dp(10.))
+            .text_size(dp(13.))
             .press_soft()
             .on_click(cx.listener(|this, _, _, cx| this.sig_ai_stop(cx)))
         } else {
@@ -532,36 +554,43 @@ impl SettingsWindow {
                 )
                 .id("sig-ai-go")
                 .stop(self.stops.get("sig-ai-go", cx), t)
+                .py(dp(3.))
+                .pl(dp(10.))
+                .pr(dp(6.))
+                .text_size(dp(13.))
                 .press_soft()
                 .on_click(cx.listener(|this, _, _, cx| this.sig_ai_go(cx))),
                 "sig-ai-go",
                 true,
             )
         };
-        let field = div()
-            .flex()
-            .items_center()
-            .gap(dp(8.))
-            .px(dp(12.))
-            .pb(dp(12.))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(dp(0.))
-                    .flex()
-                    .items_center()
-                    .h(dp(40.))
-                    .px(dp(12.))
-                    .rounded(dp(10.))
-                    .bg(t.hover)
-                    .border_1()
-                    .border_color(t.border)
-                    .hover(move |s| s.bg(hover))
-                    .text_size(dp(14.))
-                    .when(running, |d| d.opacity(0.6))
-                    .child(div().w_full().child(chat.prompt.clone())),
-            )
-            .child(go);
+        // Off while it writes: no cursor blinking in a field that takes nothing.
+        chat.prompt
+            .update(cx, |prompt, cx| prompt.set_disabled(running, cx));
+        // Make (or Stop) inside the field, at its right end.
+        let field = div().px(dp(12.)).pb(dp(12.)).child(
+            div()
+                .flex()
+                .items_center()
+                .gap(dp(8.))
+                .h(dp(40.))
+                .pl(dp(12.))
+                .pr(dp(5.))
+                .rounded(dp(10.))
+                .bg(t.hover)
+                .border_1()
+                .border_color(t.border)
+                .when(!running, |d| d.hover(move |s| s.bg(hover)))
+                .text_size(dp(14.))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(dp(0.))
+                        .when(running, |d| d.opacity(0.6))
+                        .child(chat.prompt.clone()),
+                )
+                .child(go),
+        );
         div()
             .id("sig-ai")
             .flex()

@@ -82,6 +82,7 @@ compose-still-saving = Bu taslak hâlâ kaydediliyor. Birazdan yeniden deneyin.
 compose-draft-deleted-elsewhere = Bu taslak başka bir cihazdan silindi. Yeni bir taslak olarak kaydetmek için yazmaya devam edin.
 compose-draft-gone-on-send = Gönderilmedi: bu taslak başka bir cihazdan gönderildi veya silindi. Yeni bir ileti olarak göndermek için yeniden gönderin.
 compose-sent-elsewhere = Bu ileti başka bir cihazdan zaten gönderildi. Değişikliklerinizi yeni bir taslak olarak kaydetmek için yazmaya devam edin.
+compose-forwarded-gone = İletilen ileti artık sunucuda değil, bu yüzden ekleri kaldırıldı. İletinizi ekler olmadan gönderin veya iletiyi şu an bulunduğu yerden yeniden iletin.
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = İmzanın HTML’ini yapıştırın veya yazın

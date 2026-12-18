@@ -7,9 +7,11 @@
 ai-provider-local = På din { -device }
 ai-provider-anthropic = Anthropic API
 ai-provider-openai = OpenAI API
+ai-provider-gemini = Gemini API
 ai-provider-custom = Annan tjänst
 ai-provider-claude-code = Claude Code
 ai-provider-codex = Codex
+ai-provider-antigravity = Antigravity
 # The card's line naming where it ran, before the model: "On this Mac · qwen3.5:9b".
 ai-source-local = På din { -device }
 
@@ -54,12 +56,17 @@ settings-ai-models-no-runtime = Inget körs. Starta Ollama eller LM Studio och k
 settings-ai-models-no-key = Spara din API-nyckel först.
 settings-ai-models-refused = Nyckeln nekades.
 settings-ai-refresh = Uppdatera
+settings-ai-limit = Gräns för svarslängd
+settings-ai-limit-detail = Det mesta en modell får skriva i ett svar, i tokens, inklusive dess tänkande. Höj den om svaren slutar innan de är klara.
 settings-ai-cli-program = Program
 settings-ai-cli-missing = Hittades inte. Installera det och logga in, och öppna sedan det här igen.
 settings-ai-cli-model-detail = Standard är modellen som Claude Code väljer. De andra är alltid den senaste av sitt slag.
 settings-ai-codex-model-detail = Modellen som Codex väljer åt dig.
 settings-ai-claude-code-note = Körs genom ditt eget Claude Code, på din Claude-plan och enligt Anthropics villkor. Nimbra läser aldrig din inloggning och ger det inga verktyg.
 settings-ai-codex-note = Körs genom ditt eget Codex, på din ChatGPT-plan eller nyckel och enligt OpenAIs villkor. Nimbra läser aldrig din inloggning och stoppar det om det försöker använda ett verktyg.
+settings-ai-gemini-note = Skaffa en nyckel i Google AI Studio, från ett Cloud-projekt med fakturering påslagen. På Googles kostnadsfria nivå kan det du skickar användas för att förbättra Googles produkter och läsas av granskare.
+settings-ai-antigravity-model-detail = Modellerna som ditt Antigravity erbjuder. Standard är den som det själv väljer.
+settings-ai-antigravity-note = Körs genom ditt eget Antigravity, på ditt Google-konto eller din nyckel och enligt Googles villkor. Nimbra läser aldrig din inloggning och stoppar det om det försöker använda ett verktyg. Kräver version 1.5.1 eller senare.
 settings-ai-try = Testa
 settings-ai-try-detail = Rättar en kort mening för att se att den svarar.
 settings-ai-try-button = Testa
@@ -144,5 +151,13 @@ ai-error-bad-answer = Svaret kunde inte läsas.
 ai-error-cli-missing = Programmet är inte installerat där Nimbra letar.
 ai-error-cli-signed-out = Det är inte inloggat. Öppna det i en terminal och logga in först.
 ai-error-tool-refused = Det försökte använda ett verktyg, så Nimbra stoppade det.
+ai-error-cli-outdated = Den här versionen är för gammal för Nimbra. Uppdatera den och försök igen.
+ai-error-cli-extras = Det har hooks eller MCP-servrar inställda, som kan köras innan Nimbra hinner stoppa dem. Ta bort dem eller välj en annan leverantör.
 ai-error-timed-out = Inget svar i tid.
 ai-error-cancelled = Stoppat.
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = Svaret nådde gränsen på { $limit } tokens och slutade innan det var klart.
+ai-limit-change = Ändra gräns

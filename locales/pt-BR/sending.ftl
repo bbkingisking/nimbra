@@ -48,6 +48,7 @@ sending-set-aside =
 # A message that could not be sent.
 sending-maybe-sent = “{ $subject }” talvez já tenha sido enviada: veja em Enviados antes de enviar de novo.
 sending-not-sent = “{ $subject }” não foi enviada.
+sending-forwarded-gone = “{ $subject }” não foi enviada: a mensagem encaminhada não está mais no servidor, então os anexos dela foram removidos.
 # { $why } is one of the sentences above; these say where the message is now.
 sending-why-in-drafts = { $why } Ela está em Rascunhos.
 sending-why-kept = { $why } Ela está guardada neste { -device }.

@@ -47,6 +47,7 @@ sending-set-aside =
 # A message that could not be sent.
 sending-maybe-sent = 「{ $subject }」可能已經寄出：再次寄出前請先檢查寄件備份。
 sending-not-sent = 「{ $subject }」未寄出。
+sending-forwarded-gone = 「{ $subject }」未寄出：所轉寄的郵件已不在伺服器上，因此其附件已被移除。
 # { $why } is one of the sentences above; these say where the message is now.
 sending-why-in-drafts = { $why }它在草稿中。
 sending-why-kept = { $why }它保存在這部{ -device }上。

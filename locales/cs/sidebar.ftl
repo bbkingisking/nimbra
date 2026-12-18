@@ -75,6 +75,7 @@ sidebar-dismiss = Zavřít
 ## The Settings row at the bottom
 
 sidebar-settings = Nastavení
+sidebar-add-account = Přidat účet
 # Under every account's mailboxes: how many accounts there are.
 sidebar-accounts =
     { $n ->

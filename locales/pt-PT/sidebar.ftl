@@ -83,6 +83,7 @@ sidebar-dismiss = Ignorar
 ## The Settings row at the bottom
 
 sidebar-settings = Definições
+sidebar-add-account = Adicionar conta
 # Under every account's mailboxes: how many accounts there are.
 sidebar-accounts =
     { $n ->

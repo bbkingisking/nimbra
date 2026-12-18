@@ -255,6 +255,7 @@ fn attachment(name: &str, mime: &str, size: u64) -> mail::Attachment {
         name: name.into(),
         mime: mime.into(),
         size,
+        rfc_message_id: None,
     }
 }
 

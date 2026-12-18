@@ -82,6 +82,7 @@ compose-still-saving = Quella bozza è ancora in salvataggio. Riprova tra un mom
 compose-draft-deleted-elsewhere = Questa bozza è stata eliminata da un altro dispositivo. Continua a scrivere per salvarla come nuova bozza.
 compose-draft-gone-on-send = Non inviato: questa bozza è stata inviata o eliminata da un altro dispositivo. Invia di nuovo per mandarla come nuovo messaggio.
 compose-sent-elsewhere = Questo messaggio è già stato inviato da un altro dispositivo. Continua a scrivere per salvare le modifiche come nuova bozza.
+compose-forwarded-gone = Il messaggio inoltrato non è più sul server, quindi i suoi allegati sono stati rimossi. Invia il tuo messaggio senza allegati oppure inoltra di nuovo il messaggio da dove si trova ora.
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = Incolla o scrivi l’HTML della firma

@@ -9,9 +9,11 @@
 ai-provider-local = Ezen a { -device }
 ai-provider-anthropic = Anthropic API
 ai-provider-openai = OpenAI API
+ai-provider-gemini = Gemini API
 ai-provider-custom = Más szolgáltatás
 ai-provider-claude-code = Claude Code
 ai-provider-codex = Codex
+ai-provider-antigravity = Antigravity
 # The card's line naming where it ran, before the model: "On this Mac · qwen3.5:9b".
 ai-source-local = Ezen a { -device }
 
@@ -68,12 +70,17 @@ settings-ai-models-no-runtime = Semmi sem fut. Indítsa el az Ollamát vagy az L
 settings-ai-models-no-key = Előbb mentse el az API-kulcsát.
 settings-ai-models-refused = A kulcsot elutasították.
 settings-ai-refresh = Frissítés
+settings-ai-limit = Válasz hosszkorlátja
+settings-ai-limit-detail = Legfeljebb ennyit írhat egy modell egy válaszba, tokenben mérve, a gondolkodását is beleértve. Emelje meg, ha a válaszok abbamaradnak, mielőtt elkészülnének.
 settings-ai-cli-program = Program
 settings-ai-cli-missing = Nem található. Telepítse és jelentkezzen be, majd nyissa meg ezt újra.
 settings-ai-cli-model-detail = Az alapértelmezett az a modell, amelyet a Claude Code választ. A többi mindig az adott fajta legújabb modellje.
 settings-ai-codex-model-detail = A modell, amelyet a Codex választ Önnek.
 settings-ai-claude-code-note = A saját Claude Code-ján keresztül fut, az Ön Claude-előfizetésével és az Anthropic feltételei szerint. A Nimbra soha nem olvassa be a bejelentkezését, és nem ad neki eszközöket.
 settings-ai-codex-note = A saját Codexén keresztül fut, az Ön ChatGPT-előfizetésével vagy kulcsával és az OpenAI feltételei szerint. A Nimbra soha nem olvassa be a bejelentkezését, és leállítja, ha eszközt próbál használni.
+settings-ai-gemini-note = Kulcsot a Google AI Studióban kaphat, egy olyan Cloud-projektből, amelyben be van kapcsolva a számlázás. A Google ingyenes szintjén az elküldött tartalmat a Google felhasználhatja termékei fejlesztésére, és az ellenőrei elolvashatják.
+settings-ai-antigravity-model-detail = A modellek, amelyeket az Antigravity kínál. Az alapértelmezett az, amelyet ő maga választ.
+settings-ai-antigravity-note = A saját Antigravityjén keresztül fut, az Ön Google-fiókjával vagy kulcsával és a Google feltételei szerint. A Nimbra soha nem olvassa be a bejelentkezését, és leállítja, ha eszközt próbál használni. Az 1.5.1-es vagy újabb verzió kell hozzá.
 settings-ai-try = Kipróbálás
 settings-ai-try-detail = Kijavít egy rövid mondatot, hogy kiderüljön, válaszol-e.
 settings-ai-try-button = Kipróbálás
@@ -158,5 +165,13 @@ ai-error-bad-answer = A választ nem sikerült beolvasni.
 ai-error-cli-missing = A program nincs telepítve ott, ahol a Nimbra keresi.
 ai-error-cli-signed-out = Nincs bejelentkezve. Nyissa meg egy terminálban, és előbb jelentkezzen be.
 ai-error-tool-refused = Eszközt próbált használni, ezért a Nimbra leállította.
+ai-error-cli-outdated = Ez a verzió túl régi a Nimbrához. Frissítse, majd próbálja újra.
+ai-error-cli-extras = Hookok vagy MCP-szerverek vannak beállítva benne, amelyek elindulhatnak, mielőtt a Nimbra leállíthatná őket. Távolítsa el őket, vagy válasszon másik szolgáltatót.
 ai-error-timed-out = Nem érkezett válasz időben.
 ai-error-cancelled = Leállítva.
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = A válasz elérte a korlátot ({ $limit } token), és abbamaradt, mielőtt elkészült volna.
+ai-limit-change = Korlát módosítása

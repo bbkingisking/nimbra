@@ -75,6 +75,7 @@ sidebar-dismiss = Hylkää
 ## The Settings row at the bottom
 
 sidebar-settings = Asetukset
+sidebar-add-account = Lisää tili
 # Under every account's mailboxes: how many accounts there are.
 sidebar-accounts =
     { $n ->

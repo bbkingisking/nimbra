@@ -5,6 +5,17 @@ errors-signed-out = Dit login er udløbet
 errors-rate-limited = Gmail har travlt lige nu (for mange forespørgsler). Prøv igen om et minut.
 errors-busy = Mailserveren har travlt. Prøv igen om lidt.
 errors-other-mailbox = Mail kan endnu ikke flyttes mellem en delt postkasse og en anden postkasse.
+# A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
+# or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
+errors-shared-mailbox-unavailable = Microsoft lod dig ikke åbne { $address }. Tjek, at du har fuld adgang til den, og at IMAP er slået til for den (din administrator kan tjekke begge dele). En ny tilladelse kan tage op til en time om at virke.
+# Why a shared mailbox typed in Settings › Accounts was not added.
+errors-shared-mailbox-not-an-address = Det er ikke en mailadresse.
+errors-shared-mailbox-own-address = Det er kontoens egen adresse. Tilføj en postkasse, der er delt med den.
+errors-shared-mailbox-already-there = Den delte postkasse er der allerede.
+errors-shared-mailbox-not-microsoft = Kun en Microsoft-konto kan åbne en delt postkasse på denne måde.
+# { $most } is how many shared mailboxes an account can open (10).
+errors-shared-mailbox-too-many = En konto kan højst åbne { $most } delte postkasser.
+errors-shared-mailbox-no-id = Nimbra kunne ikke tilføje den. Prøv igen.
 errors-may-have-arrived = Gmails svar kom ikke frem. Tjek din forbindelse.
 errors-draft-gone = Den kladde findes ikke længere i Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is

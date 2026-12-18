@@ -75,6 +75,7 @@ sidebar-dismiss = 关闭
 ## The Settings row at the bottom
 
 sidebar-settings = 设置
+sidebar-add-account = 添加账户
 # Under every account's mailboxes: how many accounts there are.
 sidebar-accounts =
     { $n ->

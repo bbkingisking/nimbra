@@ -82,6 +82,7 @@ compose-still-saving = Luonnosta tallennetaan vielä. Yritä hetken päästä uu
 compose-draft-deleted-elsewhere = Tämä luonnos poistettiin toisella laitteella. Jatka kirjoittamista, niin se tallennetaan uutena luonnoksena.
 compose-draft-gone-on-send = Ei lähetetty: tämä luonnos lähetettiin tai poistettiin toisella laitteella. Lähetä uudelleen, niin se lähetetään uutena viestinä.
 compose-sent-elsewhere = Tämä viesti lähetettiin jo toisella laitteella. Jatka kirjoittamista, niin muutoksesi tallennetaan uutena luonnoksena.
+compose-forwarded-gone = Välitettävää viestiä ei ole enää palvelimella, joten sen liitteet poistettiin. Lähetä viestisi ilman niitä tai välitä viesti uudelleen sen nykyisestä paikasta.
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = Liitä tai kirjoita allekirjoituksen HTML

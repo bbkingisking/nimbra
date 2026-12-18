@@ -30,8 +30,8 @@
     { "name": "list_attachments", "description": "The files attached to a thread." },
     { "name": "get_attachment", "description": "An attachment's content." },
     { "name": "change_threads", "description": "Archives, trashes, stars or marks threads read." },
-    { "name": "create_draft", "description": "Writes a draft (new, reply or forward)." },
-    { "name": "update_draft", "description": "Changes a draft the assistant wrote." },
+    { "name": "create_draft", "description": "Writes a draft (new, reply or forward), with files from mail or small text files." },
+    { "name": "update_draft", "description": "Changes a draft the assistant wrote, and its files." },
     { "name": "delete_draft", "description": "Deletes a draft the assistant wrote." },
     { "name": "send_draft", "description": "Asks the user, in Nimbra, to send a draft." }
   ],

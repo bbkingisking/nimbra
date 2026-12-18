@@ -183,6 +183,10 @@ settings-density = Densitate
 settings-density-default = Implicită
 settings-density-comfortable = Aerisită
 settings-density-compact = Compactă
+settings-separation = Între mesaje
+settings-separation-none = Nimic
+settings-separation-lines = Linii
+settings-separation-stripes = Dungi
 settings-subject-own-line = Subiectul pe un rând separat
 settings-subject-own-line-detail = În lista de mesaje, începutul e-mailului apare sub subiect.
 settings-row-buttons = Butoane pe o conversație, până la patru
@@ -355,6 +359,31 @@ settings-signature-html-only = Această semnătură conține HTML pe care editor
 settings-signature-edit-html = Editează în HTML
 settings-signature-empty = Această semnătură este goală.
 settings-signature-placeholder = Scrieți semnătura…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Imagine
+settings-signature-picture-detail = Un logo sau o fotografie: PNG, JPEG, GIF sau WebP. Este inclusă în fiecare mesaj, nu ca atașament.
+settings-signature-picture-add = Adaugă imagine…
+settings-signature-picture-change = Schimbă…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Se adaugă…
+settings-signature-picture-remove = Elimină imaginea
+# The Open dialog's button.
+settings-signature-picture-prompt = Alege
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Poziție
+settings-signature-picture-beside = Lângă text
+settings-signature-picture-above = Deasupra textului
+settings-signature-picture-size = Dimensiune
+settings-signature-picture-small = Mică
+settings-signature-picture-medium = Medie
+settings-signature-picture-large = Mare
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = Fișierul nu a putut fi citit.
+settings-signature-picture-too-large = Fișierul depășește 10 MB. Alegeți unul mai mic.
+settings-signature-picture-not-picture = Nimbra nu poate folosi acest fișier. Alegeți o imagine PNG, JPEG, GIF sau WebP.
+settings-signature-picture-too-detailed = Imaginea are prea multe detalii pentru o semnătură. Un logo mai simplu funcționează cel mai bine.
+settings-signature-picture-not-saved = Imaginea nu a putut fi salvată pe acest { -device }.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = Ștergeți „{ $name }”?
@@ -555,6 +584,8 @@ settings-about-updating = Se actualizează…
 settings-about-check = Caută actualizări
 settings-about-checking = Se verifică…
 settings-about-website = Vizitează site-ul
+# Opens the newsletter question again.
+settings-about-news = Primește noutăți Nimbra
 settings-about-privacy = Confidențialitate
 settings-about-terms = Termeni
 
@@ -588,6 +619,14 @@ settings-account-token-detail = Se conectează cu un token API de la Fastmail. C
 settings-account-password-detail = Se conectează cu parola sa sau cu o cheie API.
 settings-account-sign-in-microsoft = Se conectează cu Microsoft, în browser.
 settings-account-sign-in-google = Se conectează cu Google, în browser.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Cutii poștale partajate
+settings-account-shared-detail = Cutiile poștale la care aveți Acces deplin în Microsoft 365, cum ar fi support@. Apar la Partajate în bara laterală.
+settings-account-shared-add = Adaugă
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Se verifică…
+settings-account-shared-remove = Elimină cutia poștală partajată
 # The group title above the account's mail on this device.
 settings-account-storage = Spațiu de stocare
 settings-account-storage-here = Pe acest { -device }
@@ -615,6 +654,20 @@ settings-assistants-read-detail = Asistenții pot căuta și citi e-mailurile ș
 settings-assistants-triage-detail = În plus, pot arhiva, muta la coș, marca cu stea și marca e-mailuri ca citite sau necitite.
 settings-assistants-drafts-detail = În plus, pot scrie ciorne. Acestea sunt doar salvate în Ciorne.
 settings-assistants-send-detail = În plus, pot cere trimiterea unei ciorne. Nimbra vă arată fiecare mesaj, care pleacă doar dacă spuneți da.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Fișiere pe acest { -device }
+settings-assistants-files-label = Atașare la ciorne
+settings-assistants-files-none = Nimic
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Alege dosarul…
+settings-assistants-files-any = Orice fișier
+settings-assistants-files-none-detail = Asistenții pot atașa doar fișiere din e-mailurile tale și fișiere text scrise de ei.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Fișierele din { $folder } și din dosarele din el.
+settings-assistants-files-any-detail = Orice fișier pe care îl poți deschide, cu excepția fișierelor ascunse și a ceea ce sistemul și aplicațiile păstrează pentru ele.
+settings-assistants-files-any-warning = Un asistent poate atașa la o ciornă orice fișier al tău, chiar și atunci când un e-mail îi cere asta. Verifică fiecare fișier înainte de trimitere.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Permite
 settings-assistants-connect-title = Conectați un asistent
 settings-assistants-claude-code = Rulați o dată această comandă într-un terminal pentru a adăuga Nimbra în Claude Code.
 settings-assistants-copy = Copiază

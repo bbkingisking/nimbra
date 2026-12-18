@@ -2,7 +2,8 @@
 //!
 //! - A service that says what its models cost (OpenRouter) gets its lowest paid price. Free
 //!   models are skipped: free tiers often keep or train on what they're sent.
-//! - Otherwise it goes by name: Anthropic's Haiku, OpenAI's nano then mini, and so on.
+//! - Otherwise it goes by name: Anthropic's Haiku, OpenAI's nano then mini, Gemini's
+//!   Flash-Lite then Flash, and so on, a released model before a preview.
 //!   Models that don't write text (embeddings, images, speech) are never picked.
 //! - On this computer nothing costs money: the smallest model of 3B parameters or more,
 //!   which is quick and still writes well.
@@ -56,6 +57,8 @@ pub fn pick(provider: Provider, models: &[Listed]) -> Option<String> {
         .min_by(|a, b| {
             tier(&a.id)
                 .cmp(&tier(&b.id))
+                // A released model before a preview, which can change or go away.
+                .then(a.id.contains("preview").cmp(&b.id.contains("preview")))
                 // An alias (`claude-haiku-5-5`) before a dated snapshot of it.
                 .then(dated(&a.id).cmp(&dated(&b.id)))
                 // Newer versions sort later by name: the newest first.
@@ -82,6 +85,11 @@ fn writes_text(id: &str) -> bool {
         "search",
         "computer-use",
         "codex",
+        // Google's video, music, robot and voice-conversation models.
+        "veo",
+        "lyria",
+        "robotics",
+        "live",
     ];
     !NOT_TEXT.iter().any(|w| id.contains(w))
 }
@@ -183,6 +191,32 @@ mod tests {
         assert_eq!(
             pick(Provider::OpenAi, &no_nano).as_deref(),
             Some("gpt-5.5-mini")
+        );
+    }
+
+    #[test]
+    fn gemini_gets_the_newest_released_flash_lite_and_never_a_non_text_model() {
+        let models = named(&[
+            "models/gemini-3.8-flash",
+            "models/gemini-3.1-flash-lite",
+            "models/gemini-3.5-flash-lite",
+            "models/gemini-3.6-flash-lite-preview",
+            "models/gemini-3.5-flash-image",
+            "models/gemini-3.5-flash-preview-tts",
+            "models/gemini-live-3.5-flash",
+            "models/gemini-embedding-2",
+            "models/imagen-4.0-generate-001",
+            "models/veo-3.1-generate-preview",
+            "models/gemini-3.1-pro",
+        ]);
+        assert_eq!(
+            pick(Provider::Gemini, &models).as_deref(),
+            Some("models/gemini-3.5-flash-lite")
+        );
+        let no_lite = named(&["models/gemini-3.8-flash", "models/gemini-3.1-pro"]);
+        assert_eq!(
+            pick(Provider::Gemini, &no_lite).as_deref(),
+            Some("models/gemini-3.8-flash")
         );
     }
 

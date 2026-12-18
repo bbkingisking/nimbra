@@ -29,7 +29,7 @@ use std::time::Instant;
 use futures::channel::mpsc;
 
 use actions::Action;
-use model::{AiError, Cancel};
+use model::{AiError, Cancel, Ending};
 use prompt::Job;
 use settings::Settings;
 
@@ -38,6 +38,9 @@ use settings::Settings;
 pub enum Update {
     Text(String),
     Done,
+    /// The answer reached the limit (Settings › AI) and stopped there: the text so far is
+    /// all there is, unfinished.
+    Cut,
     Failed(AiError),
 }
 
@@ -74,14 +77,15 @@ pub fn start(action: Action, job: Job, settings: Settings) -> Running {
         .spawn(move || {
             let started = Instant::now();
             let outcome = settings.model().and_then(|model| {
-                let request = prompt::request(&action, &job);
+                let request = prompt::request(&action, &job, settings.answer_limit());
                 model.run(&request, &stop, &mut |text| {
                     let _ = tx.unbounded_send(Update::Text(text.to_string()));
                 })
             });
             log(&settings, &action, started, outcome);
             let _ = tx.unbounded_send(match outcome {
-                Ok(()) => Update::Done,
+                Ok(Ending::Whole) => Update::Done,
+                Ok(Ending::Cut) => Update::Cut,
                 Err(e) => Update::Failed(e),
             });
         });
@@ -99,7 +103,7 @@ pub fn start(action: Action, job: Job, settings: Settings) -> Running {
     }
 }
 
-fn log(settings: &Settings, action: &Action, started: Instant, outcome: Result<(), AiError>) {
+fn log(settings: &Settings, action: &Action, started: Instant, outcome: Result<Ending, AiError>) {
     let what = match action {
         Action::Write { .. } => "write",
         Action::Reply { .. } => "reply",
@@ -115,7 +119,8 @@ fn log(settings: &Settings, action: &Action, started: Instant, outcome: Result<(
         Action::Signature { .. } => "signature",
     };
     let how = match outcome {
-        Ok(()) => "done",
+        Ok(Ending::Whole) => "done",
+        Ok(Ending::Cut) => "cut at the limit",
         Err(e) => e.message_key(),
     };
     log::info!(
@@ -162,7 +167,7 @@ mod live {
             while let Some(update) = running.updates.next().await {
                 match update {
                     Update::Text(t) => text.push_str(&t),
-                    Update::Done => return Ok(prompt::tidy(&text)),
+                    Update::Done | Update::Cut => return Ok(prompt::tidy(&text)),
                     Update::Failed(e) => return Err(e),
                 }
             }

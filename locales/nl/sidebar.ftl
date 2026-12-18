@@ -79,6 +79,7 @@ sidebar-dismiss = Sluit
 ## The Settings row at the bottom
 
 sidebar-settings = Instellingen
+sidebar-add-account = Voeg account toe
 # Under every account's mailboxes: how many accounts there are.
 sidebar-accounts =
     { $n ->

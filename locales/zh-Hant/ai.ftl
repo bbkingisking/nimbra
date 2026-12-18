@@ -7,9 +7,11 @@
 ai-provider-local = 在這部{ -device }上
 ai-provider-anthropic = Anthropic API
 ai-provider-openai = OpenAI API
+ai-provider-gemini = Gemini API
 ai-provider-custom = 其他服務
 ai-provider-claude-code = Claude Code
 ai-provider-codex = Codex
+ai-provider-antigravity = Antigravity
 # The card's line naming where it ran, before the model: "On this Mac · qwen3.5:9b".
 ai-source-local = 在這部{ -device }上
 
@@ -54,12 +56,17 @@ settings-ai-models-no-runtime = 沒有正在執行的服務。請啟動 Ollama �
 settings-ai-models-no-key = 請先儲存你的 API 金鑰。
 settings-ai-models-refused = 金鑰遭到拒絕。
 settings-ai-refresh = 重新整理
+settings-ai-limit = 回答長度上限
+settings-ai-limit-detail = 模型一次回答最多可寫的量，以 token 計，包括它的思考。如果回答沒寫完就停了，請調高。
 settings-ai-cli-program = 程式
 settings-ai-cli-missing = 找不到。請安裝並登入，然後重新打開這裡。
 settings-ai-cli-model-detail = 「預設」是 Claude Code 選擇的模型。其他選項一律是該類型的最新模型。
 settings-ai-codex-model-detail = 由 Codex 為你選擇的模型。
 settings-ai-claude-code-note = 透過你自己的 Claude Code 執行，使用你的 Claude 方案，並適用 Anthropic 的條款。Nimbra 從不讀取你的登入資訊，也不提供任何工具給它。
 settings-ai-codex-note = 透過你自己的 Codex 執行，使用你的 ChatGPT 方案或金鑰，並適用 OpenAI 的條款。Nimbra 從不讀取你的登入資訊，如果它試圖使用工具，Nimbra 會將其停止。
+settings-ai-gemini-note = 請在 Google AI Studio 中，從已啟用帳單的 Cloud 專案取得金鑰。在 Google 的免費層級，你傳送的內容可能被用來改善 Google 的產品，並可能由其審查人員閱讀。
+settings-ai-antigravity-model-detail = 你的 Antigravity 提供的模型。「預設」是它自己選擇的模型。
+settings-ai-antigravity-note = 透過你自己的 Antigravity 執行，使用你的 Google 帳戶或金鑰，並適用 Google 的條款。Nimbra 從不讀取你的登入資訊，如果它試圖使用工具，Nimbra 會將其停止。需要 1.5.1 或更新版本。
 settings-ai-try = 試試看
 settings-ai-try-detail = 讓它修改一個短句，確認它能回答。
 settings-ai-try-button = 試試看
@@ -144,5 +151,13 @@ ai-error-bad-answer = 無法讀取回答。
 ai-error-cli-missing = 這個程式沒有安裝在 Nimbra 尋找的位置。
 ai-error-cli-signed-out = 尚未登入。請先在終端機中打開它並登入。
 ai-error-tool-refused = 它試圖使用工具，因此 Nimbra 已將其停止。
+ai-error-cli-outdated = 這個版本對 Nimbra 來說太舊了。請更新後再試一次。
+ai-error-cli-extras = 它設定了掛鉤或 MCP 伺服器，可能在 Nimbra 能停止它們之前就執行。請移除它們，或選擇其他供應商。
 ai-error-timed-out = 未能及時回答。
 ai-error-cancelled = 已停止。
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = 回答達到了 { $limit } token 的上限，沒寫完就停了。
+ai-limit-change = 變更上限

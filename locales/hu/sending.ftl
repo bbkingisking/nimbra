@@ -48,6 +48,7 @@ sending-set-aside =
 # A message that could not be sent.
 sending-maybe-sent = Lehet, hogy már elment: „{ $subject }”. Újraküldés előtt nézze meg az Elküldött mappát.
 sending-not-sent = Nincs elküldve: „{ $subject }”.
+sending-forwarded-gone = Nincs elküldve: „{ $subject }”. A továbbított üzenet már nincs a szerveren, ezért a mellékletei el lettek távolítva.
 # { $why } is one of the sentences above; these say where the message is now.
 sending-why-in-drafts = { $why } A Piszkozatokban van.
 sending-why-kept = { $why } Ezen a { -device } van tárolva.

@@ -29,6 +29,26 @@ const MOST_SAVED: u64 = 50 * 1024 * 1024;
 const MOST_TEXT_CHARS: usize = 60_000;
 /// The most threads one triage call changes.
 const MOST_CHANGED: usize = 50;
+/// The most files one call attaches.
+const MOST_FILES_ADDED: usize = 10;
+/// The most a draft's files come to, in all: what most mail servers take.
+const MOST_DRAFT_BYTES: u64 = 25 * 1024 * 1024;
+/// The most bytes of a file an assistant writes.
+const MOST_WRITTEN_BYTES: usize = 1024 * 1024;
+/// The files an assistant may write, by their ending, and what each is: plain data only,
+/// never anything that runs or renders (no scripts, no web pages) where it is opened.
+const WRITTEN_KINDS: &[(&str, &str)] = &[
+    ("txt", "text/plain"),
+    ("md", "text/markdown"),
+    ("csv", "text/csv"),
+    ("tsv", "text/tab-separated-values"),
+    ("json", "application/json"),
+    ("xml", "application/xml"),
+    ("yaml", "application/yaml"),
+    ("yml", "application/yaml"),
+    ("ics", "text/calendar"),
+    ("vcf", "text/vcard"),
+];
 
 #[derive(Deserialize, JsonSchema)]
 pub struct AttachmentIn {
@@ -112,6 +132,38 @@ pub struct CreateIn {
     pub subject: Option<String>,
     /// What to write, as plain text (Nimbra adds the signature and any quote).
     pub body: String,
+    /// Files to attach (at most 10): ones from this account's mail, small text files you
+    /// write, or files on this computer where the user allows them. A forward already
+    /// carries the forwarded message's files.
+    #[serde(default)]
+    pub attachments: Option<Vec<FileIn>>,
+}
+
+/// A file to attach: one already in the account's mail (`thread_id`, `message_id` and
+/// `attachment_id`, as `list_attachments` gives them), a small text file you write (`name`
+/// and `text`), or a file on this computer (`path`), only where the user allows it in
+/// Nimbra (`local`).
+#[derive(Deserialize, JsonSchema)]
+pub struct FileIn {
+    #[serde(default)]
+    pub thread_id: Option<String>,
+    #[serde(default)]
+    pub message_id: Option<String>,
+    #[serde(default)]
+    pub attachment_id: Option<String>,
+    /// A file you write: its name, ending in .txt, .md, .csv, .tsv, .json, .xml, .yaml,
+    /// .yml, .ics or .vcf.
+    #[serde(default)]
+    pub name: Option<String>,
+    /// A file you write: its whole content, as text (at most 1 MB).
+    #[serde(default)]
+    pub text: Option<String>,
+    /// A file on this computer: its whole path (such as ~/Documents/report.pdf), of any
+    /// kind (a PDF, a picture…). Only where the user allows it in Nimbra's Settings ›
+    /// Assistants MCP › Files on this computer: one folder, or any file. You get its name
+    /// back, never its content.
+    #[serde(default)]
+    pub path: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -132,6 +184,12 @@ pub struct UpdateIn {
     /// The whole text, as plain text (without the signature, which Nimbra adds).
     #[serde(default)]
     pub body: Option<String>,
+    /// Files to add to the draft's (at most 10 a call), as in create_draft.
+    #[serde(default)]
+    pub add_attachments: Option<Vec<FileIn>>,
+    /// Files to take off the draft, by their names as the draft lists them.
+    #[serde(default)]
+    pub remove_attachments: Option<Vec<String>>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -211,6 +269,158 @@ fn is_picture(mime: &str) -> bool {
     )
 }
 
+/// A file an assistant writes, checked: a plain name with an ending it may write, and
+/// text within the limit.
+fn written_file(name: &str, text: &str) -> Result<mail::OutgoingFile, String> {
+    let name = name.trim();
+    if name.is_empty()
+        || name.starts_with('.')
+        || name.chars().count() > 120
+        || name
+            .chars()
+            .any(|c| c.is_control() || matches!(c, '/' | '\\' | ':'))
+    {
+        return Err(format!(
+            "{name:?} is not a file name: a plain name such as notes.csv"
+        ));
+    }
+    let ending = name
+        .rsplit_once('.')
+        .map(|(_, ending)| ending.to_ascii_lowercase())
+        .unwrap_or_default();
+    let mime = WRITTEN_KINDS
+        .iter()
+        .find(|(kind, _)| *kind == ending)
+        .map(|(_, mime)| *mime)
+        .ok_or_else(|| {
+            let kinds: Vec<_> = WRITTEN_KINDS
+                .iter()
+                .map(|(kind, _)| format!(".{kind}"))
+                .collect();
+            format!("{name}: a file you write ends in {}", kinds.join(", "))
+        })?;
+    if text.len() > MOST_WRITTEN_BYTES {
+        return Err(format!("{name}: a file you write is at most 1 MB"));
+    }
+    Ok(mail::OutgoingFile {
+        name: name.to_string(),
+        mime: mime.to_string(),
+        bytes: text.as_bytes().to_vec(),
+    })
+}
+
+/// Adds the files asked for to `out`: those from the account's mail found in their
+/// threads, those written checked, those on this computer where the user allows them
+/// (`local`). A file already on it is not added twice. The whole stays within
+/// `MOST_DRAFT_BYTES`.
+async fn attach(
+    linked: &super::Linked,
+    out: &mut mail::Outgoing,
+    asked: &[FileIn],
+) -> Result<(), String> {
+    if asked.len() > MOST_FILES_ADDED {
+        return Err(format!("at most {MOST_FILES_ADDED} files a call"));
+    }
+    let mut threads: std::collections::HashMap<String, Vec<mail::Message>> =
+        std::collections::HashMap::new();
+    for file in asked {
+        let from_mail = (&file.thread_id, &file.message_id, &file.attachment_id);
+        let written = (&file.name, &file.text);
+        match (from_mail, written, &file.path) {
+            ((Some(thread_id), Some(message_id), Some(attachment_id)), (None, None), None) => {
+                if !threads.contains_key(thread_id) {
+                    let client = linked.client.clone();
+                    let id = thread_id.clone();
+                    let messages = blocking(move || client.thread(&id)).await?;
+                    threads.insert(thread_id.clone(), messages);
+                }
+                let attachment = threads[thread_id]
+                    .iter()
+                    .flat_map(|m| &m.attachments)
+                    .find(|a| &a.message_id == message_id && &a.attachment_id == attachment_id)
+                    .ok_or("no such attachment in that thread (list_attachments names them)")?;
+                let on = out.kept.iter().any(|a| {
+                    a.message_id == attachment.message_id
+                        && a.attachment_id == attachment.attachment_id
+                });
+                if !on {
+                    out.kept.push(attachment.clone());
+                }
+            }
+            ((None, None, None), (Some(name), Some(text)), None) => {
+                let file = written_file(name, text)?;
+                if out.files.iter().any(|f| f.name == file.name) {
+                    return Err(format!("{} is attached already", file.name));
+                }
+                out.files.push(file);
+            }
+            ((None, None, None), (None, None), Some(path)) => {
+                // Read where the user allows it, as they allow it now.
+                let files = access::loaded().map(|a| a.files).unwrap_or_default();
+                let path = path.clone();
+                let file = blocking(move || {
+                    let places = super::local::Places::here();
+                    let real = super::local::allowed(&files, &path, &places, MOST_DRAFT_BYTES)
+                        .map_err(anyhow::Error::msg)?;
+                    super::local::read(&real, MOST_DRAFT_BYTES)
+                })
+                .await?;
+                if out.files.iter().any(|f| f.name == file.name)
+                    || out.kept.iter().any(|a| a.name == file.name)
+                {
+                    return Err(format!("{} is attached already", file.name));
+                }
+                out.files.push(file);
+            }
+            _ => {
+                return Err(
+                    "each file is either thread_id, message_id and attachment_id \
+                    (from mail), name and text (one you write), or path (on this computer)"
+                        .into(),
+                );
+            }
+        }
+    }
+    let total: u64 = out.kept.iter().map(|a| a.size).sum::<u64>()
+        + out.files.iter().map(|f| f.bytes.len() as u64).sum::<u64>();
+    if total > MOST_DRAFT_BYTES {
+        return Err(format!(
+            "the draft's files would come to {} MB: at most 25 MB",
+            total.div_ceil(1024 * 1024)
+        ));
+    }
+    Ok(())
+}
+
+/// The activity log's detail, with the files on this computer a call asked for: which of
+/// the user's files an assistant took is theirs to see (Settings › Assistants MCP).
+fn with_paths(detail: String, files: Option<&[FileIn]>) -> String {
+    let paths: Vec<&str> = files
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|file| file.path.as_deref())
+        .collect();
+    match (detail.is_empty(), paths.is_empty()) {
+        (_, true) => detail,
+        (true, false) => paths.join(" "),
+        (false, false) => format!("{detail} {}", paths.join(" ")),
+    }
+}
+
+/// Takes the files named off `out`; a name it does not carry is an error, so nothing is
+/// taken off by a typo's luck.
+fn detach(out: &mut mail::Outgoing, names: &[String]) -> Result<(), String> {
+    for name in names {
+        let before = out.kept.len() + out.files.len();
+        out.kept.retain(|a| &a.name != name);
+        out.files.retain(|f| &f.name != name);
+        if out.kept.len() + out.files.len() == before {
+            return Err(format!("the draft has no file named {name}"));
+        }
+    }
+    Ok(())
+}
+
 /// A draft as the assistant reads it back.
 fn draft_out(account: &str, saved: &mail::SavedDraft, out: &mail::Outgoing, own: &str) -> DraftOut {
     let from = out
@@ -228,7 +438,12 @@ fn draft_out(account: &str, saved: &mail::SavedDraft, out: &mail::Outgoing, own:
         bcc: out.bcc.clone(),
         subject: out.subject.clone(),
         body: out.body.clone(),
-        attachments: out.kept.iter().map(|a| a.name.clone()).collect(),
+        attachments: out
+            .kept
+            .iter()
+            .map(|a| a.name.clone())
+            .chain(out.files.iter().map(|f| f.name.clone()))
+            .collect(),
         note: DRAFT_NOTE,
     }
 }
@@ -346,7 +561,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "Writes a draft (new, reply, reply_all or forward) and saves it in the account's Drafts. Nothing is sent. Returns the draft as it will go out.",
+        description = "Writes a draft (new, reply, reply_all or forward) and saves it in the account's Drafts, with any files asked for: ones from this account's mail, small text files you write, or files on this computer where the user allows them. Nothing is sent. Returns the draft as it will go out.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -358,7 +573,10 @@ impl Tools {
         &self,
         Parameters(input): Parameters<CreateIn>,
     ) -> Result<Json<DraftOut>, String> {
-        let detail = input.thread_id.clone().unwrap_or_default();
+        let detail = with_paths(
+            input.thread_id.clone().unwrap_or_default(),
+            input.attachments.as_deref(),
+        );
         let result = async {
             let kind = Kind::parse(input.kind.as_deref())?;
             let linked = self.account(&input.account, Level::Drafts).await?;
@@ -407,12 +625,18 @@ impl Tools {
                     message,
                     date: crate::when::millis(message.timestamp_ms, crate::when::LONG),
                 });
-            let out = drafts::outgoing(
+            let mut out = drafts::outgoing(
                 &linked.settings,
                 &linked.account,
                 &asked,
                 about_ref.as_ref(),
             )?;
+            attach(
+                &linked,
+                &mut out,
+                input.attachments.as_deref().unwrap_or_default(),
+            )
+            .await?;
             let client = linked.client.clone();
             let saving = out.clone();
             let saved = blocking(move || client.save_draft(None, &saving)).await?;
@@ -429,7 +653,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "Changes a draft this assistant wrote: each field given replaces the draft's. Nothing is sent.",
+        description = "Changes a draft this assistant wrote: each field given replaces the draft's, and files can be added or taken off. Nothing is sent.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -441,7 +665,7 @@ impl Tools {
         &self,
         Parameters(input): Parameters<UpdateIn>,
     ) -> Result<Json<DraftOut>, String> {
-        let detail = input.draft_id.clone();
+        let detail = with_paths(input.draft_id.clone(), input.add_attachments.as_deref());
         let result = async {
             let linked = self
                 .own_draft(&input.account, &input.draft_id, Level::Drafts)
@@ -456,7 +680,7 @@ impl Tools {
             let id = input.draft_id.clone();
             let draft = blocking(move || client.draft(&id)).await?;
             let [to, cc, bcc] = lists;
-            let out = drafts::rewritten(
+            let mut out = drafts::rewritten(
                 &linked.settings,
                 &linked.account,
                 &draft,
@@ -468,6 +692,16 @@ impl Tools {
                     body: input.body.clone(),
                 },
             );
+            detach(
+                &mut out,
+                input.remove_attachments.as_deref().unwrap_or_default(),
+            )?;
+            attach(
+                &linked,
+                &mut out,
+                input.add_attachments.as_deref().unwrap_or_default(),
+            )
+            .await?;
             let client = linked.client.clone();
             let (id, saving) = (input.draft_id.clone(), out.clone());
             let saved = blocking(move || client.save_draft(Some(&id), &saving)).await?;
@@ -637,5 +871,58 @@ mod tests {
         assert!(is_text("text/plain") && is_text("application/json"));
         assert!(!is_text("application/pdf"));
         assert!(is_picture("image/PNG") && !is_picture("image/svg+xml"));
+    }
+
+    #[test]
+    fn a_written_file_is_plain_data_with_a_plain_name() {
+        let file = written_file(" totals.CSV ", "a,b\n1,2\n").unwrap();
+        assert_eq!(file.name, "totals.CSV");
+        assert_eq!(file.mime, "text/csv");
+        assert_eq!(file.bytes, b"a,b\n1,2\n");
+        assert_eq!(written_file("meet.ics", "").unwrap().mime, "text/calendar");
+        // Nothing that runs or renders where it is opened.
+        for name in [
+            "run.sh",
+            "page.html",
+            "x.js",
+            "a.exe",
+            "doc.svg",
+            "noending",
+        ] {
+            assert!(written_file(name, "x").is_err(), "{name}");
+        }
+        // Never a path, a hidden file or a control character.
+        for name in [
+            "../notes.txt",
+            "a/b.txt",
+            "a\\b.txt",
+            "C:notes.txt",
+            ".env.txt",
+            "a\u{7}.txt",
+            "",
+        ] {
+            assert!(written_file(name, "x").is_err(), "{name:?}");
+        }
+        assert!(written_file("big.txt", &"x".repeat(MOST_WRITTEN_BYTES + 1)).is_err());
+        assert!(written_file("full.txt", &"x".repeat(MOST_WRITTEN_BYTES)).is_ok());
+    }
+
+    #[test]
+    fn detaching_takes_off_only_files_the_draft_has() {
+        let mut out = mail::Outgoing {
+            kept: vec![mail::Attachment {
+                message_id: "m".into(),
+                attachment_id: "a".into(),
+                name: "report.pdf".into(),
+                mime: "application/pdf".into(),
+                size: 10,
+                rfc_message_id: None,
+            }],
+            files: vec![written_file("notes.txt", "hi").unwrap()],
+            ..Default::default()
+        };
+        assert!(detach(&mut out, &["missing.pdf".into()]).is_err());
+        detach(&mut out, &["report.pdf".into(), "notes.txt".into()]).unwrap();
+        assert!(out.kept.is_empty() && out.files.is_empty());
     }
 }

@@ -60,6 +60,7 @@ sending-set-aside =
 # A message that could not be sent.
 sending-maybe-sent = Zpráva „{ $subject }“ už možná odešla: než ji pošleš znovu, zkontroluj Odeslané.
 sending-not-sent = Zpráva „{ $subject }“ se neodeslala.
+sending-forwarded-gone = Zpráva „{ $subject }“ se neodeslala: přeposílaná zpráva už na serveru není, takže její přílohy byly odebrány.
 # { $why } is one of the sentences above; these say where the message is now.
 sending-why-in-drafts = { $why } Je v konceptech.
 sending-why-kept = { $why } Je uložená na { $os ->

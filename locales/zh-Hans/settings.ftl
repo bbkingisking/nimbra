@@ -183,6 +183,10 @@ settings-density = 密度
 settings-density-default = 默认
 settings-density-comfortable = 宽松
 settings-density-compact = 紧凑
+settings-separation = 邮件之间
+settings-separation-none = 无
+settings-separation-lines = 线条
+settings-separation-stripes = 条纹
 settings-subject-own-line = 主题单独一行
 settings-subject-own-line-detail = 在邮件列表中，邮件开头显示在主题下方。
 settings-row-buttons = 会话上的按钮，最多四个
@@ -353,6 +357,31 @@ settings-signature-html-only = 此签名包含文本编辑器无法保留的 HTM
 settings-signature-edit-html = 以 HTML 编辑
 settings-signature-empty = 此签名为空。
 settings-signature-placeholder = 撰写你的签名…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = 图片
+settings-signature-picture-detail = 徽标或照片：PNG、JPEG、GIF 或 WebP。它会放在每封邮件里，而不是作为附件。
+settings-signature-picture-add = 添加图片…
+settings-signature-picture-change = 更换…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = 正在添加…
+settings-signature-picture-remove = 移除图片
+# The Open dialog's button.
+settings-signature-picture-prompt = 选择
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = 位置
+settings-signature-picture-beside = 在文本旁边
+settings-signature-picture-above = 在文本上方
+settings-signature-picture-size = 大小
+settings-signature-picture-small = 小
+settings-signature-picture-medium = 中
+settings-signature-picture-large = 大
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = 无法读取该文件。
+settings-signature-picture-too-large = 该文件超过 10 MB。请选择更小的文件。
+settings-signature-picture-not-picture = Nimbra 无法使用该文件。请选择 PNG、JPEG、GIF 或 WebP 图片。
+settings-signature-picture-too-detailed = 这张图片对签名来说太复杂了。简单一些的徽标效果最好。
+settings-signature-picture-not-saved = 无法将图片保存到这台{ -device }上。
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = 要删除“{ $name }”吗？
@@ -541,6 +570,8 @@ settings-about-updating = 正在更新…
 settings-about-check = 检查更新
 settings-about-checking = 正在检查…
 settings-about-website = 访问网站
+# Opens the newsletter question again.
+settings-about-news = 获取 Nimbra 资讯
 settings-about-privacy = 隐私
 settings-about-terms = 条款
 
@@ -574,6 +605,14 @@ settings-account-token-detail = 使用 Fastmail 的 API 令牌登录。旧令牌
 settings-account-password-detail = 使用密码或 API 密钥登录。
 settings-account-sign-in-microsoft = 在浏览器中使用 Microsoft 登录。
 settings-account-sign-in-google = 在浏览器中使用 Google 登录。
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = 共享邮箱
+settings-account-shared-detail = 你在 Microsoft 365 中拥有完全访问权限的邮箱，例如 support@。它们显示在边栏的“共享”下。
+settings-account-shared-add = 添加
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = 正在检查…
+settings-account-shared-remove = 移除共享邮箱
 # The group title above the account's mail on this device.
 settings-account-storage = 存储空间
 settings-account-storage-here = 在这台{ -device }上
@@ -601,6 +640,20 @@ settings-assistants-read-detail = 助手可以搜索和阅读此账户的邮件�
 settings-assistants-triage-detail = 还可以归档、移到废纸篓、加星标，以及标记为已读或未读。
 settings-assistants-drafts-detail = 还可以撰写草稿。草稿只会保存在“草稿”中。
 settings-assistants-send-detail = 还可以请求发送草稿。Nimbra 会逐封向你显示，只有你同意才会发送。
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = 这台{ -device }上的文件
+settings-assistants-files-label = 附加到草稿
+settings-assistants-files-none = 无
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = 选取文件夹…
+settings-assistants-files-any = 任何文件
+settings-assistants-files-none-detail = 助手只能附加你邮件中的文件，以及它们自己编写的文本文件。
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = { $folder } 及其中文件夹里的文件。
+settings-assistants-files-any-detail = 你能打开的任何文件，但隐藏文件以及系统和 App 为自己保留的内容除外。
+settings-assistants-files-any-warning = 即使是邮件让它这样做，助手也可以把你的任何文件附加到草稿中。发送前请检查每个文件。
+# The button of the system's folder picker.
+settings-assistants-files-choose = 允许
 settings-assistants-connect-title = 连接助手
 settings-assistants-claude-code = 在终端中运行一次此命令，即可将 Nimbra 添加到 Claude Code。
 settings-assistants-copy = 拷贝

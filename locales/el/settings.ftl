@@ -183,6 +183,10 @@ settings-density = Πυκνότητα
 settings-density-default = Προεπιλογή
 settings-density-comfortable = Άνετη
 settings-density-compact = Συμπαγής
+settings-separation = Ανάμεσα στα μηνύματα
+settings-separation-none = Τίποτα
+settings-separation-lines = Γραμμές
+settings-separation-stripes = Ρίγες
 settings-subject-own-line = Θέμα σε δική του γραμμή
 settings-subject-own-line-detail = Στη λίστα μηνυμάτων, η αρχή του email εμφανίζεται κάτω από το θέμα.
 settings-row-buttons = Κουμπιά σε μια συζήτηση, έως τέσσερα
@@ -354,6 +358,31 @@ settings-signature-html-only = Αυτή η υπογραφή έχει HTML που
 settings-signature-edit-html = Επεξεργασία σε HTML
 settings-signature-empty = Αυτή η υπογραφή είναι κενή.
 settings-signature-placeholder = Γράψτε την υπογραφή σας…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Εικόνα
+settings-signature-picture-detail = Ένα λογότυπο ή μια φωτογραφία: PNG, JPEG, GIF ή WebP. Μπαίνει μέσα σε κάθε μήνυμα, όχι ως συνημμένο.
+settings-signature-picture-add = Προσθήκη εικόνας…
+settings-signature-picture-change = Αλλαγή…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Προσθήκη…
+settings-signature-picture-remove = Αφαίρεση εικόνας
+# The Open dialog's button.
+settings-signature-picture-prompt = Επιλογή
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Θέση
+settings-signature-picture-beside = Δίπλα στο κείμενο
+settings-signature-picture-above = Πάνω από το κείμενο
+settings-signature-picture-size = Μέγεθος
+settings-signature-picture-small = Μικρό
+settings-signature-picture-medium = Μεσαίο
+settings-signature-picture-large = Μεγάλο
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = Δεν ήταν δυνατή η ανάγνωση του αρχείου.
+settings-signature-picture-too-large = Αυτό το αρχείο ξεπερνά τα 10 MB. Επιλέξτε ένα μικρότερο.
+settings-signature-picture-not-picture = Το Nimbra δεν μπορεί να χρησιμοποιήσει αυτό το αρχείο. Επιλέξτε μια εικόνα PNG, JPEG, GIF ή WebP.
+settings-signature-picture-too-detailed = Αυτή η εικόνα έχει πολλές λεπτομέρειες για υπογραφή. Ένα πιο απλό λογότυπο ταιριάζει καλύτερα.
+settings-signature-picture-not-saved = Δεν ήταν δυνατή η αποθήκευση της εικόνας σε αυτόν τον { -device }.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = Διαγραφή «{ $name }»;
@@ -546,6 +575,8 @@ settings-about-updating = Ενημέρωση…
 settings-about-check = Έλεγχος για ενημερώσεις
 settings-about-checking = Έλεγχος…
 settings-about-website = Επίσκεψη ιστότοπου
+# Opens the newsletter question again.
+settings-about-news = Νέα από το Nimbra
 settings-about-privacy = Απόρρητο
 settings-about-terms = Όροι
 
@@ -579,6 +610,14 @@ settings-account-token-detail = Συνδέεται με διακριτικό API
 settings-account-password-detail = Συνδέεται με τον κωδικό του ή ένα κλειδί API.
 settings-account-sign-in-microsoft = Συνδέεται με τη Microsoft, στο πρόγραμμα περιήγησης.
 settings-account-sign-in-google = Συνδέεται με τη Google, στο πρόγραμμα περιήγησης.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Κοινόχρηστα γραμματοκιβώτια
+settings-account-shared-detail = Γραμματοκιβώτια στα οποία έχετε πλήρη πρόσβαση στο Microsoft 365, όπως το support@. Εμφανίζονται στα Κοινόχρηστα στην πλαϊνή στήλη.
+settings-account-shared-add = Προσθήκη
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Έλεγχος…
+settings-account-shared-remove = Αφαίρεση κοινόχρηστου γραμματοκιβωτίου
 # The group title above the account's mail on this device.
 settings-account-storage = Αποθηκευτικός χώρος
 settings-account-storage-here = Σε αυτόν τον { -device }
@@ -606,6 +645,20 @@ settings-assistants-read-detail = Οι βοηθοί μπορούν να αναζ
 settings-assistants-triage-detail = Επίσης αρχειοθέτηση, μετακίνηση στον κάδο, αστέρι και σήμανση ως αναγνωσμένων ή μη αναγνωσμένων.
 settings-assistants-drafts-detail = Επίσης σύνταξη πρόχειρων. Αποθηκεύονται μόνο στα Πρόχειρα.
 settings-assistants-send-detail = Επίσης αίτημα αποστολής πρόχειρου. Το Nimbra σάς δείχνει κάθε μήνυμα και μόνο το δικό σας «ναι» το στέλνει.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Αρχεία σε αυτόν τον { -device }
+settings-assistants-files-label = Επισύναψη σε πρόχειρα
+settings-assistants-files-none = Τίποτα
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Επιλογή φακέλου…
+settings-assistants-files-any = Οποιοδήποτε αρχείο
+settings-assistants-files-none-detail = Οι βοηθοί μπορούν να επισυνάπτουν μόνο αρχεία από τα μηνύματά σας και αρχεία κειμένου που γράφουν οι ίδιοι.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Αρχεία στον φάκελο { $folder } και στους φακέλους του.
+settings-assistants-files-any-detail = Οποιοδήποτε αρχείο μπορείτε να ανοίξετε, εκτός από κρυφά αρχεία και όσα κρατούν για τον εαυτό τους το σύστημα και οι εφαρμογές.
+settings-assistants-files-any-warning = Ένας βοηθός μπορεί να επισυνάψει οποιοδήποτε αρχείο σας σε ένα πρόχειρο, ακόμη κι όταν του το ζητά ένα μήνυμα. Ελέγξτε κάθε αρχείο πριν από την αποστολή.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Να επιτρέπεται
 settings-assistants-connect-title = Σύνδεση βοηθού
 settings-assistants-claude-code = Εκτελέστε αυτό μία φορά σε ένα τερματικό για να προσθέσετε το Nimbra στο Claude Code.
 settings-assistants-copy = Αντιγραφή

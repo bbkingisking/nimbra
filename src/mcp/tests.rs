@@ -283,6 +283,118 @@ async fn drafts_and_triage_follow_the_level_and_their_writer() {
     assert_eq!(archived["changed"], json!(["t1"]));
     assert!(!mail.labels_of("t1").contains(&"INBOX".to_string()));
 
+    // Files: one it writes goes on the draft; one from mail must be in the thread; never
+    // a path, and never a kind that runs.
+    let with_file = structured(
+        &call(
+            &writer,
+            "update_draft",
+            json!({"account": "me@example.com", "draft_id": id,
+                "add_attachments": [{"name": "totals.csv", "text": "a,b\n1,2\n"}]}),
+        )
+        .await,
+    );
+    assert_eq!(with_file["attachments"], json!(["totals.csv"]));
+    let id = with_file["draft_id"].as_str().unwrap().to_string();
+    let saved = mail.drafts.lock().unwrap()[&id].files.clone();
+    assert_eq!(saved.len(), 1);
+    assert_eq!(saved[0].mime, "text/csv");
+    assert_eq!(saved[0].bytes, b"a,b\n1,2\n");
+    for refused in [
+        json!([{"name": "run.sh", "text": "rm -rf ~"}]),
+        json!([{"name": "/home/me/.ssh/id_rsa.txt", "text": "x"}]),
+        json!([{"thread_id": "t1", "message_id": "t1-1", "attachment_id": "nope"}]),
+        json!([{"thread_id": "t1", "name": "a.txt", "text": "both"}]),
+    ] {
+        let result = call(
+            &writer,
+            "update_draft",
+            json!({"account": "me@example.com", "draft_id": id, "add_attachments": refused}),
+        )
+        .await;
+        assert_eq!(result.is_error, Some(true), "{refused}");
+    }
+    // A file on this computer: refused, saying where the user allows it, until they do;
+    // then from the folder they chose only.
+    let dir = crate::folders::sandbox().join("mcp-files");
+    std::fs::create_dir_all(dir.join("allowed")).unwrap();
+    std::fs::write(dir.join("allowed/plan.pdf"), b"%PDF-1.7").unwrap();
+    std::fs::write(dir.join("other.pdf"), b"%PDF-1.7").unwrap();
+    let path = |name: &str| dir.join(name).display().to_string();
+    let off = call(
+        &writer,
+        "update_draft",
+        json!({"account": "me@example.com", "draft_id": id,
+            "add_attachments": [{"path": path("allowed/plan.pdf")}]}),
+    )
+    .await;
+    assert_eq!(off.is_error, Some(true));
+    assert!(
+        format!("{:?}", off.content).contains("Files on this "),
+        "{off:?}"
+    );
+    access::change(|a| a.files = super::local::Files::Folder(dir.join("allowed"))).unwrap();
+    let outside = call(
+        &writer,
+        "update_draft",
+        json!({"account": "me@example.com", "draft_id": id,
+            "add_attachments": [{"path": path("other.pdf")}]}),
+    )
+    .await;
+    assert_eq!(outside.is_error, Some(true));
+    assert!(format!("{:?}", outside.content).contains("outside the folder"));
+    let with_pdf = structured(
+        &call(
+            &writer,
+            "update_draft",
+            json!({"account": "me@example.com", "draft_id": id,
+                "add_attachments": [{"path": path("allowed/plan.pdf")}]}),
+        )
+        .await,
+    );
+    // (The fake server reads a draft back without the files uploaded to it, so the
+    // earlier totals.csv isn't carried over here as a real server's draft carries it.)
+    assert_eq!(with_pdf["attachments"], json!(["plan.pdf"]));
+    let id = with_pdf["draft_id"].as_str().unwrap().to_string();
+    let saved = mail.drafts.lock().unwrap()[&id].files.clone();
+    assert_eq!(saved.len(), 1);
+    assert_eq!(saved[0].mime, "application/pdf");
+    assert_eq!(saved[0].bytes, b"%PDF-1.7");
+    // The log names the file, for the user to see what was taken.
+    let logged = access::TEST_LOG.lock().unwrap().clone();
+    assert!(
+        logged
+            .iter()
+            .any(|e| e.tool == "update_draft" && e.detail.contains("plan.pdf")),
+        "{logged:?}"
+    );
+    access::change(|a| a.files = super::local::Files::Off).unwrap();
+    let missing = call(
+        &writer,
+        "update_draft",
+        json!({"account": "me@example.com", "draft_id": id, "remove_attachments": ["nope.pdf"]}),
+    )
+    .await;
+    assert_eq!(missing.is_error, Some(true));
+    let made_with = structured(
+        &call(
+            &writer,
+            "create_draft",
+            json!({"account": "me@example.com", "to": ["ana@example.com"], "body": "Here",
+                "attachments": [{"name": "notes.md", "text": "# Notes"}]}),
+        )
+        .await,
+    );
+    assert_eq!(made_with["attachments"], json!(["notes.md"]));
+    let other_id = made_with["draft_id"].as_str().unwrap().to_string();
+    let gone = call(
+        &writer,
+        "delete_draft",
+        json!({"account": "me@example.com", "draft_id": other_id}),
+    )
+    .await;
+    assert_ne!(gone.is_error, Some(true));
+
     let deleted = call(
         &writer,
         "delete_draft",

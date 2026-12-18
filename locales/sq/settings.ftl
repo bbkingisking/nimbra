@@ -186,6 +186,10 @@ settings-density = Dendësia
 settings-density-default = E parazgjedhur
 settings-density-comfortable = E rehatshme
 settings-density-compact = Kompakte
+settings-separation = Mes mesazheve
+settings-separation-none = Asgjë
+settings-separation-lines = Vija
+settings-separation-stripes = Shirita
 settings-subject-own-line = Subjekti në rresht më vete
 settings-subject-own-line-detail = Në listën e mesazheve, fillimi i mesazhit shkon nën subjekt.
 settings-row-buttons = Butonat te një bisedë, deri në katër
@@ -357,6 +361,31 @@ settings-signature-html-only = Ky nënshkrim ka HTML që redaktuesi i tekstit nu
 settings-signature-edit-html = Redakto në HTML
 settings-signature-empty = Ky nënshkrim është bosh.
 settings-signature-placeholder = Shkruani nënshkrimin tuaj…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Figura
+settings-signature-picture-detail = Një logo ose foto: PNG, JPEG, GIF ose WebP. Vendoset brenda çdo mesazhi, jo si bashkëngjitje.
+settings-signature-picture-add = Shto figurë…
+settings-signature-picture-change = Ndrysho…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Po shtohet…
+settings-signature-picture-remove = Hiq figurën
+# The Open dialog's button.
+settings-signature-picture-prompt = Zgjidh
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Vendosja
+settings-signature-picture-beside = Pranë tekstit
+settings-signature-picture-above = Mbi tekst
+settings-signature-picture-size = Madhësia
+settings-signature-picture-small = E vogël
+settings-signature-picture-medium = Mesatare
+settings-signature-picture-large = E madhe
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = Skedari nuk u lexua dot.
+settings-signature-picture-too-large = Ky skedar është mbi 10 MB. Zgjidhni një më të vogël.
+settings-signature-picture-not-picture = Nimbra nuk mund ta përdorë këtë skedar. Zgjidhni një figurë PNG, JPEG, GIF ose WebP.
+settings-signature-picture-too-detailed = Kjo figurë ka shumë detaje për një nënshkrim. Një logo më e thjeshtë funksionon më mirë.
+settings-signature-picture-not-saved = Figura nuk u ruajt dot në këtë { -device }.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = Të fshihet “{ $name }”?
@@ -549,6 +578,8 @@ settings-about-updating = Po përditësohet…
 settings-about-check = Kontrollo për përditësime
 settings-about-checking = Po kontrollohet…
 settings-about-website = Vizito faqen
+# Opens the newsletter question again.
+settings-about-news = Merr lajme nga Nimbra
 settings-about-privacy = Privatësia
 settings-about-terms = Kushtet
 
@@ -582,6 +613,14 @@ settings-account-token-detail = Hyn me një token API nga Fastmail. Krijoni një
 settings-account-password-detail = Hyn me fjalëkalimin e saj ose një çelës API.
 settings-account-sign-in-microsoft = Hyn me Microsoft, në shfletuesin tuaj.
 settings-account-sign-in-google = Hyn me Google, në shfletuesin tuaj.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Kuti postare të përbashkëta
+settings-account-shared-detail = Kutitë postare ku keni Qasje të Plotë në Microsoft 365, si support@. Shfaqen te Të përbashkëtat në shiritin anësor.
+settings-account-shared-add = Shto
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Po kontrollohet…
+settings-account-shared-remove = Hiq kutinë postare të përbashkët
 # The group title above the account's mail on this device.
 settings-account-storage = Hapësira
 settings-account-storage-here = Në këtë { -device }
@@ -609,6 +648,20 @@ settings-assistants-read-detail = Asistentët mund të kërkojnë dhe të lexojn
 settings-assistants-triage-detail = Edhe të arkivojnë, të hedhin në kosh, të vendosin yll dhe të shënojnë postën si të lexuar ose të palexuar.
 settings-assistants-drafts-detail = Edhe të shkruajnë skica. Ato ruhen vetëm te Skicat.
 settings-assistants-send-detail = Edhe të kërkojnë të dërgojnë një skicë. Nimbra jua tregon çdo mesazh dhe vetëm “po”-ja juaj e dërgon.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Skedarë në këtë { -device }
+settings-assistants-files-label = Bashkëngjit te skicat
+settings-assistants-files-none = Asgjë
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Zgjidh dosjen…
+settings-assistants-files-any = Çdo skedar
+settings-assistants-files-none-detail = Asistentët mund të bashkëngjitin vetëm skedarë nga posta jote dhe skedarë teksti që shkruajnë vetë.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Skedarët në { $folder } dhe në dosjet brenda saj.
+settings-assistants-files-any-detail = Çdo skedar që mund të hapësh, përveç skedarëve të fshehur dhe asaj që sistemi dhe aplikacionet mbajnë për vete.
+settings-assistants-files-any-warning = Një asistent mund t’i bashkëngjitë një skice cilindo nga skedarët e tu, edhe kur një email i kërkon ta bëjë. Shiko çdo skedar para se ta dërgosh.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Lejo
 settings-assistants-connect-title = Lidhni një asistent
 settings-assistants-claude-code = Ekzekutojeni këtë një herë në një terminal për të shtuar Nimbra-n te Claude Code.
 settings-assistants-copy = Kopjo

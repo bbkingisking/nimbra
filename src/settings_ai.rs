@@ -10,7 +10,7 @@ use crate::ai::{
     http,
     model::AiError,
     prompt::{self, Job},
-    providers::{Key, claude_cli, codex_cli},
+    providers::{Key, antigravity, claude_cli, codex_cli},
     settings::{self as ai_settings, Provider},
 };
 
@@ -40,6 +40,8 @@ pub(super) struct AiPane {
 enum Trying {
     Running(#[allow(dead_code)] StopOnDrop),
     Worked(String),
+    /// It answered, but stopped at the limit before the answer was finished.
+    Cut,
     Failed(AiError),
 }
 
@@ -66,15 +68,25 @@ pub(crate) fn provider_name(provider: Provider) -> SharedString {
         Provider::Local => t!("ai-provider-local"),
         Provider::Anthropic => t!("ai-provider-anthropic"),
         Provider::OpenAi => t!("ai-provider-openai"),
+        Provider::Gemini => t!("ai-provider-gemini"),
         Provider::Custom => t!("ai-provider-custom"),
         Provider::ClaudeCode => t!("ai-provider-claude-code"),
         Provider::Codex => t!("ai-provider-codex"),
+        Provider::Antigravity => t!("ai-provider-antigravity"),
     }
 }
 
 /// An error, as shown.
 pub(crate) fn error_text(error: AiError) -> SharedString {
     crate::i18n::lookup(error.message_key(), None)
+}
+
+/// An answer stopped at the limit before it was finished: said in amber (nothing failed,
+/// there's a setting to change), with `after` under it (Change limit, where Settings isn't
+/// open on it already).
+pub(crate) fn limit_callout(t: &Theme, after: Option<AnyElement>) -> AnyElement {
+    let limit = crate::i18n::number(u64::from(ai_settings::load().answer_limit()));
+    crate::ui::warning_callout(t, &t!("ai-limit-reached", limit = limit), after)
 }
 
 impl SettingsWindow {
@@ -159,16 +171,34 @@ impl SettingsWindow {
             ],
         ));
 
-        let rows = match provider {
+        let mut rows = match provider {
             Provider::Local => self.ai_local_rows(t, &settings, cx),
             Provider::Anthropic | Provider::OpenAi => self.ai_key_rows(t, &settings, cx),
+            Provider::Gemini => {
+                let mut rows = self.ai_key_rows(t, &settings, cx);
+                // Where a key comes from, and why it should be a billed project's.
+                rows.push(
+                    div()
+                        .px(dp(16.))
+                        .py(dp(12.))
+                        .child(meta(t!("settings-ai-gemini-note"), t.text3))
+                        .into_any_element(),
+                );
+                rows
+            }
             Provider::Custom => {
                 let mut rows = vec![self.ai_base_row(t, &settings.custom_base, false, cx)];
                 rows.extend(self.ai_key_rows(t, &settings, cx));
                 rows
             }
-            Provider::ClaudeCode | Provider::Codex => self.ai_cli_rows(t, &settings, cx),
+            Provider::ClaudeCode | Provider::Codex | Provider::Antigravity => {
+                self.ai_cli_rows(t, &settings, cx)
+            }
         };
+        // The CLIs take no limit: they answer as their own settings say.
+        if !provider.is_cli() {
+            rows.push(self.ai_limit_row(t, &settings, cx));
+        }
         let title = provider_name(provider);
         out.push(group(t, Some(&title), rows));
         out.push(self.ai_try_group(t, cx));
@@ -473,7 +503,7 @@ impl SettingsWindow {
             Some(Err(e)) => Some(models_failed(*e, provider)),
             _ => None,
         };
-        let refresh = button(t, ButtonKind::Ghost, &t!("settings-ai-refresh"), None)
+        let refresh = button(t, ButtonKind::Secondary, &t!("settings-ai-refresh"), None)
             .id("ai-refresh")
             .stop(self.stops.get("ai-refresh", cx), t)
             .h(dp(30.))
@@ -502,10 +532,44 @@ impl SettingsWindow {
         )
     }
 
+    /// The longest answer a model may give, in tokens, its thinking included.
+    fn ai_limit_row(
+        &self,
+        t: &Theme,
+        settings: &ai_settings::Settings,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let label = t!("settings-ai-limit");
+        let names: Vec<String> = ai_settings::LIMITS
+            .iter()
+            .map(|n| crate::i18n::number(u64::from(*n)))
+            .collect();
+        let options: Vec<&str> = names.iter().map(String::as_str).collect();
+        let selected = ai_settings::LIMITS
+            .iter()
+            .position(|n| *n == settings.answer_limit())
+            .unwrap_or(0);
+        let choice = self.choice_with(
+            t,
+            "ai-limit",
+            &label,
+            &options,
+            selected,
+            cx,
+            |this, i, cx| {
+                ai_settings::change(|s| s.limit = ai_settings::LIMITS[i]);
+                this.ai.trying = None;
+                cx.notify();
+            },
+        );
+        row(t, &label, &t!("settings-ai-limit-detail"), choice)
+    }
+
     fn ai_list_models(&mut self, cx: &mut Context<Self>) {
         let settings = ai_settings::load();
         let provider = settings.provider;
-        if provider.is_cli() {
+        // Claude Code's aliases are its own; Codex can't list. Antigravity asks itself.
+        if provider.is_cli() && provider != Provider::Antigravity {
             self.ai.models = Some((provider, Ok(Vec::new())));
             return;
         }
@@ -520,7 +584,9 @@ impl SettingsWindow {
                 if ai_settings::load().provider == provider {
                     // Until the user chooses, the cheapest listed (`ai::cheapest`), so a
                     // fresh setup works at once and costs the least.
+                    // A CLI keeps its own default until the user picks.
                     if let Ok(models) = &listed
+                        && !provider.is_cli()
                         && ai_settings::load().pick_cheapest(provider, models)
                     {
                         ai_settings::change(|s| {
@@ -546,6 +612,7 @@ impl SettingsWindow {
         let provider = settings.provider;
         let found = match provider {
             Provider::ClaudeCode => claude_cli::find(settings.claude_path.as_deref()),
+            Provider::Antigravity => antigravity::find(settings.antigravity_path.as_deref()),
             _ => codex_cli::find(settings.codex_path.as_deref()),
         };
         let program = match &found {
@@ -565,6 +632,20 @@ impl SettingsWindow {
         if provider == Provider::ClaudeCode {
             for alias in CLAUDE_ALIASES {
                 options.push((SharedString::from(alias_name(alias)), alias.to_string()));
+            }
+        }
+        // Antigravity says which models the user's account offers.
+        let mut reason = None;
+        if provider == Provider::Antigravity && found.is_some() {
+            match self.ai.models.as_ref().filter(|(p, _)| *p == provider) {
+                None if !self.ai.models_loading => self.ai_list_models(cx),
+                Some((_, Ok(models))) => {
+                    for model in models {
+                        options.push((SharedString::from(model.clone()), model.clone()));
+                    }
+                }
+                Some((_, Err(e))) => reason = Some(models_failed(*e, provider)),
+                None => {}
             }
         }
         let current = settings.model_name().to_string();
@@ -591,12 +672,25 @@ impl SettingsWindow {
         );
         let detail = match provider {
             Provider::ClaudeCode => t!("settings-ai-cli-model-detail"),
+            Provider::Antigravity => t!("settings-ai-antigravity-model-detail"),
             _ => t!("settings-ai-codex-model-detail"),
         };
         let note = match provider {
             Provider::ClaudeCode => t!("settings-ai-claude-code-note"),
+            Provider::Antigravity => t!("settings-ai-antigravity-note"),
             _ => t!("settings-ai-codex-note"),
         };
+        // A column for the list and, under it, why Antigravity's models couldn't be read; its
+        // items keep their own width, as the list has everywhere else.
+        let select = div()
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap(dp(8.))
+            .w_full()
+            .min_w(dp(0.))
+            .child(select)
+            .when_some(reason, |d, reason| d.child(meta(reason, t.text3)));
         vec![
             stacked_row(t, &t!("settings-ai-cli-program"), "", program),
             stacked_row(t, &t!("settings-ai-model"), &detail, select),
@@ -612,12 +706,17 @@ impl SettingsWindow {
         let running = matches!(self.ai.trying, Some(Trying::Running(_)));
         let said = match &self.ai.trying {
             None => None,
-            Some(Trying::Running(_)) => Some(meta(t!("settings-ai-try-running"), t.text3)),
-            Some(Trying::Worked(text)) => Some(meta(
-                t!("settings-ai-try-worked", answer = text.clone()),
-                t.mint,
-            )),
-            Some(Trying::Failed(e)) => Some(meta(error_text(*e), t.rose)),
+            Some(Trying::Running(_)) => Some(
+                crate::ui::ai_working(t, meta(t!("settings-ai-try-running"), t.text3))
+                    .into_any_element(),
+            ),
+            Some(Trying::Worked(text)) => Some(
+                meta(t!("settings-ai-try-worked", answer = text.clone()), t.mint)
+                    .into_any_element(),
+            ),
+            // The limit is in this tab, just above: no button to it.
+            Some(Trying::Cut) => Some(limit_callout(t, None)),
+            Some(Trying::Failed(e)) => Some(crate::ui::error_callout(t, &error_text(*e), None)),
         };
         group(
             t,
@@ -670,6 +769,10 @@ impl SettingsWindow {
                         outcome = Trying::Worked(prompt::tidy(&text));
                         break;
                     }
+                    Update::Cut => {
+                        outcome = Trying::Cut;
+                        break;
+                    }
                     Update::Failed(e) => {
                         outcome = Trying::Failed(e);
                         break;
@@ -716,6 +819,7 @@ pub(crate) fn where_to(settings: &ai_settings::Settings) -> String {
     match settings.provider {
         Provider::Anthropic | Provider::ClaudeCode => "Anthropic".into(),
         Provider::OpenAi | Provider::Codex => "OpenAI".into(),
+        Provider::Gemini | Provider::Antigravity => "Google".into(),
         Provider::Custom => http::endpoint(&settings.custom_base)
             .ok()
             .and_then(|u| u.host_str().map(str::to_string))
@@ -825,6 +929,7 @@ mod tests {
             (Provider::ClaudeCode, "Anthropic"),
             (Provider::OpenAi, "OpenAI"),
             (Provider::Codex, "OpenAI"),
+            (Provider::Gemini, "Google"),
         ] {
             assert_eq!(where_to(&with(provider, "")), to, "{provider:?}");
         }

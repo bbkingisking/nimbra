@@ -183,6 +183,10 @@ settings-density = Täthet
 settings-density-default = Standard
 settings-density-comfortable = Luftig
 settings-density-compact = Kompakt
+settings-separation = Mellan meddelanden
+settings-separation-none = Inget
+settings-separation-lines = Linjer
+settings-separation-stripes = Ränder
 settings-subject-own-line = Ämnet på egen rad
 settings-subject-own-line-detail = I meddelandelistan hamnar början av mejlet under ämnet.
 settings-row-buttons = Knappar på en konversation, upp till fyra
@@ -354,6 +358,31 @@ settings-signature-html-only = Signaturen har HTML som textredigeraren inte kan 
 settings-signature-edit-html = Redigera i HTML
 settings-signature-empty = Signaturen är tom.
 settings-signature-placeholder = Skriv din signatur…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Bild
+settings-signature-picture-detail = En logotyp eller ett foto: PNG, JPEG, GIF eller WebP. Den ligger i varje meddelande, inte som bilaga.
+settings-signature-picture-add = Lägg till bild…
+settings-signature-picture-change = Byt…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Lägger till…
+settings-signature-picture-remove = Ta bort bild
+# The Open dialog's button.
+settings-signature-picture-prompt = Välj
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Placering
+settings-signature-picture-beside = Bredvid text
+settings-signature-picture-above = Ovanför text
+settings-signature-picture-size = Storlek
+settings-signature-picture-small = Liten
+settings-signature-picture-medium = Mellan
+settings-signature-picture-large = Stor
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = Filen kunde inte läsas.
+settings-signature-picture-too-large = Filen är större än 10 MB. Välj en mindre.
+settings-signature-picture-not-picture = Nimbra kan inte använda den filen. Välj en PNG-, JPEG-, GIF- eller WebP-bild.
+settings-signature-picture-too-detailed = Bilden är för detaljerad för en signatur. En enklare logotyp fungerar bäst.
+settings-signature-picture-not-saved = Bilden kunde inte sparas på din { -device }.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = Radera ”{ $name }”?
@@ -546,6 +575,8 @@ settings-about-updating = Uppdaterar…
 settings-about-check = Sök efter uppdateringar
 settings-about-checking = Söker…
 settings-about-website = Besök webbplatsen
+# Opens the newsletter question again.
+settings-about-news = Få nyheter från Nimbra
 settings-about-privacy = Integritet
 settings-about-terms = Villkor
 
@@ -579,6 +610,14 @@ settings-account-token-detail = Loggar in med en API-token från Fastmail. Skapa
 settings-account-password-detail = Loggar in med sitt lösenord eller en API-nyckel.
 settings-account-sign-in-microsoft = Loggar in med Microsoft i din webbläsare.
 settings-account-sign-in-google = Loggar in med Google i din webbläsare.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Gemensamma brevlådor
+settings-account-shared-detail = Brevlådor som du har fullständig åtkomst till i Microsoft 365, som support@. De visas under Gemensamma i sidofältet.
+settings-account-shared-add = Lägg till
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Kontrollerar…
+settings-account-shared-remove = Ta bort gemensam brevlåda
 # The group title above the account's mail on this device.
 settings-account-storage = Lagring
 settings-account-storage-here = På din { -device }
@@ -606,6 +645,20 @@ settings-assistants-read-detail = Assistenter kan söka i och läsa kontots e-po
 settings-assistants-triage-detail = Kan även arkivera, slänga, stjärnmärka och markera e-post som läst eller oläst.
 settings-assistants-drafts-detail = Kan även skriva utkast. De sparas bara i Utkast.
 settings-assistants-send-detail = Kan även be om att skicka ett utkast. Nimbra visar dig varje meddelande, och bara ditt ja skickar det.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Filer på din { -device }
+settings-assistants-files-label = Bifoga i utkast
+settings-assistants-files-none = Inget
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Välj mapp…
+settings-assistants-files-any = Vilken fil som helst
+settings-assistants-files-none-detail = Assistenter kan bara bifoga filer från din e-post och textfiler som de skriver själva.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Filer i { $folder } och mapparna i den.
+settings-assistants-files-any-detail = Vilken fil som helst som du kan öppna, utom dolda filer och det som systemet och appar har för sig själva.
+settings-assistants-files-any-warning = En assistent kan bifoga vilken av dina filer som helst i ett utkast, även när ett mejl säger åt den att göra det. Titta på varje fil innan du skickar.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Tillåt
 settings-assistants-connect-title = Anslut en assistent
 settings-assistants-claude-code = Kör det här en gång i en terminal för att lägga till Nimbra i Claude Code.
 settings-assistants-copy = Kopiera

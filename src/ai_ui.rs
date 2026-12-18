@@ -45,6 +45,8 @@ pub(super) struct AiCard {
     kind: CardKind,
     text: String,
     state: CardState,
+    /// Done, but stopped at the limit (Settings › AI) before the answer was finished.
+    cut: bool,
     /// What it is asked about: the thread as it was when the card opened, so Again asks the
     /// same whatever the main window shows since.
     job: Job,
@@ -224,6 +226,7 @@ impl Nimbra {
             kind,
             text: String::new(),
             state,
+            cut: false,
             job,
             source: source(&settings),
             run: 0,
@@ -259,6 +262,7 @@ impl Nimbra {
         let run = RUNS.fetch_add(1, Ordering::Relaxed) + 1;
         if let Some(card) = self.ai_card.as_mut() {
             card.text.clear();
+            card.cut = false;
             card.source = source;
             card.run = run;
             card.state = CardState::Running(StopOnDrop(running.cancel.clone()));
@@ -275,8 +279,9 @@ impl Nimbra {
                         };
                         match update {
                             Update::Text(text) => card.text.push_str(&text),
-                            Update::Done => {
+                            Update::Done | Update::Cut => {
                                 card.text = prompt::tidy(&card.text);
+                                card.cut = matches!(update, Update::Cut);
                                 card.state = CardState::Done;
                             }
                             Update::Failed(AiError::Cancelled) => {}
@@ -431,9 +436,27 @@ impl Nimbra {
                 )
             }
             CardState::Running(_) if card.text.trim().is_empty() => {
-                div().child(body_text(t!("ai-card-thinking"), t.text3))
+                crate::ui::ai_working(t, body_text(t!("ai-card-thinking"), t.text3))
             }
-            CardState::Running(_) | CardState::Done => paragraphs(&card.text, t),
+            // What came, and under it why it ends there, with the way to raise the limit.
+            CardState::Done if card.cut => div()
+                .flex()
+                .flex_col()
+                .gap(dp(12.))
+                .child(paragraphs(&card.text, self.settings.reader_text, t))
+                .child(settings_window::settings_ai::limit_callout(
+                    t,
+                    Some(
+                        button(t, ButtonKind::Secondary, &t!("ai-limit-change"), None)
+                            .id("ai-card-change-limit")
+                            .press_soft()
+                            .on_click(cx.listener(|this, _, _, cx| this.open_ai_settings(cx)))
+                            .into_any_element(),
+                    ),
+                )),
+            CardState::Running(_) | CardState::Done => {
+                paragraphs(&card.text, self.settings.reader_text, t)
+            }
             CardState::Failed(e) => {
                 let set_up = matches!(
                     e,
@@ -444,23 +467,19 @@ impl Nimbra {
                         | AiError::NoSuchModel
                         | AiError::BadEndpoint
                 );
-                div()
-                    .flex()
-                    .flex_col()
-                    .items_start()
-                    .gap(dp(12.))
-                    .child(body_text(
-                        settings_window::settings_ai::error_text(*e),
-                        t.rose,
-                    ))
-                    .when(set_up, |d| {
-                        d.child(
-                            button(t, ButtonKind::Secondary, &t!("ai-card-open-settings"), None)
-                                .id("ai-card-open-settings")
-                                .press_soft()
-                                .on_click(cx.listener(|this, _, _, cx| this.open_ai_settings(cx))),
-                        )
-                    })
+                // What went wrong in the error's own box, with the way to fix it under it.
+                let settings = set_up.then(|| {
+                    button(t, ButtonKind::Secondary, &t!("ai-card-open-settings"), None)
+                        .id("ai-card-open-settings")
+                        .press_soft()
+                        .on_click(cx.listener(|this, _, _, cx| this.open_ai_settings(cx)))
+                        .into_any_element()
+                });
+                div().child(crate::ui::error_callout(
+                    t,
+                    &settings_window::settings_ai::error_text(*e),
+                    settings,
+                ))
             }
         };
         Some(
@@ -586,14 +605,16 @@ thread_local! {
         Default::default();
 }
 
-/// The answer as plain text: each line its own, more room between paragraphs.
-fn paragraphs(text: &str, t: &Theme) -> Div {
+/// The answer as plain text: each line its own, more room between paragraphs. At the
+/// reader's text size, as the email under it is.
+fn paragraphs(text: &str, size: crate::settings::TextSize, t: &Theme) -> Div {
+    let (text_size, line_height) = size.metrics();
     div()
         .flex()
         .flex_col()
         .gap(dp(8.))
-        .text_size(dp(15.))
-        .line_height(dp(26.))
+        .text_size(dp(text_size))
+        .line_height(dp(line_height))
         .text_color(t.text2)
         .children(
             text.split("\n\n")

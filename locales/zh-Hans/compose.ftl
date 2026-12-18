@@ -82,6 +82,7 @@ compose-still-saving = 该草稿仍在存储中。请稍后再试。
 compose-draft-deleted-elsewhere = 此草稿已在另一台设备上删除。继续撰写即可将其存储为新草稿。
 compose-draft-gone-on-send = 未发送：此草稿已在另一台设备上发送或删除。再次发送即可作为新邮件发送。
 compose-sent-elsewhere = 此邮件已从另一台设备发送。继续撰写即可将你的更改存储为新草稿。
+compose-forwarded-gone = 所转发的邮件已不在服务器上，因此其附件已被移除。你可以不带附件发送，或从该邮件现在所在的位置重新转发。
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = 粘贴或编写签名的 HTML

@@ -79,6 +79,7 @@ sidebar-dismiss = Hiqe
 ## The Settings row at the bottom
 
 sidebar-settings = Preferencat
+sidebar-add-account = Shto llogari
 # Under every account's mailboxes: how many accounts there are.
 sidebar-accounts =
     { $n ->

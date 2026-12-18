@@ -5,6 +5,17 @@ errors-signed-out = Oturumunuzun süresi doldu
 errors-rate-limited = Gmail şu anda meşgul (çok fazla istek). Bir dakika sonra yeniden deneyin.
 errors-busy = Posta sunucusu meşgul. Biraz sonra yeniden deneyin.
 errors-other-mailbox = Postalar henüz paylaşılan bir posta kutusu ile başka bir posta kutusu arasında taşınamaz.
+# A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
+# or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
+errors-shared-mailbox-unavailable = Microsoft { $address } adresini açmanıza izin vermedi. Ona Tam Erişim izniniz olduğunu ve onun için IMAP’in açık olduğunu denetleyin (yöneticiniz ikisini de denetleyebilir). Yeni bir iznin çalışması bir saati bulabilir.
+# Why a shared mailbox typed in Settings › Accounts was not added.
+errors-shared-mailbox-not-an-address = Bu bir e-posta adresi değil.
+errors-shared-mailbox-own-address = Bu, bu hesabın kendi adresi. Onunla paylaşılan bir posta kutusu ekleyin.
+errors-shared-mailbox-already-there = Bu paylaşılan posta kutusu zaten var.
+errors-shared-mailbox-not-microsoft = Paylaşılan bir posta kutusunu bu şekilde yalnızca bir Microsoft hesabı açabilir.
+# { $most } is how many shared mailboxes an account can open (10).
+errors-shared-mailbox-too-many = Bir hesap en fazla { $most } paylaşılan posta kutusu açabilir.
+errors-shared-mailbox-no-id = Nimbra onu ekleyemedi. Yeniden deneyin.
 errors-may-have-arrived = Gmail’den yanıt gelmedi. Bağlantınızı kontrol edin.
 errors-draft-gone = Bu taslak artık Gmail’de değil.
 # A password was refused where the provider takes only an app password. { $provider } is

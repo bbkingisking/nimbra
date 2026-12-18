@@ -9,7 +9,7 @@ use super::settings_keys::{
     OptionNext, OptionPrev, PageNext, PagePrev, ShowPage, Stops,
 };
 use super::*;
-use crate::list_look::{Density, ListLook};
+use crate::list_look::{Density, ListLook, Separation};
 use crate::settings::{
     BadgeCount, MarkRead, NotificationAction, NotifyAbout, TextSize, ThemeChoice,
 };
@@ -35,6 +35,8 @@ pub(super) mod settings_ai;
 // Settings › Composing: a signature made by writing help (`Action::Signature`).
 #[path = "settings_signature_ai.rs"]
 mod settings_signature_ai;
+#[path = "settings_signature_picture.rs"]
+mod settings_signature_picture;
 
 /// The app's icon on About, in points.
 const ABOUT_ICON: f32 = 96.;
@@ -85,6 +87,7 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-appearance", Tab::Appearance),
     ("settings-privacy", Tab::Privacy),
     ("settings-assistants", Tab::Assistants),
+    ("settings-assistants-files", Tab::Assistants),
     ("settings-ai", Tab::Ai),
     ("settings-shortcuts", Tab::Shortcuts),
     ("settings-shortcuts-record", Tab::Shortcuts),
@@ -288,6 +291,12 @@ pub(super) struct SettingsWindow {
     /// been drawn once since Composing opened (its width is known from the second frame).
     sig_chips_scroll: gpui::ScrollHandle,
     sig_chips_measured: bool,
+    /// The signature (id) whose picture is being read and prepared.
+    sig_picture_busy: Option<String>,
+    /// Why the last picture chosen could not be used, for the signature (id) it was for.
+    sig_picture_note: Option<(String, SharedString)>,
+    /// A signature just made, whose chip the row scrolls to when it is next drawn.
+    sig_scroll_to: Option<String>,
     /// A press on the chips that may drag them sideways, and whether the last press did
     /// (then letting go picks nothing).
     sig_drag: Option<crate::drag_scroll::DragScroll>,
@@ -303,6 +312,13 @@ pub(super) struct SettingsWindow {
     alias_placeholder_for: Option<String>,
     alias_error: Option<crate::settings::AliasRefused>,
     alias_anchor: std::rc::Rc<std::cell::Cell<(f32, f32, f32)>>,
+    /// An account's page › Shared mailboxes (a Microsoft account's): the address field and
+    /// the account it is for, why the last address typed was not added, and the account
+    /// whose check with Microsoft is underway (Add is busy meanwhile).
+    shared_address: Entity<TextInput>,
+    shared_for: Option<String>,
+    shared_error: Option<SharedString>,
+    shared_checking: Option<String>,
     /// Appearance › Colors › Custom: the theme whose colours are edited (None: the one
     /// shown), the colour picked to change (`theme::CUSTOM_ROLES`), and its hex field with
     /// the colour it was last filled with.
@@ -457,6 +473,7 @@ impl SettingsWindow {
         smime_password.update(cx, |input, _| input.set_secret(true));
         let alias_address = field(cx, || "name@domain".into());
         let alias_name = field(cx, || t!("settings-alias-name-placeholder"));
+        let shared_address = field(cx, || "support@example.com".into());
         let custom_hex = field(cx, || "#6e5cf6".into());
         let ai_base = field(cx, || crate::ai::settings::OLLAMA.into());
         let ai_key = field(cx, || t!("settings-ai-key-placeholder"));
@@ -501,6 +518,17 @@ impl SettingsWindow {
                 },
             ));
         }
+        // The same for a shared mailbox's address.
+        subscriptions.push(
+            cx.subscribe(
+                &shared_address,
+                |this, _, event: &InputEvent, cx| match event {
+                    InputEvent::Enter => this.add_shared_mailbox(cx),
+                    InputEvent::Changed if this.shared_error.take().is_some() => cx.notify(),
+                    _ => {}
+                },
+            ),
+        );
         subscriptions.push(cx.subscribe(&smime_password, |this, _, event, cx| {
             this.smime_password_event(event, cx)
         }));
@@ -582,6 +610,9 @@ impl SettingsWindow {
             sig_tab: None,
             sig_anchor: Default::default(),
             sig_chips_scroll: gpui::ScrollHandle::new(),
+            sig_picture_busy: None,
+            sig_picture_note: None,
+            sig_scroll_to: None,
             sig_chips_measured: false,
             sig_drag: None,
             sig_dragged: false,
@@ -592,6 +623,10 @@ impl SettingsWindow {
             alias_placeholder_for: None,
             alias_error: None,
             alias_anchor: Default::default(),
+            shared_address,
+            shared_for: None,
+            shared_error: None,
+            shared_checking: None,
             custom_dark: None,
             custom_role: 0,
             custom_hex,
@@ -1587,7 +1622,10 @@ impl Render for SettingsWindow {
                                 // In the middle of the pane, whatever the window's size
                                 // (and scrolling when it is too short).
                                 // (A percentage height does not resolve inside a scroll.)
+                                // It wraps, so it fits any width: no floor to
+                                // scroll sideways past.
                                 Tab::About => d
+                                    .min_w(dp(0.))
                                     .min_h(window.viewport_size().height)
                                     .justify_center()
                                     .py(dp(40.)),
@@ -3647,6 +3685,28 @@ impl SettingsWindow {
             cx,
             pick_look(|look, i| look.density = Density::ALL[i]),
         );
+        let separated = |separation: Separation| window_picture(t, ListLook { separation, ..look });
+        let separation_tiles = self.picture_tiles(
+            t,
+            "separation",
+            vec![
+                (t!("settings-separation-none"), separated(Separation::None)),
+                (
+                    t!("settings-separation-lines"),
+                    separated(Separation::Lines),
+                ),
+                (
+                    t!("settings-separation-stripes"),
+                    separated(Separation::Stripes),
+                ),
+            ],
+            Separation::ALL
+                .iter()
+                .position(|s| *s == look.separation)
+                .unwrap_or(0),
+            cx,
+            pick_look(|look, i| look.separation = Separation::ALL[i]),
+        );
         // On one line, the subject has no line of its own to take.
         let lines_row = (look.density == Density::Default || !look.no_split).then(|| {
             self.toggle(
@@ -3719,6 +3779,7 @@ impl SettingsWindow {
             group(t, Some(&t!("settings-inbox-type")), vec![inbox_tiles]),
             group(t, Some(&t!("settings-reading-pane")), vec![pane_tiles]),
             group(t, Some(&t!("settings-density")), vec![density_tiles]),
+            group(t, Some(&t!("settings-separation")), vec![separation_tiles]),
             group(
                 t,
                 None,
@@ -5198,10 +5259,180 @@ impl SettingsWindow {
                 ],
             ),
             group(t, Some(&t!("settings-account-sign-in")), sign_in),
-            self.smime_group(t, &account, cx),
         ];
+        if account.kind() == AccountKind::Microsoft {
+            out.push(self.shared_mailboxes(t, &account, cx));
+        }
+        out.push(self.smime_group(t, &account, cx));
         out.extend(self.account_storage(t, &account.id, cx));
         out
+    }
+
+    /// The address field is for the account shown, with a placeholder at its domain; what
+    /// was typed or refused for another account goes.
+    fn sync_shared(&mut self, account: &crate::settings::AccountRef, cx: &mut Context<Self>) {
+        if self.shared_for.as_deref() == Some(account.id.as_str()) {
+            return;
+        }
+        self.shared_for = Some(account.id.clone());
+        self.shared_error = None;
+        // Its placeholder stays support@example.com: made from the account's own domain,
+        // it could read as one of the mailboxes already listed above it.
+        self.shared_address
+            .update(cx, |input, cx| input.set(String::new(), 0, cx));
+    }
+
+    /// A Microsoft account's page › Shared mailboxes: those it opens, each with Remove,
+    /// and a row to add one, with what they are under it.
+    fn shared_mailboxes(
+        &mut self,
+        t: &Theme,
+        account: &crate::settings::AccountRef,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        self.sync_shared(account, cx);
+        let mut rows = Vec::new();
+        for (i, mailbox) in account.shared_mailboxes.iter().enumerate() {
+            let (id, address) = (account.id.clone(), mailbox.address.clone());
+            let label = div()
+                .font_weight(FontWeight::MEDIUM)
+                .truncate()
+                .child(mailbox.address.clone())
+                .into_any_element();
+            let remove = icon_button(t, "trash")
+                .id(("shared-remove", i))
+                .stop(self.stops.get(("shared-remove", i), cx), t)
+                .press(t)
+                .tooltip(tip(t.dark, t!("settings-account-shared-remove"), ""))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let (id, address) = (id.clone(), address.clone());
+                    this.owner
+                        .update(cx, |n, cx| n.remove_shared_mailbox(&id, &address, cx));
+                    cx.notify();
+                }));
+            rows.push(row_with(t, label, "", remove));
+        }
+        let checking = self.shared_checking.as_deref() == Some(account.id.as_str());
+        let error = self.shared_error.clone();
+        let focus = self.shared_address.read(cx).focus_handle(cx);
+        rows.push(
+            div()
+                .flex()
+                .flex_col()
+                .gap(dp(8.))
+                .px(dp(16.))
+                .py(dp(14.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(dp(8.))
+                        .child(
+                            div()
+                                .relative()
+                                .flex()
+                                .flex_1()
+                                .min_w(dp(0.))
+                                .items_center()
+                                .h(dp(34.))
+                                .px(dp(12.))
+                                .rounded(dp(9.))
+                                .bg(t.hover)
+                                .border_1()
+                                .border_color(if error.is_some() {
+                                    t.rose.opacity(0.4)
+                                } else {
+                                    t.border
+                                })
+                                .child(div().w_full().child(self.shared_address.clone()))
+                                .child(self.stops.reveal_for(&focus)),
+                        )
+                        .child(
+                            button(
+                                t,
+                                ButtonKind::Secondary,
+                                &if checking {
+                                    t!("settings-account-shared-checking")
+                                } else {
+                                    t!("settings-account-shared-add")
+                                },
+                                None,
+                            )
+                            .id("shared-add")
+                            .stop(self.stops.get("shared-add", cx), t)
+                            .h(dp(34.))
+                            .press_soft()
+                            .when(checking, |d| d.opacity(0.6))
+                            .on_click(cx.listener(|this, _, _, cx| this.add_shared_mailbox(cx))),
+                        ),
+                )
+                .children(error.map(|why| meta(why, t.rose)))
+                .child(meta(t!("settings-account-shared-detail"), t.text3))
+                .into_any_element(),
+        );
+        group(t, Some(&t!("settings-account-shared")), rows)
+    }
+
+    /// Checks with Microsoft that the address typed can be opened (in the background; Add
+    /// says so meanwhile), then adds it to the account shown, which connects again with it;
+    /// or says why not, under the field.
+    fn add_shared_mailbox(&mut self, cx: &mut Context<Self>) {
+        let Some(account) = self.shared_for.clone() else {
+            return;
+        };
+        if self.shared_checking.is_some() {
+            return;
+        }
+        let address = self.shared_address.read(cx).text().trim().to_string();
+        let owner = self.owner.read(cx);
+        let Some(entry) = owner.settings.accounts.iter().find(|a| a.id == account) else {
+            return;
+        };
+        // Refused before Microsoft is asked: not an address, already there…
+        let check = match entry.clone().add_shared_mailbox(&address) {
+            Ok(_) => owner.shared_mailbox_check(&account, address.clone()),
+            Err(refused) => Err(shared_mailbox_refused(refused)),
+        };
+        let check = match check {
+            Ok(check) => check,
+            Err(why) => {
+                self.shared_error = Some(why);
+                cx.notify();
+                return;
+            }
+        };
+        self.shared_error = None;
+        self.shared_checking = Some(account.clone());
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let checked = cx.background_executor().spawn(async move { check() }).await;
+            this.update(cx, |this, cx| {
+                this.shared_checking = None;
+                let added = match checked {
+                    Ok(()) => this
+                        .owner
+                        .update(cx, |n, cx| n.add_shared_mailbox(&account, &address, cx))
+                        .map_err(shared_mailbox_refused),
+                    Err(error) => Err(error_text(&error).into()),
+                };
+                // Said only while the same account's page is shown.
+                if this.shared_for.as_deref() == Some(account.as_str()) {
+                    match added {
+                        Ok(()) => {
+                            this.shared_address
+                                .update(cx, |input, cx| input.set(String::new(), 0, cx));
+                            // Ready for another.
+                            this.pending_focus =
+                                Some(this.shared_address.read(cx).focus_handle(cx));
+                        }
+                        Err(why) => this.shared_error = Some(why),
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Keep mail on this Mac for: the choices right under its name (and `detail`), how far
@@ -5755,6 +5986,8 @@ impl SettingsWindow {
         match added {
             Some(id) => {
                 self.sig_mode = SigMode::Text;
+                // Its chip comes last: scrolled to, past the others.
+                self.sig_scroll_to = Some(id.clone());
                 self.pick_signature(SigPick::Signature(id), cx);
                 // Named first: the name field takes the keyboard.
                 self.pending_focus = Some(self.sig_name.read(cx).focus_handle(cx));
@@ -5971,34 +6204,28 @@ impl SettingsWindow {
                 })
         };
         let none_is_default = default_id.is_none();
-        // New signature first, in the accent: a frame and a soft fill of it.
-        let violet = t.violet;
+        // New signature first: a framed button, not a chip, as it makes one rather than
+        // picks one. As tall as the chips, and scrolled with them.
         let mut chips: Vec<AnyElement> = vec![
-            div()
-                .id("sig-new")
-                .stop(self.stops.get("sig-new", cx).pill(), t)
-                .flex()
-                .flex_none()
-                .items_center()
-                .h(dp(28.))
-                .px(dp(11.))
-                .rounded_full()
-                .border_1()
-                .border_color(violet.opacity(0.55))
-                .bg(violet.opacity(0.12))
-                .cursor_pointer()
-                .text_size(dp(12.5))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(violet)
-                .hover(move |s| s.bg(violet.opacity(0.2)).border_color(violet.opacity(0.75)))
-                .press_soft()
-                .child(t!("settings-signature-new"))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    if !this.sig_dragged {
-                        this.new_signature(cx)
-                    }
-                }))
-                .into_any_element(),
+            button(
+                t,
+                ButtonKind::Secondary,
+                &t!("settings-signature-new"),
+                None,
+            )
+            .id("sig-new")
+            .stop(self.stops.get("sig-new", cx), t)
+            .h(dp(28.))
+            .py(dp(0.))
+            .px(dp(12.))
+            .text_size(dp(12.5))
+            .press_soft()
+            .on_click(cx.listener(|this, _, _, cx| {
+                if !this.sig_dragged {
+                    this.new_signature(cx)
+                }
+            }))
+            .into_any_element(),
             chip(
                 "sig-none".into(),
                 t!("settings-signature-none").to_string(),
@@ -6014,7 +6241,12 @@ impl SettingsWindow {
             }))
             .into_any_element(),
         ];
+        let scroll_to = self.sig_scroll_to.take();
         for (id, name, shared) in &list {
+            if scroll_to.as_ref() == Some(id) {
+                // Its place in the row, after New signature and No signature.
+                self.sig_chips_scroll.scroll_to_item(chips.len());
+            }
             let on = pick == SigPick::Signature(id.clone());
             let default = default_id.as_ref() == Some(id);
             let picked = id.clone();
@@ -6167,6 +6399,7 @@ impl SettingsWindow {
                     ));
                 }
                 rows.push(self.signature_editor(t, signature, default_id.as_ref(), cx));
+                rows.extend(self.signature_picture_rows(t, signature, cx));
             }
         }
         rows
@@ -6206,12 +6439,14 @@ impl SettingsWindow {
             .into_any_element()
     }
 
-    /// Make default (or the Default badge) and Delete, for the picked signature.
+    /// Make default (or the Default badge), `refresh` (Refresh images, in Preview) and
+    /// Delete, for the picked signature.
     fn signature_actions(
         &self,
         t: &Theme,
         signature: &crate::settings::Signature,
         default_id: Option<&String>,
+        refresh: Option<Stateful<Div>>,
         cx: &mut Context<Self>,
     ) -> Div {
         let is_default = default_id == Some(&signature.id);
@@ -6239,6 +6474,7 @@ impl SettingsWindow {
                 }))
                 .into_any_element()
             })
+            .children(refresh)
             .child(
                 div()
                     .id("sig-delete")
@@ -6276,7 +6512,6 @@ impl SettingsWindow {
         default_id: Option<&String>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let actions = self.signature_actions(t, signature, default_id, cx);
         let mode = self.sig_mode;
         let modes = [
             t!("settings-signature-text"),
@@ -6319,23 +6554,35 @@ impl SettingsWindow {
                 .ok();
             });
         }
+        // An icon, framed as Delete beside it is.
         let refresh = (mode == SigMode::Preview && !sources.is_empty()).then(|| {
-            button(
-                t,
-                ButtonKind::Ghost,
-                &t!("settings-signature-refresh-images"),
-                None,
-            )
-            .id("sig-refresh-images")
-            .stop(self.stops.get("sig-refresh-images", cx), t)
-            .press_soft()
-            .on_click(cx.listener(move |_, _, _, cx| {
-                crate::signature_images::forget(&sources);
-                cx.notify();
-            }))
+            let hover = t.hover;
+            div()
+                .id("sig-refresh-images")
+                .stop(self.stops.get("sig-refresh-images", cx), t)
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(dp(32.))
+                .rounded(dp(8.))
+                .border_1()
+                .border_color(t.border)
+                .cursor_pointer()
+                .hover(move |s| s.bg(hover))
+                .press_soft()
+                .tooltip(tip(t.dark, t!("settings-signature-refresh-images"), ""))
+                .child(icon("reload", 15., t.text2))
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    crate::signature_images::forget(&sources);
+                    cx.notify();
+                }))
         });
+        let actions = self.signature_actions(t, signature, default_id, refresh, cx);
         let fits = crate::signature::fits_text_editor(&signature.html);
-        let in_view = self.preview_in_view(&signature.html);
+        // The Preview shows it as it is sent: with its picture.
+        let full = signature.full_html();
+        let in_view = self.preview_in_view(&full);
         let chat_open = self.sig_ai_open_for(&signature.id);
         // Writing help's sparkles is in the Text toolbar; elsewhere on the switch's line.
         let ai_here = !(mode == SigMode::Text && fits) && !chat_open && Self::sig_ai_available();
@@ -6455,7 +6702,7 @@ impl SettingsWindow {
                     })),
                 )
                 .into_any_element(),
-            SigMode::Html | SigMode::Preview => self.signature_preview(t, &signature.html),
+            SigMode::Html | SigMode::Preview => self.signature_preview(t, &full),
         };
         div()
             .flex()
@@ -6480,10 +6727,10 @@ impl SettingsWindow {
                             .flex_none()
                             .items_center()
                             .gap(dp(12.))
-                            .children(undo)
+                            // Writing help first, then its Undo.
                             .when(ai_here, |d| d.child(self.sig_ai_button(t, cx)))
-                            .children(refresh)
-                            // Make default and Delete, on the switch's line.
+                            .children(undo)
+                            // Make default, Refresh images and Delete, on the switch's line.
                             .child(actions),
                     ),
             )
@@ -6679,7 +6926,7 @@ impl SettingsWindow {
         let shown = match self.sig_mode {
             SigMode::Html => true,
             SigMode::Text => crate::signature::fits_text_editor(&signature.html),
-            SigMode::Preview => self.preview_in_view(&signature.html),
+            SigMode::Preview => self.preview_in_view(&signature.full_html()),
         };
         shown.then_some((signature.id, self.sig_mode))
     }
@@ -6779,12 +7026,12 @@ impl SettingsWindow {
             self.sig_editor_dark = Some(dark);
         }
         if self.sig_loaded.as_ref() != Some(&wanted) {
-            let html = self
+            let (html, full) = self
                 .owner
                 .read(cx)
                 .settings
                 .signature(&wanted.0)
-                .map(|s| s.html.clone())
+                .map(|s| (s.html.clone(), s.full_html()))
                 .unwrap_or_default();
             self.sig_session += 1;
             match wanted.1 {
@@ -6795,7 +7042,7 @@ impl SettingsWindow {
                     };
                     editor.source(self.sig_session, &text);
                 }
-                SigMode::Preview => editor.preview(&crate::signature::for_display(&html)),
+                SigMode::Preview => editor.preview(&crate::signature::for_display(&full)),
                 SigMode::Text => editor.load(self.sig_session, &html, "", false),
             }
             if std::mem::take(&mut self.sig_reveal) {
@@ -6846,6 +7093,12 @@ impl SettingsWindow {
             } if session == self.sig_session => {
                 if let Some((id, SigMode::Text)) = loaded {
                     let html = crate::signature::clean_simple(&html);
+                    // Empty lines alone are no signature: messages get none.
+                    let html = if crate::signature::to_text(&html).trim().is_empty() {
+                        String::new()
+                    } else {
+                        html
+                    };
                     self.sig_ai_edited(&id);
                     self.change_signature(&id, cx, |s| s.html = html);
                 }
@@ -6878,6 +7131,15 @@ impl SettingsWindow {
                 }
                 self.sig_parked = true;
                 crate::ui::set_keyboard_focus(true);
+            }
+            // The editor had nothing more to scroll that way: the page scrolls.
+            EditorEvent::Overscroll(dy) => {
+                let page = &self.stops.scroll;
+                let mut offset = page.offset();
+                let bottom = -page.max_offset().y.abs();
+                offset.y = (offset.y - px(dy)).clamp(bottom, px(0.));
+                page.set_offset(offset);
+                cx.notify();
             }
             EditorEvent::Up => self.sig_tab = Some(true),
             EditorEvent::Down => self.sig_tab = Some(false),
@@ -8328,6 +8590,9 @@ impl SettingsWindow {
         );
         vec![
             div()
+                .w_full()
+                // Room at the sides, so the buttons wrap before they reach the edges.
+                .px(dp(24.))
                 .flex()
                 .flex_col()
                 .items_center()
@@ -8369,9 +8634,13 @@ impl SettingsWindow {
                     },
                     t.text3,
                 ))
+                // A narrow window: the buttons wrap onto more rows, centered.
                 .child(
                     div()
+                        .w_full()
                         .flex()
+                        .flex_wrap()
+                        .justify_center()
                         .gap(dp(8.))
                         .pt(dp(4.))
                         // Check for a new version now, or restart into the one that is ready.
@@ -8443,12 +8712,27 @@ impl SettingsWindow {
                             .stop(self.stops.get("about-homepage", cx), t)
                             .press_soft()
                             .on_click(|_, _, cx| cx.open_url(HOMEPAGE)),
+                        )
+                        // The newsletter question, again (`crate::news`), over the main
+                        // window.
+                        .child(
+                            button(t, ButtonKind::Secondary, &t!("settings-about-news"), None)
+                                .id("about-news")
+                                .stop(self.stops.get("about-news", cx), t)
+                                .press_soft()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    crate::show_main_window(cx);
+                                    this.owner.update(cx, |n, cx| n.open_news(false, cx));
+                                })),
                         ),
                 )
-                // The site's policies, as small links.
+                // The site's policies, as small links (wrapping in a narrow window).
                 .child(
                     div()
+                        .w_full()
                         .flex()
+                        .flex_wrap()
+                        .justify_center()
                         .items_center()
                         .gap(dp(8.))
                         .text_size(dp(12.))
@@ -8726,6 +9010,7 @@ fn window_picture(t: &Theme, look: ListLook) -> Div {
     let ListLook {
         no_split,
         density,
+        separation,
         starred_first,
     } = look;
     // Beside the reading pane rows stay stacked, only closer together (`RowText`).
@@ -8736,7 +9021,7 @@ fn window_picture(t: &Theme, look: ListLook) -> Div {
         Density::Comfortable => (2, 4.),
         Density::Compact => (2, 2.),
     };
-    let list = list_picture(t, lines, pad, starred_first);
+    let list = list_picture(t, lines, pad, separation, starred_first);
     let content = if no_split {
         list
     } else {
@@ -8780,10 +9065,17 @@ fn window_picture(t: &Theme, look: ListLook) -> Div {
 }
 
 /// Rows of the message list in a picture: `lines` of text each (one: the subject beside
-/// the sender), `pad` above and below. Starred first, two starred rows go above the rest,
-/// each part under its section's title.
-fn list_picture(t: &Theme, lines: usize, pad: f32, starred_first: bool) -> Div {
-    let row = |starred: bool| {
+/// the sender), `pad` above and below, set apart as `separation` says. Starred first, two
+/// starred rows go above the rest, each part under its section's title.
+fn list_picture(
+    t: &Theme,
+    lines: usize,
+    pad: f32,
+    separation: Separation,
+    starred_first: bool,
+) -> Div {
+    // `n`: how many rows are above it.
+    let row = |n: usize, starred: bool| {
         let text = if lines == 1 {
             div()
                 .flex()
@@ -8808,8 +9100,24 @@ fn list_picture(t: &Theme, lines: usize, pad: f32, starred_first: bool) -> Div {
             .gap(dp(5.))
             .px(dp(7.))
             .py(dp(pad))
-            .border_b_1()
-            .border_color(t.border)
+            .relative()
+            .when(separation == Separation::Stripes && n % 2 == 1, |d| {
+                d.bg(t.stripe())
+            })
+            .when(
+                separation == Separation::Lines && n > 0 && !(starred_first && n == 2),
+                |d| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .left(dp(18.))
+                            .right(dp(7.))
+                            .h(dp(1.))
+                            .bg(t.border_strong),
+                    )
+                },
+            )
             .child(
                 div()
                     .flex_none()
@@ -8825,16 +9133,22 @@ fn list_picture(t: &Theme, lines: usize, pad: f32, starred_first: bool) -> Div {
             .flex_none()
             .px(dp(7.))
             .py(dp(4.))
+            .flex()
+            .items_center()
+            .gap(dp(4.))
             .child(bar(t.text2).w(dp(18.)))
+            .when(separation == Separation::Lines, |d| {
+                d.child(div().flex_1().h(dp(1.5)).bg(t.border_strong))
+            })
     };
     let list = div().flex().flex_col().overflow_hidden();
     if starred_first {
         list.child(title())
-            .children((0..2).map(|_| row(true)))
+            .children((0..2).map(|n| row(n, true)))
             .child(title())
-            .children((0..8).map(|_| row(false)))
+            .children((2..10).map(|n| row(n, false)))
     } else {
-        list.children((0..10).map(|_| row(false)))
+        list.children((0..10).map(|n| row(n, false)))
     }
 }
 
@@ -9084,9 +9398,14 @@ const GMAIL_SEND_AS: &str = "https://mail.google.com/mail/u/0/#settings/accounts
 
 /// The add row's address placeholder for an account: a name at its domain.
 fn alias_placeholder(email: &str) -> String {
+    address_placeholder("name", email)
+}
+
+/// `local` at the domain of `email`, or at example.com when it has none.
+fn address_placeholder(local: &str, email: &str) -> String {
     match email.rsplit_once('@') {
-        Some((_, domain)) if !domain.trim().is_empty() => format!("name@{}", domain.trim()),
-        _ => "name@example.com".to_string(),
+        Some((_, domain)) if !domain.trim().is_empty() => format!("{local}@{}", domain.trim()),
+        _ => format!("{local}@example.com"),
     }
 }
 
@@ -9353,6 +9672,7 @@ mod provider_tests {
     fn account(host: Option<&str>, oauth: Option<&str>) -> crate::settings::AccountRef {
         let server = |host: &str| Server::new(host, 993, Security::Tls);
         crate::settings::AccountRef {
+            shared_mailboxes: Vec::new(),
             nickname: String::new(),
             color: None,
             id: "a".into(),

@@ -183,6 +183,10 @@ settings-density = Sűrűség
 settings-density-default = Alapértelmezett
 settings-density-comfortable = Kényelmes
 settings-density-compact = Tömör
+settings-separation = Az üzenetek között
+settings-separation-none = Semmi
+settings-separation-lines = Vonalak
+settings-separation-stripes = Sávok
 settings-subject-own-line = Tárgy külön sorban
 settings-subject-own-line-detail = Az üzenetlistában az e-mail eleje a tárgy alá kerül.
 settings-row-buttons = Gombok egy beszélgetésen, legfeljebb négy
@@ -354,6 +358,31 @@ settings-signature-html-only = Ebben az aláírásban olyan HTML van, amelyet a 
 settings-signature-edit-html = Szerkesztés HTML-ben
 settings-signature-empty = Ez az aláírás üres.
 settings-signature-placeholder = Írja meg az aláírását…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Kép
+settings-signature-picture-detail = Logó vagy fénykép: PNG, JPEG, GIF vagy WebP. Minden üzenetbe bekerül, nem mellékletként.
+settings-signature-picture-add = Kép hozzáadása…
+settings-signature-picture-change = Csere…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Hozzáadás…
+settings-signature-picture-remove = Kép eltávolítása
+# The Open dialog's button.
+settings-signature-picture-prompt = Kiválasztás
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Elhelyezés
+settings-signature-picture-beside = A szöveg mellett
+settings-signature-picture-above = A szöveg fölött
+settings-signature-picture-size = Méret
+settings-signature-picture-small = Kicsi
+settings-signature-picture-medium = Közepes
+settings-signature-picture-large = Nagy
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = A fájlt nem sikerült beolvasni.
+settings-signature-picture-too-large = Ez a fájl nagyobb 10 MB-nál. Válasszon kisebbet.
+settings-signature-picture-not-picture = A Nimbra nem tudja használni ezt a fájlt. Válasszon PNG, JPEG, GIF vagy WebP képet.
+settings-signature-picture-too-detailed = Ez a kép túl részletes egy aláíráshoz. Egy egyszerűbb logó működik a legjobban.
+settings-signature-picture-not-saved = A képet nem sikerült menteni ezen a { -device }.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = Törli ezt: „{ $name }”?
@@ -546,6 +575,8 @@ settings-about-updating = Frissítés…
 settings-about-check = Frissítések keresése
 settings-about-checking = Ellenőrzés…
 settings-about-website = Weboldal megnyitása
+# Opens the newsletter question again.
+settings-about-news = Feliratkozás a Nimbra híreire
 settings-about-privacy = Adatvédelem
 settings-about-terms = Feltételek
 
@@ -579,6 +610,14 @@ settings-account-token-detail = Fastmail API-tokennel jelentkezik be. Hozzon lé
 settings-account-password-detail = A jelszavával vagy API-kulccsal jelentkezik be.
 settings-account-sign-in-microsoft = Microsofttal jelentkezik be, a böngészőben.
 settings-account-sign-in-google = Google-lel jelentkezik be, a böngészőben.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Megosztott postafiókok
+settings-account-shared-detail = Postafiókok, amelyekhez teljes hozzáférése van a Microsoft 365-ben, például support@. Az oldalsávon a Megosztott részben jelennek meg.
+settings-account-shared-add = Hozzáadás
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Ellenőrzés…
+settings-account-shared-remove = Megosztott postafiók eltávolítása
 # The group title above the account's mail on this device.
 settings-account-storage = Tárhely
 settings-account-storage-here = Ezen a { -device }
@@ -606,6 +645,20 @@ settings-assistants-read-detail = Az asszisztensek kereshetnek a fiók leveleibe
 settings-assistants-triage-detail = Emellett archiválhatják, a kukába helyezhetik, csillagozhatják, és olvasottnak vagy olvasatlannak jelölhetik a leveleket.
 settings-assistants-drafts-detail = Emellett piszkozatokat írhatnak. Ezek csak a Piszkozatok közé kerülnek.
 settings-assistants-send-detail = Emellett kérhetik egy piszkozat elküldését. A Nimbra minden üzenetet megmutat Önnek, és csak az Ön igenjére küldi el.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Fájlok ezen a { -device }
+settings-assistants-files-label = Csatolás piszkozatokhoz
+settings-assistants-files-none = Semmi
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Mappa kiválasztása…
+settings-assistants-files-any = Bármely fájl
+settings-assistants-files-none-detail = Az asszisztensek csak a leveleidből származó fájlokat és az általuk írt szöveges fájlokat csatolhatják.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = A(z) { $folder } mappa és a benne lévő mappák fájljai.
+settings-assistants-files-any-detail = Bármely fájl, amelyet megnyithatsz, kivéve a rejtett fájlokat és azt, amit a rendszer és az alkalmazások maguknak tartanak.
+settings-assistants-files-any-warning = Egy asszisztens bármelyik fájlodat csatolhatja egy piszkozathoz, akkor is, ha egy e-mail erre utasítja. Küldés előtt nézz meg minden fájlt.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Engedélyezés
 settings-assistants-connect-title = Asszisztens csatlakoztatása
 settings-assistants-claude-code = Futtassa ezt egyszer egy terminálban, hogy hozzáadja a Nimbrát a Claude Code-hoz.
 settings-assistants-copy = Másolás

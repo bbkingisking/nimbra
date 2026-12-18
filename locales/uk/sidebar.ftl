@@ -75,6 +75,7 @@ sidebar-dismiss = Закрити
 ## The Settings row at the bottom
 
 sidebar-settings = Параметри
+sidebar-add-account = Додати обліковий запис
 # Under every account's mailboxes: how many accounts there are.
 sidebar-accounts =
     { $n ->

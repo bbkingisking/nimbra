@@ -7,9 +7,11 @@
 ai-provider-local = On this { -device }
 ai-provider-anthropic = Anthropic API
 ai-provider-openai = OpenAI API
+ai-provider-gemini = Gemini API
 ai-provider-custom = Other service
 ai-provider-claude-code = Claude Code
 ai-provider-codex = Codex
+ai-provider-antigravity = Antigravity
 # The card's line naming where it ran, before the model: "On this Mac · qwen3.5:9b".
 ai-source-local = On this { -device }
 
@@ -54,12 +56,17 @@ settings-ai-models-no-runtime = Nothing is running. Start Ollama or LM Studio, t
 settings-ai-models-no-key = Save your API key first.
 settings-ai-models-refused = The key was refused.
 settings-ai-refresh = Refresh
+settings-ai-limit = Answer length limit
+settings-ai-limit-detail = The most a model may write for one answer, in tokens, its thinking included. Raise it if answers stop before they're finished.
 settings-ai-cli-program = Program
 settings-ai-cli-missing = Not found. Install it and sign in, then open this again.
 settings-ai-cli-model-detail = Default is the model Claude Code picks. The others are always its latest of that kind.
 settings-ai-codex-model-detail = The model Codex picks for you.
 settings-ai-claude-code-note = Runs through your own Claude Code, on your Claude plan and under Anthropic's terms. Nimbra never reads your sign-in, and gives it no tools.
 settings-ai-codex-note = Runs through your own Codex, on your ChatGPT plan or key and under OpenAI's terms. Nimbra never reads your sign-in, and stops it if it tries to use a tool.
+settings-ai-gemini-note = Get a key in Google AI Studio, from a Cloud project with billing turned on. On Google's free tier, what you send may be used to improve Google's products and read by its reviewers.
+settings-ai-antigravity-model-detail = The models your Antigravity offers. Default is the one it picks.
+settings-ai-antigravity-note = Runs through your own Antigravity, on your Google account or key and under Google's terms. Nimbra never reads your sign-in, and stops it if it tries to use a tool. Needs version 1.5.1 or newer.
 settings-ai-try = Try it
 settings-ai-try-detail = Fixes a short sentence, to check it answers.
 settings-ai-try-button = Try
@@ -144,5 +151,13 @@ ai-error-bad-answer = The answer couldn't be read.
 ai-error-cli-missing = The program isn't installed where Nimbra looks.
 ai-error-cli-signed-out = It isn't signed in. Open it in a terminal and sign in first.
 ai-error-tool-refused = It tried to use a tool, so Nimbra stopped it.
+ai-error-cli-outdated = This version is too old for Nimbra. Update it, then try again.
+ai-error-cli-extras = It has hooks or MCP servers set up, which could run before Nimbra can stop them. Remove them, or choose another provider.
 ai-error-timed-out = No answer in time.
 ai-error-cancelled = Stopped.
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = The answer reached the limit of { $limit } tokens and stopped before it was finished.
+ai-limit-change = Change limit

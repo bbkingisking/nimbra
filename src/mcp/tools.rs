@@ -116,6 +116,10 @@ impl Tools {
             Err(why) if why.contains("doesn't allow") || why.contains("no account") => {
                 Outcome::Refused
             }
+            // A file on this computer the user doesn't allow (`local`).
+            Err(why) if why.contains("Files on this ") || why.contains("never attaches") => {
+                Outcome::Refused
+            }
             Err(_) => Outcome::Failed,
         };
         self.log(tool, account, detail, outcome);

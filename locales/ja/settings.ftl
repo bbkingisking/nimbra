@@ -183,6 +183,10 @@ settings-density = 表示密度
 settings-density-default = デフォルト
 settings-density-comfortable = ゆったり
 settings-density-compact = コンパクト
+settings-separation = メッセージの区切り
+settings-separation-none = なし
+settings-separation-lines = 線
+settings-separation-stripes = 縞模様
 settings-subject-own-line = 件名を別の行に表示
 settings-subject-own-line-detail = メッセージリストで、メールの冒頭を件名の下に表示します。
 settings-row-buttons = 会話のボタン（最大4つ）
@@ -353,6 +357,31 @@ settings-signature-html-only = この署名には、テキストエディタで�
 settings-signature-edit-html = HTMLで編集
 settings-signature-empty = この署名は空です。
 settings-signature-placeholder = 署名を入力…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = 画像
+settings-signature-picture-detail = ロゴや写真：PNG、JPEG、GIF、WebP。添付ファイルではなく、各メッセージの中に入ります。
+settings-signature-picture-add = 画像を追加…
+settings-signature-picture-change = 変更…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = 追加中…
+settings-signature-picture-remove = 画像を削除
+# The Open dialog's button.
+settings-signature-picture-prompt = 選択
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = 配置
+settings-signature-picture-beside = テキストの横
+settings-signature-picture-above = テキストの上
+settings-signature-picture-size = サイズ
+settings-signature-picture-small = 小
+settings-signature-picture-medium = 中
+settings-signature-picture-large = 大
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = ファイルを読み込めませんでした。
+settings-signature-picture-too-large = このファイルは10 MBを超えています。もっと小さいファイルを選んでください。
+settings-signature-picture-not-picture = Nimbraはこのファイルを使用できません。PNG、JPEG、GIF、WebPの画像を選んでください。
+settings-signature-picture-too-detailed = この画像は署名には細かすぎます。シンプルなロゴがおすすめです。
+settings-signature-picture-not-saved = 画像をこの{ -device }に保存できませんでした。
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = 「{ $name }」を削除しますか？
@@ -537,6 +566,8 @@ settings-about-updating = アップデート中…
 settings-about-check = アップデートを確認
 settings-about-checking = 確認中…
 settings-about-website = Webサイトを見る
+# Opens the newsletter question again.
+settings-about-news = Nimbraのお知らせを受け取る
 settings-about-privacy = プライバシー
 settings-about-terms = 利用規約
 
@@ -570,6 +601,14 @@ settings-account-token-detail = Fastmail の API トークンでサインイン�
 settings-account-password-detail = パスワードまたは API キーでサインインします。
 settings-account-sign-in-microsoft = ブラウザで Microsoft にサインインします。
 settings-account-sign-in-google = ブラウザで Google にサインインします。
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = 共有メールボックス
+settings-account-shared-detail = Microsoft 365 でフル アクセス権を持つメールボックス (support@ など) です。サイドバーの「共有」の下に表示されます。
+settings-account-shared-add = 追加
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = 確認中…
+settings-account-shared-remove = 共有メールボックスを削除
 # The group title above the account's mail on this device.
 settings-account-storage = ストレージ
 settings-account-storage-here = この{ -device }上
@@ -597,6 +636,20 @@ settings-assistants-read-detail = アシスタントはメールと添付ファ�
 settings-assistants-triage-detail = さらに、アーカイブ、ゴミ箱への移動、スターを付ける、既読・未読にする操作もできます。
 settings-assistants-drafts-detail = さらに、下書きも作成できます。下書きは「下書き」に保存されるだけです。
 settings-assistants-send-detail = さらに、下書きの送信を依頼できます。Nimbraがメッセージを1通ずつ表示し、あなたが承認したときだけ送信されます。
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = この{ -device }上のファイル
+settings-assistants-files-label = 下書きへの添付
+settings-assistants-files-none = なし
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = フォルダを選択…
+settings-assistants-files-any = すべてのファイル
+settings-assistants-files-none-detail = アシスタントが添付できるのは、メール内のファイルと、アシスタント自身が書いたテキストファイルだけです。
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = { $folder } とその中のフォルダにあるファイル。
+settings-assistants-files-any-detail = 開くことができるすべてのファイル。ただし、隠しファイルと、システムやアプリが自分用に保管しているものは除きます。
+settings-assistants-files-any-warning = アシスタントは、メールに指示された場合でも、あなたのどのファイルでも下書きに添付できます。送信する前にすべてのファイルを確認してください。
+# The button of the system's folder picker.
+settings-assistants-files-choose = 許可
 settings-assistants-connect-title = アシスタントを接続
 settings-assistants-claude-code = ターミナルでこれを一度実行すると、Claude CodeにNimbraが追加されます。
 settings-assistants-copy = コピー

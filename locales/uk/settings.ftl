@@ -183,6 +183,10 @@ settings-density = Щільність
 settings-density-default = Стандартна
 settings-density-comfortable = Простора
 settings-density-compact = Компактна
+settings-separation = Між листами
+settings-separation-none = Нічого
+settings-separation-lines = Лінії
+settings-separation-stripes = Смуги
 settings-subject-own-line = Тема в окремому рядку
 settings-subject-own-line-detail = У списку листів початок листа показується під темою.
 settings-row-buttons = Кнопки біля розмови, не більше чотирьох
@@ -356,6 +360,31 @@ settings-signature-html-only = Цей підпис містить HTML, який
 settings-signature-edit-html = Редагувати в HTML
 settings-signature-empty = Цей підпис порожній.
 settings-signature-placeholder = Напишіть свій підпис…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Зображення
+settings-signature-picture-detail = Логотип або фото: PNG, JPEG, GIF чи WebP. Воно вбудовується в кожен лист, а не додається вкладенням.
+settings-signature-picture-add = Додати зображення…
+settings-signature-picture-change = Змінити…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Додавання…
+settings-signature-picture-remove = Вилучити зображення
+# The Open dialog's button.
+settings-signature-picture-prompt = Вибрати
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Розташування
+settings-signature-picture-beside = Поруч із текстом
+settings-signature-picture-above = Над текстом
+settings-signature-picture-size = Розмір
+settings-signature-picture-small = Малий
+settings-signature-picture-medium = Середній
+settings-signature-picture-large = Великий
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = Не вдалося прочитати файл.
+settings-signature-picture-too-large = Цей файл більший за 10 МБ. Виберіть менший.
+settings-signature-picture-not-picture = Nimbra не може використати цей файл. Виберіть зображення PNG, JPEG, GIF чи WebP.
+settings-signature-picture-too-detailed = Це зображення надто деталізоване для підпису. Найкраще підійде простіший логотип.
+settings-signature-picture-not-saved = Не вдалося зберегти зображення на цьому { -device }.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = Видалити «{ $name }»?
@@ -568,6 +597,8 @@ settings-about-updating = Оновлення…
 settings-about-check = Перевірити оновлення
 settings-about-checking = Перевірка…
 settings-about-website = Відвідати вебсайт
+# Opens the newsletter question again.
+settings-about-news = Новини Nimbra
 settings-about-privacy = Приватність
 settings-about-terms = Умови
 
@@ -601,6 +632,14 @@ settings-account-token-detail = Входить з API-токеном Fastmail. �
 settings-account-password-detail = Входить з паролем або ключем API.
 settings-account-sign-in-microsoft = Входить через Microsoft у браузері.
 settings-account-sign-in-google = Входить через Google у браузері.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Спільні поштові скриньки
+settings-account-shared-detail = Скриньки, до яких у вас є повний доступ у Microsoft 365, як-от support@. Вони видні на бічній панелі в розділі «Спільні».
+settings-account-shared-add = Додати
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Перевірка…
+settings-account-shared-remove = Вилучити спільну поштову скриньку
 # The group title above the account's mail on this device.
 settings-account-storage = Сховище
 settings-account-storage-here = На цьому { -device }
@@ -628,6 +667,20 @@ settings-assistants-read-detail = Асистенти можуть шукати �
 settings-assistants-triage-detail = А також архівувати, видаляти в кошик, позначати зірочкою й позначати листи прочитаними чи непрочитаними.
 settings-assistants-drafts-detail = А також писати чернетки. Вони лише зберігаються в «Чернетках».
 settings-assistants-send-detail = А також просити надіслати чернетку. Nimbra показує вам кожен лист і надсилає його, лише якщо ви скажете «так».
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Файли на цьому { -device }
+settings-assistants-files-label = Додавати до чернеток
+settings-assistants-files-none = Нічого
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Вибрати папку…
+settings-assistants-files-any = Будь-який файл
+settings-assistants-files-none-detail = Асистенти можуть додавати лише файли з вашої пошти й текстові файли, які пишуть самі.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Файли в папці { $folder } і у вкладених у неї папках.
+settings-assistants-files-any-detail = Будь-який файл, який ви можете відкрити, крім прихованих файлів і того, що система й застосунки зберігають для себе.
+settings-assistants-files-any-warning = Асистент може додати до чернетки будь-який ваш файл, навіть якщо про це просить лист. Перевіряйте кожен файл перед надсиланням.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Дозволити
 settings-assistants-connect-title = Підключити асистента
 settings-assistants-claude-code = Виконайте це один раз у терміналі, щоб додати Nimbra до Claude Code.
 settings-assistants-copy = Копіювати

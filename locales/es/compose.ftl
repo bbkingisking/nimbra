@@ -82,6 +82,7 @@ compose-still-saving = Ese borrador aún se está guardando. Vuelve a intentarlo
 compose-draft-deleted-elsewhere = Este borrador se eliminó desde otro dispositivo. Sigue escribiendo para guardarlo como un borrador nuevo.
 compose-draft-gone-on-send = No se envió: este borrador se envió o se eliminó desde otro dispositivo. Vuelve a enviarlo para mandarlo como un mensaje nuevo.
 compose-sent-elsewhere = Este mensaje ya se envió desde otro dispositivo. Sigue escribiendo para guardar tus cambios como un borrador nuevo.
+compose-forwarded-gone = El mensaje reenviado ya no está en el servidor, así que se quitaron sus adjuntos. Envía tu mensaje sin ellos o vuelve a reenviar el mensaje desde donde está ahora.
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = Pega o escribe el HTML de la firma

@@ -82,6 +82,7 @@ compose-still-saving = Den kladde er stadig ved at blive gemt. Prøv igen om et 
 compose-draft-deleted-elsewhere = Denne kladde blev slettet fra en anden enhed. Skriv videre for at gemme den som en ny kladde.
 compose-draft-gone-on-send = Ikke sendt: denne kladde blev sendt eller slettet fra en anden enhed. Send igen for at sende den som en ny besked.
 compose-sent-elsewhere = Denne besked er allerede sendt fra en anden enhed. Skriv videre for at gemme dine ændringer som en ny kladde.
+compose-forwarded-gone = Den videresendte besked er ikke længere på serveren, så dens bilag blev fjernet. Send din besked uden dem, eller videresend beskeden igen fra der, hvor den ligger nu.
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = Indsæt eller skriv signaturens HTML

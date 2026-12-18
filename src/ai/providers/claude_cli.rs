@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use super::super::model::{AiError, Cancel, Model, Request};
+use super::super::model::{AiError, Cancel, Ending, Model, Request};
 use super::super::process::{self, Run};
 
 const TIMEOUT: Duration = Duration::from_secs(180);
@@ -62,8 +62,8 @@ impl Model for ClaudeCli {
         request: &Request,
         cancel: &Cancel,
         on_text: &mut dyn FnMut(&str),
-    ) -> Result<(), AiError> {
-        let mut result: Option<Result<(), AiError>> = None;
+    ) -> Result<Ending, AiError> {
+        let mut result: Option<Result<Ending, AiError>> = None;
         let mut streamed = false;
         let ok = process::run(
             Run {
@@ -88,7 +88,7 @@ impl Model for ClaudeCli {
                         if !streamed && !text.is_empty() {
                             on_text(&text);
                         }
-                        result = Some(Ok(()));
+                        result = Some(Ok(Ending::Whole));
                     }
                     Event::Failed(e) => result = Some(Err(e)),
                     Event::Nothing => {}

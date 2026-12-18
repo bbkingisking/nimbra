@@ -7,7 +7,7 @@ use url::Url;
 
 use super::super::cheapest::Listed;
 use super::super::http;
-use super::super::model::{AiError, Cancel, Model, Request};
+use super::super::model::{AiError, Cancel, Ending, Model, Request};
 use super::super::stream;
 use super::Key;
 
@@ -38,7 +38,7 @@ impl Model for Anthropic {
         request: &Request,
         cancel: &Cancel,
         on_text: &mut dyn FnMut(&str),
-    ) -> Result<(), AiError> {
+    ) -> Result<Ending, AiError> {
         if self.model.trim().is_empty() || self.key.expose().is_empty() {
             return Err(AiError::NotSetUp);
         }
@@ -52,12 +52,14 @@ impl Model for Anthropic {
             .map_err(http::failed)?;
         let mut reader = BufReader::new(response.into_body().into_reader());
         let mut done = false;
+        let mut ending = Ending::Whole;
         stream::lines(&mut reader, cancel, &mut |line| {
             let Some(data) = stream::sse_data(line) else {
                 return Ok(true);
             };
             match event(data)? {
                 Event::Text(text) => on_text(&text),
+                Event::Cut => ending = Ending::Cut,
                 Event::Stop => {
                     done = true;
                     return Ok(false);
@@ -67,7 +69,7 @@ impl Model for Anthropic {
             Ok(true)
         })?;
         if done {
-            Ok(())
+            Ok(ending)
         } else {
             Err(AiError::BadAnswer)
         }
@@ -77,6 +79,8 @@ impl Model for Anthropic {
 #[derive(Debug, PartialEq)]
 enum Event {
     Text(String),
+    /// Stopped at `max_tokens`: the answer so far is unfinished.
+    Cut,
     Stop,
     Nothing,
 }
@@ -90,6 +94,7 @@ fn event(data: &str) -> Result<Event, AiError> {
                 .unwrap_or_default()
                 .to_string(),
         )),
+        Some("message_delta") if value["delta"]["stop_reason"] == "max_tokens" => Ok(Event::Cut),
         Some("message_stop") => Ok(Event::Stop),
         Some("error") => Err(match value["error"]["type"].as_str() {
             Some("overloaded_error") | Some("rate_limit_error") => AiError::RateLimited,
@@ -135,6 +140,10 @@ mod tests {
         assert_eq!(event(delta), Ok(Event::Text("Hel".into())));
         assert_eq!(event(r#"{"type":"ping"}"#), Ok(Event::Nothing));
         assert_eq!(event(r#"{"type":"message_stop"}"#), Ok(Event::Stop));
+        let cut = r#"{"type":"message_delta","delta":{"stop_reason":"max_tokens"}}"#;
+        assert_eq!(event(cut), Ok(Event::Cut));
+        let whole = r#"{"type":"message_delta","delta":{"stop_reason":"end_turn"}}"#;
+        assert_eq!(event(whole), Ok(Event::Nothing));
     }
 
     #[test]

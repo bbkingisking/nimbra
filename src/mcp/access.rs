@@ -40,6 +40,9 @@ pub struct Access {
     /// The drafts assistants wrote: each may change, delete or send only its own.
     #[serde(default)]
     pub drafts: Vec<OwnDraft>,
+    /// Files on this computer assistants may attach to their drafts (`local`).
+    #[serde(default)]
+    pub files: super::local::Files,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -7,9 +7,11 @@
 ai-provider-local = この{ -device }上
 ai-provider-anthropic = Anthropic API
 ai-provider-openai = OpenAI API
+ai-provider-gemini = Gemini API
 ai-provider-custom = その他のサービス
 ai-provider-claude-code = Claude Code
 ai-provider-codex = Codex
+ai-provider-antigravity = Antigravity
 # The card's line naming where it ran, before the model: "On this Mac · qwen3.5:9b".
 ai-source-local = この{ -device }上
 
@@ -54,12 +56,17 @@ settings-ai-models-no-runtime = 何も実行されていません。Ollamaまた
 settings-ai-models-no-key = 先にAPIキーを保存してください。
 settings-ai-models-refused = キーが拒否されました。
 settings-ai-refresh = 更新
+settings-ai-limit = 回答の長さの上限
+settings-ai-limit-detail = モデルが1回の回答で書ける最大量です（トークン数、思考も含む）。回答が途中で止まる場合は上げてください。
 settings-ai-cli-program = プログラム
 settings-ai-cli-missing = 見つかりません。インストールしてサインインしてから、もう一度開いてください。
 settings-ai-cli-model-detail = 「デフォルト」はClaude Codeが選ぶモデルです。ほかは常にその種類の最新モデルです。
 settings-ai-codex-model-detail = Codexが選ぶモデルです。
 settings-ai-claude-code-note = ご自身のClaude Codeを通じて、Claudeのプランで、Anthropicの利用規約のもとで実行されます。Nimbraがサインイン情報を読むことはなく、ツールも渡しません。
 settings-ai-codex-note = ご自身のCodexを通じて、ChatGPTのプランまたはキーで、OpenAIの利用規約のもとで実行されます。Nimbraがサインイン情報を読むことはなく、ツールを使おうとした場合は停止します。
+settings-ai-gemini-note = キーはGoogle AI Studioで、課金を有効にしたCloudプロジェクトから取得してください。Googleの無料枠では、送った内容がGoogleの製品改善に使われ、レビュー担当者に読まれることがあります。
+settings-ai-antigravity-model-detail = お使いのAntigravityで使えるモデルです。「デフォルト」はAntigravityが選ぶモデルです。
+settings-ai-antigravity-note = ご自身のAntigravityを通じて、Googleアカウントまたはキーで、Googleの利用規約のもとで実行されます。Nimbraがサインイン情報を読むことはなく、ツールを使おうとした場合は停止します。バージョン1.5.1以降が必要です。
 settings-ai-try = 試してみる
 settings-ai-try-detail = 短い文を直させて、応答するか確かめます。
 settings-ai-try-button = 試す
@@ -144,5 +151,13 @@ ai-error-bad-answer = 答えを読み取れませんでした。
 ai-error-cli-missing = Nimbraが探す場所にプログラムがインストールされていません。
 ai-error-cli-signed-out = サインインしていません。ターミナルで開いて、先にサインインしてください。
 ai-error-tool-refused = ツールを使おうとしたため、Nimbraが停止しました。
+ai-error-cli-outdated = このバージョンはNimbraには古すぎます。アップデートしてから、もう一度お試しください。
+ai-error-cli-extras = フックまたはMCPサーバーが設定されていて、Nimbraが止める前に動き出すおそれがあります。それらを削除するか、別のプロバイダを選んでください。
 ai-error-timed-out = 時間内に応答がありませんでした。
 ai-error-cancelled = 停止しました。
+
+## An answer stopped at the limit (Settings › AI) before it was finished
+
+# { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
+ai-limit-reached = 回答が上限の{ $limit }トークンに達し、途中で止まりました。
+ai-limit-change = 上限を変更

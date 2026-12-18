@@ -86,6 +86,7 @@ compose-still-saving = Koncept se ještě ukládá. Zkus to za chvíli znovu.
 compose-draft-deleted-elsewhere = Tento koncept byl smazán z jiného zařízení. Piš dál a uloží se jako nový koncept.
 compose-draft-gone-on-send = Neodesláno: tento koncept byl odeslán nebo smazán z jiného zařízení. Odešli znovu a odejde jako nová zpráva.
 compose-sent-elsewhere = Tato zpráva už byla odeslána z jiného zařízení. Piš dál a změny se uloží jako nový koncept.
+compose-forwarded-gone = Přeposílaná zpráva už na serveru není, takže její přílohy byly odebrány. Odešli zprávu bez nich, nebo ji přepošli znovu z místa, kde je teď.
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = Vlož nebo napiš HTML podpisu

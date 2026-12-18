@@ -5,6 +5,17 @@ errors-signed-out = Din inloggning har gått ut
 errors-rate-limited = Gmail är upptaget just nu (för många förfrågningar). Försök igen om en minut.
 errors-busy = E-postservern är upptagen. Försök igen om en stund.
 errors-other-mailbox = E-post kan inte flyttas mellan en gemensam brevlåda och en annan brevlåda ännu.
+# A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
+# or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
+errors-shared-mailbox-unavailable = Microsoft lät dig inte öppna { $address }. Kontrollera att du har fullständig åtkomst till den och att IMAP är på för den (din administratör kan kontrollera båda). En ny behörighet kan ta upp till en timme innan den fungerar.
+# Why a shared mailbox typed in Settings › Accounts was not added.
+errors-shared-mailbox-not-an-address = Det är ingen e-postadress.
+errors-shared-mailbox-own-address = Det är kontots egen adress. Lägg till en brevlåda som delas med det.
+errors-shared-mailbox-already-there = Den gemensamma brevlådan finns redan.
+errors-shared-mailbox-not-microsoft = Bara ett Microsoft-konto kan öppna en gemensam brevlåda på det här sättet.
+# { $most } is how many shared mailboxes an account can open (10).
+errors-shared-mailbox-too-many = Ett konto kan öppna högst { $most } gemensamma brevlådor.
+errors-shared-mailbox-no-id = Nimbra kunde inte lägga till den. Försök igen.
 errors-may-have-arrived = Gmails svar kom inte fram. Kontrollera anslutningen.
 errors-draft-gone = Utkastet finns inte längre i Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is

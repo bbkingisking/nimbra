@@ -82,6 +82,7 @@ compose-still-saving = A piszkozat mentése még folyamatban van. Próbálja új
 compose-draft-deleted-elsewhere = Ezt a piszkozatot egy másik eszközről törölték. Írjon tovább, hogy új piszkozatként mentse.
 compose-draft-gone-on-send = Nincs elküldve: ezt a piszkozatot egy másik eszközről elküldték vagy törölték. Küldje el újra, hogy új üzenetként menjen el.
 compose-sent-elsewhere = Ezt az üzenetet már elküldték egy másik eszközről. Írjon tovább, hogy a módosításait új piszkozatként mentse.
+compose-forwarded-gone = A továbbított üzenet már nincs a szerveren, ezért a mellékletei el lettek távolítva. Küldje el az üzenetét nélkülük, vagy továbbítsa újra az üzenetet onnan, ahol most van.
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = Illessze be vagy írja meg az aláírás HTML-kódját

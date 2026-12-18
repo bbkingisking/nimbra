@@ -183,6 +183,10 @@ settings-density = Tiheys
 settings-density-default = Oletus
 settings-density-comfortable = Väljä
 settings-density-compact = Tiivis
+settings-separation = Viestien välissä
+settings-separation-none = Ei mitään
+settings-separation-lines = Viivat
+settings-separation-stripes = Raidat
 settings-subject-own-line = Aihe omalla rivillään
 settings-subject-own-line-detail = Viestilistassa viestin alku näkyy aiheen alla.
 settings-row-buttons = Keskustelun painikkeet, enintään neljä
@@ -354,6 +358,31 @@ settings-signature-html-only = Tässä allekirjoituksessa on HTML:ää, jota tek
 settings-signature-edit-html = Muokkaa HTML-muodossa
 settings-signature-empty = Tämä allekirjoitus on tyhjä.
 settings-signature-placeholder = Kirjoita allekirjoituksesi…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Kuva
+settings-signature-picture-detail = Logo tai valokuva: PNG, JPEG, GIF tai WebP. Se on jokaisen viestin sisällä, ei liitteenä.
+settings-signature-picture-add = Lisää kuva…
+settings-signature-picture-change = Vaihda…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Lisätään…
+settings-signature-picture-remove = Poista kuva
+# The Open dialog's button.
+settings-signature-picture-prompt = Valitse
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Sijainti
+settings-signature-picture-beside = Tekstin vieressä
+settings-signature-picture-above = Tekstin yläpuolella
+settings-signature-picture-size = Koko
+settings-signature-picture-small = Pieni
+settings-signature-picture-medium = Keskikoko
+settings-signature-picture-large = Suuri
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = Tiedostoa ei voitu lukea.
+settings-signature-picture-too-large = Tiedosto on yli 10 Mt. Valitse pienempi.
+settings-signature-picture-not-picture = Nimbra ei voi käyttää tätä tiedostoa. Valitse PNG-, JPEG-, GIF- tai WebP-kuva.
+settings-signature-picture-too-detailed = Kuva on liian yksityiskohtainen allekirjoitukseen. Yksinkertaisempi logo toimii parhaiten.
+settings-signature-picture-not-saved = Kuvaa ei voitu tallentaa tässä { -device }.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = Poistetaanko ”{ $name }”?
@@ -546,6 +575,8 @@ settings-about-updating = Päivitetään…
 settings-about-check = Tarkista päivitykset
 settings-about-checking = Tarkistetaan…
 settings-about-website = Käy verkkosivustolla
+# Opens the newsletter question again.
+settings-about-news = Tilaa Nimbran uutiset
 settings-about-privacy = Tietosuoja
 settings-about-terms = Ehdot
 
@@ -579,6 +610,14 @@ settings-account-token-detail = Kirjautuu Fastmailin API-tunnuksella. Luo uusi, 
 settings-account-password-detail = Kirjautuu salasanallaan tai API-avaimella.
 settings-account-sign-in-microsoft = Kirjautuu Microsoftilla selaimessasi.
 settings-account-sign-in-google = Kirjautuu Googlella selaimessasi.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Yhteiset postilaatikot
+settings-account-shared-detail = Postilaatikot, joihin sinulla on täydet käyttöoikeudet Microsoft 365:ssä, kuten support@. Ne näkyvät sivupalkissa kohdassa Yhteiset.
+settings-account-shared-add = Lisää
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Tarkistetaan…
+settings-account-shared-remove = Poista yhteinen postilaatikko
 # The group title above the account's mail on this device.
 settings-account-storage = Tallennustila
 settings-account-storage-here = Tässä { -device }
@@ -606,6 +645,20 @@ settings-assistants-read-detail = Avustajat voivat hakea ja lukea tilin viestej�
 settings-assistants-triage-detail = Lisäksi arkistoida, siirtää roskakoriin, lisätä tähden ja merkitä viestejä luetuiksi tai lukemattomiksi.
 settings-assistants-drafts-detail = Lisäksi kirjoittaa luonnoksia. Ne tallennetaan vain Luonnoksiin.
 settings-assistants-send-detail = Lisäksi pyytää lähettämään luonnoksen. Nimbra näyttää sinulle jokaisen viestin, ja vain sinun kyllä-vastauksesi lähettää sen.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Tiedostot tässä { -device }
+settings-assistants-files-label = Liitä luonnoksiin
+settings-assistants-files-none = Ei mitään
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Valitse kansio…
+settings-assistants-files-any = Mikä tahansa tiedosto
+settings-assistants-files-none-detail = Avustajat voivat liittää vain sähköpostisi tiedostoja ja itse kirjoittamiaan tekstitiedostoja.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Kansion { $folder } ja sen alikansioiden tiedostot.
+settings-assistants-files-any-detail = Mikä tahansa tiedosto, jonka voit avata, paitsi piilotiedostot ja se, minkä järjestelmä ja sovellukset pitävät itsellään.
+settings-assistants-files-any-warning = Avustaja voi liittää luonnokseen minkä tahansa tiedostosi, myös silloin kun sähköposti käskee sitä. Katso jokainen tiedosto ennen lähettämistä.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Salli
 settings-assistants-connect-title = Yhdistä avustaja
 settings-assistants-claude-code = Suorita tämä kerran päätteessä, niin Nimbra lisätään Claude Codeen.
 settings-assistants-copy = Kopioi

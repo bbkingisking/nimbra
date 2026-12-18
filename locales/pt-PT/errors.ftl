@@ -5,6 +5,17 @@ errors-signed-out = A sessão expirou
 errors-rate-limited = O Gmail está ocupado (demasiados pedidos). Tente novamente dentro de um minuto.
 errors-busy = O servidor de correio está ocupado. Tente novamente dentro de momentos.
 errors-other-mailbox = Ainda não é possível mover correio entre uma caixa de correio partilhada e outra caixa de correio.
+# A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
+# or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
+errors-shared-mailbox-unavailable = A Microsoft não o deixou abrir { $address }. Verifique se tem Acesso Total a ela e se o IMAP está ativado para ela (o seu administrador pode verificar ambos). Uma nova permissão pode demorar até uma hora a funcionar.
+# Why a shared mailbox typed in Settings › Accounts was not added.
+errors-shared-mailbox-not-an-address = Isso não é um endereço de e-mail.
+errors-shared-mailbox-own-address = Esse é o endereço da própria conta. Adicione uma caixa de correio partilhada com ela.
+errors-shared-mailbox-already-there = Essa caixa de correio partilhada já existe.
+errors-shared-mailbox-not-microsoft = Só uma conta Microsoft pode abrir uma caixa de correio partilhada desta forma.
+# { $most } is how many shared mailboxes an account can open (10).
+errors-shared-mailbox-too-many = Uma conta pode abrir no máximo { $most } caixas de correio partilhadas.
+errors-shared-mailbox-no-id = O Nimbra não conseguiu adicioná-la. Tente novamente.
 errors-may-have-arrived = A resposta do Gmail não chegou. Verifique a ligação.
 errors-draft-gone = Esse rascunho já não está no Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is

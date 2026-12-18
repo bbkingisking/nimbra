@@ -82,6 +82,7 @@ compose-still-saving = その下書きはまだ保存中です。しばらくし
 compose-draft-deleted-elsewhere = この下書きは別のデバイスで削除されました。入力を続けると新しい下書きとして保存されます。
 compose-draft-gone-on-send = 送信されませんでした：この下書きは別のデバイスで送信または削除されました。もう一度送信すると新しいメッセージとして送信されます。
 compose-sent-elsewhere = このメッセージはすでに別のデバイスから送信されました。入力を続けると、変更は新しい下書きとして保存されます。
+compose-forwarded-gone = 転送するメッセージがサーバー上にもうないため、その添付ファイルは削除されました。添付ファイルなしで送信するか、メッセージが今ある場所からもう一度転送してください。
 
 # The editor (a web page inside the composer).
 compose-editor-source-placeholder = 署名のHTMLをペーストまたは入力

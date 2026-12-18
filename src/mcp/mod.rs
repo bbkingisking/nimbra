@@ -16,6 +16,7 @@
 pub mod access;
 pub mod connect;
 mod drafts;
+pub mod local;
 mod peer;
 pub mod place;
 pub mod relay;

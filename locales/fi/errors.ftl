@@ -5,6 +5,17 @@ errors-signed-out = Kirjautumisesi on vanhentunut
 errors-rate-limited = Gmail on juuri nyt kiireinen (liian monta pyyntöä). Yritä uudelleen hetken päästä.
 errors-busy = Sähköpostipalvelin on kiireinen. Yritä hetken päästä uudelleen.
 errors-other-mailbox = Viestejä ei voi vielä siirtää yhteisen postilaatikon ja toisen postilaatikon välillä.
+# A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
+# or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
+errors-shared-mailbox-unavailable = Microsoft ei antanut sinun avata osoitetta { $address }. Tarkista, että sinulla on siihen täydet käyttöoikeudet ja että IMAP on sille käytössä (järjestelmänvalvojasi voi tarkistaa molemmat). Uusi käyttöoikeus voi alkaa toimia vasta tunnin kuluttua.
+# Why a shared mailbox typed in Settings › Accounts was not added.
+errors-shared-mailbox-not-an-address = Se ei ole sähköpostiosoite.
+errors-shared-mailbox-own-address = Se on tämän tilin oma osoite. Lisää postilaatikko, joka on jaettu sen kanssa.
+errors-shared-mailbox-already-there = Tämä yhteinen postilaatikko on jo listalla.
+errors-shared-mailbox-not-microsoft = Vain Microsoft-tili voi avata yhteisen postilaatikon tällä tavalla.
+# { $most } is how many shared mailboxes an account can open (10).
+errors-shared-mailbox-too-many = Tili voi avata enintään { $most } yhteistä postilaatikkoa.
+errors-shared-mailbox-no-id = Nimbra ei voinut lisätä sitä. Yritä uudelleen.
 errors-may-have-arrived = Gmailin vastaus ei tullut perille. Tarkista yhteys.
 errors-draft-gone = Luonnosta ei ole enää Gmailissa.
 # A password was refused where the provider takes only an app password. { $provider } is

@@ -65,11 +65,11 @@ fn configuration() -> objc2::rc::Retained<objc2_web_kit::WKWebViewConfiguration>
 pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Tiff;
 
 /// Whether the view reaches the screen ahead of the app's frame around it while the
-/// conversation scrolls (`super::moves_ahead_while_scrolling`). It does: Core Animation
-/// shows a view's new frame at the end of the run loop, while GPUI presents its Metal frame
-/// on its own, a frame or two later, so a moved email ran ahead of the conversation around
-/// it, over the toolbar and a docked reply. Its picture stands in instead, drawn in step.
-pub const MOVES_AHEAD_WHILE_SCROLLING: bool = true;
+/// conversation scrolls (`super::moves_ahead_while_scrolling`). It does not: Core Animation
+/// shows a view's new frame when the run loop commits, and a frame that moves one is
+/// presented in that commit too (GPUI's `set_in_step_with_views`), so the email scrolls
+/// itself, sharp, in step with the conversation around it.
+pub const MOVES_AHEAD_WHILE_SCROLLING: bool = false;
 
 /// The tallest email (points) a picture is taken of (`MailViews::take_snapshots`): as tall
 /// as Metal draws one texture at one pixel per point, since it stands in while scrolling.

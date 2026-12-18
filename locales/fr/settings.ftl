@@ -183,6 +183,10 @@ settings-density = Densité
 settings-density-default = Par défaut
 settings-density-comfortable = Confortable
 settings-density-compact = Compacte
+settings-separation = Entre les messages
+settings-separation-none = Rien
+settings-separation-lines = Lignes
+settings-separation-stripes = Bandes
 settings-subject-own-line = Objet sur sa propre ligne
 settings-subject-own-line-detail = Dans la liste des messages, le début de l’e-mail s’affiche sous l’objet.
 settings-row-buttons = Boutons sur une conversation, jusqu’à quatre
@@ -354,6 +358,31 @@ settings-signature-html-only = Cette signature contient du HTML que l’éditeur
 settings-signature-edit-html = Modifier en HTML
 settings-signature-empty = Cette signature est vide.
 settings-signature-placeholder = Écrivez votre signature…
+# The signature's picture (a logo), in rows under its editor. It is sent inside each
+# message, not as an attachment.
+settings-signature-picture = Image
+settings-signature-picture-detail = Un logo ou une photo : PNG, JPEG, GIF ou WebP. L’image est intégrée à chaque message, pas en pièce jointe.
+settings-signature-picture-add = Ajouter une image…
+settings-signature-picture-change = Changer…
+# On the button while the chosen file is being prepared.
+settings-signature-picture-adding = Ajout…
+settings-signature-picture-remove = Retirer l’image
+# The Open dialog's button.
+settings-signature-picture-prompt = Choisir
+# Where the picture goes, and how large it is shown.
+settings-signature-picture-placement = Position
+settings-signature-picture-beside = À côté du texte
+settings-signature-picture-above = Au-dessus du texte
+settings-signature-picture-size = Taille
+settings-signature-picture-small = Petite
+settings-signature-picture-medium = Moyenne
+settings-signature-picture-large = Grande
+# Why the file chosen could not be the picture.
+settings-signature-picture-unreadable = Le fichier n’a pas pu être lu.
+settings-signature-picture-too-large = Ce fichier dépasse 10 Mo. Choisissez-en un plus petit.
+settings-signature-picture-not-picture = Nimbra ne peut pas utiliser ce fichier. Choisissez une image PNG, JPEG, GIF ou WebP.
+settings-signature-picture-too-detailed = Cette image est trop détaillée pour une signature. Un logo plus simple convient mieux.
+settings-signature-picture-not-saved = L’image n’a pas pu être enregistrée sur votre { -device }.
 
 # The dialog before deleting a signature. { $name } is its name.
 settings-signature-delete-title = Supprimer « { $name } » ?
@@ -546,6 +575,8 @@ settings-about-updating = Mise à jour…
 settings-about-check = Rechercher des mises à jour
 settings-about-checking = Vérification…
 settings-about-website = Visiter le site web
+# Opens the newsletter question again.
+settings-about-news = Recevoir les actualités de Nimbra
 settings-about-privacy = Confidentialité
 settings-about-terms = Conditions
 
@@ -579,6 +610,14 @@ settings-account-token-detail = Se connecte avec un jeton d’API de Fastmail. C
 settings-account-password-detail = Se connecte avec son mot de passe ou une clé d’API.
 settings-account-sign-in-microsoft = Se connecte avec Microsoft, dans votre navigateur.
 settings-account-sign-in-google = Se connecte avec Google, dans votre navigateur.
+# The group title above a Microsoft account's shared mailboxes: Microsoft 365 mailboxes
+# its user has Full Access to (such as support@), shown under Shared in the sidebar.
+settings-account-shared = Boîtes aux lettres partagées
+settings-account-shared-detail = Les boîtes aux lettres auxquelles vous avez un accès total dans Microsoft 365, comme support@. Elles apparaissent sous Partagés dans la barre latérale.
+settings-account-shared-add = Ajouter
+# On the Add button while Nimbra checks with Microsoft that the mailbox can be opened.
+settings-account-shared-checking = Vérification…
+settings-account-shared-remove = Retirer la boîte aux lettres partagée
 # The group title above the account's mail on this device.
 settings-account-storage = Stockage
 settings-account-storage-here = Sur votre { -device }
@@ -606,6 +645,20 @@ settings-assistants-read-detail = Les assistants peuvent rechercher et lire son 
 settings-assistants-triage-detail = Aussi archiver, mettre à la corbeille, suivre et marquer le courrier comme lu ou non lu.
 settings-assistants-drafts-detail = Aussi rédiger des brouillons. Ils sont seulement enregistrés dans Brouillons.
 settings-assistants-send-detail = Aussi demander l’envoi d’un brouillon. Nimbra vous montre chaque message, et seul votre oui l’envoie.
+# Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
+settings-assistants-files = Fichiers sur votre { -device }
+settings-assistants-files-label = Joindre aux brouillons
+settings-assistants-files-none = Rien
+# The option that opens the folder picker; once a folder is chosen, the folder's name shows instead.
+settings-assistants-files-folder = Choisir un dossier…
+settings-assistants-files-any = Tout fichier
+settings-assistants-files-none-detail = Les assistants ne peuvent joindre que des fichiers de votre courrier et des fichiers texte qu’ils écrivent.
+# { $folder } is the chosen folder's whole path.
+settings-assistants-files-folder-detail = Les fichiers de { $folder } et des dossiers qu’il contient.
+settings-assistants-files-any-detail = Tout fichier que vous pouvez ouvrir, sauf les fichiers masqués et ce que le système et les apps gardent pour eux.
+settings-assistants-files-any-warning = Un assistant peut joindre n’importe lequel de vos fichiers à un brouillon, même quand un e-mail le lui demande. Vérifiez chaque fichier avant d’envoyer.
+# The button of the system's folder picker.
+settings-assistants-files-choose = Autoriser
 settings-assistants-connect-title = Connecter un assistant
 settings-assistants-claude-code = Exécutez ceci une fois dans un terminal pour ajouter Nimbra à Claude Code.
 settings-assistants-copy = Copier
