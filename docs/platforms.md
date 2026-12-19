@@ -51,7 +51,7 @@ by the app (`src/webview/wpe/`), on both. See "Building and testing on Linux" an
 | Updates | `src/update.rs`, `src/update_windows.rs` | the DMG, checked by its Developer ID signature | the installer, checked by Nimbra's own Ed25519 signature | the package manager, or itself for the tarball and the AppImage |
 | Apple Contacts | `src/system_contacts.rs` | Contacts framework | none | none |
 | Window frame and title bar | `src/main.rs`, `src/csd.rs`, GPUI | the app's own | the system's | the system's; on a Wayland desktop that draws none (GNOME), the app's own |
-| One copy running | `src/one_instance.rs` | macOS's own | a named mutex; a second launch hands its `nimbra:` or `mailto:` link to the first's message-only window (`WM_COPYDATA`), else brings it forward | a Unix socket in `$XDG_RUNTIME_DIR`; a second launch hands over its `mailto:` link |
+| One copy running | `src/one_instance.rs` | macOS's own | a named mutex; a second launch hands its `nimbra:` or `mailto:` link to the first's message-only window (`WM_COPYDATA`), else brings it forward | a Unix socket in `$XDG_RUNTIME_DIR`; a second launch hands over its `mailto:` or `nimbra://message/` link |
 | Another app icon (Settings › Appearance) | `src/app_icon.rs` | the Dock's, kept while closed by the Dock tile plug-in (`macos/DockTile`) | not offered | not offered |
 | Icon and version of the program | `build.rs`, `assets/windows/nimbra.ico` | the bundle (`scripts/bundle-macos.sh`) | resources in nimbra.exe | the desktop file and icons (`linux/`) |
 | Installing | `scripts/bundle-macos.sh`, `windows/installer.iss` | a DMG | an installer for this user (Inno Setup) | a .deb, an .rpm, a tarball and an AppImage (`scripts/bundle-linux.sh`, `scripts/appimage.sh`, `linux/`) |
@@ -88,6 +88,24 @@ it can't start them: before the first view, Nimbra checks that `/usr/bin/bwrap` 
 keeps its own reader and plain editor and says why in the log; it never turns the sandbox
 off (with `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS` set by whoever started it, there is
 nothing to check).
+
+## Links to an email
+
+A link to an email (`nimbra://message/<Message-ID>`, core's `docs/links.md`) opens it in a
+window of its own (`src/message_links.rs`, from `Event::OpenUrls`). Each system hands it to
+Nimbra as it hands over a `mailto:` link:
+
+- **macOS**: `CFBundleURLTypes` in the bundle's Info.plist names `nimbra` beside `mailto`
+  (`scripts/bundle-macos.sh`); AppKit gives the link to the running app (`on_open_urls`).
+- **Windows**: the `nimbra:` protocol notifications already use (`HKCU\Software\Classes\nimbra`,
+  `notify_windows::register`). A link to an email is opened as a link from any other app
+  (`notify_windows::take`), with no key: it only opens. A notification's needs its key.
+- **Linux**: `x-scheme-handler/nimbra` in the desktop file's `MimeType` and the metainfo
+  (`linux/`); a second launch hands the link to the running Nimbra over its socket
+  (`one_instance`).
+
+`one_instance::links_in` takes a link to an email as it takes a `mailto:` one, and nothing
+else: a link Nimbra doesn't read only brings it forward.
 
 ## Notifications on Windows
 

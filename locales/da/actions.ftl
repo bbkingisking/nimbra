@@ -60,6 +60,7 @@ actions-menu-nowhere = Der er ikke noget sted at flytte dette til endnu.
 actions-menu-copy = Kopiér
 actions-menu-open-link = Åbn link
 actions-menu-copy-link = Kopiér link
+actions-link-copied = Link kopieret
 
 # The composer's signature menu.
 actions-menu-no-signature = Ingen signatur
@@ -96,15 +97,18 @@ actions-menu-empty-bin =
     }
 
 # The reading pane's ⋯ menu.
-actions-menu-reader-view = Skift til læsevisning
-actions-menu-original = Skift til original
+actions-menu-reader-view = Læsevisning
+actions-menu-original = Original visning
 actions-menu-forward-attachment = Videresend som bilag
-actions-menu-print-conversation = Udskriv samtale…
-actions-menu-print-message = Udskriv denne besked…
-actions-menu-print = Udskriv…
-actions-menu-block-sender = Bloker afsender
-actions-menu-unblock-sender = Fjern blokering af afsender
-actions-menu-remind-if-no-reply = Påmind mig, hvis der ikke kommer svar…
+actions-menu-print-conversation = Udskriv samtale
+actions-menu-print = Udskriv
+actions-menu-block-name = Bloker { $name }
+actions-menu-unblock-name = Fjern blokering af { $name }
+actions-menu-delete-message = Slet denne besked
+actions-menu-restore-message = Gendan denne besked
+actions-menu-mark-unread-from-here = Marker som ulæst herfra
+actions-menu-translate = Oversæt
+actions-menu-remind-if-no-reply = Påmind mig, hvis der ikke kommer svar
 
 # Emptying Spam or Trash. { $name } is the bin's name (actions-bin-spam or actions-bin-trash).
 
@@ -209,4 +213,5 @@ actions-swipe-button-star = Stjerne
 actions-swipe-button-star-tip = Stjernemarker
 actions-swipe-button-unstar = Fjern
 actions-swipe-button-unstar-tip = Fjern stjerne
+actions-message-deleted = Besked flyttet til papirkurven
 actions-menu-send-now = Send nu

@@ -55,6 +55,8 @@ system-update-error-reaching-packagekit = επικοινωνία με το Packa
 # A mailto: link opened from another app.
 system-mailto-invalid = Αυτός ο σύνδεσμος email δεν είναι έγκυρος.
 system-mailto-busy = Ολοκληρώστε ή κλείστε το μήνυμα που γράφετε και ανοίξτε ξανά τον σύνδεσμο.
+system-link-not-found = Το Nimbra δεν βρήκε αυτό το email στους λογαριασμούς σας.
+system-link-not-understood = Το Nimbra δεν μπορεί να ανοίξει αυτόν τον σύνδεσμο.
 
 # The buttons of a new mail's notification, and what is said when one could not be done.
 system-notification-open = Άνοιγμα

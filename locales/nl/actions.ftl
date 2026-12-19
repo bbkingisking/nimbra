@@ -60,6 +60,7 @@ actions-menu-nowhere = Nog nergens om dit naartoe te verplaatsen.
 actions-menu-copy = Kopieer
 actions-menu-open-link = Open link
 actions-menu-copy-link = Kopieer link
+actions-link-copied = Link gekopieerd
 
 # The composer's signature menu.
 actions-menu-no-signature = Geen handtekening
@@ -96,15 +97,18 @@ actions-menu-empty-bin =
     }
 
 # The reading pane's ⋯ menu.
-actions-menu-reader-view = Schakel naar lezerweergave
-actions-menu-original = Schakel naar origineel
+actions-menu-reader-view = Lezerweergave
+actions-menu-original = Originele weergave
 actions-menu-forward-attachment = Stuur door als bijlage
-actions-menu-print-conversation = Druk gesprek af…
-actions-menu-print-message = Druk dit bericht af…
-actions-menu-print = Druk af…
-actions-menu-block-sender = Blokkeer afzender
-actions-menu-unblock-sender = Deblokkeer afzender
-actions-menu-remind-if-no-reply = Herinner me als er geen antwoord komt…
+actions-menu-print-conversation = Druk gesprek af
+actions-menu-print = Druk af
+actions-menu-block-name = Blokkeer { $name }
+actions-menu-unblock-name = Deblokkeer { $name }
+actions-menu-delete-message = Verwijder dit bericht
+actions-menu-restore-message = Zet dit bericht terug
+actions-menu-mark-unread-from-here = Markeer vanaf hier als ongelezen
+actions-menu-translate = Vertaal
+actions-menu-remind-if-no-reply = Herinner me als er geen antwoord komt
 
 # Emptying Spam or Trash. { $name } is the bin's name (actions-bin-spam or actions-bin-trash).
 
@@ -209,4 +213,5 @@ actions-swipe-button-star = Ster
 actions-swipe-button-star-tip = Markeer met ster
 actions-swipe-button-unstar = Geen ster
 actions-swipe-button-unstar-tip = Verwijder ster
+actions-message-deleted = Bericht verplaatst naar prullenmand
 actions-menu-send-now = Nu verzenden

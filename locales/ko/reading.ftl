@@ -4,11 +4,9 @@
 ## The reading toolbar (tooltips and button words)
 
 reading-done = 완료
+reading-delete = 삭제
 reading-mark-done = 완료로 표시
 reading-snooze = 다시 알림
-reading-reply = 답장
-reading-reply-all = 전체 답장
-reading-forward = 전달
 reading-star = 별표 표시
 reading-remove-star = 별표 제거
 reading-add-label = 라벨 추가
@@ -23,8 +21,6 @@ reading-edit-draft = 임시 저장 메일 편집
 reading-edit-draft-tip = 이 임시 저장 메일을 편집기에서 열기
 reading-previous-thread = 이전 스레드
 reading-next-thread = 다음 스레드
-reading-reader-view = 읽기 도우미
-reading-show-original = 원본 보기
 
 ## A message's header
 
@@ -32,8 +28,7 @@ reading-reply-to-message = 이 메시지에 답장
 reading-reply-all-to-message = 이 메시지에 전체 답장
 reading-forward-message = 이 메시지 전달
 reading-text-size = 텍스트 크기
-# The shortcuts that make the text bigger and smaller, shown in the tooltip.
-reading-text-size-keys = { -mod }+  { -mod }−
+reading-message-actions = 이 메시지에 대한 기타 동작
 # A snoozed thread's chip; { $when } is a date and time.
 reading-snoozed-until = { $when }까지
 # Who a message went to, under the sender. { $names } is a list of names, joined by commas.
@@ -136,6 +131,8 @@ reading-aside-in-trash-or-spam =
        *[other] 휴지통 또는 스팸에 있는 메시지 { $n }개
     }
 reading-aside-show = 보기
+reading-message-deleted = 삭제됨
+reading-message-in-spam = 스팸
 reading-aside-hide = 가리기
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =

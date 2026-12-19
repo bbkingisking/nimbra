@@ -814,7 +814,7 @@ impl Waiting {
 
 /// Actions' rows for what waits in `account`'s offline queue: one for each kind of change,
 /// as the Offline pill's tooltip listed them. `folders` and `name`: its labels; `whose`:
-/// the account's address, said when more than one account has something waiting;
+/// the account's address, said under each when more than one account has something waiting;
 /// `catching_up`: it is being sent now, so nothing is taken out of it.
 pub(super) fn waiting_rows(
     account: &str,
@@ -824,11 +824,8 @@ pub(super) fn waiting_rows(
     whose: Option<&str>,
     catching_up: bool,
 ) -> Vec<Row> {
-    let note = match whose {
-        // Whose after, so a long address is what an ellipsis cuts.
-        Some(whose) => format!("{} · {whose}", t!("queue-waiting-online")),
-        None => t!("queue-waiting-online").to_string(),
-    };
+    // Actions' header says they wait to go online, so a row needs no line of its own.
+    let line = whose.map_or(Line::None, |whose| Line::Note(whose.to_string()));
     waiting
         .kinds
         .iter()
@@ -839,7 +836,7 @@ pub(super) fn waiting_rows(
                 alert: false,
                 title,
                 count: t!("queue-count", done = 0, total = *threads).to_string(),
-                line: Line::Note(note.clone()),
+                line: line.clone(),
                 press: (!catching_up)
                     .then(|| Press::CancelWaiting(account.to_string(), action.clone())),
                 job: None,
@@ -851,6 +848,8 @@ pub(super) fn waiting_rows(
 /// What a row's second line is.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Line {
+    /// Only the title: it waits to go online, as Actions' header says.
+    None,
     Progress(f32),
     Note(String),
     Alert(String),
@@ -909,7 +908,7 @@ pub(super) struct Detail {
 pub(super) struct Rows {
     pub(super) now: Vec<Row>,
     pub(super) done: Vec<Row>,
-    /// Offline: the footer says these go out once it is back.
+    /// Offline: the header says these wait to go online.
     pub(super) offline: bool,
     /// An action's threads, shown in place of the rest.
     pub(super) detail: Option<Detail>,
@@ -928,9 +927,7 @@ impl Rows {
                 (Phase::Waiting, Some(before)) => {
                     Line::Note(t!("queue-starts-after", name = title(&before.kind)).to_string())
                 }
-                (Phase::Waiting, None) if offline => {
-                    Line::Note(t!("queue-waiting-online").to_string())
-                }
+                (Phase::Waiting, None) if offline => Line::None,
                 _ => Line::Progress(if total == 0 {
                     0.
                 } else {
@@ -1098,11 +1095,12 @@ pub(super) const QUEUE_WIDTH: f32 = 380.;
 const CARD_PAD: f32 = 6.;
 const HEADER_H: f32 = 36.;
 const DIVIDER_H: f32 = 9.;
-/// A row with a progress bar (18 + 6 + 4), and one with a second line of text (18 + 2 +
-/// 16), with the row's padding (10) above and below.
+/// A row of only its title (as tall as its 28 icon), one with a progress bar (18 + 6 + 4),
+/// and one with a second line of text (18 + 2 + 16), with the row's padding (10) above and
+/// below.
+const ROW_TITLE_H: f32 = 48.;
 const ROW_BAR_H: f32 = 48.;
 const ROW_LINE_H: f32 = 56.;
-const FOOTER_H: f32 = 32.;
 /// The most Actions grows before it scrolls.
 const QUEUE_MAX_H: f32 = 440.;
 /// An action's threads: its header, its summary, a thread, its footer, and the most it
@@ -1115,6 +1113,7 @@ const DETAIL_MAX_H: f32 = 524.;
 
 fn row_height(row: &Row) -> f32 {
     match row.line {
+        Line::None => ROW_TITLE_H,
         Line::Progress(_) => ROW_BAR_H,
         _ => ROW_LINE_H,
     }
@@ -1144,18 +1143,12 @@ impl Rows {
         } else {
             DIVIDER_H
         };
-        let footer = if self.offline {
-            DIVIDER_H + FOOTER_H
-        } else {
-            0.
-        };
         let empty = if self.now.is_empty() && self.done.is_empty() {
             ROW_BAR_H
         } else {
             0.
         };
-        (2. + 2. * CARD_PAD + HEADER_H + DIVIDER_H + rows + done_line + footer + empty)
-            .min(QUEUE_MAX_H)
+        (2. + 2. * CARD_PAD + HEADER_H + DIVIDER_H + rows + done_line + empty).min(QUEUE_MAX_H)
     }
 }
 
@@ -1555,7 +1548,8 @@ impl Nimbra {
                 outbox::Action::Relabel { add, remove } => {
                     // Out of the inbox into a label: back in the inbox, the label off.
                     if let Some(row) = self.row_of(&id, account) {
-                        let moved = shown && self.moved.contains_key(&id);
+                        let moved =
+                            shown && self.moved.contains_key(&(id.clone(), account.to_string()));
                         if remove.iter().any(|l| l == "INBOX") || moved {
                             self.done[row] = false;
                         }
@@ -1567,7 +1561,7 @@ impl Nimbra {
                         }
                     }
                     if shown {
-                        self.moved.remove(&id);
+                        self.moved.remove(&(id.clone(), account.to_string()));
                     }
                 }
                 outbox::Action::Delete | outbox::Action::Empty(_) => {}
@@ -1780,31 +1774,36 @@ pub(super) fn queue_card(
         } else {
             (t.hover, t.text2)
         };
-        let second: AnyElement = match &row.line {
-            Line::Progress(done) => div()
-                .h(dp(4.))
-                .w_full()
-                .rounded(dp(2.))
-                .bg(t.text.opacity(0.1))
-                .overflow_hidden()
-                .child(
-                    div()
-                        .h_full()
-                        .rounded(dp(2.))
-                        .bg(t.violet)
-                        .w(gpui::relative(done.clamp(0., 1.))),
-                )
-                .into_any_element(),
-            Line::Note(text) | Line::Alert(text) => div()
-                .w_full()
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .text_size(dp(12.))
-                .line_height(dp(16.))
-                .text_color(if row.alert { t.rose } else { t.text3 })
-                .child(text.clone())
-                .into_any_element(),
+        let second: Option<AnyElement> = match &row.line {
+            Line::None => None,
+            Line::Progress(done) => Some(
+                div()
+                    .h(dp(4.))
+                    .w_full()
+                    .rounded(dp(2.))
+                    .bg(t.text.opacity(0.1))
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .h_full()
+                            .rounded(dp(2.))
+                            .bg(t.violet)
+                            .w(gpui::relative(done.clamp(0., 1.))),
+                    )
+                    .into_any_element(),
+            ),
+            Line::Note(text) | Line::Alert(text) => Some(
+                div()
+                    .w_full()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .text_size(dp(12.))
+                    .line_height(dp(16.))
+                    .text_color(if row.alert { t.rose } else { t.text3 })
+                    .child(text.clone())
+                    .into_any_element(),
+            ),
         };
         let action = row.press.clone().map(|what| {
             let label = match what {
@@ -1822,6 +1821,7 @@ pub(super) fn queue_card(
         let hover = t.hover;
         div()
             .id(("queue-job", index))
+            .group("queue-row")
             .flex()
             .items_center()
             .gap(dp(12.))
@@ -1861,19 +1861,35 @@ pub(super) fn queue_card(
                     }))
                     .child(
                         div()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(t.text)
-                            .child(row.title.clone()),
+                            .flex()
+                            .items_center()
+                            .gap(dp(2.))
+                            .child(
+                                div()
+                                    .min_w(dp(0.))
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(t.text)
+                                    .child(row.title.clone()),
+                            )
+                            // The row opens its threads: a chevron after the title, on hover.
+                            .when(row.job.is_some(), |d| {
+                                d.child(
+                                    div()
+                                        .flex_none()
+                                        .invisible()
+                                        .group_hover("queue-row", |s| s.visible())
+                                        .child(icon("next", 14., t.text3)),
+                                )
+                            }),
                     )
-                    .child(second),
+                    .children(second),
             )
             // In the middle of the row, as its button is.
             .child(mono(row.count.clone(), t.text3).flex_none())
             .children(action)
-            .when(row.job.is_some(), |d| d.child(icon("next", 16., t.text3)))
     };
     let divider = |t: &Theme| div().p(dp(4.)).child(div().h(dp(1.)).w_full().bg(t.border));
     let now: Vec<AnyElement> = rows
@@ -1919,10 +1935,29 @@ pub(super) fn queue_card(
                 .pr(dp(2.))
                 .child(
                     div()
+                        .flex()
                         .flex_1()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(t.text)
-                        .child(t!("queue-title")),
+                        .min_w(dp(0.))
+                        .gap(dp(5.))
+                        .child(
+                            div()
+                                .flex_none()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(t.text)
+                                .child(t!("queue-title")),
+                        )
+                        // Said once here, rather than under each row that waits.
+                        .when(rows.offline, |d| {
+                            d.child(
+                                div()
+                                    .min_w(dp(0.))
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .text_color(t.text3)
+                                    .child(format!("· {}", t!("queue-waiting-online"))),
+                            )
+                        }),
                 )
                 .children(cancel_all),
         )
@@ -1950,18 +1985,6 @@ pub(super) fn queue_card(
                     )
                 }),
         )
-        .when(rows.offline, |d| {
-            d.child(divider(t)).child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(dp(8.))
-                    .h(dp(FOOTER_H))
-                    .px(dp(10.))
-                    .child(icon("wifi-off", 16., t.amber))
-                    .child(meta(t!("queue-offline-footer"), t.text2)),
-            )
-        })
 }
 
 /// Actions' card, around the list or an action's threads.
@@ -2613,10 +2636,7 @@ mod tests {
             false,
         );
         assert_eq!(rows.len(), 1);
-        assert_eq!(
-            rows[0].line,
-            Line::Note(format!("{} · me@work.example", t!("queue-waiting-online")))
-        );
+        assert_eq!(rows[0].line, Line::Note("me@work.example".into()));
         assert_eq!(
             rows[0].press,
             Some(Press::CancelWaiting("work".into(), read))

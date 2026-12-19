@@ -46,7 +46,7 @@ settings-diagnostics-refresh = Obnovit
 
 settings-blocked = Blokovaní odesílatelé
 settings-blocked-what = Jejich pošta jde rovnou pod štítek Blokované, označená jako přečtená, a nikdy neupozorní.
-settings-blocked-how = Chceš-li někoho zablokovat, otevři jeho zprávu a v nabídce ⋯ vyber Blokovat odesílatele.
+settings-blocked-how = Chceš-li někoho zablokovat, otevři jeho zprávu a v nabídce ⋯ u této zprávy vyber Blokovat.
 settings-blocked-none = Nikdo není blokovaný
 settings-blocked-unblock = Odblokovat
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -69,6 +69,12 @@ settings-sign-out-detail = Nimbra se z něj odhlásí a smaže jeho poštu z { $
         [windows] tohoto PC
        *[linux] tohoto počítače
     }. Jeho pošta na serveru a tvé ostatní účty zůstanou, jak jsou.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = Vypnout účet
+settings-account-turn-on = Zapnout účet
+# The switch's tip when the account is the only one on.
+settings-account-last-on = Aspoň jeden účet zůstane zapnutý
 
 # Settings › General
 
@@ -197,6 +203,12 @@ settings-separation-lines = Linky
 settings-separation-stripes = Pruhy
 settings-subject-own-line = Předmět na samostatném řádku
 settings-subject-own-line-detail = V seznamu zpráv se začátek e-mailu zobrazí pod předmětem.
+settings-two-line-preview = Náhled na dvou řádcích
+settings-two-line-preview-detail = Pod předmětem zabírá začátek e-mailu dva řádky, ve výšce jednoho.
+settings-unread-stand-out = Zvýraznit nepřečtené e-maily
+settings-unread-stand-out-detail = Nepřečtené e-maily tučně, přečtené tlumeněji.
+settings-account-colors = Barvy účtů
+settings-account-colors-detail = V seznamu více účtů, například Všechny doručené, ukazuje úzký pruh vlevo od každého e-mailu barvu jeho účtu.
 settings-row-buttons = Tlačítka u konverzace, nejvýše čtyři
 settings-row-button-done = Označit jako hotové
 settings-row-button-snooze = Odložit
@@ -265,7 +277,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Ručně
 settings-original = Zobrazit původní formátování
-settings-original-detail = Klávesou V přepneš jednu zprávu.
+settings-original-detail = Klávesou ⇧V přepneš jednu zprávu.
 settings-images = Načítat vzdálené obrázky
 settings-images-detail = Obrázky mohou odesílatelům prozradit, že byla jejich pošta otevřena.
 settings-images-from = Vždy načítat obrázky od
@@ -341,6 +353,7 @@ settings-signature-limit = { $n ->
        *[other] Účet může mít { $n } podpisů.
     }
 settings-signature-new = Nový podpis
+settings-signature-sent-with = Odesláno z aplikace Nimbra
 # Beside the default signature, and its badge.
 settings-signature-default = Výchozí
 settings-signature-make-default = Nastavit jako výchozí
@@ -380,22 +393,12 @@ settings-signature-placeholder = Napiš svůj podpis…
 # The signature's picture (a logo), in rows under its editor. It is sent inside each
 # message, not as an attachment.
 settings-signature-picture = Obrázek
-settings-signature-picture-detail = Logo nebo fotka: PNG, JPEG, GIF nebo WebP. Je přímo v každé zprávě, ne jako příloha.
+settings-signature-picture-detail = Logo nebo fotka: PNG, JPEG, GIF nebo WebP. Je přímo v každé zprávě, ne jako příloha. Vloží se na místo kurzoru: přetažením ho přesunete, kliknutím změníte velikost.
 settings-signature-picture-add = Přidat obrázek…
-settings-signature-picture-change = Změnit…
 # On the button while the chosen file is being prepared.
 settings-signature-picture-adding = Přidávám…
-settings-signature-picture-remove = Odstranit obrázek
 # The Open dialog's button.
 settings-signature-picture-prompt = Vybrat
-# Where the picture goes, and how large it is shown.
-settings-signature-picture-placement = Umístění
-settings-signature-picture-beside = Vedle textu
-settings-signature-picture-above = Nad textem
-settings-signature-picture-size = Velikost
-settings-signature-picture-small = Malý
-settings-signature-picture-medium = Střední
-settings-signature-picture-large = Velký
 # Why the file chosen could not be the picture.
 settings-signature-picture-unreadable = Soubor se nepodařilo přečíst.
 settings-signature-picture-too-large = Ten soubor má víc než 10 MB. Vyberte menší.

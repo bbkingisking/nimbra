@@ -32,6 +32,9 @@ accounts-cleared = 이 { -device }에 보관된 메일을 지웠습니다. 필�
 accounts-still-sending = 이 계정의 메시지를 아직 보내는 중입니다. 잠시 후 다시 로그아웃하십시오.
 # { $email } is the account’s address.
 accounts-removed = { $email } 계정을 제거했습니다. 해당 메일도 이 { -device }에서 제거되었습니다.
+# { $email } is the account’s address.
+accounts-turned-off = { $email } 계정을 껐습니다. 설정 › 계정에서 다시 켤 수 있습니다.
+accounts-still-sending-off = 이 계정의 메시지를 아직 보내는 중입니다. 잠시 후 다시 끄십시오.
 accounts-signed-out-other = 해당 계정에서 로그아웃했습니다. 해당 메일도 이 { -device }에서 제거되었습니다.
 accounts-signed-out = 로그아웃했습니다. 이 { -device }에 보관된 메일이 제거되었습니다.
 accounts-picture-not-opened = 파일을 열 수 없습니다. 다른 사진을 선택하십시오.

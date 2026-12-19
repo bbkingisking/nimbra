@@ -2,7 +2,7 @@
 name = "nimbra"
 # `src/bin/nimbra-mcp.rs` is the assistants' helper; `cargo run` runs the app.
 default-run = "nimbra"
-version = "0.1.72"
+version = "0.1.74"
 edition = "2024"
 # GPUI 0.3 follows the latest stable Rust.
 rust-version = "1.100"
@@ -174,4 +174,4 @@ gpui_renderer_d3d11 = { path = "third_party/gpui/gpui_renderer_d3d11" }
 # attribute (RFC 8970) read and NAMESPACE (RFC 2342) parsed, from nimbra-core (its
 # vendor/imap-proto/NIMBRA.md). Keep its rev on nimbra-core's tag's commit. Drop it once the
 # imap crate uses an imap-proto that does all three.
-imap-proto = { git = "https://github.com/nimbra-mail/core", rev = "bdcdd8252d021c049ebb45afc226c69cf4b2127e" }
+imap-proto = { git = "https://github.com/nimbra-mail/core", rev = "d373db15da08f28b52a41b9d04fe4eb2a7dbce20" }

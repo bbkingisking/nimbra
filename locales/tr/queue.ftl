@@ -10,8 +10,6 @@ queue-count = { $done } / { $total }
 # An action in line behind another; { $name } is that action's name ("Move to trash").
 queue-starts-after = “{ $name }” bittikten sonra başlar
 queue-waiting-online = Bağlantı bekleniyor
-# The footer of Actions while offline.
-queue-offline-footer = Çevrimdışı. Bağlantı geri geldiğinde gönderilecek.
 queue-empty = Gönderilmeyi bekleyen bir şey yok.
 # The pill while one action runs; { $title } is its name ("Mark as read").
 queue-pill-one = { $title } · { $done } / { $total }

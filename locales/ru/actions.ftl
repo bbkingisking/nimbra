@@ -62,6 +62,7 @@ actions-menu-nowhere = Пока некуда переместить.
 actions-menu-copy = Скопировать
 actions-menu-open-link = Открыть ссылку
 actions-menu-copy-link = Скопировать ссылку
+actions-link-copied = Ссылка скопирована
 
 # The composer's signature menu.
 actions-menu-no-signature = Без подписи
@@ -99,14 +100,17 @@ actions-menu-empty-bin =
 
 # The reading pane's ⋯ menu.
 actions-menu-reader-view = Режим чтения
-actions-menu-original = Показать оригинал
+actions-menu-original = Исходный вид
 actions-menu-forward-attachment = Переслать как вложение
-actions-menu-print-conversation = Напечатать цепочку…
-actions-menu-print-message = Напечатать это письмо…
-actions-menu-print = Напечатать…
-actions-menu-block-sender = Заблокировать отправителя
-actions-menu-unblock-sender = Разблокировать отправителя
-actions-menu-remind-if-no-reply = Напомнить, если нет ответа…
+actions-menu-print-conversation = Напечатать цепочку
+actions-menu-print = Напечатать
+actions-menu-block-name = Заблокировать { $name }
+actions-menu-unblock-name = Разблокировать { $name }
+actions-menu-delete-message = Удалить это письмо
+actions-menu-restore-message = Восстановить это письмо
+actions-menu-mark-unread-from-here = Отметить непрочитанным отсюда
+actions-menu-translate = Перевести
+actions-menu-remind-if-no-reply = Напомнить, если нет ответа
 
 # Emptying Spam or Trash. { $name } is the bin's name (actions-bin-spam or actions-bin-trash).
 
@@ -215,4 +219,5 @@ actions-swipe-button-star = Пометить
 actions-swipe-button-star-tip = Пометить
 actions-swipe-button-unstar = Снять
 actions-swipe-button-unstar-tip = Снять пометку
+actions-message-deleted = Письмо перемещено в корзину
 actions-menu-send-now = Отправить сейчас

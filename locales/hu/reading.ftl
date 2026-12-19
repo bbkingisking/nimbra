@@ -4,11 +4,9 @@
 ## The reading toolbar (tooltips and button words)
 
 reading-done = Kész
+reading-delete = Törlés
 reading-mark-done = Késznek jelölés
 reading-snooze = Halasztás
-reading-reply = Válasz
-reading-reply-all = Válasz mindenkinek
-reading-forward = Továbbítás
 reading-star = Csillagozás
 reading-remove-star = Csillag eltávolítása
 reading-add-label = Címke hozzáadása
@@ -23,8 +21,6 @@ reading-edit-draft = Piszkozat szerkesztése
 reading-edit-draft-tip = A piszkozat megnyitása a szerkesztőben
 reading-previous-thread = Előző szál
 reading-next-thread = Következő szál
-reading-reader-view = Olvasónézet
-reading-show-original = Eredeti mutatása
 
 ## A message's header
 
@@ -32,8 +28,7 @@ reading-reply-to-message = Válasz erre az üzenetre
 reading-reply-all-to-message = Válasz mindenkinek erre az üzenetre
 reading-forward-message = Az üzenet továbbítása
 reading-text-size = Betűméret
-# The shortcuts that make the text bigger and smaller, shown in the tooltip.
-reading-text-size-keys = { -mod }+  { -mod }−
+reading-message-actions = További műveletek ehhez az üzenethez
 # A snoozed thread's chip; { $when } is a date and time.
 reading-snoozed-until = Eddig: { $when }
 # Who a message went to, under the sender. { $names } is a list of names, joined by commas.
@@ -141,6 +136,8 @@ reading-aside-in-trash-or-spam =
        *[other] { $n } üzenet a Kukában vagy a Spam mappában
     }
 reading-aside-show = Mutatás
+reading-message-deleted = Törölve
+reading-message-in-spam = Spamben
 reading-aside-hide = Elrejtés
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =

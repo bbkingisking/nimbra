@@ -9,13 +9,18 @@
 //!   maximizes or restores it, and a right click opens the desktop's window menu;
 //! - resizes from a thin band along its edges, unless maximized or tiled to that edge;
 //! - has the window's buttons at the right end of its top bar (`frame`): the ones GNOME's
-//!   `button-layout` names, in its order (`set_layout`), or Close alone.
+//!   `button-layout` names, in its order (`set_layout`), or Close alone;
+//! - stands apart from what is under it (`window`): a hairline around it and a soft shadow
+//!   in a margin of its surface the desktop is told is not the window (GPUI's client
+//!   inset), where it also resizes from. GPUI clips only to rectangles, so its corners are
+//!   square.
 //!
 //! On X11 and macOS, and on Wayland with the desktop's title bar, none of this is drawn.
 //! `frame` also counts the presses in the app's windows (`presses`): on Wayland a pop-up can
 //! see no pointer but its own, so it learns of a click in the window under it this way.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::{Mutex, PoisonError};
 
@@ -26,14 +31,20 @@ use gpui::{
     Styled, Window, canvas, div, point, px,
 };
 
+use gpui::prelude::FluentBuilder;
+
 use crate::theme::Theme;
-use crate::ui::{OwnPress, dp, icon};
+use crate::ui::{OwnPress, dp, icon, to_screen};
 
 /// How far in from the window's edge a press resizes it (points); twice that at a corner.
 const EDGE: f32 = 6.;
 
 /// How far the pointer goes, held down on the top bar, before the window moves (points).
 const DRAG: f32 = 4.;
+
+/// How far a window's shadow reaches past its edge, where the frame is the app's: the
+/// margin of its surface around the window (points), which resizes it too.
+const SHADOW: f32 = 12.;
 
 /// The window's buttons: their size, the space between them, their distance from the
 /// window's right edge, and the room kept clear before them, so the app's own controls
@@ -61,6 +72,16 @@ thread_local! {
     static HELD: Cell<Option<(AnyWindowHandle, Point<Pixels>)>> = const { Cell::new(None) };
     /// The app draws its windows' frames (the desktop gives none): the same for all of them.
     static DRAWN: Cell<bool> = const { Cell::new(false) };
+    /// Each window's margin (`window`) at its left, top, right and bottom: where its
+    /// surface reaches past the window.
+    static MARGINS: RefCell<HashMap<AnyWindowHandle, [Pixels; 4]>> = RefCell::new(HashMap::new());
+}
+
+/// The frame to ask the desktop for: its own (GPUI's default), or in a debug build with
+/// `NIMBRA_CSD=1` the app's, to try GNOME's frame on a desktop that would draw one.
+pub fn requested() -> Option<gpui::WindowDecorations> {
+    (cfg!(debug_assertions) && std::env::var_os("NIMBRA_CSD").is_some_and(|v| v == "1"))
+        .then_some(gpui::WindowDecorations::Client)
 }
 
 /// Whether `window`'s frame is the app's to draw.
@@ -167,6 +188,94 @@ pub fn title_menu(event: &MouseDownEvent, window: &mut Window) {
     }
 }
 
+/// `window`'s margin at its left and top, where the frame is the app's: a pop-up placed by
+/// a point in what it draws is placed from the window's edge, that much further in.
+pub fn margin(window: AnyWindowHandle) -> Point<Pixels> {
+    let [left, top, _, _] = margins(window);
+    point(left, top)
+}
+
+fn margins(window: AnyWindowHandle) -> [Pixels; 4] {
+    MARGINS.with_borrow(|margins| margins.get(&window).copied().unwrap_or_default())
+}
+
+/// The size of what `window` draws its content in: its surface (`viewport_size`) without
+/// the frame's margin. What layout goes by.
+pub fn content_size(window: &Window) -> gpui::Size<Pixels> {
+    let [left, top, right, bottom] = margins(window.window_handle());
+    let size = window.viewport_size();
+    gpui::size(
+        (size.width - left - right).max(px(0.)),
+        (size.height - top - bottom).max(px(0.)),
+    )
+}
+
+/// `window`'s bounds (`Window::bounds`) as big as what it draws its content in
+/// (`content_size`).
+pub fn content_bounds(window: &Window) -> gpui::Bounds<Pixels> {
+    let mut bounds = window.bounds();
+    bounds.size = content_size(window);
+    bounds
+}
+
+/// A window's whole content (`content`, its root), in its frame. Where the frame is the
+/// app's (GNOME), the window is drawn that far in from its surface's edges (`SHADOW`, none
+/// along an edge it is maximized or tiled to), with a shadow in that margin and a hairline
+/// around it, so it stands apart from a window of the same colours under it. Anywhere else
+/// the content as it is.
+pub fn window(window: &mut Window, t: &Theme, content: impl IntoElement) -> AnyElement {
+    let handle = window.window_handle();
+    let tiling = match window.window_decorations() {
+        Decorations::Client { tiling } if crate::session::wayland() => tiling,
+        _ => {
+            MARGINS.with_borrow_mut(|margins| margins.remove(&handle));
+            return content.into_any_element();
+        }
+    };
+    let open = !window.is_maximized() && !window.is_fullscreen();
+    let side = |tiled: bool| if open && !tiled { SHADOW } else { 0. };
+    let (left, right, top, bottom) = (
+        side(tiling.left),
+        side(tiling.right),
+        side(tiling.top),
+        side(tiling.bottom),
+    );
+    // GPUI keeps the window at the size it opened at, its surface that much bigger.
+    window.set_client_inset(to_screen(if open { SHADOW } else { 0. }));
+    MARGINS.with_borrow_mut(|margins| {
+        margins.insert(handle, [left, top, right, bottom].map(to_screen))
+    });
+    div()
+        .size_full()
+        .pl(dp(left))
+        .pr(dp(right))
+        .pt(dp(top))
+        .pb(dp(bottom))
+        .child(
+            div()
+                .relative()
+                .size_full()
+                .when(open, |d| {
+                    d.shadow(vec![
+                        crate::ui::shadow(gpui::black().opacity(0.28), 2., 10., 0.),
+                        crate::ui::shadow(gpui::black().opacity(0.12), 0., 2., 0.),
+                    ])
+                })
+                .child(content)
+                // Over the content, which paints to its edges.
+                .when(open, |d| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .border_1()
+                            .border_color(t.border_strong),
+                    )
+                }),
+        )
+        .into_any_element()
+}
+
 /// What a window draws over everything else on Wayland: the edges to resize it by and its
 /// close button where the frame is the app's, and the count of its presses in any case.
 /// Nothing elsewhere. Its last child, so the edges are above the rest. `close` is what its
@@ -195,9 +304,18 @@ pub fn frame(
             if window.is_maximized() || window.is_fullscreen() {
                 return Vec::new();
             }
-            let (e, c) = (px(EDGE), px(2. * EDGE));
-            let (left, top) = (bounds.origin.x, bounds.origin.y);
-            let (right, bottom) = (bounds.right(), bounds.bottom());
+            // A corner reaches as far along each edge, and out over the margin too.
+            let (e, c) = (
+                px(EDGE),
+                px(2. * EDGE) + window.client_inset().unwrap_or_default(),
+            );
+            // Out over the shadow's margin too, where there is one (`window`).
+            let out = window.client_inset().unwrap_or_default();
+            let out = |tiled: bool| if tiled { px(0.) } else { out };
+            let left = bounds.origin.x - out(tiling.left);
+            let top = bounds.origin.y - out(tiling.top);
+            let right = bounds.right() + out(tiling.right);
+            let bottom = bounds.bottom() + out(tiling.bottom);
             let rect = |x0: Pixels, y0: Pixels, x1: Pixels, y1: Pixels| {
                 gpui::Bounds::from_corners(point(x0, y0), point(x1, y1))
             };

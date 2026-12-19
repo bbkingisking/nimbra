@@ -70,6 +70,18 @@ pub struct ChangeIn {
     pub change: String,
 }
 
+#[derive(Deserialize, JsonSchema)]
+pub struct MessagesChangeIn {
+    /// The account's email address.
+    pub account: String,
+    /// The thread the messages are in.
+    pub thread_id: String,
+    /// The messages to change (their message_id from read_thread, at most 50).
+    pub message_ids: Vec<String>,
+    /// trash, untrash, star, unstar, mark_read or mark_unread.
+    pub change: String,
+}
+
 #[derive(Serialize, JsonSchema)]
 pub struct ChangeOut {
     pub changed: Vec<String>,
@@ -558,6 +570,52 @@ impl Tools {
         }
         .await;
         self.logged("change_threads", &input.account, detail, result)
+    }
+
+    #[tool(
+        description = "Trashes, stars or marks single messages of a thread read or unread (message_id from read_thread), leaving its other messages as they are (each can be undone with its opposite). Needs the account's triage level.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn change_messages(
+        &self,
+        Parameters(input): Parameters<MessagesChangeIn>,
+    ) -> Result<Json<ChangeOut>, String> {
+        let detail = format!(
+            "{} {} {}",
+            input.change,
+            input.thread_id,
+            input.message_ids.join(" ")
+        );
+        let result = async {
+            let change = change_of(&input.change)?;
+            if matches!(change, Change::Archive | Change::Unarchive) {
+                return Err("archive and unarchive are for whole threads: change_threads".into());
+            }
+            let linked = self.account(&input.account, Level::Triage).await?;
+            if input.message_ids.is_empty() || input.message_ids.len() > MOST_CHANGED {
+                return Err(format!("give 1 to {MOST_CHANGED} message_ids"));
+            }
+            within_limit(&linked.email, "change", 30)?;
+            let client = linked.client.clone();
+            let (thread, ids) = (input.thread_id.clone(), input.message_ids.clone());
+            // Each by its message row's id, which the engine changes alone (`message_row_id`).
+            let out = blocking(move || {
+                Ok(change_each(&ids, |ids| {
+                    ids.iter()
+                        .map(|id| client.change(&mail::message_row_id(&thread, id), change))
+                        .collect()
+                }))
+            })
+            .await?;
+            Ok(Json(out))
+        }
+        .await;
+        self.logged("change_messages", &input.account, detail, result)
     }
 
     #[tool(

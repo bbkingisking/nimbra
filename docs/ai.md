@@ -24,7 +24,7 @@ leaves your computer before that.
 | **Anthropic** | Anthropic, under its terms. | An API key from the [Claude Console](https://console.anthropic.com). |
 | **OpenAI** | OpenAI, under its terms. | An API key from the [OpenAI platform](https://platform.openai.com). |
 | **Gemini** | Google, under its terms. | An API key from [Google AI Studio](https://aistudio.google.com/apikey), from a Cloud project with billing turned on: on Google's free tier, what you send may be used to improve Google's products and read by its reviewers. |
-| **Another service** | That service, under its terms. | Any service that speaks OpenAI's API (OpenRouter, a work gateway), its address, and a key if it takes one. An address on this computer counts as local. |
+| **Another service** | That service, under its terms. | Any service that speaks OpenAI's API (OpenRouter, a work gateway), its address, and a key if it takes one. An address on this computer (localhost, or a loopback address such as 127.0.0.1) counts as local. |
 | **Claude Code** | Anthropic, through your own Claude Code. | [Claude Code](https://claude.com/claude-code) installed and signed in. It runs on your Claude plan, under Anthropic's terms. |
 | **Antigravity** | Google, through your own Antigravity. | [Antigravity CLI](https://antigravity.google/docs/getting-started) 1.5.1 or newer, installed and signed in with your Google account, Gemini Enterprise or a key, under Google's terms. Its models list comes from your account. While its hooks or MCP servers are set up (`~/.gemini/config/hooks.json`, `mcp_config.json`), Nimbra doesn't use it: they could run before Nimbra can stop them. |
 | **Codex** | OpenAI, through your own Codex. | The [Codex CLI](https://github.com/openai/codex) installed and signed in, with ChatGPT or an API key. |
@@ -78,7 +78,7 @@ throws it away.
 
 - **Summarize** (⌘J or Ctrl+J): what the conversation is about, what was decided, and what
   you're asked to do.
-- **Translate** the newest message into your language.
+- **Translate** a message into your language: the newest from `⌘K`, or any one from its ⋯ menu. Each keeps its own translation, so you can read several side by side.
 
 Both are in the command bar (⌘K) too, and their keys can be changed in **Settings ›
 Shortcuts**.
@@ -149,7 +149,7 @@ The code is in [`src/ai/`](../src/ai/):
   (or, for an agent, only Nimbra's own messages, one a line),
   in an empty folder of its own, and ends its whole process tree when you press Stop or
   close the message.
-- `http.rs`: HTTPS to any address; plain HTTP only to this computer; no redirects.
+- `http.rs`: HTTPS to any address; plain HTTP only to localhost and loopback addresses such as 127.0.0.1 (not names ending in .localhost); no redirects.
 - `prompt.rs` and `context.rs`: what the model reads.
 
 Writing help is separate from [Assistants](assistants.md). Writing help brings a model

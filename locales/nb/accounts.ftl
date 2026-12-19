@@ -32,6 +32,9 @@ accounts-cleared = Slettet e-posten som var lagret på denne { -device }. Den la
 accounts-still-sending = En melding fra denne kontoen sendes fortsatt. Logg av igjen om et øyeblikk.
 # { $email } is the account’s address.
 accounts-removed = Fjernet { $email }. E-posten ble fjernet fra denne { -device }.
+# { $email } is the account’s address.
+accounts-turned-off = { $email } er slått av. Slå den på igjen i Innstillinger › Kontoer.
+accounts-still-sending-off = En melding fra denne kontoen sendes fortsatt. Slå den av igjen om et øyeblikk.
 accounts-signed-out-other = Logget av den kontoen. E-posten ble fjernet fra denne { -device }.
 accounts-signed-out = Logget av. E-posten som var lagret på denne { -device }, ble fjernet.
 accounts-picture-not-opened = Nimbra kunne ikke åpne filen. Velg et annet bilde.

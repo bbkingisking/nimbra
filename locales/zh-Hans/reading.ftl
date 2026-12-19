@@ -4,11 +4,9 @@
 ## The reading toolbar (tooltips and button words)
 
 reading-done = 完成
+reading-delete = 删除
 reading-mark-done = 标记为完成
 reading-snooze = 延后
-reading-reply = 回复
-reading-reply-all = 全部回复
-reading-forward = 转发
 reading-star = 加星标
 reading-remove-star = 移除星标
 reading-add-label = 添加标签
@@ -23,8 +21,6 @@ reading-edit-draft = 编辑草稿
 reading-edit-draft-tip = 在编辑器中打开此草稿
 reading-previous-thread = 上一个对话
 reading-next-thread = 下一个对话
-reading-reader-view = 阅读器视图
-reading-show-original = 显示原始格式
 
 ## A message's header
 
@@ -32,8 +28,7 @@ reading-reply-to-message = 回复此邮件
 reading-reply-all-to-message = 全部回复此邮件
 reading-forward-message = 转发此邮件
 reading-text-size = 文字大小
-# The shortcuts that make the text bigger and smaller, shown in the tooltip.
-reading-text-size-keys = { -mod }+  { -mod }−
+reading-message-actions = 此邮件的更多操作
 # A snoozed thread's chip; { $when } is a date and time.
 reading-snoozed-until = 直到 { $when }
 # Who a message went to, under the sender. { $names } is a list of names, joined by commas.
@@ -136,6 +131,8 @@ reading-aside-in-trash-or-spam =
        *[other] { $n } 封邮件在废纸篓或垃圾邮件中
     }
 reading-aside-show = 显示
+reading-message-deleted = 已删除
+reading-message-in-spam = 在垃圾邮件中
 reading-aside-hide = 隐藏
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =

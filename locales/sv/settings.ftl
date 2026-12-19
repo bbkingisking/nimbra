@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Uppdatera
 
 settings-blocked = Blockerade avsändare
 settings-blocked-what = Deras e-post hamnar direkt under etiketten Blockerat, markerad som läst, och ger aldrig någon notis.
-settings-blocked-how = För att blockera någon, öppna personens meddelande och välj Blockera avsändare i menyn ⋯.
+settings-blocked-how = För att blockera någon, öppna personens meddelande och välj Blockera i meddelandets ⋯-meny.
 settings-blocked-none = Ingen är blockerad
 settings-blocked-unblock = Avblockera
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -61,6 +61,12 @@ settings-sign-out = Logga ut
 # { $email } is the account's address.
 settings-sign-out-title = Logga ut från { $email }?
 settings-sign-out-detail = Nimbra loggar ut från kontot och raderar dess e-post från din { -device }. E-posten på servern och dina andra konton påverkas inte.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = Slå av konto
+settings-account-turn-on = Slå på konto
+# The switch's tip when the account is the only one on.
+settings-account-last-on = Minst ett konto förblir påslaget
 
 # Settings › General
 
@@ -189,6 +195,12 @@ settings-separation-lines = Linjer
 settings-separation-stripes = Ränder
 settings-subject-own-line = Ämnet på egen rad
 settings-subject-own-line-detail = I meddelandelistan hamnar början av mejlet under ämnet.
+settings-two-line-preview = Förhandsvisning på två rader
+settings-two-line-preview-detail = Under ämnet tar början av mejlet två rader, i höjden av en.
+settings-unread-stand-out = Låt olästa mejl synas
+settings-unread-stand-out-detail = Olästa mejl i fetstil, lästa mer dämpade.
+settings-account-colors = Kontofärger
+settings-account-colors-detail = I en lista med flera konton, som Alla inkorgar, visar en smal stapel till vänster om varje mejl kontots färg.
 settings-row-buttons = Knappar på en konversation, upp till fyra
 settings-row-button-done = Markera som klar
 settings-row-button-snooze = Snooza
@@ -255,7 +267,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Manuellt
 settings-original = Visa originalformat
-settings-original-detail = Tryck på V för att växla för ett meddelande.
+settings-original-detail = Tryck på ⇧V för att växla för ett meddelande.
 settings-images = Läs in fjärrbilder
 settings-images-detail = Bilder kan avslöja för avsändare att du har öppnat deras e-post.
 settings-images-from = Läs alltid in bilder från
@@ -326,6 +338,7 @@ settings-signatures-account = Varje konto har sina signaturer, plus de som delas
 # A notice: { $n } is how many signatures an account can have.
 settings-signature-limit = Ett konto kan ha { $n } signaturer.
 settings-signature-new = Ny signatur
+settings-signature-sent-with = Skickat med Nimbra
 # Beside the default signature, and its badge.
 settings-signature-default = Standard
 settings-signature-make-default = Gör till standard
@@ -361,22 +374,12 @@ settings-signature-placeholder = Skriv din signatur…
 # The signature's picture (a logo), in rows under its editor. It is sent inside each
 # message, not as an attachment.
 settings-signature-picture = Bild
-settings-signature-picture-detail = En logotyp eller ett foto: PNG, JPEG, GIF eller WebP. Den ligger i varje meddelande, inte som bilaga.
+settings-signature-picture-detail = En logotyp eller ett foto: PNG, JPEG, GIF eller WebP. Den ligger i varje meddelande, inte som bilaga. Den hamnar vid markören: dra den för att flytta den och klicka på den för att ändra storlek.
 settings-signature-picture-add = Lägg till bild…
-settings-signature-picture-change = Byt…
 # On the button while the chosen file is being prepared.
 settings-signature-picture-adding = Lägger till…
-settings-signature-picture-remove = Ta bort bild
 # The Open dialog's button.
 settings-signature-picture-prompt = Välj
-# Where the picture goes, and how large it is shown.
-settings-signature-picture-placement = Placering
-settings-signature-picture-beside = Bredvid text
-settings-signature-picture-above = Ovanför text
-settings-signature-picture-size = Storlek
-settings-signature-picture-small = Liten
-settings-signature-picture-medium = Mellan
-settings-signature-picture-large = Stor
 # Why the file chosen could not be the picture.
 settings-signature-picture-unreadable = Filen kunde inte läsas.
 settings-signature-picture-too-large = Filen är större än 10 MB. Välj en mindre.

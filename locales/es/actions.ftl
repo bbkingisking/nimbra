@@ -60,6 +60,7 @@ actions-menu-nowhere = Aún no hay adónde moverlo.
 actions-menu-copy = Copiar
 actions-menu-open-link = Abrir enlace
 actions-menu-copy-link = Copiar enlace
+actions-link-copied = Enlace copiado
 
 # The composer's signature menu.
 actions-menu-no-signature = Sin firma
@@ -96,15 +97,18 @@ actions-menu-empty-bin =
     }
 
 # The reading pane's ⋯ menu.
-actions-menu-reader-view = Cambiar a vista de lectura
-actions-menu-original = Cambiar al original
+actions-menu-reader-view = Vista de lectura
+actions-menu-original = Vista original
 actions-menu-forward-attachment = Reenviar como adjunto
-actions-menu-print-conversation = Imprimir conversación…
-actions-menu-print-message = Imprimir este mensaje…
-actions-menu-print = Imprimir…
-actions-menu-block-sender = Bloquear remitente
-actions-menu-unblock-sender = Desbloquear remitente
-actions-menu-remind-if-no-reply = Recordarme si no hay respuesta…
+actions-menu-print-conversation = Imprimir conversación
+actions-menu-print = Imprimir
+actions-menu-block-name = Bloquear a { $name }
+actions-menu-unblock-name = Desbloquear a { $name }
+actions-menu-delete-message = Eliminar este mensaje
+actions-menu-restore-message = Restaurar este mensaje
+actions-menu-mark-unread-from-here = Marcar como no leído desde aquí
+actions-menu-translate = Traducir
+actions-menu-remind-if-no-reply = Recordarme si no hay respuesta
 
 # Emptying Spam or Trash. { $name } is the bin's name (actions-bin-spam or actions-bin-trash).
 
@@ -209,4 +213,5 @@ actions-swipe-button-star = Destacar
 actions-swipe-button-star-tip = Destacar
 actions-swipe-button-unstar = Quitar
 actions-swipe-button-unstar-tip = Quitar estrella
+actions-message-deleted = Mensaje movido a la papelera
 actions-menu-send-now = Enviar ahora

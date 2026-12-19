@@ -60,6 +60,7 @@ actions-menu-nowhere = Ende s’ka ku të zhvendoset.
 actions-menu-copy = Kopjo
 actions-menu-open-link = Hap lidhjen
 actions-menu-copy-link = Kopjo lidhjen
+actions-link-copied = Lidhja u kopjua
 
 # The composer's signature menu.
 actions-menu-no-signature = Pa nënshkrim
@@ -96,15 +97,18 @@ actions-menu-empty-bin =
     }
 
 # The reading pane's ⋯ menu.
-actions-menu-reader-view = Kalo te pamja e leximit
-actions-menu-original = Kalo te origjinali
+actions-menu-reader-view = Pamja e leximit
+actions-menu-original = Pamja origjinale
 actions-menu-forward-attachment = Përcill si bashkëngjitje
-actions-menu-print-conversation = Printo bisedën…
-actions-menu-print-message = Printo këtë mesazh…
-actions-menu-print = Printo…
-actions-menu-block-sender = Blloko dërguesin
-actions-menu-unblock-sender = Zhblloko dërguesin
-actions-menu-remind-if-no-reply = Më kujto nëse nuk ka përgjigje…
+actions-menu-print-conversation = Printo bisedën
+actions-menu-print = Printo
+actions-menu-block-name = Blloko { $name }
+actions-menu-unblock-name = Zhblloko { $name }
+actions-menu-delete-message = Fshi këtë mesazh
+actions-menu-restore-message = Rikthe këtë mesazh
+actions-menu-mark-unread-from-here = Shëno si të palexuar që këtu
+actions-menu-translate = Përkthe
+actions-menu-remind-if-no-reply = Më kujto nëse nuk ka përgjigje
 
 # Emptying Spam or Trash. { $name } is the bin's name (actions-bin-spam or actions-bin-trash).
 
@@ -209,4 +213,5 @@ actions-swipe-button-star = Yll
 actions-swipe-button-star-tip = Vendos yll
 actions-swipe-button-unstar = Pa yll
 actions-swipe-button-unstar-tip = Hiq yllin
+actions-message-deleted = Mesazhi u zhvendos në kosh
 actions-menu-send-now = Dërgo tani

@@ -878,7 +878,9 @@ fn anchored(
         gravity: PopupGravity::BottomRight,
         constraint_adjustment: PopupConstraintAdjustment::SLIDE_X
             | PopupConstraintAdjustment::SLIDE_Y,
-        offset: bounds.origin,
+        // Placed by a point in what the window draws: from the window's own edge, where
+        // its frame keeps a margin for its shadow (`csd::window`).
+        offset: bounds.origin - crate::csd::margin(parent),
         grab: focus,
     }))
 }

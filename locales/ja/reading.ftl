@@ -4,11 +4,9 @@
 ## The reading toolbar (tooltips and button words)
 
 reading-done = 完了
+reading-delete = 削除
 reading-mark-done = 完了にする
 reading-snooze = スヌーズ
-reading-reply = 返信
-reading-reply-all = 全員に返信
-reading-forward = 転送
 reading-star = スターを付ける
 reading-remove-star = スターを外す
 reading-add-label = ラベルを追加
@@ -23,8 +21,6 @@ reading-edit-draft = 下書きを編集
 reading-edit-draft-tip = この下書きをエディタで開く
 reading-previous-thread = 前のスレッド
 reading-next-thread = 次のスレッド
-reading-reader-view = リーダー表示
-reading-show-original = オリジナルを表示
 
 ## A message's header
 
@@ -32,8 +28,7 @@ reading-reply-to-message = このメッセージに返信
 reading-reply-all-to-message = このメッセージに全員返信
 reading-forward-message = このメッセージを転送
 reading-text-size = 文字サイズ
-# The shortcuts that make the text bigger and smaller, shown in the tooltip.
-reading-text-size-keys = { -mod }+  { -mod }−
+reading-message-actions = このメッセージのその他のアクション
 # A snoozed thread's chip; { $when } is a date and time.
 reading-snoozed-until = { $when }まで
 # Who a message went to, under the sender. { $names } is a list of names, joined by commas.
@@ -136,6 +131,8 @@ reading-aside-in-trash-or-spam =
        *[other] ゴミ箱または迷惑メール内のメッセージ{ $n }件
     }
 reading-aside-show = 表示
+reading-message-deleted = 削除済み
+reading-message-in-spam = 迷惑メール内
 reading-aside-hide = 隠す
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =

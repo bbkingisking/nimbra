@@ -10,8 +10,6 @@ queue-count = { $done } nga { $total }
 # An action in line behind another; { $name } is that action's name ("Move to trash").
 queue-starts-after = Fillon pas “{ $name }”
 queue-waiting-online = Pret lidhjen
-# The footer of Actions while offline.
-queue-offline-footer = Jashtë linje. Do të dërgohen kur të rikthehet lidhja.
 queue-empty = Asgjë nuk pret të dërgohet.
 # The pill while one action runs; { $title } is its name ("Mark as read").
 queue-pill-one = { $title } · { $done } nga { $total }

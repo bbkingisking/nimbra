@@ -4,11 +4,9 @@
 ## The reading toolbar (tooltips and button words)
 
 reading-done = Klar
+reading-delete = Radera
 reading-mark-done = Markera som klar
 reading-snooze = Snooza
-reading-reply = Svara
-reading-reply-all = Svara alla
-reading-forward = Vidarebefordra
 reading-star = Stjärnmärk
 reading-remove-star = Ta bort stjärna
 reading-add-label = Lägg till en etikett
@@ -23,8 +21,6 @@ reading-edit-draft = Redigera utkast
 reading-edit-draft-tip = Öppna utkastet i redigeraren
 reading-previous-thread = Föregående tråd
 reading-next-thread = Nästa tråd
-reading-reader-view = Läsläge
-reading-show-original = Visa original
 
 ## A message's header
 
@@ -32,8 +28,7 @@ reading-reply-to-message = Svara på det här meddelandet
 reading-reply-all-to-message = Svara alla på det här meddelandet
 reading-forward-message = Vidarebefordra det här meddelandet
 reading-text-size = Textstorlek
-# The shortcuts that make the text bigger and smaller, shown in the tooltip.
-reading-text-size-keys = { -mod }+  { -mod }−
+reading-message-actions = Fler åtgärder för det här meddelandet
 # A snoozed thread's chip; { $when } is a date and time.
 reading-snoozed-until = Till { $when }
 # Who a message went to, under the sender. { $names } is a list of names, joined by commas.
@@ -141,6 +136,8 @@ reading-aside-in-trash-or-spam =
        *[other] { $n } meddelanden i papperskorgen eller skräpposten
     }
 reading-aside-show = Visa
+reading-message-deleted = Raderat
+reading-message-in-spam = I skräppost
 reading-aside-hide = Göm
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =

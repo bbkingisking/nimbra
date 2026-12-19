@@ -60,6 +60,7 @@ actions-menu-nowhere = Henüz taşınacak bir yer yok.
 actions-menu-copy = Kopyala
 actions-menu-open-link = Bağlantıyı aç
 actions-menu-copy-link = Bağlantıyı kopyala
+actions-link-copied = Bağlantı kopyalandı
 
 # The composer's signature menu.
 actions-menu-no-signature = İmza yok
@@ -96,15 +97,18 @@ actions-menu-empty-bin =
     }
 
 # The reading pane's ⋯ menu.
-actions-menu-reader-view = Okuyucu görünümüne geç
-actions-menu-original = Orijinale geç
+actions-menu-reader-view = Okuyucu görünümü
+actions-menu-original = Orijinal görünüm
 actions-menu-forward-attachment = Ek olarak ilet
-actions-menu-print-conversation = Görüşmeyi yazdır…
-actions-menu-print-message = Bu iletiyi yazdır…
-actions-menu-print = Yazdır…
-actions-menu-block-sender = Göndereni engelle
-actions-menu-unblock-sender = Gönderenin engelini kaldır
-actions-menu-remind-if-no-reply = Yanıt gelmezse hatırlat…
+actions-menu-print-conversation = Görüşmeyi yazdır
+actions-menu-print = Yazdır
+actions-menu-block-name = Engelle: { $name }
+actions-menu-unblock-name = Engeli kaldır: { $name }
+actions-menu-delete-message = Bu iletiyi sil
+actions-menu-restore-message = Bu iletiyi geri yükle
+actions-menu-mark-unread-from-here = Buradan itibaren okunmadı yap
+actions-menu-translate = Çevir
+actions-menu-remind-if-no-reply = Yanıt gelmezse hatırlat
 
 # Emptying Spam or Trash. { $name } is the bin's name (actions-bin-spam or actions-bin-trash).
 
@@ -209,4 +213,5 @@ actions-swipe-button-star = Yıldızla
 actions-swipe-button-star-tip = Yıldızla
 actions-swipe-button-unstar = Yıldızı kaldır
 actions-swipe-button-unstar-tip = Yıldızı kaldır
+actions-message-deleted = İleti çöp kutusuna taşındı
 actions-menu-send-now = Şimdi gönder

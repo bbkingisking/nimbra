@@ -10,8 +10,6 @@ queue-count = { $done } / { $total }
 # An action in line behind another; { $name } is that action's name ("Move to trash").
 queue-starts-after = 在“{ $name }”之后开始
 queue-waiting-online = 等待联网
-# The footer of Actions while offline.
-queue-offline-footer = 离线。恢复连接后会发出。
 queue-empty = 没有等待发出的内容。
 # The pill while one action runs; { $title } is its name ("Mark as read").
 queue-pill-one = { $title } · { $done } / { $total }

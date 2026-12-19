@@ -482,9 +482,20 @@ impl Nimbra {
             // As Ctrl+Q: what has to be finished first still is (`finish_before_quit`).
             Event::Tray(crate::tray::Clicked::Quit) => cx.quit(),
             Event::OpenUrls(urls) => {
+                // A link to an email opens it in a window of its own (`message_links`).
+                if let Some(link) = urls.iter().find(|url| nimbra_core::links::is_link(url)) {
+                    self.open_message_link(link, cx);
+                    return;
+                }
                 // One composer at a time: the first link is the one opened.
                 if let Some(link) = urls.into_iter().find(|url| crate::mailto::is_mailto(url)) {
-                    self.open_mailto(&link, None, None, cx);
+                    // A script's link may say which of the user's addresses to write from.
+                    let asked = self.asked_from(&link);
+                    let account = asked.as_ref().map(|(id, _)| id.clone());
+                    self.open_mailto(&link, account, None, cx);
+                    if let Some((id, alias)) = asked {
+                        self.set_compose_account(id, alias, cx);
+                    }
                 }
             }
             Event::Mailto {
@@ -557,6 +568,26 @@ impl Nimbra {
                 cx.notify();
             }
         }
+    }
+
+    /// The account, and its alias (`None`: its own address), whose address a link from
+    /// another app asks to write from (`from=`, `mailto::Mailto::from`): one of the user's
+    /// own, on an account that is on and connected. Never asked of a link in mail, which
+    /// writes from the account the mail is in.
+    fn asked_from(&self, link: &str) -> Option<(String, Option<mail::Person>)> {
+        let wanted = crate::mailto::parse(link)?.from?;
+        self.settings
+            .accounts
+            .iter()
+            .filter(|a| !self.settings.is_off(&a.id) && self.client_for(Some(&a.id)).is_some())
+            .find_map(|a| {
+                if a.email.eq_ignore_ascii_case(&wanted) {
+                    Some((a.id.clone(), None))
+                } else {
+                    let alias = a.alias(&wanted)?;
+                    Some((a.id.clone(), Some(super::composer::alias_person(alias))))
+                }
+            })
     }
 
     /// The open message window `window` is, and its account.
@@ -1335,6 +1366,109 @@ mod window_tests {
     fn event(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, event: Event) {
         nimbra.update(cx, |nimbra, cx| nimbra.on_system_event(event, cx));
         cx.run_until_parked();
+    }
+
+    /// A link as another app hands it over (a script, Alfred, Shortcuts).
+    fn from_app(link: &str) -> Event {
+        Event::OpenUrls(vec![link.into()])
+    }
+
+    /// The account the open composer writes from, and the address From shows.
+    fn writes_from(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> (String, String) {
+        nimbra.read_with(cx, |nimbra, _| {
+            let account = nimbra.compose_from().expect("a composer");
+            let alias = nimbra.compose.as_ref().and_then(|c| c.from.clone());
+            let address = alias.map_or_else(
+                || {
+                    nimbra
+                        .account_ref(&account)
+                        .map(|a| a.email.clone())
+                        .unwrap_or_default()
+                },
+                |person| person.address,
+            );
+            (account, address)
+        })
+    }
+
+    #[test]
+    fn a_link_from_another_app_writes_from_the_address_it_names() {
+        let (work, home) = (
+            crate::app::app_tests::server_with("me@work.example", "w1"),
+            crate::app::app_tests::server_with("me@home.example", "h1"),
+        );
+        let mut app = gpui::TestAppContext::single();
+        let (_one, ids, nimbra, cx) = crate::app::app_tests::launched_with(&mut app, &[work, home]);
+        // The home account can also send as papers@uni.example (Settings › Composing).
+        nimbra.update(cx, |nimbra, _| {
+            let home = nimbra.settings.accounts.iter_mut().find(|a| a.id == ids[1]);
+            home.expect("the home account")
+                .aliases
+                .push(crate::settings::Alias {
+                    address: "papers@uni.example".into(),
+                    name: "Me".into(),
+                    ..Default::default()
+                });
+        });
+        let close = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+            nimbra.update(cx, |nimbra, cx| {
+                nimbra.compose = None;
+                cx.notify();
+            });
+            cx.run_until_parked();
+        };
+
+        // The second account's own address, in any case.
+        event(
+            &nimbra,
+            cx,
+            from_app("mailto:ana@example.com?from=ME@home.example&subject=Hi"),
+        );
+        assert_eq!(
+            writes_from(&nimbra, cx),
+            (ids[1].clone(), "me@home.example".into())
+        );
+        close(&nimbra, cx);
+
+        // One of its aliases: that account, From that address.
+        event(
+            &nimbra,
+            cx,
+            from_app("mailto:ana@example.com?from=papers@uni.example"),
+        );
+        assert_eq!(
+            writes_from(&nimbra, cx),
+            (ids[1].clone(), "papers@uni.example".into())
+        );
+        close(&nimbra, cx);
+
+        // An address that is none of the user's: the default, as without it.
+        event(
+            &nimbra,
+            cx,
+            from_app("mailto:ana@example.com?from=someone@else.example"),
+        );
+        let default = writes_from(&nimbra, cx);
+        assert_ne!(default.1, "someone@else.example");
+        assert_eq!(
+            default.0, ids[0],
+            "the first account, as Send new messages from says"
+        );
+        close(&nimbra, cx);
+
+        // A link clicked in mail never chooses: from= there is ignored.
+        nimbra.update(cx, |nimbra, cx| nimbra.switch_account(ids[0].clone(), cx));
+        cx.run_until_parked();
+        event(
+            &nimbra,
+            cx,
+            mailto("mailto:ana@example.com?from=me@home.example"),
+        );
+        assert_ne!(
+            writes_from(&nimbra, cx).0,
+            ids[1],
+            "not the account the link names"
+        );
     }
 
     fn mailto(link: &str) -> Event {

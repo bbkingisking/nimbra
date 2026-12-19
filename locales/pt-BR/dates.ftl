@@ -14,6 +14,7 @@ date-last-week = Semana passada
 # shown). chrono's strftime codes: %A weekday, %a short weekday, %B month, %b short month,
 # %-d day, %Y year, %H:%M the 24-hour clock. Reorder them as the language writes dates.
 date-format-time = %H:%M
+date-format-time-seconds = %H:%M:%S
 date-format-hour = %H
 date-format-full-weekday = %A
 date-format-day-month = %-d de %b
@@ -26,3 +27,4 @@ date-format-weekday-day-time = %a, %-d de %b, %H:%M
 date-format-full-day = %A, %-d de %B
 date-format-month-year = %B de %Y
 date-format-long = %a, %-d de %b de %Y, %H:%M
+date-format-long-seconds = %a, %-d de %b de %Y, %H:%M:%S

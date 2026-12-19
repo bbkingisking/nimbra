@@ -9,7 +9,9 @@
 //!   JavaScript is off, so on Windows it is on and the policy alone stops the mail's. On
 //!   Linux the page's own scripts are off, `enable-javascript-markup`, and the app's run.)
 //! - A Content-Security-Policy blocks everything remote: no scripts, frames, fonts, media,
-//!   form posts or `<base>` tricks. Remote images load only after the user asks.
+//!   form posts or `<base>` tricks. Remote images load only after the user asks, and
+//!   only over HTTPS: an `http://` picture is asked for at its `https://` address
+//!   (`upgrade-insecure-requests`), as mail apps that proxy images do, never in the clear.
 //! - It can never navigate. Clicked links are checked and handed to the system browser;
 //!   navigations the mail starts by itself (a meta refresh needs no script) go nowhere, and
 //!   pop-ups are refused. wry reports only the URL, so telling a click apart asks WebKit or
@@ -106,7 +108,7 @@ fn document_with(body: &str, images: bool, head: &str) -> String {
     let img = if images { "data: https:" } else { "data:" };
     format!(
         "<!doctype html><meta charset=\"utf-8\">\
-         <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; \
+         <meta http-equiv=\"Content-Security-Policy\" content=\"upgrade-insecure-requests; default-src 'none'; \
          script-src 'none'; img-src {img}; font-src data:; style-src 'unsafe-inline'; form-action 'none'; \
          base-uri 'none'\">\
          <meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">\
@@ -473,6 +475,8 @@ mod tests {
         assert_eq!(blocked.matches("script-src").count(), 1);
         assert!(blocked.contains("script-src 'none';"));
         assert!(document("<p>Hi</p>", true).contains("img-src data: https:;"));
+        // An `http://` picture is fetched over HTTPS instead of being refused.
+        assert!(blocked.contains("upgrade-insecure-requests;"));
         // The policy precedes the message, and the message is not wrapped or restyled.
         let policy = blocked.find("Content-Security-Policy").unwrap();
         assert!(policy < blocked.find("<p>Hi</p>").unwrap());

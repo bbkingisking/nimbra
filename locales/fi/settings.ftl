@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Päivitä
 
 settings-blocked = Estetyt lähettäjät
 settings-blocked-what = Heidän viestinsä menevät suoraan Estetyt-tunnisteeseen luettuina, eivätkä ne koskaan aiheuta ilmoitusta.
-settings-blocked-how = Jos haluat estää jonkun, avaa hänen viestinsä ja valitse ⋯-valikosta Estä lähettäjä.
+settings-blocked-how = Jos haluat estää jonkun, avaa hänen viestinsä ja valitse viestin ⋯-valikosta Estä.
 settings-blocked-none = Ketään ei ole estetty
 settings-blocked-unblock = Poista esto
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -61,6 +61,12 @@ settings-sign-out = Kirjaudu ulos
 # { $email } is the account's address.
 settings-sign-out-title = Kirjaudutaanko ulos tililtä { $email }?
 settings-sign-out-detail = Nimbra kirjautuu ulos tililtä ja poistaa sen viestit, joita säilytetään tässä { -device }. Sen viestit palvelimella ja muut tilisi pysyvät ennallaan.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = Laita tili pois päältä
+settings-account-turn-on = Laita tili päälle
+# The switch's tip when the account is the only one on.
+settings-account-last-on = Vähintään yksi tili pysyy päällä
 
 # Settings › General
 
@@ -189,6 +195,12 @@ settings-separation-lines = Viivat
 settings-separation-stripes = Raidat
 settings-subject-own-line = Aihe omalla rivillään
 settings-subject-own-line-detail = Viestilistassa viestin alku näkyy aiheen alla.
+settings-two-line-preview = Esikatselu kahdella rivillä
+settings-two-line-preview-detail = Aiheen alla viestin alku vie kaksi riviä yhden rivin korkeudessa.
+settings-unread-stand-out = Korosta lukemattomat viestit
+settings-unread-stand-out-detail = Lukemattomat viestit lihavoituna, luetut hillitymmin.
+settings-account-colors = Tilien värit
+settings-account-colors-detail = Usean tilin listassa, kuten Kaikki saapuneet, kapea palkki kunkin viestin vasemmalla näyttää sen tilin värin.
 settings-row-buttons = Keskustelun painikkeet, enintään neljä
 settings-row-button-done = Merkitse valmiiksi
 settings-row-button-snooze = Torkuta
@@ -255,7 +267,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Käsin
 settings-original = Näytä alkuperäinen muotoilu
-settings-original-detail = Vaihda yksittäisen viestin näkymää painamalla V.
+settings-original-detail = Vaihda yksittäisen viestin näkymää painamalla ⇧V.
 settings-images = Lataa etäkuvat
 settings-images-detail = Kuvat voivat kertoa lähettäjille, että avasit heidän viestinsä.
 settings-images-from = Lataa kuvat aina lähettäjiltä
@@ -326,6 +338,7 @@ settings-signatures-account = Jokaisella tilillä on omat allekirjoituksensa sek
 # A notice: { $n } is how many signatures an account can have.
 settings-signature-limit = Tilillä voi olla { $n } allekirjoitusta.
 settings-signature-new = Uusi allekirjoitus
+settings-signature-sent-with = Lähetetty Nimbra-sovelluksella
 # Beside the default signature, and its badge.
 settings-signature-default = Oletus
 settings-signature-make-default = Aseta oletukseksi
@@ -361,22 +374,12 @@ settings-signature-placeholder = Kirjoita allekirjoituksesi…
 # The signature's picture (a logo), in rows under its editor. It is sent inside each
 # message, not as an attachment.
 settings-signature-picture = Kuva
-settings-signature-picture-detail = Logo tai valokuva: PNG, JPEG, GIF tai WebP. Se on jokaisen viestin sisällä, ei liitteenä.
+settings-signature-picture-detail = Logo tai valokuva: PNG, JPEG, GIF tai WebP. Se on jokaisen viestin sisällä, ei liitteenä. Se lisätään kohdistimen kohdalle: siirrä sitä vetämällä ja muuta kokoa napsauttamalla sitä.
 settings-signature-picture-add = Lisää kuva…
-settings-signature-picture-change = Vaihda…
 # On the button while the chosen file is being prepared.
 settings-signature-picture-adding = Lisätään…
-settings-signature-picture-remove = Poista kuva
 # The Open dialog's button.
 settings-signature-picture-prompt = Valitse
-# Where the picture goes, and how large it is shown.
-settings-signature-picture-placement = Sijainti
-settings-signature-picture-beside = Tekstin vieressä
-settings-signature-picture-above = Tekstin yläpuolella
-settings-signature-picture-size = Koko
-settings-signature-picture-small = Pieni
-settings-signature-picture-medium = Keskikoko
-settings-signature-picture-large = Suuri
 # Why the file chosen could not be the picture.
 settings-signature-picture-unreadable = Tiedostoa ei voitu lukea.
 settings-signature-picture-too-large = Tiedosto on yli 10 Mt. Valitse pienempi.

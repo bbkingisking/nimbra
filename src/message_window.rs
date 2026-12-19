@@ -12,8 +12,9 @@ pub(super) struct MessageWindow {
     account: String,
     /// The thread as last seen, for when it is no longer in the open mailbox.
     last: Mail,
-    /// Emails in their original formatting (web views) rather than drawn by the reader.
-    original: bool,
+    /// Emails in their original formatting (web views) rather than drawn by the reader
+    /// (the ⋯ menu's Original view / Reader view).
+    pub(super) original: bool,
     /// Remote images loaded here although Settings holds them back ("Load images").
     images_loaded: bool,
     /// The emails' web views (`mail_views.rs`).
@@ -304,13 +305,15 @@ impl MessageWindow {
     /// this window's thread: it is made the open one there first, which it usually already
     /// is (double-clicking its row opened this window). Menus open under this window's
     /// buttons, as `window` is this one.
-    fn on_thread(
+    pub(super) fn on_thread(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
         act: impl FnOnce(&mut Nimbra, &mut Window, &mut Context<Nimbra>),
     ) {
+        let original = self.original;
         self.owner.update(cx, |n, cx| {
+            n.more_original = Some(original);
             let Some(row) = n.row_to_act_on(&self.key, &self.account, cx) else {
                 return;
             };
@@ -373,12 +376,10 @@ impl Nimbra {
 }
 
 /// How wide this window's toolbar is: the room left for the traffic lights and its
-/// padding, Done, Snooze and Reply (`worded`: with their words, `worded_action`, else
-/// icons), Reply all, Forward and the five icons on the right, and (`view`, for a thread
-/// with its own formatting) the line and Reader view / Show original (`Some(true)`: the
-/// button with its words, else an eye), with the 2pt gaps between them. A narrower window
-/// drops the words, so nothing reaches its edge.
-fn toolbar_width(worded: bool, view: Option<bool>, cx: &App) -> f32 {
+/// padding, Done, Delete and Snooze (`worded`: with their words, `worded_action`, else
+/// icons), the five icons on the right, with the 2pt gaps between them. A narrower
+/// window drops the words, so nothing reaches its edge.
+fn toolbar_width(worded: bool, cx: &App) -> f32 {
     let action = |label: &str| {
         if worded {
             super::reading::worded_action(label, cx)
@@ -386,25 +387,12 @@ fn toolbar_width(worded: bool, view: Option<bool>, cx: &App) -> f32 {
             30.
         }
     };
-    let mut width = 84.
-        + 14.
+    84. + 14.
         + action(&t!("reading-done"))
+        + action(&t!("reading-delete"))
         + action(&t!("reading-snooze"))
-        + action(&t!("reading-reply"))
-        + 2. * 30.
         + 5. * 30.
-        + 10. * 2.;
-    if let Some(worded_view) = view {
-        let view = if worded_view {
-            super::reading::button_width(&t!("reading-reader-view"), cx).max(
-                super::reading::button_width(&t!("reading-show-original"), cx),
-            )
-        } else {
-            30.
-        };
-        width += 1. + 2. * 6. + view + 2. * 2.;
-    }
-    width
+        + 8. * 2.
 }
 
 impl Render for MessageWindow {
@@ -529,28 +517,12 @@ impl Render for MessageWindow {
         if self.loading_line.update(loading) {
             window.request_animation_frame();
         }
-        let width = from_screen(window.viewport_size().width);
+        let width = from_screen(crate::csd::content_size(window).width);
 
         // As the main window's toolbar (`reading.rs`): the actions as words, then icons.
-        let view = m.has_html().then_some(true);
-        let worded = width >= toolbar_width(true, view, cx);
-        // Narrower still, Reader view / Show original is an eye too.
-        let view_worded = worded || width >= toolbar_width(false, view, cx);
+        let worded = width >= toolbar_width(true, cx);
         // Where this window's menu buttons are, for their menus to open under them.
         let anchors = self.owner.read(cx).menu_anchors.clone();
-        let tool = |name: &'static str, label: SharedString, id: usize| {
-            let key = crate::shortcuts::label(match id {
-                0 => "reply",
-                1 => "reply-all",
-                2 => "forward-message",
-                3 => "mark-done",
-                _ => "trash",
-            });
-            icon_button(&t, name)
-                .id(("message-window-tool", id))
-                .press(&t)
-                .tooltip(tip(t.dark, label, key))
-        };
         let action = |name: &'static str, word: SharedString, label: SharedString, id: usize| {
             super::reading::action_button(&t, name, &word, worded)
                 .id(("message-window-action", id))
@@ -559,8 +531,7 @@ impl Render for MessageWindow {
                     t.dark,
                     label,
                     crate::shortcuts::label(match id {
-                        0 => "reply",
-                        2 => "forward-message",
+                        4 => "trash",
                         5 => "snooze",
                         _ => "mark-done",
                     }),
@@ -595,7 +566,20 @@ impl Render for MessageWindow {
                     }),
                 ),
             )
-            // Snooze beside Done, as in the main window; its menu drops from under it.
+            .child(
+                action(
+                    "trash",
+                    t!("reading-delete"),
+                    t!("reading-move-to-trash"),
+                    4,
+                )
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.act(window, cx, mail::Change::Trash, |n, row, cx| {
+                        n.trash_thread(row, cx)
+                    })
+                })),
+            )
+            // Snooze after Delete, as in the main window; its menu drops from under it.
             .child({
                 let anchor = self.snooze_anchor.clone();
                 action("clock", t!("reading-snooze"), t!("reading-snooze"), 5)
@@ -615,21 +599,27 @@ impl Render for MessageWindow {
                     )
                     .on_click(cx.listener(|this, _, window, cx| this.snooze(window, cx)))
             })
-            // Reply with its word, Reply all and Forward as icons beside it, as in the main
-            // window.
-            .child(
-                action("reply", t!("reading-reply"), t!("reading-reply"), 0).on_click(
-                    cx.listener(|this, _, window, cx| this.reply(ComposeKind::Reply, window, cx)),
-                ),
-            )
-            .child(tool("reply-all", t!("reading-reply-all"), 1).on_click(
-                cx.listener(|this, _, window, cx| this.reply(ComposeKind::ReplyAll, window, cx)),
-            ))
-            .child(tool("forward", t!("reading-forward"), 2).on_click(
-                cx.listener(|this, _, window, cx| this.reply(ComposeKind::Forward, window, cx)),
-            ))
             .child(div().flex_1())
-            // Where it goes and what it is, as in the main window's toolbar.
+            // Where it goes and what it is, as in the main window's toolbar (replying is
+            // each message's own).
+            .child({
+                let (glyph, key) = if m.unread {
+                    ("mail-open", "actions-menu-mark-read")
+                } else {
+                    ("mail-dot", "actions-menu-mark-unread")
+                };
+                icon_button(&t, glyph)
+                    .id("message-window-read")
+                    .press(&t)
+                    .tooltip(tip(
+                        t.dark,
+                        crate::i18n::lookup(key, None),
+                        crate::shortcuts::label("mark-unread"),
+                    ))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.on_thread(window, cx, |n, _, cx| n.toggle_unread(cx))
+                    }))
+            })
             .child(
                 icon_button(&t, if m.starred { "star-fill" } else { "star" })
                     .id("message-window-star")
@@ -676,15 +666,6 @@ impl Render for MessageWindow {
                     })),
             )
             .child(
-                tool("trash", t!("reading-move-to-trash"), 4).on_click(cx.listener(
-                    |this, _, window, cx| {
-                        this.act(window, cx, mail::Change::Trash, |n, row, cx| {
-                            n.trash_thread(row, cx)
-                        })
-                    },
-                )),
-            )
-            .child(
                 icon_button(&t, "more")
                     .id("message-window-more")
                     .relative()
@@ -696,31 +677,7 @@ impl Render for MessageWindow {
                             n.toggle_menu(Menu::More, window, cx)
                         })
                     })),
-            )
-            .when(m.has_html(), |d| {
-                d.child(div().w(dp(1.)).h(dp(16.)).mx(dp(6.)).bg(t.border_strong))
-            })
-            .when(m.has_html(), |d| {
-                let label = if self.original {
-                    t!("reading-reader-view")
-                } else {
-                    t!("reading-show-original")
-                };
-                let view = if view_worded {
-                    button(&t, ButtonKind::Ghost, &label, None)
-                        .id("message-window-view")
-                        .press_soft()
-                } else {
-                    icon_button(&t, "eye")
-                        .id("message-window-view")
-                        .press(&t)
-                        .tooltip(tip(t.dark, label, ""))
-                };
-                d.child(view.on_click(cx.listener(|this, _, _, cx| {
-                    this.original = !this.original;
-                    cx.notify();
-                })))
-            });
+            );
 
         let body: AnyElement = if !m.loaded && m.body.is_empty() {
             self.owner
@@ -827,159 +784,160 @@ impl Render for MessageWindow {
             n.selection_watch(self.layouts.clone(), cx)
                 .into_any_element()
         });
-        div()
-            // Its last pixels at a fractional scale (`ui::backdrop`).
-            .children(crate::ui::backdrop(t.surface))
-            .relative()
-            .flex()
-            .flex_col()
-            .size_full()
-            .child(watch)
-            .on_action(cx.listener(|this, _: &crate::input::Copy, _, cx| this.copy(cx)))
-            // The same single-letter keys as in the main window, unless a reply is open here.
-            .key_context(if compose.is_some() {
-                "Composer"
-            } else {
-                "Mail"
-            })
-            .track_focus(&self.focus)
-            // ⌘W: with a reply open here that has something in it, asks about the draft
-            // first; otherwise closes the window.
-            .on_action(cx.listener(|this, _: &HideWindow, window, cx| {
-                let handle = window.window_handle();
-                if this
-                    .owner
-                    .update(cx, |n, cx| n.may_close_window(handle, cx))
-                {
-                    window.defer(cx, |window, _| window.remove_window());
-                }
-            }))
-            .on_action(
-                cx.listener(|this, _: &Reply, window, cx| {
+        let root =
+            div()
+                // Its last pixels at a fractional scale (`ui::backdrop`).
+                .children(crate::ui::backdrop(t.surface))
+                .relative()
+                .flex()
+                .flex_col()
+                .size_full()
+                .child(watch)
+                .on_action(cx.listener(|this, _: &crate::input::Copy, _, cx| this.copy(cx)))
+                // The same single-letter keys as in the main window, unless a reply is open here.
+                .key_context(if compose.is_some() {
+                    "Composer"
+                } else {
+                    "Mail"
+                })
+                .track_focus(&self.focus)
+                // ⌘W: with a reply open here that has something in it, asks about the draft
+                // first; otherwise closes the window.
+                .on_action(cx.listener(|this, _: &HideWindow, window, cx| {
+                    let handle = window.window_handle();
+                    if this
+                        .owner
+                        .update(cx, |n, cx| n.may_close_window(handle, cx))
+                    {
+                        window.defer(cx, |window, _| window.remove_window());
+                    }
+                }))
+                .on_action(cx.listener(|this, _: &Reply, window, cx| {
                     this.reply(ComposeKind::Reply, window, cx)
-                }),
-            )
-            .on_action(cx.listener(|this, _: &ReplyAll, window, cx| {
-                this.reply(ComposeKind::ReplyAll, window, cx)
-            }))
-            .on_action(cx.listener(|this, _: &ForwardMessage, window, cx| {
-                this.reply(ComposeKind::Forward, window, cx)
-            }))
-            .on_action(cx.listener(|this, _: &ToggleStar, window, cx| this.star(window, cx)))
-            .on_action(cx.listener(|this, _: &MarkUnread, window, cx| this.unread(window, cx)))
-            .on_action(cx.listener(|this, _: &MarkDone, window, cx| {
-                this.act(window, cx, mail::Change::Archive, |n, row, cx| {
-                    n.done_thread(row, cx)
+                }))
+                .on_action(cx.listener(|this, _: &ReplyAll, window, cx| {
+                    this.reply(ComposeKind::ReplyAll, window, cx)
+                }))
+                .on_action(cx.listener(|this, _: &ForwardMessage, window, cx| {
+                    this.reply(ComposeKind::Forward, window, cx)
+                }))
+                .on_action(cx.listener(|this, _: &ToggleStar, window, cx| this.star(window, cx)))
+                .on_action(cx.listener(|this, _: &MarkUnread, window, cx| this.unread(window, cx)))
+                .on_action(cx.listener(|this, _: &MarkDone, window, cx| {
+                    this.act(window, cx, mail::Change::Archive, |n, row, cx| {
+                        n.done_thread(row, cx)
+                    })
+                }))
+                .on_action(cx.listener(|this, _: &Trash, window, cx| {
+                    this.act(window, cx, mail::Change::Trash, |n, row, cx| {
+                        n.trash_thread(row, cx)
+                    })
+                }))
+                // !: Report spam, or Not spam for a thread already in Spam.
+                .on_action(cx.listener(|this, _: &ReportSpam, window, cx| {
+                    let mail = this.mail(cx);
+                    let Some(change) = this.owner.read(cx).spam_change_of(&mail) else {
+                        return;
+                    };
+                    this.act(window, cx, change, move |n, row, cx| {
+                        n.remove_thread(row, change, cx);
+                        true
+                    })
+                }))
+                // ⌘J and the palette's writing help: its card shows here, for this thread.
+                .on_action(cx.listener(|this, _: &AiSummarize, window, cx| {
+                    this.on_thread(window, cx, |n, window, cx| {
+                        n.ai_message = None;
+                        n.ai_summarize(Some(window.window_handle()), cx)
+                    })
+                }))
+                .on_action(cx.listener(|this, _: &AiTranslateMessage, window, cx| {
+                    this.on_thread(window, cx, |n, window, cx| {
+                        n.ai_translate_message(Some(window.window_handle()), cx)
+                    })
+                }))
+                .on_action(cx.listener(|this, _: &AiTranslateTo, window, cx| {
+                    this.on_thread(window, cx, |n, window, cx| n.ai_translate_menu(window, cx))
+                }))
+                // H, and Message › Snooze… in the menu bar, while this window is key.
+                .on_action(cx.listener(|this, _: &OpenSnooze, window, cx| this.snooze(window, cx)))
+                // V: the Move to menu, under its button.
+                .on_action(cx.listener(|this, _: &MoveTo, window, cx| {
+                    this.on_thread(window, cx, |n, window, cx| {
+                        n.toggle_menu(Menu::MoveTo, window, cx)
+                    })
+                }))
+                // L: the Label menu, under its button, where the mail has labels.
+                .on_action(cx.listener(|this, _: &AddLabel, window, cx| {
+                    if this.owner.read(cx).only_folders(&this.account) {
+                        return;
+                    }
+                    this.on_thread(window, cx, |n, window, cx| {
+                        n.toggle_menu(Menu::Labels, window, cx)
+                    })
+                }))
+                // Z, ⌘Z and Edit › Undo, as in the main window: a reply discarded here comes back
+                // here.
+                .on_action(
+                    cx.listener(|this, _: &Undo, _, cx| this.owner.update(cx, |n, cx| n.undo(cx))),
+                )
+                .on_action(cx.listener(|this, _: &MenuUndo, _, cx| {
+                    this.owner.update(cx, |n, cx| n.undo(cx))
+                }))
+                .on_action(cx.listener(|this, _: &MenuSnooze, window, cx| this.snooze(window, cx)))
+                .on_action(cx.listener(|this, _: &MenuMoveTo, window, cx| {
+                    this.on_thread(window, cx, |n, window, cx| {
+                        n.toggle_menu(Menu::MoveTo, window, cx)
+                    })
+                }))
+                .bg(t.surface)
+                .font_family(crate::theme::SANS)
+                .text_size(dp(13.))
+                .line_height(dp(18.))
+                .text_color(t.text)
+                .child(toolbar)
+                .child(self.loading_line.view(&t, "window-loading"))
+                // Floating over the conversation, or docked under it (`hosted_compose`).
+                .child(body)
+                .children(compose)
+                // A menu opened here, drawn here (`menus::NOTICES_IN_WINDOW`).
+                .children(
+                    self.owner
+                        .update(cx, |n, cx| n.inline_menu_view(window.window_handle(), cx)),
+                )
+                .children(
+                    self.owner
+                        .read(cx)
+                        .peeked_link(&super::selection::Place::Window(self.key.clone()))
+                        .map(|link| super::reading::link_peek(&t, link, peek_bottom))
+                        .or_else(|| {
+                            super::reading::emails_link_peek(&t, &self.mail_views, peek_bottom)
+                        }),
+                )
+                // A docked reply's top edge, grabbed, followed anywhere in the window (floating,
+                // its own layer follows it).
+                .when(dock.is_some(), |d| {
+                    let size = crate::csd::content_size(window);
+                    let viewport = (from_screen(size.width), from_screen(size.height));
+                    let owner = self.owner.clone();
+                    let released = self.owner.clone();
+                    d.on_mouse_move(move |event, _, cx| {
+                        owner.update(cx, |n, cx| n.drag_composer(event, viewport, cx));
+                    })
+                    .on_mouse_up(MouseButton::Left, move |_, _, cx| {
+                        released.update(cx, |n, cx| n.release_composer(cx));
+                    })
                 })
-            }))
-            .on_action(cx.listener(|this, _: &Trash, window, cx| {
-                this.act(window, cx, mail::Change::Trash, |n, row, cx| {
-                    n.trash_thread(row, cx)
-                })
-            }))
-            // !: Report spam, or Not spam for a thread already in Spam.
-            .on_action(cx.listener(|this, _: &ReportSpam, window, cx| {
-                let mail = this.mail(cx);
-                let Some(change) = this.owner.read(cx).spam_change_of(&mail) else {
-                    return;
-                };
-                this.act(window, cx, change, move |n, row, cx| {
-                    n.remove_thread(row, change, cx);
-                    true
-                })
-            }))
-            // ⌘J and the palette's writing help: its card shows here, for this thread.
-            .on_action(cx.listener(|this, _: &AiSummarize, window, cx| {
-                this.on_thread(window, cx, |n, window, cx| {
-                    n.ai_summarize(Some(window.window_handle()), cx)
-                })
-            }))
-            .on_action(cx.listener(|this, _: &AiTranslateMessage, window, cx| {
-                this.on_thread(window, cx, |n, window, cx| {
-                    n.ai_translate_message(Some(window.window_handle()), cx)
-                })
-            }))
-            .on_action(cx.listener(|this, _: &AiTranslateTo, window, cx| {
-                this.on_thread(window, cx, |n, window, cx| n.ai_translate_menu(window, cx))
-            }))
-            // H, and Message › Snooze… in the menu bar, while this window is key.
-            .on_action(cx.listener(|this, _: &OpenSnooze, window, cx| this.snooze(window, cx)))
-            // V: the Move to menu, under its button.
-            .on_action(cx.listener(|this, _: &MoveTo, window, cx| {
-                this.on_thread(window, cx, |n, window, cx| {
-                    n.toggle_menu(Menu::MoveTo, window, cx)
-                })
-            }))
-            // L: the Label menu, under its button, where the mail has labels.
-            .on_action(cx.listener(|this, _: &AddLabel, window, cx| {
-                if this.owner.read(cx).only_folders(&this.account) {
-                    return;
-                }
-                this.on_thread(window, cx, |n, window, cx| {
-                    n.toggle_menu(Menu::Labels, window, cx)
-                })
-            }))
-            // Z, ⌘Z and Edit › Undo, as in the main window: a reply discarded here comes back
-            // here.
-            .on_action(
-                cx.listener(|this, _: &Undo, _, cx| this.owner.update(cx, |n, cx| n.undo(cx))),
-            )
-            .on_action(
-                cx.listener(|this, _: &MenuUndo, _, cx| this.owner.update(cx, |n, cx| n.undo(cx))),
-            )
-            .on_action(cx.listener(|this, _: &MenuSnooze, window, cx| this.snooze(window, cx)))
-            .on_action(cx.listener(|this, _: &MenuMoveTo, window, cx| {
-                this.on_thread(window, cx, |n, window, cx| {
-                    n.toggle_menu(Menu::MoveTo, window, cx)
-                })
-            }))
-            .bg(t.surface)
-            .font_family(crate::theme::SANS)
-            .text_size(dp(13.))
-            .line_height(dp(18.))
-            .text_color(t.text)
-            .child(toolbar)
-            .child(self.loading_line.view(&t, "window-loading"))
-            // Floating over the conversation, or docked under it (`hosted_compose`).
-            .child(body)
-            .children(compose)
-            // A menu opened here, drawn here (`menus::NOTICES_IN_WINDOW`).
-            .children(
-                self.owner
-                    .update(cx, |n, cx| n.inline_menu_view(window.window_handle(), cx)),
-            )
-            .children(
-                self.owner
-                    .read(cx)
-                    .peeked_link(&super::selection::Place::Window(self.key.clone()))
-                    .map(|link| super::reading::link_peek(&t, link, peek_bottom))
-                    .or_else(|| {
-                        super::reading::emails_link_peek(&t, &self.mail_views, peek_bottom)
-                    }),
-            )
-            // A docked reply's top edge, grabbed, followed anywhere in the window (floating,
-            // its own layer follows it).
-            .when(dock.is_some(), |d| {
-                let size = window.viewport_size();
-                let viewport = (from_screen(size.width), from_screen(size.height));
-                let owner = self.owner.clone();
-                let released = self.owner.clone();
-                d.on_mouse_move(move |event, _, cx| {
-                    owner.update(cx, |n, cx| n.drag_composer(event, viewport, cx));
-                })
-                .on_mouse_up(MouseButton::Left, move |_, _, cx| {
-                    released.update(cx, |n, cx| n.release_composer(cx));
-                })
-            })
-            .on_mouse_move(cx.listener(|this, event: &gpui::MouseMoveEvent, _, cx| {
-                if this.mail_views.pointer_moved(event.position) {
-                    cx.notify();
-                }
-            }))
-            // Its own frame where the desktop draws none (`csd`).
-            .children(crate::csd::frame(window, &t, false, |window, cx| {
-                window.dispatch_action(Box::new(HideWindow), cx)
-            }))
+                .on_mouse_move(cx.listener(|this, event: &gpui::MouseMoveEvent, _, cx| {
+                    if this.mail_views.pointer_moved(event.position) {
+                        cx.notify();
+                    }
+                }))
+                // Its own frame where the desktop draws none (`csd`).
+                .children(crate::csd::frame(window, &t, false, |window, cx| {
+                    window.dispatch_action(Box::new(HideWindow), cx)
+                }));
+        crate::csd::window(window, &t, root)
     }
 }
 

@@ -24,6 +24,8 @@ pub struct InlineImage {
     pub bytes: usize,
     /// `data:image/<kind>;base64,...` ready for `<img>` and `nimbra-core::mail::Outgoing`.
     pub data_uri: String,
+    /// The file it was read from (pasted or dropped files): its alt text to begin with.
+    pub name: Option<String>,
 }
 
 /// Media read from the system clipboard on paste.
@@ -114,7 +116,8 @@ pub fn prepare_pasted_files(paths: Vec<PathBuf>, used: u64) -> Result<PastedFile
     for path in image_paths {
         let remaining = mail::ATTACHMENT_LIMIT.saturating_sub(total);
         let bytes = read_capped(&path, remaining)?;
-        let img = prepare_image(&bytes)?;
+        let mut img = prepare_image(&bytes)?;
+        img.name = path.file_name().map(|n| n.to_string_lossy().into_owned());
         total = total.saturating_add(img.bytes as u64);
         if total > mail::ATTACHMENT_LIMIT {
             return Err(PasteError::TooLarge);
@@ -194,6 +197,7 @@ pub fn prepare_image(bytes: &[u8]) -> Result<InlineImage, PasteError> {
         mime,
         bytes: encoded.len(),
         data_uri,
+        name: None,
     })
 }
 
@@ -289,6 +293,7 @@ pub fn ingest_data_images(html: &str, store: &mut HashMap<String, InlineImage>) 
                     mime,
                     bytes: decoded.len(),
                     data_uri: url.to_string(),
+                    name: None,
                 },
             );
             Some(id)

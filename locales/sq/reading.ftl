@@ -4,11 +4,9 @@
 ## The reading toolbar (tooltips and button words)
 
 reading-done = Kryer
+reading-delete = Fshi
 reading-mark-done = Shëno si të kryer
 reading-snooze = Shtyj
-reading-reply = Përgjigju
-reading-reply-all = Përgjigju të gjithëve
-reading-forward = Përcill
 reading-star = Shëno me yll
 reading-remove-star = Hiq yllin
 reading-add-label = Shto një etiketë
@@ -23,8 +21,6 @@ reading-edit-draft = Redakto skicën
 reading-edit-draft-tip = Hape këtë skicë në redaktues
 reading-previous-thread = Biseda e mëparshme
 reading-next-thread = Biseda e radhës
-reading-reader-view = Pamja e leximit
-reading-show-original = Shfaq origjinalin
 
 ## A message's header
 
@@ -32,8 +28,7 @@ reading-reply-to-message = Përgjigju këtij mesazhi
 reading-reply-all-to-message = Përgjigju të gjithëve për këtë mesazh
 reading-forward-message = Përcill këtë mesazh
 reading-text-size = Madhësia e tekstit
-# The shortcuts that make the text bigger and smaller, shown in the tooltip.
-reading-text-size-keys = { -mod }+  { -mod }−
+reading-message-actions = Më shumë veprime për këtë mesazh
 # A snoozed thread's chip; { $when } is a date and time.
 reading-snoozed-until = Deri { $when }
 # Who a message went to, under the sender. { $names } is a list of names, joined by commas.
@@ -144,6 +139,8 @@ reading-aside-in-trash-or-spam =
        *[other] { $n } mesazhe në kosh ose te Spam
     }
 reading-aside-show = Shfaq
+reading-message-deleted = I fshirë
+reading-message-in-spam = Në spam
 reading-aside-hide = Fshih
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =

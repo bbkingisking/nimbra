@@ -153,7 +153,7 @@ impl Nimbra {
             left: self.done.iter().filter(|done| !**done).count(),
             saved_empty: self.inbox_saved_empty,
             saved_empty_elsewhere: self.inboxes_saved_empty.values().filter(|e| **e).count(),
-            accounts: self.settings.accounts.len(),
+            accounts: self.settings.on_accounts().count(),
             stores: usize::from(self.store.is_some()) + self.other_stores.len(),
         }
     }
@@ -351,7 +351,7 @@ impl Nimbra {
                     .child(icon("inbox", 24., t.text2)),
             )
             .child(div().h(dp(22.)).flex_none())
-            .child(serif(&self.inbox_name(), 44., t.text))
+            .child(title_text(&self.inbox_name(), 28., t.text))
             .child(div().h(dp(8.)).flex_none())
             .child(
                 div()
@@ -462,7 +462,7 @@ impl Nimbra {
                     ),
             )
             .child(
-                serif(&t!("list-bulk-selected", n = count), 44., t.text)
+                title_text(&t!("list-bulk-selected", n = count), 28., t.text)
                     .px(dp(EMPTY_SIDE))
                     .text_center(),
             )
@@ -937,6 +937,32 @@ impl Nimbra {
         i == self.selected && self.picked.len() < 2 && !self.aimless()
     }
 
+    /// The colour at the left of a row in a list of several accounts: the one chosen for
+    /// that account, or else one of the palette's that no account chose (`stripe_hex`).
+    /// Only with account colours on (Settings › Appearance).
+    fn account_stripe(&self, mail: &Mail) -> Option<Hsla> {
+        if !self.look.account_colors
+            || !self.mailbox.is_every()
+            || self.settings.on_accounts().count() < 2
+        {
+            return None;
+        }
+        let id = self.account_of(mail);
+        let chosen: Vec<Option<&str>> = self
+            .settings
+            .accounts
+            .iter()
+            .map(|account| account.color.as_deref())
+            .collect();
+        let index = self
+            .settings
+            .accounts
+            .iter()
+            .position(|account| account.id == id)?;
+        let hex = stripe_hex(&chosen, index, nimbra_core::label_colors::PALETTE)?;
+        crate::theme::hex_color(hex)
+    }
+
     /// Row `i`, `striped` when it is every other one of a striped list.
     fn row(&self, t: &Theme, i: usize, striped: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let m = &self.mails[i];
@@ -949,6 +975,9 @@ impl Nimbra {
         );
         let picked = self.picked.contains(&i);
         let selected = self.row_selected(i);
+        // Make unread mail stand out (Settings › Appearance): unread rows bold, read rows
+        // quieter, the unread dot larger.
+        let stand_out = self.look.unread_stand_out;
         // Every row has them under the pointer, each acting on its own row: the open one,
         // and the others too (they are not opened for it). Not while several are picked,
         // whose actions are the toolbar's, nor on a scheduled message.
@@ -1021,11 +1050,17 @@ impl Nimbra {
         let extras =
             13 + tag_chars + if m.thread.is_some() { 3 } else { 0 } + if m.starred { 3 } else { 0 };
         let extras = (extras as f32 * 7.4 / text.char_w()).ceil() as usize;
-        // On one line, and across the window (no split), the paperclip is before the time,
-        // where it is seen at a glance and always has its room.
+        // On one line, and across the window (no split), the paperclip (and an invitation's
+        // calendar) is before the time, where it is seen at a glance and always has its room.
         let by_time = text.one_line || self.no_split();
-        let clip = m.has_attachments == Some(true) && by_time;
-        let extras = extras + if clip { clip_chars(text.char_w()) } else { 0 };
+        let attached = Attached::of(m);
+        let clip = attached.any() && by_time;
+        let extras = extras
+            + if clip {
+                pill_chars(attached, text.char_w())
+            } else {
+                0
+            };
         // On one line the sender has a column of its own, so subjects line up; the
         // subject and the start of the email have what the column and the extras leave.
         let sender_w = sender_column(width);
@@ -1035,19 +1070,23 @@ impl Nimbra {
         } else {
             (line.saturating_sub(extras).max(6), line)
         };
-        let files = files_beside_subject(m.has_attachments, line, text.char_w()).filter(|_| !clip);
+        let files = files_beside_subject(attached, line, text.char_w()).filter(|_| !clip);
         let subject_max = line - files.unwrap_or(0);
         let subject = m.shown_subject();
         let subject = short(&subject, subject_max);
         // A search's words, lit in its rows; the preview starts where they are found.
         let found: &[String] = if search { &self.search_words } else { &[] };
         let sender = m.shown_sender(self.mailbox.base() == View::Drafts);
-        // On a line of its own the start of the email has the whole line; beside the
+        // On lines of its own the start of the email wraps to two lines; beside the
         // subject, what the subject leaves.
-        let snippet_max = if text.own_lines {
+        // On one line, a dash between them takes two characters more.
+        let snippet_max = if text.two_line_preview {
+            line.saturating_mul(2)
+        } else if text.own_lines {
             line
         } else {
-            line.saturating_sub(subject.chars().count() + 2 + files.unwrap_or(0))
+            let dash = if text.one_line { 2 } else { 0 };
+            line.saturating_sub(subject.chars().count() + 2 + dash + files.unwrap_or(0))
         };
         let snippet = if snippet_max >= 8 {
             short(&found_preview(m, found), snippet_max)
@@ -1061,8 +1100,21 @@ impl Nimbra {
             .min_w(dp(0.))
             .whitespace_nowrap()
             .overflow_hidden()
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(if selected { t.text } else { t.text2 })
+            // Unread: bold and as bright as the sender, so it stands out from read mail at a
+            // glance; standing out, bolder still, and read mail quieter (the open row stays
+            // bright).
+            .font_weight(match (m.unread, stand_out) {
+                (true, true) => FontWeight::BOLD,
+                (true, false) => FontWeight::SEMIBOLD,
+                (false, _) => FontWeight::NORMAL,
+            })
+            .text_color(if selected || m.unread {
+                t.text
+            } else if stand_out {
+                t.text3
+            } else {
+                t.text2
+            })
             .child(lit(t, subject, found));
         // The paperclip keeps its size; the line keeps its height.
         let files = files.map(|_| {
@@ -1071,26 +1123,48 @@ impl Nimbra {
                 .flex_none()
                 .items_center()
                 .h(dp(text.second))
-                .child(attachment_pill(t))
+                .child(attachment_pill(t, attached))
         });
+        let snippet_empty = snippet.is_empty();
         let snippet = div()
-            .flex_1()
             .min_w(dp(0.))
-            .whitespace_nowrap()
             .overflow_hidden()
             .text_color(t.text3)
+            .when(!text.two_line_preview, |d| d.flex_1().whitespace_nowrap())
+            .when(text.two_line_preview, |d| {
+                d.whitespace_normal()
+                    .line_height(dp(text.preview_line()))
+                    .line_clamp(2)
+            })
             .child(lit(t, snippet, found));
         // On one line, between the sender's column and the time; else the lines under it.
         let line_of = |height: f32| div().flex().items_center().h(dp(height)).gap(dp(6.));
         let (beside, under) = if text.one_line {
             let words = line_of(text.first).flex_1().min_w(dp(0.));
+            // A dash between the subject and the start of the email, which share a line.
+            let dash = (!snippet_empty).then(|| div().flex_none().text_color(t.faint).child("–"));
             (
-                Some(words.child(subject).children(files).child(snippet)),
+                Some(
+                    words
+                        .child(subject)
+                        .children(files)
+                        .children(dash)
+                        .child(snippet),
+                ),
                 vec![],
             )
         } else if text.own_lines {
             let first = line_of(text.second).child(subject).children(files);
-            (None, vec![first, line_of(text.second).child(snippet)])
+            let preview = if text.two_line_preview {
+                div()
+                    .mt(dp(PREVIEW_GAP - LINE_GAP))
+                    .h(dp(2. * text.preview_line()))
+                    .min_w(dp(0.))
+                    .child(snippet)
+            } else {
+                line_of(text.second).child(snippet)
+            };
+            (None, vec![first, preview])
         } else {
             let words = line_of(text.second).child(subject).children(files);
             (None, vec![words.child(snippet)])
@@ -1173,14 +1247,19 @@ impl Nimbra {
             ))
             // The unread dot sits in the padding, so the avatar has the same space either side.
             .when(m.unread, |d| {
+                let dot = if stand_out {
+                    UNREAD_DOT_LARGE
+                } else {
+                    UNREAD_DOT
+                };
                 d.child(
                     div()
                         .absolute()
-                        .left(dp((ROW_PAD - 6.) / 2.))
+                        .left(dp((ROW_PAD - dot) / 2.))
                         // Level with the avatar's middle: the row's padding, then half of
                         // the lines it is beside.
-                        .top(dp(text.pad + text.beside() / 2. - 3.))
-                        .size(dp(6.))
+                        .top(dp(text.pad + text.beside() / 2. - dot / 2.))
+                        .size(dp(dot))
                         .rounded_full()
                         .bg(t.violet),
                 )
@@ -1210,7 +1289,15 @@ impl Nimbra {
                             .h(dp(text.first))
                             .map(|d| {
                                 let name = div()
-                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .font_weight(match (m.unread, stand_out) {
+                                        (true, true) => FontWeight::BOLD,
+                                        (true, false) => FontWeight::SEMIBOLD,
+                                        (false, true) => FontWeight::NORMAL,
+                                        (false, false) => FontWeight::MEDIUM,
+                                    })
+                                    .when(stand_out && !m.unread && !selected, |d| {
+                                        d.text_color(t.text3)
+                                    })
                                     .min_w(dp(0.))
                                     .whitespace_nowrap()
                                     .overflow_hidden()
@@ -1231,16 +1318,9 @@ impl Nimbra {
                                     d.child(name).children(count)
                                 }
                             })
-                            // A point up: the star's points weigh its glyph low in its box, so centred it
-                            // sat under the count and the pills beside it.
-                            .when(m.starred, |d| {
-                                d.child(
-                                    div()
-                                        .relative()
-                                        .top(dp(-1.))
-                                        .child(icon("star", 13., t.amber)),
-                                )
-                            })
+                            // Filled, like the reader's star. Centred as is: its middle sits
+                            // level with the name's letters.
+                            .when(m.starred, |d| d.child(icon("star-fill", 13., t.amber)))
                             // Half a point up: measured, its box and letters sat a third of a
                             // point below the name's middle, and its lowercase looked lower.
                             // Every account's results: whose each is.
@@ -1257,7 +1337,7 @@ impl Nimbra {
                             .child(beside.unwrap_or_else(|| div().flex_1()))
                             .when(clip, |d| {
                                 d.child(
-                                    attachment_pill(t)
+                                    attachment_pill(t, attached)
                                         .when(quick, |d| d.group_hover("row", |s| s.invisible())),
                                 )
                             })
@@ -1287,7 +1367,14 @@ impl Nimbra {
                                         },
                                     ))
                                     .when(snoozed.is_none() && scheduled_at.is_none(), |d| {
-                                        d.child(mono(m.time.clone(), t.text3))
+                                        d.child(mono(
+                                            m.time.clone(),
+                                            if stand_out && m.unread {
+                                                t.text2
+                                            } else {
+                                                t.text3
+                                            },
+                                        ))
                                     })
                                     .when(quick, |d| d.group_hover("row", |s| s.invisible())),
                             )
@@ -1657,6 +1744,11 @@ impl Nimbra {
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     // Opens on the list, not on an action left open.
                                     this.jobs.open = None;
+                                    // Offline: tries the connection now rather than at the
+                                    // next retry, so Actions follows it coming back.
+                                    if this.offline {
+                                        crate::integration::end_pauses();
+                                    }
                                     this.toggle_menu(Menu::Queue, window, cx)
                                 }))
                                 .child(anchor_for(&self.menu_anchors, Menu::Queue)),
@@ -1728,7 +1820,7 @@ impl Nimbra {
             - lead;
         // The window bounds the list's height, so this holds even before the first layout
         // or right after a resize, when the list's own bounds are a frame old.
-        let tallest = from_screen(window.viewport_size().height);
+        let tallest = from_screen(crate::csd::content_size(window).height);
         let (range, above, below) =
             window_of(slots, scroll - OVERDRAW, scroll + tallest + OVERDRAW, row_h);
         let lines = self.look.separation == Separation::Lines;
@@ -1836,12 +1928,28 @@ impl Nimbra {
                             }
                             _ => None,
                         };
+                        // A row's account colour, flush with the list's left edge and up
+                        // through the gap, so one account's rows read as a single bar. It
+                        // stays put while the row is swiped, and closes with a leaving row.
+                        let stripe = match *slot {
+                            Slot::Row(i) => self.account_stripe(&self.mails[i]).map(|color| {
+                                div()
+                                    .absolute()
+                                    .left(dp(-LIST_LEFT))
+                                    .top_0()
+                                    .bottom_0()
+                                    .w(dp(ACCOUNT_STRIPE))
+                                    .bg(color)
+                            }),
+                            _ => None,
+                        };
                         let el = div()
                             .relative()
                             .flex_none()
                             .pt(dp(gap))
                             .child(el)
                             .children(line)
+                            .children(stripe)
                             .into_any_element();
                         // A section folding or unfolding: its rows shrink or grow as they fade.
                         match section
@@ -1975,6 +2083,7 @@ impl Nimbra {
     pub(super) fn row_text_at(&self, wide: bool) -> RowText {
         RowText::of(crate::settings::TextSize::Default)
             .with_own_lines(self.settings.subject_own_line)
+            .with_two_line_preview(self.look.two_line_preview)
             .with_density(self.look.density, wide)
     }
 
@@ -2122,7 +2231,7 @@ impl Nimbra {
             .px(dp(EMPTY_SIDE))
             .text_center()
             .bg(t.surface)
-            .child(serif(&title, 56., t.text))
+            .child(title_text(&title, 34., t.text))
             .child(
                 div()
                     .text_size(dp(15.))
@@ -2179,6 +2288,145 @@ impl Nimbra {
         }));
     }
 
+    /// The sun or the moon over Inbox Zero: it rises each time Inbox Zero comes up (after
+    /// the horizon, on a launch that opens on it), drawn every frame while it rises; the
+    /// clock under the pointer fades in and out and ticks once a second.
+    pub(super) fn move_daylight(
+        &mut self,
+        zero_shown: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::daylight::Rise;
+        if !zero_shown {
+            self.rise = None;
+            self.clock_hover = None;
+            self.clock_tick = None;
+            return;
+        }
+        let rise = *self.rise.get_or_insert_with(|| {
+            if crate::system::reduces_motion() {
+                Rise::settled()
+            } else if self.arrival.is_some() {
+                Rise::after(Duration::from_millis(500))
+            } else {
+                Rise::after(Duration::from_millis(80))
+            }
+        });
+        if self.clock_hover.is_some_and(|hover| hover.gone()) {
+            self.clock_hover = None;
+        }
+        if rise.rising() || self.clock_hover.is_some_and(|hover| hover.fading()) {
+            window.request_animation_frame();
+        }
+        if self.clock_hover.is_none_or(|hover| !hover.over) {
+            self.clock_tick = None;
+        } else if self.clock_tick.is_none() {
+            let wait = crate::daylight::to_next_second();
+            self.clock_tick = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(wait).await;
+                this.update(cx, |this, cx| {
+                    this.clock_tick = None;
+                    cx.notify();
+                })
+                .ok();
+            }));
+        }
+    }
+
+    /// The sun or the moon, where the clock puts it, under the date: `rise` is how far it
+    /// has come up from under the horizon, and `glow` how bright its light is.
+    fn daylight(
+        &self,
+        body: crate::daylight::Body,
+        height: f32,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        use crate::daylight::Body;
+        let rise = self.rise.unwrap_or_else(crate::daylight::Rise::settled);
+        let (up, glow) = (rise.up(), rise.glow());
+        // Its centre, between where the headline was (the middle of the sky, BODY_DROP
+        // lower) and the horizon (the bottom of the sky), by how high it is; it starts
+        // under the horizon, out of sight.
+        let share = 0.5 + 0.5 * (1. - height);
+        let drop = BODY_DROP * height;
+        let (share, drop) = (
+            1. + (share - 1.) * up,
+            (BODY / 2. + 48.) + (drop - (BODY / 2. + 48.)) * up,
+        );
+        let ink = c(0xf5f3ef, 1.);
+        let disc = match body {
+            Body::Sun => div()
+                .size_full()
+                .rounded_full()
+                .bg(gradient(160., c(0xfffaf0, 1.), c(0xffc27a, 1.)))
+                // As the moon's: soft layers, each twice as wide and fainter.
+                .shadow(
+                    [
+                        (12., 0.30),
+                        (24., 0.22),
+                        (48., 0.15),
+                        (96., 0.10),
+                        (192., 0.06),
+                    ]
+                    .into_iter()
+                    .map(|(blur, alpha)| shadow(c(0xffc98a, alpha * glow), 0., blur, 0.))
+                    .collect(),
+                ),
+            Body::Moon => div()
+                .relative()
+                .size_full()
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded_full()
+                        .bg(c(0xf5f3ef, 0.035))
+                        // Soft layers, each twice as wide and fainter, so the light
+                        // falls off evenly with no ring at any one width.
+                        .shadow(
+                            [
+                                (12., 0.14),
+                                (24., 0.11),
+                                (48., 0.085),
+                                (96., 0.06),
+                                (192., 0.04),
+                            ]
+                            .into_iter()
+                            .map(|(blur, alpha)| shadow(c(0xf3eeff, alpha * glow), 0., blur, 0.))
+                            .collect(),
+                        ),
+                )
+                .child(icon("crescent", BODY, ink).absolute().top_0().left_0()),
+        };
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .right_0()
+            .h(relative(HORIZON))
+            .overflow_hidden()
+            .child(
+                div()
+                    .absolute()
+                    .left(relative(0.5))
+                    .top(relative(share))
+                    .child(
+                        div()
+                            .id("zero-daylight")
+                            .absolute()
+                            .left(dp(-BODY / 2.))
+                            .top(dp(drop - BODY / 2.))
+                            .size(dp(BODY))
+                            .on_hover(cx.listener(|this, over: &bool, _, cx| {
+                                this.clock_hover = Some(crate::daylight::ClockHover::now(*over));
+                                cx.notify();
+                            }))
+                            .child(disc),
+                    ),
+            )
+    }
+
     /// The Inbox zero sky. `waiting`: an inbox known to be empty, shown at once while it is
     /// checked again: a light runs along the horizon until the check is through.
     pub(super) fn zero(
@@ -2187,25 +2435,9 @@ impl Nimbra {
         waiting: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let ink = c(0xf5f3ef, 1.);
-        let soft = c(0xffffff, 0.7);
         let arrival = self.arrival.unwrap_or(Arrival::SETTLED);
-        // "Inbox zero." on one line: 120 pt, or smaller where the words are longer than the
-        // pane is wide (as in some languages), within its sides.
-        let headline = t!("list-inbox-zero");
-        let headline_size = {
-            const MOST: f32 = 120.;
-            let room = self.frame.map_or(0., |f| from_screen(f.size.width))
-                - self.sidebar_width(0.)
-                - 2. * EMPTY_SIDE;
-            let wide = text_width(&headline, MOST, crate::theme::serif(), cx);
-            if room > 0. && wide > room {
-                // A little under, for the italic word, which runs wider than it measures.
-                (MOST * room / wide * 0.94).floor().max(40.)
-            } else {
-                MOST
-            }
-        };
+        let (body, height) = crate::daylight::place(chrono::Local::now().time());
+        let night = crate::daylight::stars(body, height);
         let settle = |d: Div, shown: f32| d.relative().top(dp(drop_for(shown))).opacity(shown);
         // Deterministic star field.
         let mut seed = 7u32;
@@ -2223,7 +2455,7 @@ impl Nimbra {
                     .top(relative(y))
                     .size(dp(size))
                     .rounded_full()
-                    .bg(c(0xffffff, a * arrival.star(i)))
+                    .bg(c(0xffffff, a * night * arrival.star(i)))
             })
             .collect();
         let falling = self
@@ -2294,18 +2526,12 @@ impl Nimbra {
                 .items_center()
                 .gap(dp(12.))
                 .child(
-                    div()
-                        .max_w(dp(620.))
-                        .text_center()
-                        .font_family(crate::theme::serif())
-                        .when(crate::theme::serif_italic(), |d| d.italic())
-                        .text_size(dp(28.))
-                        .line_height(dp(34.))
-                        .text_color(soft)
-                        .child(line.to_string()),
+                    overline(crate::i18n::upper(line), c(0xffffff, 0.55))
+                        .max_w(dp(560.))
+                        .text_center(),
                 )
                 .children(
-                    author.map(|author| overline(crate::i18n::upper(author), c(0xffffff, 0.55))),
+                    author.map(|author| overline(crate::i18n::upper(author), c(0xffffff, 0.35))),
                 )
         };
 
@@ -2325,6 +2551,7 @@ impl Nimbra {
                 .child(layer(3, 300., 0x3fa9ff, 0.22, 0.4))
                 .children(stars)
                 .children(falling)
+                .child(self.daylight(body, height, cx))
                 // Two halves with the horizon between: each holds its content in its middle.
                 .child(
                     div()
@@ -2335,14 +2562,35 @@ impl Nimbra {
                         .justify_center()
                         .w_full()
                         .h(relative(HORIZON))
-                        .child(settle(overline(today, c(0xffffff, 0.55)), arrival.date()))
-                        .child(div().h(dp(18.)).flex_none())
                         .child(settle(
-                            serif(&headline, headline_size, ink)
-                                .px(dp(EMPTY_SIDE))
-                                .text_center(),
-                            arrival.headline(),
+                            div()
+                                .relative()
+                                .child(overline(today, c(0xffffff, 0.55)))
+                                .children(self.clock_hover.map(|hover| {
+                                    // Above the date, clear of it, and laid out apart from
+                                    // it so the date never moves.
+                                    let time = crate::i18n::upper(&crate::when::local(
+                                        chrono::Local::now(),
+                                        crate::when::TIME_SECONDS,
+                                    ));
+                                    div()
+                                        .absolute()
+                                        .left(dp(-200.))
+                                        .right(dp(-200.))
+                                        .bottom(relative(1.))
+                                        .pb(dp(10.))
+                                        .flex()
+                                        .justify_center()
+                                        .opacity(hover.shown())
+                                        .child(
+                                            overline(time, c(0xffffff, 0.55)).whitespace_nowrap(),
+                                        )
+                                })),
+                            arrival.date(),
                         ))
+                        .child(div().h(dp(18.)).flex_none())
+                        // Where the sun or the moon sits at its highest.
+                        .child(div().h(dp(BODY)).flex_none())
                         .child(div().h(dp(14.)).flex_none())
                         // As a real account shows it: the date and the headline; the day's
                         // thought is below the horizon.
@@ -2486,10 +2734,16 @@ pub(super) struct ZeroInputs {
 
 /// The space either side of a row's avatar, and at the row's right.
 pub(super) const ROW_PAD: f32 = 14.;
+/// The unread mark left of the avatar.
+const UNREAD_DOT: f32 = 6.;
+/// The same when unread mail stands out (Settings › Appearance).
+const UNREAD_DOT_LARGE: f32 = 8.;
 
 /// The list header's margins: All / Unread and Compose sit this far from the lines either
 /// side, as far as the reading toolbar's first icon does from its edge.
 pub(super) const LIST_LEFT: f32 = 18.;
+/// The account colour at the left edge of a list of several accounts.
+const ACCOUNT_STRIPE: f32 = 4.;
 
 pub(super) const LIST_RIGHT: f32 = 18.;
 
@@ -2636,6 +2890,43 @@ const ROW_H: f32 = 12. + 22. + LINE_GAP + 18. + 12.;
 /// Between a row's two lines: with the room above the subject's letters, as much as a
 /// label on the first line has beside it (8).
 pub(super) const LINE_GAP: f32 = 5.;
+/// Between the subject and a two-line preview under it (`RowText::two_line_preview`).
+pub(super) const PREVIEW_GAP: f32 = 3.;
+/// The least room above and below a row's lines, however large its text.
+const TIGHT_PAD: f32 = 5.;
+/// The account colour (as hex) of the account at `index`, given every account's chosen
+/// colour in sidebar order: its own, or else the `palette`'s colours no account chose, in
+/// turn for the accounts that chose none, so no two bars look alike while colours last.
+fn stripe_hex<'a>(
+    chosen: &[Option<&'a str>],
+    index: usize,
+    palette: &[(&'a str, &'a str)],
+) -> Option<&'a str> {
+    let valid = |hex: &str| crate::theme::hex_color(hex).is_some();
+    if let Some(own) = chosen.get(index)?.filter(|hex| valid(hex)) {
+        return Some(own);
+    }
+    let taken = |hex: &str| {
+        chosen
+            .iter()
+            .flatten()
+            .any(|own| own.eq_ignore_ascii_case(hex))
+    };
+    let free = palette.iter().filter(|(_, hex)| !taken(hex)).count();
+    let nth = chosen[..index]
+        .iter()
+        .filter(|own| !own.is_some_and(valid))
+        .count();
+    if free == 0 {
+        return palette.get(nth % palette.len().max(1)).map(|(_, hex)| *hex);
+    }
+    palette
+        .iter()
+        .filter(|(_, hex)| !taken(hex))
+        .nth(nth % free)
+        .map(|(_, hex)| *hex)
+}
+
 /// The sender's column on one-line rows, in a list `width` wide, so subjects line up.
 pub(super) fn sender_column(width: f32) -> f32 {
     ((width - 120.) * 0.3).clamp(90., 220.)
@@ -2645,17 +2936,18 @@ pub(super) fn sender_column(width: f32) -> f32 {
 /// paperclip instead.
 const MIN_SUBJECT: usize = 10;
 
-/// A row's paperclip, right after its subject: the characters of the line (`line` of them,
-/// `char_w` wide) it takes with the gap before it, which the subject gives up. `None` without
-/// files (or not known), or when the subject would keep under `MIN_SUBJECT`.
-fn files_beside_subject(has: Option<bool>, line: usize, char_w: f32) -> Option<usize> {
-    let chars = clip_chars(char_w);
-    (has == Some(true) && line >= chars + MIN_SUBJECT).then_some(chars)
+/// A row's paperclip (and calendar), right after its subject: the characters of the line
+/// (`line` of them, `char_w` wide) it takes with the gap before it, which the subject gives
+/// up. `None` with nothing attached (or not known), or when the subject would keep under
+/// `MIN_SUBJECT`.
+fn files_beside_subject(attached: Attached, line: usize, char_w: f32) -> Option<usize> {
+    let chars = pill_chars(attached, char_w);
+    (attached.any() && line >= chars + MIN_SUBJECT).then_some(chars)
 }
 
-/// The characters of a line (`char_w` wide) the paperclip takes, with the gap before it.
-fn clip_chars(char_w: f32) -> usize {
-    ((ATTACHMENT_PILL_WIDTH + 6.) / char_w).ceil() as usize
+/// The characters of a line (`char_w` wide) `attachment_pill` takes, with the gap before it.
+fn pill_chars(attached: Attached, char_w: f32) -> usize {
+    ((attached.width() + 6.) / char_w).ceil() as usize
 }
 
 /// A thread row's text at the mail text size: its size and line height, and the heights
@@ -2667,8 +2959,11 @@ pub(super) struct RowText {
     pub(super) first: f32,
     pub(super) second: f32,
     /// The subject and the start of the email on lines of their own (Settings ›
-    /// Appearance): a third line, as tall as the second.
+    /// Appearance).
     pub(super) own_lines: bool,
+    /// With own lines at the default density: the start of the email on two lines, in the
+    /// height one took (`with_two_line_preview`).
+    pub(super) two_line_preview: bool,
     /// Comfortable and Compact density: the subject beside the sender, on one line.
     pub(super) one_line: bool,
     /// The room above and below its lines.
@@ -2691,6 +2986,7 @@ impl RowText {
             first,
             second,
             own_lines: false,
+            two_line_preview: false,
             one_line: false,
             pad: 12.,
             avatar: 28.,
@@ -2700,6 +2996,31 @@ impl RowText {
     /// The same with the subject and the start of the email on lines of their own.
     pub(super) fn with_own_lines(self, own_lines: bool) -> Self {
         RowText { own_lines, ..self }
+    }
+
+    /// The same with the start of the email on two lines under the subject (Settings ›
+    /// Appearance), in the room one line had: the padding gives up what the second line
+    /// needs, so the row stays as tall and as many rows fit. Beside the subject there is no
+    /// line of its own to take two.
+    pub(super) fn with_two_line_preview(self, on: bool) -> Self {
+        if !on || !self.own_lines {
+            return self;
+        }
+        let text = RowText {
+            two_line_preview: true,
+            ..self
+        };
+        let one = LINE_GAP + self.second;
+        let two = PREVIEW_GAP + 2. * text.preview_line();
+        RowText {
+            pad: (self.pad - (two - one) / 2.).max(TIGHT_PAD),
+            ..text
+        }
+    }
+
+    /// Each line of a two-line preview: closer than the lines above, as one paragraph.
+    pub(super) fn preview_line(self) -> f32 {
+        self.line - 2.
     }
 
     /// The same at a density (Settings › Appearance). Across the window (`wide`, no
@@ -2716,6 +3037,7 @@ impl RowText {
         RowText {
             one_line,
             own_lines: self.own_lines && !one_line,
+            two_line_preview: false,
             pad,
             avatar,
             ..self
@@ -2733,7 +3055,9 @@ impl RowText {
 
     /// The row's height: its padding, its lines and the gaps between them.
     pub(super) fn height(self) -> f32 {
-        let third = if self.own_lines {
+        let third = if self.two_line_preview {
+            PREVIEW_GAP + 2. * self.preview_line()
+        } else if self.own_lines {
             LINE_GAP + self.second
         } else {
             0.
@@ -3054,6 +3378,11 @@ fn waiting_row(t: &Theme, n: usize) -> AnyElement {
 
 /// How far down Inbox Zero's horizon is.
 pub(super) const HORIZON: f32 = 0.72;
+/// The sun's and the moon's size, in points.
+const BODY: f32 = 104.;
+/// How far below the middle of the sky the sun or the moon is at its highest: the middle
+/// of its place under the date (date, gaps and place centred together).
+const BODY_DROP: f32 = 8.;
 
 /// The id of a row button's element (each row's own with its index).
 fn row_button_id(button: RowButton) -> &'static str {
@@ -3225,20 +3554,31 @@ mod tests {
     #[test]
     fn the_paperclip_fits_the_narrowest_list_and_gives_way_below_it() {
         use crate::settings::TextSize::{Default, ExtraLarge, Large, Small};
+        let of = |invite, files| Attached { invite, files };
+        let (none, files, invite, both) = (
+            of(false, false),
+            of(false, true),
+            of(true, false),
+            of(true, true),
+        );
         for size in [Small, Default, Large, ExtraLarge] {
             let char_w = super::RowText::of(size).char_w();
             // As `row` counts the line at the list's narrowest width.
             let line = ((super::LIST_MIN - 120.) / char_w).max(8.) as usize;
-            let chars = super::files_beside_subject(Some(true), line, char_w)
-                .unwrap_or_else(|| panic!("the paperclip at {size:?} on the narrowest list"));
+            let chars = super::files_beside_subject(both, line, char_w).unwrap_or_else(|| {
+                panic!("the calendar and paperclip at {size:?} on the narrowest list")
+            });
             assert!(line - chars >= super::MIN_SUBJECT);
         }
-        // No files, or not known: nothing.
-        assert_eq!(super::files_beside_subject(None, 40, 7.4), None);
-        assert_eq!(super::files_beside_subject(Some(false), 40, 7.4), None);
-        // Too little line for the subject beside it: the paperclip goes.
-        assert_eq!(super::files_beside_subject(Some(true), 12, 7.4), None);
-        assert!(super::files_beside_subject(Some(true), 16, 7.4).is_some());
+        // Nothing attached, or not known: nothing.
+        assert_eq!(super::files_beside_subject(none, 40, 7.4), None);
+        // Too little line for the subject beside it: the pill goes.
+        assert_eq!(super::files_beside_subject(files, 12, 7.4), None);
+        assert!(super::files_beside_subject(files, 16, 7.4).is_some());
+        // Both take more of the line than one, and the calendar alone as much as the clip.
+        let chars = |a| super::pill_chars(a, 7.4);
+        assert!(chars(both) > chars(files));
+        assert_eq!(chars(invite), chars(files));
     }
 
     #[test]
@@ -3491,6 +3831,19 @@ mod tests {
         // The subject and the start of the email on lines of their own: one line more.
         let own = RowText::of(TextSize::Default).with_own_lines(true);
         assert_eq!(own.height(), ROW_H + LINE_GAP + own.second);
+        assert!(!own.two_line_preview);
+        // The start of the email on two lines under the subject (Settings › Appearance): as
+        // tall as with one, so as many rows fit.
+        for size in [TextSize::Small, TextSize::Default, TextSize::Large] {
+            let one = RowText::of(size).with_own_lines(true);
+            let two = one.with_two_line_preview(true);
+            assert!(two.two_line_preview && two.pad >= TIGHT_PAD);
+            assert_eq!(two.height(), one.height());
+            assert_eq!(one.with_two_line_preview(false), one);
+        }
+        // Beside the subject there is no line of its own to take two.
+        let beside = RowText::of(TextSize::Default);
+        assert_eq!(beside.with_two_line_preview(true), beside);
         let sizes = [
             TextSize::Small,
             TextSize::Default,
@@ -3512,6 +3865,11 @@ mod tests {
         for density in [Density::Comfortable, Density::Compact] {
             let beside = text.with_density(density, false);
             assert!(!beside.one_line && beside.own_lines);
+            // Closer together, the start of the email keeps to one line.
+            let two = text
+                .with_two_line_preview(true)
+                .with_density(density, false);
+            assert!(!two.two_line_preview);
             assert!(beside.height() < text.height());
             let wide = text.with_density(density, true);
             assert!(wide.one_line && !wide.own_lines);
@@ -3600,5 +3958,37 @@ mod tests {
         assert!(shows_zero(View::ALL_INBOXES, false, true, false, true));
         assert!(!shows_zero(View::ALL_INBOXES, false, true, false, false));
         assert!(!shows_zero(View::ALL_INBOXES, false, false, false, true));
+    }
+
+    #[test]
+    fn account_bars_use_the_chosen_colour_else_a_free_one() {
+        let palette = [
+            ("red", "#aa0000"),
+            ("green", "#00aa00"),
+            ("blue", "#0000aa"),
+        ];
+        // Its own colour first.
+        assert_eq!(
+            stripe_hex(&[Some("#123456"), None], 0, &palette),
+            Some("#123456")
+        );
+        // Accounts without one take the palette's in turn, skipping colours others chose.
+        let chosen = [None, Some("#AA0000"), None];
+        assert_eq!(stripe_hex(&chosen, 0, &palette), Some("#00aa00"));
+        assert_eq!(stripe_hex(&chosen, 2, &palette), Some("#0000aa"));
+        // A colour that can't be read counts as none.
+        assert_eq!(
+            stripe_hex(&[Some("pink"), None], 0, &palette),
+            Some("#aa0000")
+        );
+        assert_eq!(
+            stripe_hex(&[Some("pink"), None], 1, &palette),
+            Some("#00aa00")
+        );
+        // Every palette colour taken: they repeat rather than leave a row bare.
+        let all = [Some("#aa0000"), Some("#00aa00"), Some("#0000aa"), None];
+        assert_eq!(stripe_hex(&all, 3, &palette), Some("#aa0000"));
+        // No such account: no bar.
+        assert_eq!(stripe_hex(&[None], 4, &palette), None);
     }
 }

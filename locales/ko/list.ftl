@@ -93,7 +93,6 @@ list-idle-open = 열기
 
 ## Inbox Zero
 
-list-inbox-zero = 받은 편지함을 모두 비웠습니다.
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = 실행 취소하려면
 list-undo-after = 키를 누르십시오

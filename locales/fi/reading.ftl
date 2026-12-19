@@ -4,11 +4,9 @@
 ## The reading toolbar (tooltips and button words)
 
 reading-done = Valmis
+reading-delete = Poista
 reading-mark-done = Merkitse valmiiksi
 reading-snooze = Torkuta
-reading-reply = Vastaa
-reading-reply-all = Vastaa kaikille
-reading-forward = Välitä
 reading-star = Lisää tähti
 reading-remove-star = Poista tähti
 reading-add-label = Lisää tunniste
@@ -23,8 +21,6 @@ reading-edit-draft = Muokkaa luonnosta
 reading-edit-draft-tip = Avaa tämä luonnos editoriin
 reading-previous-thread = Edellinen ketju
 reading-next-thread = Seuraava ketju
-reading-reader-view = Lukunäkymä
-reading-show-original = Näytä alkuperäinen
 
 ## A message's header
 
@@ -32,8 +28,7 @@ reading-reply-to-message = Vastaa tähän viestiin
 reading-reply-all-to-message = Vastaa kaikille tähän viestiin
 reading-forward-message = Välitä tämä viesti
 reading-text-size = Tekstin koko
-# The shortcuts that make the text bigger and smaller, shown in the tooltip.
-reading-text-size-keys = { -mod }+  { -mod }−
+reading-message-actions = Lisää toimintoja tälle viestille
 # A snoozed thread's chip; { $when } is a date and time.
 reading-snoozed-until = Palaa { $when }
 # Who a message went to, under the sender. { $names } is a list of names, joined by commas.
@@ -141,6 +136,8 @@ reading-aside-in-trash-or-spam =
        *[other] { $n } viestiä roskakorissa tai roskapostissa
     }
 reading-aside-show = Näytä
+reading-message-deleted = Poistettu
+reading-message-in-spam = Roskapostissa
 reading-aside-hide = Piilota
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =

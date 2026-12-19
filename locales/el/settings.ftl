@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Ανανέωση
 
 settings-blocked = Αποκλεισμένοι αποστολείς
 settings-blocked-what = Τα μηνύματά τους πηγαίνουν κατευθείαν στην ετικέτα «Αποκλεισμένοι», σημειώνονται ως αναγνωσμένα και δεν δίνουν ποτέ γνωστοποίηση.
-settings-blocked-how = Για να αποκλείσετε κάποιον, ανοίξτε το μήνυμά του και επιλέξτε «Αποκλεισμός αποστολέα» στο μενού ⋯.
+settings-blocked-how = Για να αποκλείσετε κάποιον, ανοίξτε το μήνυμά του και επιλέξτε «Αποκλεισμός» στο μενού ⋯ του μηνύματος.
 settings-blocked-none = Δεν έχει αποκλειστεί κανείς
 settings-blocked-unblock = Άρση αποκλεισμού
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -61,6 +61,12 @@ settings-sign-out = Αποσύνδεση
 # { $email } is the account's address.
 settings-sign-out-title = Αποσύνδεση από το { $email };
 settings-sign-out-detail = Το Nimbra αποσυνδέεται από αυτόν και διαγράφει τα μηνύματά του από αυτόν τον { -device }. Τα μηνύματά του στον διακομιστή και οι άλλοι λογαριασμοί σας μένουν όπως είναι.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = Απενεργοποίηση λογαριασμού
+settings-account-turn-on = Ενεργοποίηση λογαριασμού
+# The switch's tip when the account is the only one on.
+settings-account-last-on = Τουλάχιστον ένας λογαριασμός μένει ενεργοποιημένος
 
 # Settings › General
 
@@ -189,6 +195,12 @@ settings-separation-lines = Γραμμές
 settings-separation-stripes = Ρίγες
 settings-subject-own-line = Θέμα σε δική του γραμμή
 settings-subject-own-line-detail = Στη λίστα μηνυμάτων, η αρχή του email εμφανίζεται κάτω από το θέμα.
+settings-two-line-preview = Προεπισκόπηση σε δύο γραμμές
+settings-two-line-preview-detail = Κάτω από το θέμα, η αρχή του email πιάνει δύο γραμμές, στο ύψος μίας.
+settings-unread-stand-out = Ανάδειξη μη αναγνωσμένων email
+settings-unread-stand-out-detail = Τα μη αναγνωσμένα με έντονα, τα αναγνωσμένα πιο διακριτικά.
+settings-account-colors = Χρώματα λογαριασμών
+settings-account-colors-detail = Σε λίστα πολλών λογαριασμών, όπως Όλα τα εισερχόμενα, μια λεπτή μπάρα στα αριστερά κάθε email δείχνει το χρώμα του λογαριασμού του.
 settings-row-buttons = Κουμπιά σε μια συζήτηση, έως τέσσερα
 settings-row-button-done = Σήμανση ως ολοκληρωμένο
 settings-row-button-snooze = Αναβολή
@@ -255,7 +267,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Χειροκίνητα
 settings-original = Εμφάνιση αρχικής μορφοποίησης
-settings-original-detail = Πατήστε V για εναλλαγή σε ένα μήνυμα.
+settings-original-detail = Πατήστε ⇧V για εναλλαγή σε ένα μήνυμα.
 settings-images = Φόρτωση απομακρυσμένων εικόνων
 settings-images-detail = Οι εικόνες μπορούν να δείξουν στους αποστολείς ότι ανοίξατε το μήνυμά τους.
 settings-images-from = Πάντα φόρτωση εικόνων από
@@ -326,6 +338,7 @@ settings-signatures-account = Κάθε λογαριασμός έχει τις υ
 # A notice: { $n } is how many signatures an account can have.
 settings-signature-limit = Ένας λογαριασμός μπορεί να έχει { $n } υπογραφές.
 settings-signature-new = Νέα υπογραφή
+settings-signature-sent-with = Στάλθηκε με το Nimbra
 # Beside the default signature, and its badge.
 settings-signature-default = Προεπιλογή
 settings-signature-make-default = Ορισμός ως προεπιλογής
@@ -361,22 +374,12 @@ settings-signature-placeholder = Γράψτε την υπογραφή σας…
 # The signature's picture (a logo), in rows under its editor. It is sent inside each
 # message, not as an attachment.
 settings-signature-picture = Εικόνα
-settings-signature-picture-detail = Ένα λογότυπο ή μια φωτογραφία: PNG, JPEG, GIF ή WebP. Μπαίνει μέσα σε κάθε μήνυμα, όχι ως συνημμένο.
+settings-signature-picture-detail = Ένα λογότυπο ή μια φωτογραφία: PNG, JPEG, GIF ή WebP. Μπαίνει μέσα σε κάθε μήνυμα, όχι ως συνημμένο. Μπαίνει στη θέση του δρομέα: σύρετέ το για να το μετακινήσετε και πατήστε το για να αλλάξετε το μέγεθός του.
 settings-signature-picture-add = Προσθήκη εικόνας…
-settings-signature-picture-change = Αλλαγή…
 # On the button while the chosen file is being prepared.
 settings-signature-picture-adding = Προσθήκη…
-settings-signature-picture-remove = Αφαίρεση εικόνας
 # The Open dialog's button.
 settings-signature-picture-prompt = Επιλογή
-# Where the picture goes, and how large it is shown.
-settings-signature-picture-placement = Θέση
-settings-signature-picture-beside = Δίπλα στο κείμενο
-settings-signature-picture-above = Πάνω από το κείμενο
-settings-signature-picture-size = Μέγεθος
-settings-signature-picture-small = Μικρό
-settings-signature-picture-medium = Μεσαίο
-settings-signature-picture-large = Μεγάλο
 # Why the file chosen could not be the picture.
 settings-signature-picture-unreadable = Δεν ήταν δυνατή η ανάγνωση του αρχείου.
 settings-signature-picture-too-large = Αυτό το αρχείο ξεπερνά τα 10 MB. Επιλέξτε ένα μικρότερο.

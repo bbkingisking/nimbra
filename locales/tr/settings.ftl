@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Yenile
 
 settings-blocked = Engellenen gönderenler
 settings-blocked-what = Postaları doğrudan Engellenenler etiketine gider, okundu olarak işaretlenir ve hiç bildirim göndermez.
-settings-blocked-how = Birini engellemek için iletisini açın ve ⋯ menüsünden Göndereni engelle’yi seçin.
+settings-blocked-how = Birini engellemek için iletisini açın ve o iletinin ⋯ menüsünden Engelle’yi seçin.
 settings-blocked-none = Engellenen kimse yok
 settings-blocked-unblock = Engeli kaldır
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -61,6 +61,12 @@ settings-sign-out = Oturumu kapat
 # { $email } is the account's address.
 settings-sign-out-title = { $email } hesabının oturumu kapatılsın mı?
 settings-sign-out-detail = Nimbra bu hesabın oturumunu kapatır ve postalarını bu { -device } üzerinden siler. Sunucudaki postaları ve diğer hesaplarınız olduğu gibi kalır.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = Hesabı devre dışı bırak
+settings-account-turn-on = Hesabı etkinleştir
+# The switch's tip when the account is the only one on.
+settings-account-last-on = En az bir hesap etkin kalır
 
 # Settings › General
 
@@ -189,6 +195,12 @@ settings-separation-lines = Çizgiler
 settings-separation-stripes = Şeritler
 settings-subject-own-line = Konu ayrı satırda
 settings-subject-own-line-detail = İleti listesinde e-postanın başı konunun altında görünür.
+settings-two-line-preview = İki satırda önizleme
+settings-two-line-preview-detail = Konunun altında e-postanın başı, tek satırın yüksekliğinde iki satır kaplar.
+settings-unread-stand-out = Okunmamış postaları öne çıkar
+settings-unread-stand-out-detail = Okunmamış postalar kalın, okunanlar daha sakin.
+settings-account-colors = Hesap renkleri
+settings-account-colors-detail = Tüm gelen kutuları gibi birden çok hesabın listesinde, her e-postanın solundaki ince bir çubuk hesabının rengini gösterir.
 settings-row-buttons = Bir konuşmadaki düğmeler, en fazla dört
 settings-row-button-done = Bitti olarak işaretle
 settings-row-button-snooze = Ertele
@@ -255,7 +267,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Elle
 settings-original = Özgün biçimi göster
-settings-original-detail = Tek bir iletide geçiş yapmak için V tuşuna basın.
+settings-original-detail = Tek bir iletide geçiş yapmak için ⇧V tuşuna basın.
 settings-images = Uzak resimleri yükle
 settings-images-detail = Resimler, postalarını açtığınızı gönderenlere bildirebilir.
 settings-images-from = Resimleri her zaman yükle
@@ -326,6 +338,7 @@ settings-signatures-account = Her hesabın kendi imzaları ve tümüyle paylaş�
 # A notice: { $n } is how many signatures an account can have.
 settings-signature-limit = Bir hesabın en fazla { $n } imzası olabilir.
 settings-signature-new = Yeni imza
+settings-signature-sent-with = Nimbra ile gönderildi
 # Beside the default signature, and its badge.
 settings-signature-default = Varsayılan
 settings-signature-make-default = Varsayılan yap
@@ -361,22 +374,12 @@ settings-signature-placeholder = İmzanızı yazın…
 # The signature's picture (a logo), in rows under its editor. It is sent inside each
 # message, not as an attachment.
 settings-signature-picture = Resim
-settings-signature-picture-detail = Bir logo veya fotoğraf: PNG, JPEG, GIF ya da WebP. Ek olarak değil, her iletinin içinde gönderilir.
+settings-signature-picture-detail = Bir logo veya fotoğraf: PNG, JPEG, GIF ya da WebP. Ek olarak değil, her iletinin içinde gönderilir. İmlecin olduğu yere eklenir: taşımak için sürükleyin, boyutunu değiştirmek için tıklayın.
 settings-signature-picture-add = Resim ekle…
-settings-signature-picture-change = Değiştir…
 # On the button while the chosen file is being prepared.
 settings-signature-picture-adding = Ekleniyor…
-settings-signature-picture-remove = Resmi kaldır
 # The Open dialog's button.
 settings-signature-picture-prompt = Seç
-# Where the picture goes, and how large it is shown.
-settings-signature-picture-placement = Konum
-settings-signature-picture-beside = Metnin yanında
-settings-signature-picture-above = Metnin üstünde
-settings-signature-picture-size = Boyut
-settings-signature-picture-small = Küçük
-settings-signature-picture-medium = Orta
-settings-signature-picture-large = Büyük
 # Why the file chosen could not be the picture.
 settings-signature-picture-unreadable = Dosya okunamadı.
 settings-signature-picture-too-large = Bu dosya 10 MB’tan büyük. Daha küçük bir dosya seçin.

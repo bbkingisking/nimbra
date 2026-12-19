@@ -32,6 +32,9 @@ accounts-cleared = Az ezen a { -device } tárolt levelek törölve. Szükség sz
 accounts-still-sending = Ebből a fiókból még küldés alatt van egy üzenet. Jelentkezzen ki újra egy pillanat múlva.
 # { $email } is the account’s address.
 accounts-removed = Eltávolítva: { $email }. A levelei törlődtek ezen a { -device }.
+# { $email } is the account’s address.
+accounts-turned-off = Kikapcsolva: { $email }. A Beállítások › Fiókok részben kapcsolhatja be újra.
+accounts-still-sending-off = Ebből a fiókból még küldés alatt van egy üzenet. Kapcsolja ki újra egy pillanat múlva.
 accounts-signed-out-other = Kijelentkezett abból a fiókból. A levelei törlődtek ezen a { -device }.
 accounts-signed-out = Kijelentkezett. Az ezen a { -device } tárolt levelek törlődtek.
 accounts-picture-not-opened = A Nimbra nem tudta megnyitni ezt a fájlt. Válasszon másik képet.

@@ -64,8 +64,7 @@ fn launch_account(
     match chosen {
         Some(account) if gmail || account.kind() != AccountKind::Gmail => Some(account),
         _ if !gmail => settings
-            .accounts
-            .iter()
+            .on_accounts()
             .find(|a| a.kind() != AccountKind::Gmail),
         _ => None,
     }

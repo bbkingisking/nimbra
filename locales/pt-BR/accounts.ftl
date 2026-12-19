@@ -32,6 +32,9 @@ accounts-cleared = Os e-mails guardados neste { -device } foram apagados. Eles s
 accounts-still-sending = Uma mensagem desta conta ainda está sendo enviada. Tente sair de novo daqui a pouco.
 # { $email } is the account’s address.
 accounts-removed = { $email } foi removida. Os e-mails dela foram removidos deste { -device }.
+# { $email } is the account’s address.
+accounts-turned-off = { $email } foi desativada. Ative de novo em Ajustes › Contas.
+accounts-still-sending-off = Uma mensagem desta conta ainda está sendo enviada. Tente desativar de novo daqui a pouco.
 accounts-signed-out-other = Você saiu dessa conta. Os e-mails dela foram removidos deste { -device }.
 accounts-signed-out = Você saiu. Os e-mails guardados neste { -device } foram removidos.
 accounts-picture-not-opened = O Nimbra não conseguiu abrir esse arquivo. Escolha outra imagem.

@@ -10,8 +10,6 @@ queue-count = { $done } από { $total }
 # An action in line behind another; { $name } is that action's name ("Move to trash").
 queue-starts-after = Ξεκινά μετά το «{ $name }»
 queue-waiting-online = Αναμονή για σύνδεση
-# The footer of Actions while offline.
-queue-offline-footer = Εκτός σύνδεσης. Θα σταλούν μόλις επανέλθει η σύνδεση.
 queue-empty = Τίποτα δεν περιμένει να σταλεί.
 # The pill while one action runs; { $title } is its name ("Mark as read").
 queue-pill-one = { $title } · { $done } από { $total }

@@ -325,13 +325,17 @@ pub fn inbox() -> Vec<Mail> {
         if m.header.from.address == address {
             m.header.authenticity = authenticity;
         }
-        // Whether its messages carry files, as a listed row says. The rich sample's latest
-        // message shows two, drawn by the reading pane (`sample_files`).
-        m.has_attachments = Some(
-            m.rich
-                || !m.header.attachments.is_empty()
-                || m.earlier.iter().any(|e| !e.header.attachments.is_empty()),
-        );
+        // Whether its messages carry an invitation and other files, as a listed row says. The
+        // rich sample's latest message shows two, drawn by the reading pane (`sample_files`).
+        let (files, invite) = std::iter::once(&m.header)
+            .chain(m.earlier.iter().map(|e| &e.header))
+            .flat_map(|h| &h.attachments)
+            .map(|a| nimbra_core::mail::is_invite_file(&a.name, &a.mime))
+            .fold((false, false), |(files, invite), calendar| {
+                (files || !calendar, invite || calendar)
+            });
+        m.has_attachments = Some(m.rich || files);
+        m.has_invite = Some(invite);
     }
     mails
 }

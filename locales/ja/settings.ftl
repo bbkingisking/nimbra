@@ -42,7 +42,7 @@ settings-diagnostics-refresh = 更新
 
 settings-blocked = ブロックした送信者
 settings-blocked-what = その送信者からのメールは既読としてそのまま「ブロック中」ラベルに入り、通知されません。
-settings-blocked-how = ブロックするには、その人のメッセージを開いて⋯メニューの「送信者をブロック」を選択します。
+settings-blocked-how = ブロックするには、その人のメッセージを開いて、そのメッセージの⋯メニューで「ブロック」を選択します。
 settings-blocked-none = ブロックしている人はいません
 settings-blocked-unblock = ブロック解除
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -61,6 +61,12 @@ settings-sign-out = サインアウト
 # { $email } is the account's address.
 settings-sign-out-title = { $email }からサインアウトしますか？
 settings-sign-out-detail = Nimbraはこのアカウントからサインアウトし、そのメールをこの{ -device }から削除します。サーバー上のメールとほかのアカウントはそのまま残ります。
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = アカウントをオフにする
+settings-account-turn-on = アカウントをオンにする
+# The switch's tip when the account is the only one on.
+settings-account-last-on = 少なくとも1つのアカウントはオンのままになります
 
 # Settings › General
 
@@ -189,6 +195,12 @@ settings-separation-lines = 線
 settings-separation-stripes = 縞模様
 settings-subject-own-line = 件名を別の行に表示
 settings-subject-own-line-detail = メッセージリストで、メールの冒頭を件名の下に表示します。
+settings-two-line-preview = プレビューを2行で表示
+settings-two-line-preview-detail = 件名の下に、メールの冒頭を1行分の高さで2行表示します。
+settings-unread-stand-out = 未読メールを目立たせる
+settings-unread-stand-out-detail = 未読メールを太字に、既読メールを控えめにします。
+settings-account-colors = アカウントの色
+settings-account-colors-detail = 「すべての受信ボックス」など複数アカウントの一覧で、各メールの左に細いバーでアカウントの色を表示します。
 settings-row-buttons = 会話のボタン（最大4つ）
 settings-row-button-done = 完了にする
 settings-row-button-snooze = スヌーズ
@@ -254,7 +266,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = 手動
 settings-original = オリジナルのフォーマットで表示
-settings-original-detail = Vを押すと、1件のメッセージだけ切り替えられます。
+settings-original-detail = ⇧Vを押すと、1件のメッセージだけ切り替えられます。
 settings-images = リモート画像を読み込む
 settings-images-detail = 画像を読み込むと、メールを開いたことが送信者に伝わる場合があります。
 settings-images-from = 常に画像を読み込む送信者
@@ -325,6 +337,7 @@ settings-signatures-account = 各アカウントの署名と、すべてのア�
 # A notice: { $n } is how many signatures an account can have.
 settings-signature-limit = 1つのアカウントで使える署名は{ $n }個までです。
 settings-signature-new = 新規署名
+settings-signature-sent-with = Nimbra から送信
 # Beside the default signature, and its badge.
 settings-signature-default = デフォルト
 settings-signature-make-default = デフォルトにする
@@ -360,22 +373,12 @@ settings-signature-placeholder = 署名を入力…
 # The signature's picture (a logo), in rows under its editor. It is sent inside each
 # message, not as an attachment.
 settings-signature-picture = 画像
-settings-signature-picture-detail = ロゴや写真：PNG、JPEG、GIF、WebP。添付ファイルではなく、各メッセージの中に入ります。
+settings-signature-picture-detail = ロゴや写真：PNG、JPEG、GIF、WebP。添付ファイルではなく、各メッセージの中に入ります。カーソルの位置に入ります。ドラッグで移動、クリックでサイズを変更できます。
 settings-signature-picture-add = 画像を追加…
-settings-signature-picture-change = 変更…
 # On the button while the chosen file is being prepared.
 settings-signature-picture-adding = 追加中…
-settings-signature-picture-remove = 画像を削除
 # The Open dialog's button.
 settings-signature-picture-prompt = 選択
-# Where the picture goes, and how large it is shown.
-settings-signature-picture-placement = 配置
-settings-signature-picture-beside = テキストの横
-settings-signature-picture-above = テキストの上
-settings-signature-picture-size = サイズ
-settings-signature-picture-small = 小
-settings-signature-picture-medium = 中
-settings-signature-picture-large = 大
 # Why the file chosen could not be the picture.
 settings-signature-picture-unreadable = ファイルを読み込めませんでした。
 settings-signature-picture-too-large = このファイルは10 MBを超えています。もっと小さいファイルを選んでください。

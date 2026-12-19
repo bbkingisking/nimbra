@@ -62,6 +62,7 @@ actions-menu-nowhere = Поки немає куди це перемістити.
 actions-menu-copy = Копіювати
 actions-menu-open-link = Відкрити посилання
 actions-menu-copy-link = Копіювати посилання
+actions-link-copied = Посилання скопійовано
 
 # The composer's signature menu.
 actions-menu-no-signature = Без підпису
@@ -98,15 +99,18 @@ actions-menu-empty-bin =
     }
 
 # The reading pane's ⋯ menu.
-actions-menu-reader-view = Перейти в режим читача
-actions-menu-original = Перейти до оригіналу
+actions-menu-reader-view = Режим читача
+actions-menu-original = Оригінальний вигляд
 actions-menu-forward-attachment = Переслати як вкладення
-actions-menu-print-conversation = Друкувати розмову…
-actions-menu-print-message = Друкувати цей лист…
-actions-menu-print = Друкувати…
-actions-menu-block-sender = Заблокувати відправника
-actions-menu-unblock-sender = Розблокувати відправника
-actions-menu-remind-if-no-reply = Нагадати, якщо немає відповіді…
+actions-menu-print-conversation = Друкувати розмову
+actions-menu-print = Друкувати
+actions-menu-block-name = Заблокувати { $name }
+actions-menu-unblock-name = Розблокувати { $name }
+actions-menu-delete-message = Видалити цей лист
+actions-menu-restore-message = Відновити цей лист
+actions-menu-mark-unread-from-here = Позначити непрочитаним звідси
+actions-menu-translate = Перекласти
+actions-menu-remind-if-no-reply = Нагадати, якщо немає відповіді
 
 # Emptying Spam or Trash. { $name } is the bin's name (actions-bin-spam or actions-bin-trash).
 
@@ -215,4 +219,5 @@ actions-swipe-button-star = Зірочка
 actions-swipe-button-star-tip = Позначити зірочкою
 actions-swipe-button-unstar = Без зірочки
 actions-swipe-button-unstar-tip = Зняти зірочку
+actions-message-deleted = Лист переміщено в кошик
 actions-menu-send-now = Надіслати зараз

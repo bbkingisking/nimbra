@@ -661,7 +661,7 @@ impl Nimbra {
             })
             .collect::<Vec<_>>();
         let empty = self.palette_rows.is_empty();
-        let hint = |keys: &[&str], label: &str| super::finder::panel_hint(t, keys, label);
+        let panel_w = self.panel_width();
         let moving = self.palette_mode == PaletteMode::Move;
         let enter = match self.palette_rows.get(self.palette_sel).map(|r| &r.run) {
             Some(PaletteRun::Move(_)) => t!("palette-enter-move"),
@@ -682,7 +682,7 @@ impl Nimbra {
             .occlude()
             .on_click(cx.listener(|this, _, _, cx| this.close_palette(cx)))
             .child(
-                super::finder::panel(t)
+                super::finder::panel(t, panel_w)
                     .id("palette")
                     .on_click(|_, _, cx| cx.stop_propagation())
                     // The field as the search panel's: its size, space and icon.
@@ -730,7 +730,7 @@ impl Nimbra {
                             .id("palette-rows")
                             .flex()
                             .flex_col()
-                            .max_h(dp(420.))
+                            .max_h(dp(self.panel_rows_height(0.)))
                             .overflow_y_scroll()
                             .track_scroll(&self.palette_scroll)
                             .p(dp(PALETTE_PAD))
@@ -745,17 +745,20 @@ impl Nimbra {
                             })
                             .children(rows),
                     )
-                    .child(
-                        super::finder::panel_footer(t)
-                            .child(hint(&["↑", "↓"], &t!("palette-hint-navigate")))
-                            .child(hint(&["↵"], &enter))
-                            .when(moving, |d| {
-                                d.child(hint(&["⌫"], &t!("palette-hint-commands")))
-                            })
-                            .child(hint(&["esc"], &t!("palette-hint-close")))
-                            .child(div().flex_1())
-                            .child(super::finder::panel_brand(t)),
-                    ),
+                    .child({
+                        let (navigate, commands, close) = (
+                            t!("palette-hint-navigate"),
+                            t!("palette-hint-commands"),
+                            t!("palette-hint-close"),
+                        );
+                        let mut hints: Vec<(&[&str], &str)> =
+                            vec![(&["↑", "↓"], &navigate), (&["↵"], &enter)];
+                        if moving {
+                            hints.push((&["⌫"], &commands));
+                        }
+                        hints.push((&["esc"], &close));
+                        super::finder::panel_footer(t, panel_w, &hints, cx)
+                    }),
             )
     }
 }

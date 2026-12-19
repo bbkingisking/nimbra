@@ -32,6 +32,9 @@ accounts-cleared = U pastrua posta e ruajtur në këtë { -device }. Shkarkohet 
 accounts-still-sending = Një mesazh nga kjo llogari ende po dërgohet. Dilni përsëri pas pak.
 # { $email } is the account’s address.
 accounts-removed = { $email } u hoq. Posta e saj u hoq nga ky { -device }.
+# { $email } is the account’s address.
+accounts-turned-off = { $email } u çaktivizua. Aktivizojeni përsëri te Preferencat › Llogaritë.
+accounts-still-sending-off = Një mesazh nga kjo llogari ende po dërgohet. Çaktivizojeni përsëri pas pak.
 accounts-signed-out-other = Dolët nga ajo llogari. Posta e saj u hoq nga ky { -device }.
 accounts-signed-out = Dolët. Posta e ruajtur në këtë { -device } u hoq.
 accounts-picture-not-opened = Nimbra nuk mundi ta hapë atë skedar. Zgjidhni një foto tjetër.

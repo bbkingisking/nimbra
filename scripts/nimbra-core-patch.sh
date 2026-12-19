@@ -2,7 +2,7 @@
 # Materialize the exact MIT-licensed upstream core before Cargo or packaging.
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-rev=bdcdd8252d021c049ebb45afc226c69cf4b2127e
+rev=d373db15da08f28b52a41b9d04fe4eb2a7dbce20
 patch="$root/patches/nimbra-core-no-keyring.patch"
 tree="$root/third_party/nimbra-core"
 stamp="$rev $(git hash-object "$patch")"

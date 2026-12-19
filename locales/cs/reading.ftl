@@ -4,11 +4,9 @@
 ## The reading toolbar (tooltips and button words)
 
 reading-done = Hotovo
+reading-delete = Smazat
 reading-mark-done = Označit jako hotové
 reading-snooze = Odložit
-reading-reply = Odpovědět
-reading-reply-all = Odpovědět všem
-reading-forward = Přeposlat
 reading-star = Označit hvězdičkou
 reading-remove-star = Odebrat hvězdičku
 reading-add-label = Přidat štítek
@@ -23,8 +21,6 @@ reading-edit-draft = Upravit koncept
 reading-edit-draft-tip = Otevřít tento koncept v editoru
 reading-previous-thread = Předchozí vlákno
 reading-next-thread = Další vlákno
-reading-reader-view = Zobrazení čtečky
-reading-show-original = Zobrazit původní
 
 ## A message's header
 
@@ -32,8 +28,7 @@ reading-reply-to-message = Odpovědět na tuto zprávu
 reading-reply-all-to-message = Odpovědět všem na tuto zprávu
 reading-forward-message = Přeposlat tuto zprávu
 reading-text-size = Velikost textu
-# The shortcuts that make the text bigger and smaller, shown in the tooltip.
-reading-text-size-keys = { -mod }+  { -mod }−
+reading-message-actions = Další akce pro tuto zprávu
 # A snoozed thread's chip; { $when } is a date and time.
 reading-snoozed-until = Do: { $when }
 # Who a message went to, under the sender. { $names } is a list of names, joined by commas.
@@ -156,6 +151,8 @@ reading-aside-in-trash-or-spam =
        *[other] { $n } zpráv v koši nebo ve spamu
     }
 reading-aside-show = Zobrazit
+reading-message-deleted = Smazáno
+reading-message-in-spam = Ve spamu
 reading-aside-hide = Skrýt
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =

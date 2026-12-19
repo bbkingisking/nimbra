@@ -32,6 +32,9 @@ accounts-cleared = O correio guardado neste { -device } foi limpo. Volta a ser d
 accounts-still-sending = Ainda está a ser enviada uma mensagem desta conta. Termine sessão novamente daqui a pouco.
 # { $email } is the account’s address.
 accounts-removed = { $email } removida. O correio da conta foi removido deste { -device }.
+# { $email } is the account’s address.
+accounts-turned-off = { $email } foi desativada. Volte a ativá-la em Definições › Contas.
+accounts-still-sending-off = Ainda está a ser enviada uma mensagem desta conta. Desative-a novamente daqui a pouco.
 accounts-signed-out-other = Sessão terminada nessa conta. O correio dela foi removido deste { -device }.
 accounts-signed-out = Sessão terminada. O correio guardado neste { -device } foi removido.
 accounts-picture-not-opened = O Nimbra não conseguiu abrir esse ficheiro. Escolha outra imagem.

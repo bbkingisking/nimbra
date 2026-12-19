@@ -62,6 +62,7 @@ actions-menu-nowhere = Zatím to není kam přesunout.
 actions-menu-copy = Kopírovat
 actions-menu-open-link = Otevřít odkaz
 actions-menu-copy-link = Kopírovat odkaz
+actions-link-copied = Odkaz zkopírován
 
 # The composer's signature menu.
 actions-menu-no-signature = Bez podpisu
@@ -98,15 +99,18 @@ actions-menu-empty-bin =
     }
 
 # The reading pane's ⋯ menu.
-actions-menu-reader-view = Přepnout na zobrazení čtečky
-actions-menu-original = Přepnout na původní
+actions-menu-reader-view = Zobrazení čtečky
+actions-menu-original = Původní zobrazení
 actions-menu-forward-attachment = Přeposlat jako přílohu
-actions-menu-print-conversation = Tisknout konverzaci…
-actions-menu-print-message = Tisknout tuto zprávu…
-actions-menu-print = Tisknout…
-actions-menu-block-sender = Blokovat odesílatele
-actions-menu-unblock-sender = Odblokovat odesílatele
-actions-menu-remind-if-no-reply = Připomenout, pokud nikdo neodpoví…
+actions-menu-print-conversation = Tisknout konverzaci
+actions-menu-print = Tisknout
+actions-menu-block-name = Blokovat { $name }
+actions-menu-unblock-name = Odblokovat { $name }
+actions-menu-delete-message = Smazat tuto zprávu
+actions-menu-restore-message = Obnovit tuto zprávu
+actions-menu-mark-unread-from-here = Označit jako nepřečtené odsud
+actions-menu-translate = Přeložit
+actions-menu-remind-if-no-reply = Připomenout, pokud nikdo neodpoví
 
 # Emptying Spam or Trash. { $name } is the bin's name (actions-bin-spam or actions-bin-trash).
 
@@ -217,4 +221,5 @@ actions-swipe-button-star = Hvězdička
 actions-swipe-button-star-tip = Označit hvězdičkou
 actions-swipe-button-unstar = Bez hvězdičky
 actions-swipe-button-unstar-tip = Odebrat hvězdičku
+actions-message-deleted = Zpráva přesunuta do koše
 actions-menu-send-now = Odeslat hned

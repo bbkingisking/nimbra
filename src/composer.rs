@@ -122,6 +122,11 @@ pub(super) struct Composer {
     /// The thread its last save put it in, as Gmail answered (`SavedDraft`): what Drafts
     /// lists it under from then on.
     pub(super) saved_thread: Option<String>,
+    /// The messages its saves made, by the provider's id (`SavedDraft::message_id`): its
+    /// conversation leaves them out while it is open, waits to be sent or is on its way, so
+    /// a copy saved before the last edits never shows as if it were the message
+    /// (`Nimbra::leave_out_own_drafts`).
+    pub(super) saved_messages: Vec<String>,
     /// When it was last known to be in Drafts, in milliseconds since 1970 (opened, or saved
     /// here): a draft gone since then that was sent at or after it went out elsewhere.
     pub(super) in_drafts_at: i64,
@@ -149,9 +154,9 @@ pub(super) struct Composer {
     pub(super) saved: bool,
     /// Fills a window of its own instead of floating over the mail.
     pub(super) full: bool,
-    /// The pointer is over a button of the editor's page ("•••", the signature's handle):
-    /// the editor's space shows the pointing hand (`EditorEvent::Pointer`).
-    pub(super) pointing: bool,
+    /// The cursor the editor's space shows while the pointer is over a button of its page
+    /// ("•••", the signature's handle) or a picture's corner (`EditorEvent::Pointer`).
+    pub(super) pointing: Option<gpui::CursorStyle>,
     /// A reply's conversation, under which it is written in the main window's reading
     /// pane while that conversation is open (`Nimbra::compose_docked`); `docked`: it is
     /// there, not floating (the pop-out button).
@@ -459,7 +464,7 @@ impl Composer {
 
     /// The thread its draft is in, as far as it knows: where a message sent from it
     /// elsewhere shows up.
-    fn draft_thread(&self) -> Option<String> {
+    pub(super) fn draft_thread(&self) -> Option<String> {
         self.saved_thread
             .clone()
             .or_else(|| self.listed_as.clone().filter(|_| !self.listed_new))
@@ -805,7 +810,7 @@ impl Nimbra {
             answers: None,
             reply_home: None,
             full: false,
-            pointing: false,
+            pointing: None,
             // An answer goes under its conversation; a new message floats.
             dock_on: (kind != ComposeKind::New)
                 .then(|| self.mails.get(self.selected).map(|m| self.thread_key(m)))
@@ -823,6 +828,7 @@ impl Nimbra {
             listed_as: None,
             listed_new: false,
             saved_thread: None,
+            saved_messages: Vec::new(),
             in_drafts_at: now_ms(),
             checked_at: 0,
             save_failed: false,
@@ -1196,7 +1202,7 @@ impl Nimbra {
             EditorEvent::Ready => {
                 // A new page has no pointer over its buttons yet.
                 if let Some(composer) = &mut self.compose {
-                    composer.pointing = false;
+                    composer.pointing = None;
                 }
                 self.editor_ready = true;
                 self.editor_painted = false;
@@ -1323,7 +1329,13 @@ impl Nimbra {
             }
             EditorEvent::Save => self.save_draft(cx),
             EditorEvent::ToggleFull => self.toggle_compose_window(cx),
-            EditorEvent::Dropped(paths) => self.attach_files(paths, cx),
+            EditorEvent::Dropped { paths, at } => {
+                if let Some(editor) = &self.editor {
+                    let at = editor.page_point(at);
+                    let session = self.compose.as_ref().map_or(0, |c| c.serial);
+                    self.take_files(session, paths, Some(at), cx);
+                }
+            }
             // The page asks: it cannot read the clipboard itself.
             EditorEvent::PastePlain => {
                 let text = cx.read_from_clipboard().and_then(|item| item.text());
@@ -1522,7 +1534,7 @@ impl Nimbra {
         if self.compose.is_none() || self.compose_host != Some(window.window_handle()) {
             return None;
         }
-        let size = window.viewport_size();
+        let size = crate::csd::content_size(window);
         let viewport = (from_screen(size.width), from_screen(size.height));
         let detached = self.compose_detached;
         let docked = self.compose_docked();
@@ -1607,7 +1619,7 @@ impl Nimbra {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<f32> {
-        let viewport = from_screen(window.viewport_size().height);
+        let viewport = from_screen(crate::csd::content_size(window).height);
         self.on_desk(Some(window.window_handle()), cx, |this, _| {
             let composer = this.compose.as_ref().filter(|_| this.compose_docked())?;
             Some(dock_height(composer.size.1, viewport))
@@ -2220,6 +2232,23 @@ impl Nimbra {
             .and_then(|m| m.id.clone())
     }
 
+    /// Takes out of a conversation just read the drafts saved by a message still being
+    /// written, waiting out Undo or on its way (`Composer::saved_messages`): Gmail keeps a
+    /// draft in its conversation, and a copy saved before the last edits (a signature taken
+    /// off, say) would show there as if it were the message. A conversation that is nothing
+    /// but such a draft keeps it.
+    pub(super) fn leave_out_own_drafts(&self, messages: &mut Vec<mail::Message>) {
+        let saved: HashSet<&str> = self
+            .composers()
+            .chain(self.parked.iter().map(|(_, c)| c))
+            .flat_map(|c| c.saved_messages.iter().map(String::as_str))
+            .collect();
+        let own = |m: &mail::Message| m.own_copy && saved.contains(m.key.as_str());
+        if messages.iter().any(|m| !own(m)) {
+            messages.retain(|m| !own(m));
+        }
+    }
+
     /// Hides (or shows again) a discarded draft's row in Drafts while its delete waits out
     /// the undo delay; the listing after the delete has it gone for good.
     pub(super) fn show_draft_row(
@@ -2327,6 +2356,13 @@ impl Nimbra {
             None => ("", first),
         };
         let snippet: String = out.body.split_whitespace().collect::<Vec<_>>().join(" ");
+        let calendars: Vec<bool> = out
+            .files
+            .iter()
+            .map(|f| (&f.name, &f.mime))
+            .chain(out.kept.iter().map(|a| (&a.name, &a.mime)))
+            .map(|(name, mime)| mail::is_invite_file(name, mime))
+            .collect();
         let summary = mail::Summary {
             id: id.clone(),
             sender: if name.is_empty() { address } else { name }.to_string(),
@@ -2342,8 +2378,11 @@ impl Nimbra {
             labels: vec!["DRAFT".into()],
             message_labels: vec![vec!["DRAFT".into()]],
             senders: Vec::new(),
-            // Whether it carries files, as Drafts will say once Gmail has the draft.
-            has_attachments: Some(!out.files.is_empty() || !out.kept.is_empty()),
+            // Whether it carries an invitation and other files, as Drafts will say once
+            // Gmail has the draft (by the engine's rule, so the row does not change then).
+            message_ids: Vec::new(),
+            has_attachments: Some(calendars.contains(&false)),
+            has_invite: Some(calendars.contains(&true)),
             people: Vec::new(),
         };
         let mut row: Mail = nimbra_core::listing::Row::from_summary(summary).into();
@@ -2848,8 +2887,17 @@ impl Nimbra {
     ) {
         let result = match result {
             Err(error) if self.shown_signed_out(&error) => {
-                self.compose = None;
-                self.composer_gone(cx);
+                // The message being written goes with the account signed out, as its closed
+                // ones do (`fail`): not another account's, which the failed save need not be.
+                let shown = self.account_id.clone();
+                if self
+                    .compose
+                    .as_ref()
+                    .is_some_and(|c| c.account.as_deref().unwrap_or(&shown) == shown)
+                {
+                    self.compose = None;
+                    self.composer_gone(cx);
+                }
                 self.fail(error, cx);
                 return;
             }
@@ -2901,6 +2949,11 @@ impl Nimbra {
                     {
                         moved = Some((old, saved.thread_id.clone()));
                     }
+                }
+                if !saved.message_id.is_empty()
+                    && !composer.saved_messages.contains(&saved.message_id)
+                {
+                    composer.saved_messages.push(saved.message_id.clone());
                 }
                 resaved = Some(saved.id.clone());
                 composer.draft_id = Some(saved.id);
@@ -3266,10 +3319,16 @@ impl Nimbra {
         self.composer_gone(cx);
         composer.suggest = None;
         let unsaved = composer.saving || (composer.dirty() && composer.has_content(cx));
-        if self.connection.is_some() && unsaved {
+        if unsaved {
             let serial = composer.serial;
+            // Saved through its own account's connection, which need not be the account
+            // shown. Without one yet (just after launch), it waits parked and is saved once
+            // that account connects (`save_waiting_drafts`).
+            let connected = self.client_for(composer.account.as_deref()).is_some();
             self.parked.push((Parked::Closing, composer));
-            self.save_composer(serial, false, cx);
+            if connected {
+                self.save_composer(serial, false, cx);
+            }
         } else if composer.draft_id.is_some() && composer.listed_as.is_none() {
             // Saved already (as typing paused): in Drafts now all the same, its composer
             // kept for Edit draft on that row until Drafts is listed again.
@@ -3302,6 +3361,27 @@ impl Nimbra {
             }
         }
         cx.notify();
+    }
+
+    /// Saves the closed composers that waited for their account's connection: closed with
+    /// edits while it had none (`close_compose`).
+    pub(super) fn save_waiting_drafts(&mut self, cx: &mut Context<Self>) {
+        let waiting: Vec<u64> = self
+            .parked
+            .iter()
+            .filter(|(kind, c)| {
+                *kind == Parked::Closing
+                    && !c.saving
+                    && !c.sending
+                    && c.dirty()
+                    && c.has_content(cx)
+                    && self.client_for(c.account.as_deref()).is_some()
+            })
+            .map(|(_, c)| c.serial)
+            .collect();
+        for serial in waiting {
+            self.save_composer(serial, false, cx);
+        }
     }
 
     /// The Discard button: closes the composer and deletes its draft, unless undone.
@@ -3426,6 +3506,7 @@ impl Nimbra {
                             // A count asked for while it was on its way may still have it.
                             let whose = account.clone().unwrap_or_else(|| this.account_id.clone());
                             this.tally.touch(&whose);
+                            this.recount_drafts_soon(&whose, cx);
                             // Already gone from the server: deleted all the same.
                             let result = match result {
                                 Err(error) if mail::is_gone(&error) => Ok(()),
@@ -3645,27 +3726,7 @@ impl Nimbra {
         };
         let used = composer.used_attachment_bytes();
         match media::read_clipboard(cx) {
-            Some(ClipboardMedia::Files(paths)) => {
-                cx.spawn(async move |this, cx| {
-                    let prepared = cx
-                        .background_executor()
-                        .spawn(async move { media::prepare_pasted_files(paths, used) })
-                        .await;
-                    this.update(cx, |this, cx| match prepared {
-                        Ok(pasted) => {
-                            this.apply_pasted_images(session, Ok(pasted.images), cx);
-                            if !pasted.attach.is_empty()
-                                && this.compose.as_ref().is_some_and(|c| c.serial == session)
-                            {
-                                this.attach_files(pasted.attach, cx);
-                            }
-                        }
-                        Err(error) => this.apply_pasted_images(session, Err(error), cx),
-                    })
-                    .ok();
-                })
-                .detach();
-            }
+            Some(ClipboardMedia::Files(paths)) => self.take_files(session, paths, None, cx),
             Some(ClipboardMedia::Image(bytes)) => {
                 cx.spawn(async move |this, cx| {
                     let prepared = cx
@@ -3675,7 +3736,7 @@ impl Nimbra {
                         })
                         .await;
                     this.update(cx, |this, cx| {
-                        this.apply_pasted_images(session, prepared, cx);
+                        this.apply_pasted_images(session, prepared, None, cx);
                     })
                     .ok();
                 })
@@ -3689,11 +3750,48 @@ impl Nimbra {
         }
     }
 
-    /// Inserts prepared pictures at the editor's cursor, or shows why they were not.
+    /// Files pasted, or dropped on the message (`at`, in the editor's page): pictures go
+    /// in there, other files are attached. Reading and converting happen on the background
+    /// executor.
+    fn take_files(
+        &mut self,
+        session: u64,
+        paths: Vec<std::path::PathBuf>,
+        at: Option<(f32, f32)>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(composer) = self.compose.as_ref().filter(|c| c.serial == session) else {
+            return;
+        };
+        let used = composer.used_attachment_bytes();
+        cx.spawn(async move |this, cx| {
+            let prepared = cx
+                .background_executor()
+                .spawn(async move { crate::paste_media::prepare_pasted_files(paths, used) })
+                .await;
+            this.update(cx, |this, cx| match prepared {
+                Ok(pasted) => {
+                    this.apply_pasted_images(session, Ok(pasted.images), at, cx);
+                    if !pasted.attach.is_empty()
+                        && this.compose.as_ref().is_some_and(|c| c.serial == session)
+                    {
+                        this.attach_files(pasted.attach, cx);
+                    }
+                }
+                Err(error) => this.apply_pasted_images(session, Err(error), at, cx),
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Inserts prepared pictures at the editor's cursor, or the first where it was dropped
+    /// (`at`) and the rest after it, or shows why they were not.
     fn apply_pasted_images(
         &mut self,
         session: u64,
         result: Result<Vec<crate::paste_media::InlineImage>, crate::paste_media::PasteError>,
+        mut at: Option<(f32, f32)>,
         cx: &mut Context<Self>,
     ) {
         let Some(composer) = self.compose.as_mut().filter(|c| c.serial == session) else {
@@ -3704,7 +3802,7 @@ impl Nimbra {
                 composer.error = None;
                 for img in images {
                     if let Some(editor) = &self.editor {
-                        editor.insert_image(&img.id, &img.data_uri);
+                        editor.insert_image(&img.id, &img.data_uri, at.take(), img.name.as_deref());
                     }
                     composer.inline_images.insert(img.id.clone(), img);
                 }
@@ -3989,7 +4087,8 @@ impl Nimbra {
     /// other addresses (aliases). A reply too: it goes from its thread's account unless
     /// changed (see `Composer::reply_home`).
     fn can_change_from(&self) -> bool {
-        !self.is_demo() && self.compose.is_some() && several_addresses(&self.settings.accounts)
+        let on: Vec<crate::settings::AccountRef> = self.settings.on_accounts().cloned().collect();
+        !self.is_demo() && self.compose.is_some() && several_addresses(&on)
     }
 
     /// The account `id` as Settings keep it.
@@ -4260,7 +4359,7 @@ impl Nimbra {
     /// Who a new message is from: the account on screen, or in a view of every account
     /// (All inboxes and the like) the default account.
     fn new_message_account(&self) -> Option<String> {
-        if self.is_demo() || self.settings.accounts.len() < 2 {
+        if self.is_demo() || self.settings.on_accounts().count() < 2 {
             return None;
         }
         let id = if matches!(self.mailbox, View::Every(_)) {
@@ -4888,6 +4987,39 @@ impl Nimbra {
                                     .py(dp(8.))
                                     // A new message: who it is from, and a menu to change it.
                                     .when(self.shows_from(), |d| {
+                                        let label = div()
+                                            .w(dp(56.))
+                                            .flex_none()
+                                            .text_color(t.text3)
+                                            .child(t!("compose-from"));
+                                        // No account yet: nothing to send from, so a way to add
+                                        // one (Settings › Accounts, as the sidebar's row goes).
+                                        if self.settings.accounts.is_empty() && !self.is_demo() {
+                                            let hover = t.hover;
+                                            return d.child(label).child(
+                                                div()
+                                                    .id("compose-add-account")
+                                                    .flex()
+                                                    .items_center()
+                                                    .px(dp(7.))
+                                                    .py(dp(2.))
+                                                    .rounded(dp(7.))
+                                                    .border_1()
+                                                    .border_color(t.border)
+                                                    .text_size(dp(14.))
+                                                    .text_color(t.text2)
+                                                    .cursor_pointer()
+                                                    .hover(move |s| s.bg(hover))
+                                                    .child(t!("compose-add-account"))
+                                                    .on_mouse_down(
+                                                        MouseButton::Left,
+                                                        cx.listener(|this, _, _, cx| {
+                                                            cx.stop_propagation();
+                                                            this.open_shown_account_settings(cx)
+                                                        }),
+                                                    ),
+                                            );
+                                        }
                                         // The account it is changing to shows at once, with what
                                         // it is waiting for.
                                         let moving = composer.moving_to.is_some();
@@ -4933,137 +5065,131 @@ impl Nimbra {
                                         // row's gap is 8, and the button's padding takes the other 4
                                         // and 3 more: the photo and the address sit as a recipient's
                                         // do in their chip below.
-                                        d.child(
-                                            div()
-                                                .w(dp(56.))
-                                                .flex_none()
-                                                .text_color(t.text3)
-                                                .child(t!("compose-from")),
-                                        )
-                                        .child(
-                                            div()
-                                                .id("compose-from")
-                                                .flex()
-                                                .items_center()
-                                                .relative()
-                                                // A chip's: its gap and its photo's margin.
-                                                .gap(dp(5.))
-                                                .min_w(dp(0.))
-                                                // A clear border, for the focus ring; the padding is
-                                                // 1 less to keep the photo where it was.
-                                                .pl(dp(menus::FROM_PHOTO_INSET - 1.))
-                                                .pr(dp(7.))
-                                                .py(dp(2.))
-                                                .rounded(dp(7.))
-                                                .border_1()
-                                                .border_color(gpui::transparent_black())
-                                                .child(face)
-                                                .child(
-                                                    div()
-                                                        .min_w(dp(0.))
-                                                        .truncate()
-                                                        .text_size(dp(14.))
-                                                        .text_color(t.text2)
-                                                        .child(email),
-                                                )
-                                                // One account: the address only, nothing to open.
-                                                .when(changes, |d| {
-                                                    // A Tab stop: Space, Return, ↑ or ↓ opens the menu.
-                                                    d.key_context("ComposeFrom")
-                                                        .track_focus(&from_focus)
-                                                        .focus(move |s| s.border_color(ring))
-                                                        .on_action(cx.listener(
-                                                            |this, _: &PillOpen, window, cx| {
-                                                                if !this.menu_open() {
-                                                                    this.toggle_menu(
-                                                                        Menu::From,
-                                                                        window,
+                                        d.child(label)
+                                            .child(
+                                                div()
+                                                    .id("compose-from")
+                                                    .flex()
+                                                    .items_center()
+                                                    .relative()
+                                                    // A chip's: its gap and its photo's margin.
+                                                    .gap(dp(5.))
+                                                    .min_w(dp(0.))
+                                                    // A clear border, for the focus ring; the padding is
+                                                    // 1 less to keep the photo where it was.
+                                                    .pl(dp(menus::FROM_PHOTO_INSET - 1.))
+                                                    .pr(dp(7.))
+                                                    .py(dp(2.))
+                                                    .rounded(dp(7.))
+                                                    .border_1()
+                                                    .border_color(gpui::transparent_black())
+                                                    .child(face)
+                                                    .child(
+                                                        div()
+                                                            .min_w(dp(0.))
+                                                            .truncate()
+                                                            .text_size(dp(14.))
+                                                            .text_color(t.text2)
+                                                            .child(email),
+                                                    )
+                                                    // One account: the address only, nothing to open.
+                                                    .when(changes, |d| {
+                                                        // A Tab stop: Space, Return, ↑ or ↓ opens the menu.
+                                                        d.key_context("ComposeFrom")
+                                                            .track_focus(&from_focus)
+                                                            .focus(move |s| s.border_color(ring))
+                                                            .on_action(cx.listener(
+                                                                |this, _: &PillOpen, window, cx| {
+                                                                    if !this.menu_open() {
+                                                                        this.toggle_menu(
+                                                                            Menu::From,
+                                                                            window,
+                                                                            cx,
+                                                                        )
+                                                                    }
+                                                                },
+                                                            ))
+                                                            .on_action(cx.listener(
+                                                                |this, _: &PillNext, _, cx| {
+                                                                    this.step_stop(
+                                                                        Stop::From,
+                                                                        1,
+                                                                        true,
                                                                         cx,
                                                                     )
-                                                                }
-                                                            },
-                                                        ))
-                                                        .on_action(cx.listener(
-                                                            |this, _: &PillNext, _, cx| {
-                                                                this.step_stop(
-                                                                    Stop::From,
-                                                                    1,
-                                                                    true,
-                                                                    cx,
-                                                                )
-                                                            },
-                                                        ))
-                                                        .on_action(cx.listener(
-                                                            |this, _: &PillPrev, _, cx| {
-                                                                this.step_stop(
-                                                                    Stop::From,
-                                                                    -1,
-                                                                    true,
-                                                                    cx,
-                                                                )
-                                                            },
-                                                        ))
-                                                        .cursor_pointer()
-                                                        .hover(move |s| s.bg(hover))
-                                                        .when(self.menu == Some(Menu::From), |d| {
-                                                            d.bg(t.selected)
-                                                        })
-                                                        .tooltip(tip(
-                                                            t.dark,
-                                                            t!("compose-from-tip"),
-                                                            "",
-                                                        ))
-                                                        .child(icon("down", 12., t.text3))
-                                                        // Where it is, for its menu to open under it.
-                                                        .child(
-                                                            gpui::canvas(
-                                                                move |bounds, _, _| {
-                                                                    anchor.set((
-                                                                        from_screen(
-                                                                            bounds.origin.x,
-                                                                        ),
-                                                                        from_screen(
-                                                                            bounds.origin.y
-                                                                                + bounds
-                                                                                    .size
-                                                                                    .height,
-                                                                        ),
-                                                                    ));
                                                                 },
-                                                                |_, _, _, _| {},
+                                                            ))
+                                                            .on_action(cx.listener(
+                                                                |this, _: &PillPrev, _, cx| {
+                                                                    this.step_stop(
+                                                                        Stop::From,
+                                                                        -1,
+                                                                        true,
+                                                                        cx,
+                                                                    )
+                                                                },
+                                                            ))
+                                                            .cursor_pointer()
+                                                            .hover(move |s| s.bg(hover))
+                                                            .when(
+                                                                self.menu == Some(Menu::From),
+                                                                |d| d.bg(t.selected),
                                                             )
-                                                            // Over the border too: the button's
-                                                            // outer edge, as before it had one.
-                                                            .absolute()
-                                                            .top(dp(-1.))
-                                                            .left(dp(-1.))
-                                                            .right(dp(-1.))
-                                                            .bottom(dp(-1.)),
-                                                        )
-                                                        // On press, as the header's other buttons (it
-                                                        // is also where the card is dragged from).
-                                                        .on_mouse_down(
-                                                            MouseButton::Left,
-                                                            cx.listener(|this, _, window, cx| {
-                                                                cx.stop_propagation();
-                                                                this.toggle_menu(
-                                                                    Menu::From,
-                                                                    window,
-                                                                    cx,
+                                                            .tooltip(tip(
+                                                                t.dark,
+                                                                t!("compose-from-tip"),
+                                                                "",
+                                                            ))
+                                                            .child(icon("down", 12., t.text3))
+                                                            // Where it is, for its menu to open under it.
+                                                            .child(
+                                                                gpui::canvas(
+                                                                    move |bounds, _, _| {
+                                                                        anchor.set((
+                                                                            from_screen(
+                                                                                bounds.origin.x,
+                                                                            ),
+                                                                            from_screen(
+                                                                                bounds.origin.y
+                                                                                    + bounds
+                                                                                        .size
+                                                                                        .height,
+                                                                            ),
+                                                                        ));
+                                                                    },
+                                                                    |_, _, _, _| {},
                                                                 )
-                                                            }),
-                                                        )
-                                                }),
-                                        )
-                                        .when(
-                                            moving,
-                                            |d| {
+                                                                // Over the border too: the button's
+                                                                // outer edge, as before it had one.
+                                                                .absolute()
+                                                                .top(dp(-1.))
+                                                                .left(dp(-1.))
+                                                                .right(dp(-1.))
+                                                                .bottom(dp(-1.)),
+                                                            )
+                                                            // On press, as the header's other buttons (it
+                                                            // is also where the card is dragged from).
+                                                            .on_mouse_down(
+                                                                MouseButton::Left,
+                                                                cx.listener(
+                                                                    |this, _, window, cx| {
+                                                                        cx.stop_propagation();
+                                                                        this.toggle_menu(
+                                                                            Menu::From,
+                                                                            window,
+                                                                            cx,
+                                                                        )
+                                                                    },
+                                                                ),
+                                                            )
+                                                    }),
+                                            )
+                                            .when(moving, |d| {
                                                 d.child(meta(
                                                     t!("compose-moving-attachments"),
                                                     t.text3,
                                                 ))
-                                            },
-                                        )
+                                            })
                                     })
                                     .child(div().flex_1())
                                     // They end where the fields' text does (Cc Bcc): an icon button's
@@ -5375,7 +5501,27 @@ impl Nimbra {
                         .relative()
                         .flex_1()
                         .min_h(dp(BODY_MIN))
-                        .when(pointing, |d| d.cursor(gpui::CursorStyle::PointingHand))
+                        .when_some(pointing, |d, cursor| d.cursor(cursor))
+                        // On Linux the app takes drops itself (`EditorView`): files dropped on
+                        // the message put pictures in there, as the web views' drops do.
+                        .when(cfg!(target_os = "linux"), |d| {
+                            let at = self.editor_origin.clone();
+                            d.on_drop(cx.listener(
+                                move |this, paths: &gpui::ExternalPaths, window, cx| {
+                                    cx.stop_propagation();
+                                    let (x, y) = at.get();
+                                    let point = window.mouse_position();
+                                    let session = this.compose.as_ref().map_or(0, |c| c.serial);
+                                    let dropped = (f32::from(point.x) - x, f32::from(point.y) - y);
+                                    this.take_files(
+                                        session,
+                                        paths.paths().to_vec(),
+                                        Some(dropped),
+                                        cx,
+                                    );
+                                },
+                            ))
+                        })
                         .key_context("Editor")
                         .track_focus(&self.editor_focus)
                         .child(
@@ -6039,7 +6185,7 @@ impl Nimbra {
                                 .border_1()
                                 .border_color(t.border)
                                 .shadow(vec![shadow(c(0x000000, 0.35), 18., 50., -8.)])
-                                .child(serif(&t!("compose-save-title"), 24., t.text))
+                                .child(title_text(&t!("compose-save-title"), 18., t.text))
                                 .child(meta(t!("compose-save-detail"), t.text2))
                                 .child(
                                     crate::ui::dialog_buttons(
@@ -6150,7 +6296,7 @@ impl Render for ComposeWindow {
         } else if let Some(title) = owner.update(cx, |n, cx| n.hosted_title(window, cx)) {
             window.set_window_title(&title);
         }
-        div()
+        let root = div()
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(t.raised))
             .relative()
@@ -6177,7 +6323,8 @@ impl Render for ComposeWindow {
             // Its own frame where the desktop draws none (`csd`).
             .children(crate::csd::frame(window, &t, false, |window, cx| {
                 window.dispatch_action(Box::new(HideWindow), cx)
-            }))
+            }));
+        crate::csd::window(window, &t, root)
     }
 }
 
@@ -6216,6 +6363,25 @@ pub(super) fn sent_as(
         out.from = entry.sent_from(out.from.as_ref());
     }
     out
+}
+
+/// What goes out when the user says yes to an assistant's saved draft (`account` is its
+/// account's id): from the alias it was saved from, else from the account's own address
+/// with the account's name, as a draft reopened here sends (`draft_alias`). A draft saved
+/// from the bare address reads back with it in `from`, which `sent_as` would keep as if it
+/// were an alias, leaving the name out.
+pub(super) fn assistant_sent_as(
+    accounts: &[crate::settings::AccountRef],
+    account: &str,
+    draft: &mail::Draft,
+) -> mail::Outgoing {
+    let entry = accounts.iter().find(|a| a.id == account);
+    let mut out = mail::Outgoing::from(draft);
+    out.from = draft
+        .from
+        .as_ref()
+        .and_then(|from| draft_alias(entry, from));
+    sent_as(accounts, account, out)
 }
 
 /// An alias as From says it: its address and the name it is sent with.
@@ -6488,7 +6654,9 @@ mod tests {
 
     #[test]
     fn a_signature_picture_stays_through_edits_and_drafts() {
-        crate::folders::sandbox();
+        // The picture is kept in the tests' shared folders: an app opening meanwhile
+        // empties them, and drops pictures its settings do not use (`forget_unused`).
+        let _one = crate::app::app_tests::one_app();
         let logo = image::RgbaImage::from_pixel(120, 60, image::Rgba([120, 80, 230, 255]));
         let mut png = std::io::Cursor::new(Vec::new());
         image::DynamicImage::ImageRgba8(logo)
@@ -6617,6 +6785,51 @@ mod tests {
         assert_eq!(from_alias.from, Some(person("Team", "team@example.com")));
         let from_own = sent_as(&accounts, "me@example.com", mail::Outgoing::default());
         assert_eq!(from_own.reply_to, None);
+    }
+
+    #[test]
+    fn an_assistants_draft_goes_out_with_the_accounts_name() {
+        let mut account = account_with("me@example.com", &[("team@example.com", "Team")]);
+        account.name = "Jane Doe".into();
+        use crate::servers::{Security, Server, Servers};
+        account.servers = Some(Servers {
+            username: "me".into(),
+            imap: Server::new("mail.example.com", 993, Security::Tls),
+            smtp: Server::new("mail.example.com", 465, Security::Tls),
+        });
+        let accounts = [account];
+        let saved_from = |from: Option<mail::Person>| mail::Draft {
+            id: "d1".into(),
+            thread_id: String::new(),
+            from,
+            to: "ann@example.com".into(),
+            cc: String::new(),
+            bcc: String::new(),
+            attachments: Vec::new(),
+            subject: "Plans".into(),
+            body: "See you then.".into(),
+            quoted: None,
+            html: None,
+            reply: None,
+            protection: Default::default(),
+        };
+        // Saved from the account's bare address, as an assistant's new draft is.
+        let own = assistant_sent_as(
+            &accounts,
+            "me@example.com",
+            &saved_from(Some(person("", "me@example.com"))),
+        );
+        assert_eq!(own.from, Some(person("Jane Doe", "me@example.com")));
+        // Saved from nothing at all: the same.
+        let none = assistant_sent_as(&accounts, "me@example.com", &saved_from(None));
+        assert_eq!(none.from, Some(person("Jane Doe", "me@example.com")));
+        // Saved from an alias: the alias, with its name.
+        let alias = assistant_sent_as(
+            &accounts,
+            "me@example.com",
+            &saved_from(Some(person("", "team@example.com"))),
+        );
+        assert_eq!(alias.from, Some(person("Team", "team@example.com")));
     }
 
     #[test]
@@ -6889,6 +7102,63 @@ mod window_tests {
             .values()
             .map(|d| (d.to.clone(), d.subject.clone(), d.body.clone()))
             .collect()
+    }
+
+    /// The answer to saving a draft of the account shown: its sign-in has expired.
+    fn shown_sign_in_expired(
+        nimbra: &Entity<Nimbra>,
+        fake: &Arc<Fake>,
+        cx: &mut gpui::VisualTestContext,
+    ) {
+        nimbra.update(cx, |nimbra, cx| {
+            let shown = nimbra.account_id.clone();
+            let expired = mail::SignedOut {
+                account: shown.clone(),
+            };
+            // A save started before (a draft closed since): not the open composer's.
+            nimbra.composer_saved(
+                u64::MAX,
+                1,
+                false,
+                Err(expired.into()),
+                (shown, fake.clone()),
+                cx,
+            );
+        });
+        cx.run_until_parked();
+    }
+
+    #[test]
+    fn another_accounts_message_stays_open_when_the_shown_sign_in_expires() {
+        let shown = Fake::new("me@example.com");
+        let work = Fake::new("work@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, shown.clone());
+        let work_id = mail::new_account_id().expect("an account id");
+        nimbra.update(cx, |nimbra, _| {
+            nimbra.others.insert(work_id.clone(), work.clone());
+        });
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        nimbra.update(cx, |nimbra, _| {
+            if let Some(composer) = &mut nimbra.compose {
+                composer.account = Some(work_id.clone());
+            }
+        });
+        shown_sign_in_expired(&nimbra, &shown, cx);
+        assert!(
+            open(&nimbra, cx),
+            "the other account's message is still being written"
+        );
+    }
+
+    #[test]
+    fn the_shown_accounts_message_closes_when_its_sign_in_expires() {
+        let shown = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, shown.clone());
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        shown_sign_in_expired(&nimbra, &shown, cx);
+        assert!(!open(&nimbra, cx));
     }
 
     fn lunch() -> Vec<(String, String, String)> {

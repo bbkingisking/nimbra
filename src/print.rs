@@ -1,8 +1,9 @@
 //! The printed page: a whole conversation or one message, laid out by Nimbra (the Figma
 //! file's "Print" frames) and handed to the hidden print web view.
 //!
-//! The page is always light. Its own type is the app's (Geist, Geist Mono and Instrument
-//! Serif, embedded as `data:` fonts, since the web view cannot see the app's fonts). Each
+//! The page is always light. Its own type is the app's (Geist and Geist Mono, embedded as
+//! `data:` fonts, since the web view cannot see the app's fonts), and its masthead the
+//! outlined wordmark the About page shows. Each
 //! email in its original HTML sits in a shadow root of its own, so its CSS styles only that
 //! email: not Nimbra's headers, and not the other emails of the conversation. The same
 //! Content-Security-Policy as the reading view blocks everything remote, and remote images
@@ -78,12 +79,23 @@ pub fn ready(answer: &str) -> Option<(u64, bool)> {
     Some((job.parse().ok()?, attached.parse::<u32>().ok()? > 0))
 }
 
+/// The masthead's "Nimbra": the app's outlined wordmark, inline, in the page's ink.
+fn wordmark() -> String {
+    include_str!("../assets/icons/wordmark.svg")
+        .replacen(
+            "<svg ",
+            "<svg class=\"np-word\" role=\"img\" aria-label=\"Nimbra\" ",
+            1,
+        )
+        .replacen("fill=\"#000\"", "fill=\"#17161c\"", 1)
+}
+
 /// The whole page, ready for the web view as it is.
 pub fn document(page: &Page) -> String {
     let img = if page.images { "data: https:" } else { "data:" };
     let mut out = format!(
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\
-         <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; \
+         <meta http-equiv=\"Content-Security-Policy\" content=\"upgrade-insecure-requests; default-src 'none'; \
          script-src 'none'; img-src {img}; style-src 'unsafe-inline'; font-src data:; form-action 'none'; \
          base-uri 'none'\">\
          <meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">\
@@ -101,8 +113,8 @@ pub fn document(page: &Page) -> String {
         Scope::Message => t!("reading-print-message"),
     };
     out.push_str(&format!(
-        "<header class=\"np-mast\"><span class=\"np-word\">Nimbra</span>\
-         <span class=\"np-kind\">{}</span></header>",
+        "<header class=\"np-mast\">{}<span class=\"np-kind\">{}</span></header>",
+        wordmark(),
         esc(&kind)
     ));
     let subject = if page.subject.trim().is_empty() {
@@ -432,7 +444,7 @@ pub(crate) fn esc(text: &str) -> String {
 fn fonts() -> &'static str {
     static FONTS: OnceLock<String> = OnceLock::new();
     FONTS.get_or_init(|| {
-        let faces: [(&str, u16, &[u8]); 5] = [
+        let faces: [(&str, u16, &[u8]); 4] = [
             (
                 "Geist",
                 400,
@@ -452,11 +464,6 @@ fn fonts() -> &'static str {
                 "Geist Mono",
                 500,
                 include_bytes!("../assets/fonts/GeistMono-Medium.ttf"),
-            ),
-            (
-                "Instrument Serif",
-                400,
-                include_bytes!("../assets/fonts/InstrumentSerif-Regular.ttf"),
             ),
         ];
         faces
@@ -491,7 +498,7 @@ body{margin:0;font:14px/1.5 Geist,-apple-system,'Helvetica Neue',sans-serif;colo
 -webkit-font-smoothing:antialiased;overflow-wrap:break-word}\
 .np-mast{display:flex;justify-content:space-between;align-items:center;padding-bottom:14px;\
 border-bottom:1px solid #dcdae0;margin-bottom:28px}\
-.np-word{font:400 21px/1.2 'Instrument Serif',Georgia,serif;color:#17161c}\
+.np-word{display:block;height:16px;width:auto}\
 .np-kind{font:500 10px/1.4 'Geist Mono',ui-monospace,monospace;letter-spacing:.06em;\
 text-transform:uppercase;color:#8c8a95}\
 .np-subject{font:600 24px/30px Geist,-apple-system,'Helvetica Neue',sans-serif;margin:0;\
@@ -667,6 +674,7 @@ mod tests {
         assert!(document(&p).contains("img-src data:;"));
         p.images = true;
         assert!(document(&p).contains("img-src data: https:;"));
+        assert!(document(&p).contains("upgrade-insecure-requests;"));
         let remote = Block {
             kind: Kind::Image {
                 src: "https://example.com/a.png".into(),

@@ -189,7 +189,20 @@ impl Nimbra {
                     vec![],
                 )
             } else {
-                let under = if text.own_lines {
+                let under = if text.two_line_preview {
+                    let preview = text.preview_line();
+                    vec![
+                        line(text.second).child(subject),
+                        div()
+                            .mt(dp(super::list::PREVIEW_GAP - super::list::LINE_GAP))
+                            .h(dp(2. * preview))
+                            .flex()
+                            .flex_col()
+                            .justify_between()
+                            .child(ink(relative(mail.snippet), 10., preview, soft))
+                            .child(ink(relative(mail.snippet * 0.72), 10., preview, soft)),
+                    ]
+                } else if text.own_lines {
                     vec![
                         line(text.second).child(subject),
                         line(text.second).child(snippet),

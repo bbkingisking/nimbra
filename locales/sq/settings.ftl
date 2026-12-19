@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Rifresko
 
 settings-blocked = Dërguesit e bllokuar
 settings-blocked-what = Posta e tyre shkon drejt e te etiketa Të bllokuarat, shënohet si e lexuar dhe nuk njofton kurrë.
-settings-blocked-how = Për të bllokuar dikë, hapni mesazhin e tij dhe zgjidhni Blloko dërguesin te menyja ⋯.
+settings-blocked-how = Për të bllokuar dikë, hapni mesazhin e tij dhe zgjidhni Blloko te menyja ⋯ e atij mesazhi.
 settings-blocked-none = Askush nuk është i bllokuar
 settings-blocked-unblock = Zhblloko
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -61,6 +61,12 @@ settings-sign-out = Dil
 # { $email } is the account's address.
 settings-sign-out-title = Të dilet nga { $email }?
 settings-sign-out-detail = Nimbra del nga llogaria dhe fshin postën e saj nga ky { -device }. Posta e saj në server dhe llogaritë e tjera tuajat mbeten siç janë.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = Çaktivizo llogarinë
+settings-account-turn-on = Aktivizo llogarinë
+# The switch's tip when the account is the only one on.
+settings-account-last-on = Të paktën një llogari mbetet e aktivizuar
 
 # Settings › General
 
@@ -192,6 +198,12 @@ settings-separation-lines = Vija
 settings-separation-stripes = Shirita
 settings-subject-own-line = Subjekti në rresht më vete
 settings-subject-own-line-detail = Në listën e mesazheve, fillimi i mesazhit shkon nën subjekt.
+settings-two-line-preview = Parapamje në dy rreshta
+settings-two-line-preview-detail = Nën subjekt, fillimi i mesazhit zë dy rreshta, në lartësinë e një rreshti.
+settings-unread-stand-out = Bëji të dallohen mesazhet e palexuara
+settings-unread-stand-out-detail = Mesazhet e palexuara me shkronja të trasha, të lexuarat më të qeta.
+settings-account-colors = Ngjyrat e llogarive
+settings-account-colors-detail = Në një listë me disa llogari, si Të gjitha kutitë hyrëse, një shirit i hollë në të majtë të çdo mesazhi tregon ngjyrën e llogarisë së tij.
 settings-row-buttons = Butonat te një bisedë, deri në katër
 settings-row-button-done = Shëno si të kryer
 settings-row-button-snooze = Shtyje
@@ -258,7 +270,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Me dorë
 settings-original = Shfaq formatimin origjinal
-settings-original-detail = Shtypni V për ta ndërruar në një mesazh.
+settings-original-detail = Shtypni ⇧V për ta ndërruar në një mesazh.
 settings-images = Ngarko imazhet në distancë
 settings-images-detail = Imazhet mund t’u tregojnë dërguesve që e hapët postën e tyre.
 settings-images-from = Ngarko gjithmonë imazhet nga
@@ -329,6 +341,7 @@ settings-signatures-account = Çdo llogari ka nënshkrimet e veta, dhe ato të p
 # A notice: { $n } is how many signatures an account can have.
 settings-signature-limit = Një llogari mund të ketë { $n } nënshkrime.
 settings-signature-new = Nënshkrim i ri
+settings-signature-sent-with = Dërguar me Nimbra
 # Beside the default signature, and its badge.
 settings-signature-default = I parazgjedhur
 settings-signature-make-default = Bëje të parazgjedhur
@@ -364,22 +377,12 @@ settings-signature-placeholder = Shkruani nënshkrimin tuaj…
 # The signature's picture (a logo), in rows under its editor. It is sent inside each
 # message, not as an attachment.
 settings-signature-picture = Figura
-settings-signature-picture-detail = Një logo ose foto: PNG, JPEG, GIF ose WebP. Vendoset brenda çdo mesazhi, jo si bashkëngjitje.
+settings-signature-picture-detail = Një logo ose foto: PNG, JPEG, GIF ose WebP. Vendoset brenda çdo mesazhi, jo si bashkëngjitje. Vendoset te kursori: tërhiqeni për ta lëvizur dhe klikojeni për t’i ndryshuar madhësinë.
 settings-signature-picture-add = Shto figurë…
-settings-signature-picture-change = Ndrysho…
 # On the button while the chosen file is being prepared.
 settings-signature-picture-adding = Po shtohet…
-settings-signature-picture-remove = Hiq figurën
 # The Open dialog's button.
 settings-signature-picture-prompt = Zgjidh
-# Where the picture goes, and how large it is shown.
-settings-signature-picture-placement = Vendosja
-settings-signature-picture-beside = Pranë tekstit
-settings-signature-picture-above = Mbi tekst
-settings-signature-picture-size = Madhësia
-settings-signature-picture-small = E vogël
-settings-signature-picture-medium = Mesatare
-settings-signature-picture-large = E madhe
 # Why the file chosen could not be the picture.
 settings-signature-picture-unreadable = Skedari nuk u lexua dot.
 settings-signature-picture-too-large = Ky skedar është mbi 10 MB. Zgjidhni një më të vogël.

@@ -223,6 +223,21 @@ pub(super) fn accepts(view: View, onto: Option<&str>, dragged: Option<&str>) -> 
 }
 
 impl Nimbra {
+    /// `rows` become what the next action applies to, as if picked: several are picked,
+    /// one is opened.
+    pub(super) fn act_on(&mut self, rows: &[usize], cx: &mut Context<Self>) {
+        if rows.len() >= 2 {
+            self.picked = rows.iter().copied().collect();
+            self.pick_end = rows.last().copied();
+        } else if let Some(&row) = rows.first() {
+            self.picked.clear();
+            if self.selected != row {
+                self.selected = row;
+                self.load_selected(cx);
+            }
+        }
+    }
+
     /// What row `i` drags: the picked rows when it is one of them, else itself.
     pub(super) fn dragged_threads(&self, i: usize, dark: bool) -> Option<DraggedThreads> {
         let mail = self.mails.get(i)?;
@@ -300,17 +315,7 @@ impl Nimbra {
             cx.notify();
             return;
         }
-        // The dragged rows are what the action applies to, as if picked.
-        if rows.len() >= 2 {
-            self.picked = rows.iter().copied().collect();
-            self.pick_end = rows.last().copied();
-        } else {
-            self.picked.clear();
-            if self.selected != rows[0] {
-                self.selected = rows[0];
-                self.load_selected(cx);
-            }
-        }
+        self.act_on(&rows, cx);
         let here = self.mailbox.base();
         match onto.base() {
             View::Inbox => {

@@ -32,6 +32,9 @@ accounts-cleared = De e-mail op deze { -device } is gewist. Die wordt opnieuw ge
 accounts-still-sending = Er wordt nog een bericht van dit account verstuurd. Log zo opnieuw uit.
 # { $email } is the account’s address.
 accounts-removed = { $email } verwijderd. De e-mail ervan is van deze { -device } verwijderd.
+# { $email } is the account’s address.
+accounts-turned-off = { $email } staat uit. Zet het weer aan in Instellingen › Accounts.
+accounts-still-sending-off = Er wordt nog een bericht van dit account verstuurd. Zet het zo opnieuw uit.
 accounts-signed-out-other = Uitgelogd bij dat account. De e-mail ervan is van deze { -device } verwijderd.
 accounts-signed-out = Uitgelogd. De e-mail op deze { -device } is verwijderd.
 accounts-picture-not-opened = Nimbra kon dat bestand niet openen. Kies een andere afbeelding.

@@ -102,7 +102,6 @@ list-idle-open = Abrir
 
 ## Inbox Zero
 
-list-inbox-zero = Inbox Zero.
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = Prima
 list-undo-after = para desfazer

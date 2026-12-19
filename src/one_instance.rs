@@ -11,7 +11,7 @@ pub fn claim() -> bool {
     platform::claim()
 }
 
-/// The longest `mailto:` link taken from a launch or a second Nimbra.
+/// The longest link taken from a launch or a second Nimbra.
 #[cfg(any(target_os = "windows", target_os = "linux", test))]
 pub const LINK_MOST: usize = 8 * 1024;
 
@@ -19,13 +19,17 @@ pub const LINK_MOST: usize = 8 * 1024;
 #[cfg(any(target_os = "windows", target_os = "linux", test))]
 const MOST_LINKS: usize = 16;
 
-/// The `mailto:` links among a launch's arguments (or a second Nimbra's message): nothing
-/// else is ever acted on.
+/// The links among a launch's arguments (or a second Nimbra's message): `mailto:` ones, and
+/// links to an email (`nimbra://message/…`, `nimbra_core::links`), which only ever open it.
+/// Nothing else is ever acted on.
 #[cfg(any(target_os = "windows", target_os = "linux", test))]
 pub fn links_in(args: impl Iterator<Item = String>) -> Vec<String> {
-    args.filter(|arg| arg.len() <= LINK_MOST && crate::mailto::is_mailto(arg))
-        .take(MOST_LINKS)
-        .collect()
+    args.filter(|arg| {
+        arg.len() <= LINK_MOST
+            && (crate::mailto::is_mailto(arg) || nimbra_core::links::parse(arg).is_some())
+    })
+    .take(MOST_LINKS)
+    .collect()
 }
 
 #[cfg(target_os = "windows")]
@@ -41,8 +45,12 @@ mod platform {
     use crate::integration::{Event, post};
 
     pub fn claim() -> bool {
-        // Started for an email link (Windows' mail app is Nimbra: `mail_app_windows`).
-        let mailto = super::links_in(std::env::args().skip(1)).into_iter().next();
+        // Started for an email link (Windows' mail app is Nimbra: `mail_app_windows`). A
+        // `nimbra:` one, a notification's or a link to an email, is the notifications' own
+        // to take (`notify::launch_link`), so it is never taken twice.
+        let mailto = super::links_in(std::env::args().skip(1))
+            .into_iter()
+            .find(|link| crate::mailto::is_mailto(link));
         // Named in this sign-in session only (`Local\`): another user on the PC runs their own.
         // SAFETY: plain Win32 calls with constant strings.
         let mutex = unsafe { CreateMutexW(None, true, w!("Local\\Nimbra.OneInstance")) };
@@ -105,6 +113,9 @@ mod platform {
 
     /// At most this much is read from a second Nimbra: a few links.
     const MOST: u64 = 64 * 1024;
+    /// A launch says what it has at once: one that stalls is left after this long, so the
+    /// launches after it still get through.
+    const SAYING: std::time::Duration = std::time::Duration::from_secs(2);
     /// A line that hands over the second launch's activation token (`activation`). Not a
     /// link, so a Nimbra from before it took tokens passes over it.
     const TOKEN: &str = "activation-token ";
@@ -166,6 +177,9 @@ mod platform {
             .name("nimbra-one-instance".into())
             .spawn(move || {
                 for stream in listener.incoming().flatten() {
+                    if stream.set_read_timeout(Some(SAYING)).is_err() {
+                        continue;
+                    }
                     let mut text = String::new();
                     if stream.take(MOST).read_to_string(&mut text).is_err() {
                         continue;
@@ -224,10 +238,30 @@ mod tests {
     }
 
     #[test]
+    fn a_link_to_an_email_is_taken_too() {
+        let link = "nimbra://message/%3Ca1%40x.test%3E".to_string();
+        assert_eq!(
+            links_in([link.clone(), "nimbra:message/a2@x.test".into()].into_iter()),
+            vec![link, "nimbra:message/a2@x.test".to_string()]
+        );
+        // Not a link to an email: a notification's (the notifications' own check takes
+        // those), one that is not a Message-ID, another kind, or one too long.
+        let long = format!("nimbra://message/{}", "a".repeat(LINK_MOST));
+        let args = [
+            "nimbra:notification?id=1",
+            "nimbra://message/a%20b",
+            "nimbra://thread/1",
+            &long,
+        ]
+        .map(String::from);
+        assert!(links_in(args.into_iter()).is_empty());
+    }
+
+    #[test]
     fn what_could_pass_for_a_mail_link_is_not_taken() {
         // Windows starts Nimbra with `"%1"`: never a flag, a scheme that only starts like
-        // `mailto:`, a link with it further in, a `nimbra:` link (the notifications' own
-        // check takes those), or one too long.
+        // `mailto:`, a link with it further in, a notification's `nimbra:` link (the
+        // notifications' own check takes those), or one too long.
         let too_long = format!("mailto:{}@b.c", "a".repeat(LINK_MOST));
         let args = [
             "--at-login",

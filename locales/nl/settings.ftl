@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Vernieuw
 
 settings-blocked = Geblokkeerde afzenders
 settings-blocked-what = Hun e-mail gaat direct naar het label Geblokkeerd, gemarkeerd als gelezen, en geeft nooit een melding.
-settings-blocked-how = Om iemand te blokkeren, open je een bericht van die persoon en kies je Blokkeer afzender in het ⋯-menu.
+settings-blocked-how = Om iemand te blokkeren, open je een bericht van die persoon en kies je Blokkeer in het ⋯-menu van dat bericht.
 settings-blocked-none = Niemand is geblokkeerd
 settings-blocked-unblock = Deblokkeer
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -61,6 +61,12 @@ settings-sign-out = Log uit
 # { $email } is the account's address.
 settings-sign-out-title = Uitloggen bij { $email }?
 settings-sign-out-detail = Nimbra logt uit en verwijdert de e-mail van dit account van deze { -device }. De e-mail op de server en je andere accounts blijven zoals ze zijn.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = Account uitzetten
+settings-account-turn-on = Account aanzetten
+# The switch's tip when the account is the only one on.
+settings-account-last-on = Er blijft minstens één account aan
 
 # Settings › General
 
@@ -189,6 +195,12 @@ settings-separation-lines = Lijnen
 settings-separation-stripes = Strepen
 settings-subject-own-line = Onderwerp op eigen regel
 settings-subject-own-line-detail = In de berichtenlijst staat het begin van de e-mail onder het onderwerp.
+settings-two-line-preview = Voorbeeld op twee regels
+settings-two-line-preview-detail = Onder het onderwerp neemt het begin van de e-mail twee regels in, in de hoogte van één.
+settings-unread-stand-out = Ongelezen e-mail laten opvallen
+settings-unread-stand-out-detail = Ongelezen e-mail vet, gelezen e-mail rustiger.
+settings-account-colors = Accountkleuren
+settings-account-colors-detail = In een lijst van meerdere accounts, zoals Alle inboxen, toont een smalle balk links van elke e-mail de kleur van zijn account.
 settings-row-buttons = Knoppen bij een gesprek, maximaal vier
 settings-row-button-done = Markeren als klaar
 settings-row-button-snooze = Uitstellen
@@ -255,7 +267,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Handmatig
 settings-original = Toon originele opmaak
-settings-original-detail = Druk op V om één bericht te wisselen.
+settings-original-detail = Druk op ⇧V om één bericht te wisselen.
 settings-images = Laad externe afbeeldingen
 settings-images-detail = Afbeeldingen kunnen afzenders laten weten dat je hun e-mail hebt geopend.
 settings-images-from = Afbeeldingen altijd laden van
@@ -326,6 +338,7 @@ settings-signatures-account = Elk account heeft zijn eigen handtekeningen, plus 
 # A notice: { $n } is how many signatures an account can have.
 settings-signature-limit = Een account kan { $n } handtekeningen hebben.
 settings-signature-new = Nieuwe handtekening
+settings-signature-sent-with = Verzonden met Nimbra
 # Beside the default signature, and its badge.
 settings-signature-default = Standaard
 settings-signature-make-default = Maak standaard
@@ -361,22 +374,12 @@ settings-signature-placeholder = Schrijf je handtekening…
 # The signature's picture (a logo), in rows under its editor. It is sent inside each
 # message, not as an attachment.
 settings-signature-picture = Afbeelding
-settings-signature-picture-detail = Een logo of foto: PNG, JPEG, GIF of WebP. Hij staat in elk bericht, niet als bijlage.
+settings-signature-picture-detail = Een logo of foto: PNG, JPEG, GIF of WebP. Hij staat in elk bericht, niet als bijlage. Hij komt op de plek van de cursor: sleep om hem te verplaatsen en klik erop om het formaat te wijzigen.
 settings-signature-picture-add = Voeg afbeelding toe…
-settings-signature-picture-change = Wijzig…
 # On the button while the chosen file is being prepared.
 settings-signature-picture-adding = Toevoegen…
-settings-signature-picture-remove = Verwijder afbeelding
 # The Open dialog's button.
 settings-signature-picture-prompt = Kies
-# Where the picture goes, and how large it is shown.
-settings-signature-picture-placement = Plaatsing
-settings-signature-picture-beside = Naast tekst
-settings-signature-picture-above = Boven tekst
-settings-signature-picture-size = Grootte
-settings-signature-picture-small = Klein
-settings-signature-picture-medium = Middel
-settings-signature-picture-large = Groot
 # Why the file chosen could not be the picture.
 settings-signature-picture-unreadable = Het bestand kon niet worden gelezen.
 settings-signature-picture-too-large = Dat bestand is groter dan 10 MB. Kies een kleiner bestand.

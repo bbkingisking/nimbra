@@ -61,6 +61,7 @@ actions-menu-nowhere = Încă nu există unde să mutați asta.
 actions-menu-copy = Copiază
 actions-menu-open-link = Deschide linkul
 actions-menu-copy-link = Copiază linkul
+actions-link-copied = Link copiat
 
 # The composer's signature menu.
 actions-menu-no-signature = Fără semnătură
@@ -97,15 +98,18 @@ actions-menu-empty-bin =
     }
 
 # The reading pane's ⋯ menu.
-actions-menu-reader-view = Treci la vizualizarea cititor
-actions-menu-original = Treci la original
+actions-menu-reader-view = Vizualizare cititor
+actions-menu-original = Vizualizare originală
 actions-menu-forward-attachment = Redirecționează ca atașament
-actions-menu-print-conversation = Tipărește conversația…
-actions-menu-print-message = Tipărește acest mesaj…
-actions-menu-print = Tipărește…
-actions-menu-block-sender = Blochează expeditorul
-actions-menu-unblock-sender = Deblochează expeditorul
-actions-menu-remind-if-no-reply = Amintește-mi dacă nu primesc răspuns…
+actions-menu-print-conversation = Tipărește conversația
+actions-menu-print = Tipărește
+actions-menu-block-name = Blochează { $name }
+actions-menu-unblock-name = Deblochează { $name }
+actions-menu-delete-message = Șterge acest mesaj
+actions-menu-restore-message = Restaurează acest mesaj
+actions-menu-mark-unread-from-here = Marchează ca necitit de aici
+actions-menu-translate = Tradu
+actions-menu-remind-if-no-reply = Amintește-mi dacă nu primesc răspuns
 
 # Emptying Spam or Trash. { $name } is the bin's name (actions-bin-spam or actions-bin-trash).
 
@@ -213,4 +217,5 @@ actions-swipe-button-star = Stea
 actions-swipe-button-star-tip = Adaugă stea
 actions-swipe-button-unstar = Fără stea
 actions-swipe-button-unstar-tip = Elimină steaua
+actions-message-deleted = Mesaj mutat la coș
 actions-menu-send-now = Trimite acum

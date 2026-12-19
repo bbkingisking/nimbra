@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Обновить
 
 settings-blocked = Заблокированные отправители
 settings-blocked-what = Их письма сразу попадают под ярлык «Заблокированные», помечаются прочитанными и никогда не вызывают уведомлений.
-settings-blocked-how = Чтобы заблокировать кого-то, откройте его письмо и выберите «Заблокировать отправителя» в меню ⋯.
+settings-blocked-how = Чтобы заблокировать кого-то, откройте его письмо и выберите «Заблокировать» в меню ⋯ этого письма.
 settings-blocked-none = Никто не заблокирован
 settings-blocked-unblock = Разблокировать
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -61,6 +61,12 @@ settings-sign-out = Выйти
 # { $email } is the account's address.
 settings-sign-out-title = Выйти из { $email }?
 settings-sign-out-detail = Nimbra выйдет из аккаунта и удалит его почту с этого { -device }. Почта на сервере и другие ваши аккаунты останутся как есть.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = Отключить аккаунт
+settings-account-turn-on = Включить аккаунт
+# The switch's tip when the account is the only one on.
+settings-account-last-on = Хотя бы один аккаунт остаётся включённым
 
 # Settings › General
 
@@ -189,6 +195,12 @@ settings-separation-lines = Линии
 settings-separation-stripes = Полосы
 settings-subject-own-line = Тема на отдельной строке
 settings-subject-own-line-detail = В списке писем начало письма показывается под темой.
+settings-two-line-preview = Превью в две строки
+settings-two-line-preview-detail = Под темой начало письма занимает две строки в высоту одной.
+settings-unread-stand-out = Выделять непрочитанные письма
+settings-unread-stand-out-detail = Непрочитанные письма жирным, прочитанные приглушённо.
+settings-account-colors = Цвета аккаунтов
+settings-account-colors-detail = В списке нескольких аккаунтов, например во «Все входящие», узкая полоса слева от каждого письма показывает цвет его аккаунта.
 settings-row-buttons = Кнопки у беседы, не больше четырёх
 settings-row-button-done = Отметить как готовое
 settings-row-button-snooze = Отложить
@@ -257,7 +269,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Вручную
 settings-original = Показывать исходное форматирование
-settings-original-detail = Нажмите V, чтобы переключить одно письмо.
+settings-original-detail = Нажмите ⇧V, чтобы переключить одно письмо.
 settings-images = Загружать внешние изображения
 settings-images-detail = По изображениям отправители могут узнать, что вы открыли их письмо.
 settings-images-from = Всегда загружать изображения от
@@ -328,6 +340,7 @@ settings-signatures-account = У каждого аккаунта свои под
 # A notice: { $n } is how many signatures an account can have.
 settings-signature-limit = Максимум подписей в аккаунте: { $n }.
 settings-signature-new = Новая подпись
+settings-signature-sent-with = Отправлено из Nimbra
 # Beside the default signature, and its badge.
 settings-signature-default = По умолчанию
 settings-signature-make-default = Сделать основной
@@ -363,22 +376,12 @@ settings-signature-placeholder = Напишите подпись…
 # The signature's picture (a logo), in rows under its editor. It is sent inside each
 # message, not as an attachment.
 settings-signature-picture = Изображение
-settings-signature-picture-detail = Логотип или фото: PNG, JPEG, GIF или WebP. Оно встраивается в каждое письмо, а не прикладывается вложением.
+settings-signature-picture-detail = Логотип или фото: PNG, JPEG, GIF или WebP. Оно встраивается в каждое письмо, а не прикладывается вложением. Оно вставляется в позицию курсора: перетащите, чтобы переместить, или нажмите, чтобы изменить размер.
 settings-signature-picture-add = Добавить изображение…
-settings-signature-picture-change = Заменить…
 # On the button while the chosen file is being prepared.
 settings-signature-picture-adding = Добавление…
-settings-signature-picture-remove = Удалить изображение
 # The Open dialog's button.
 settings-signature-picture-prompt = Выбрать
-# Where the picture goes, and how large it is shown.
-settings-signature-picture-placement = Расположение
-settings-signature-picture-beside = Рядом с текстом
-settings-signature-picture-above = Над текстом
-settings-signature-picture-size = Размер
-settings-signature-picture-small = Маленький
-settings-signature-picture-medium = Средний
-settings-signature-picture-large = Большой
 # Why the file chosen could not be the picture.
 settings-signature-picture-unreadable = Не удалось прочитать файл.
 settings-signature-picture-too-large = Этот файл больше 10 МБ. Выберите файл поменьше.

@@ -59,6 +59,7 @@ actions-menu-nowhere = 아직 이동할 곳이 없습니다.
 actions-menu-copy = 복사
 actions-menu-open-link = 링크 열기
 actions-menu-copy-link = 링크 복사
+actions-link-copied = 링크를 복사했습니다
 
 # The composer's signature menu.
 actions-menu-no-signature = 서명 없음
@@ -95,15 +96,18 @@ actions-menu-empty-bin =
     }
 
 # The reading pane's ⋯ menu.
-actions-menu-reader-view = 읽기 도우미로 전환
-actions-menu-original = 원본으로 전환
+actions-menu-reader-view = 읽기 도우미
+actions-menu-original = 원본 보기
 actions-menu-forward-attachment = 첨부 파일로 전달
-actions-menu-print-conversation = 대화 프린트…
-actions-menu-print-message = 이 메시지 프린트…
-actions-menu-print = 프린트…
-actions-menu-block-sender = 발신자 차단
-actions-menu-unblock-sender = 발신자 차단 해제
-actions-menu-remind-if-no-reply = 답장이 없으면 알림…
+actions-menu-print-conversation = 대화 프린트
+actions-menu-print = 프린트
+actions-menu-block-name = { $name } 차단
+actions-menu-unblock-name = { $name } 차단 해제
+actions-menu-delete-message = 이 메시지 삭제
+actions-menu-restore-message = 이 메시지 복원
+actions-menu-mark-unread-from-here = 여기부터 읽지 않음으로 표시
+actions-menu-translate = 번역
+actions-menu-remind-if-no-reply = 답장이 없으면 알림
 
 # Emptying Spam or Trash. { $name } is the bin's name (actions-bin-spam or actions-bin-trash).
 
@@ -205,4 +209,5 @@ actions-swipe-button-star = 별표
 actions-swipe-button-star-tip = 별표 표시
 actions-swipe-button-unstar = 별표 해제
 actions-swipe-button-unstar-tip = 별표 제거
+actions-message-deleted = 메시지를 휴지통으로 이동함
 actions-menu-send-now = 지금 보내기

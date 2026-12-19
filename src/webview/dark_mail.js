@@ -37,6 +37,7 @@
   const attribute = Element.prototype.getAttribute;
   const setProperty = CSSStyleDeclaration.prototype.setProperty;
   const rectsOf = Element.prototype.getClientRects;
+  const rectOf = Element.prototype.getBoundingClientRect;
 
   const toLinear = (v) => {
     const x = v / 255;
@@ -116,6 +117,11 @@
     const keep = Math.min(1, 0.157 / chroma);
     return fromLab([Math.max(L, 1 - 0.73 * L), a * keep, b * keep]);
   };
+
+  /// A line (a border, a divider) is flipped like text, so a light grey one stays in sight;
+  /// one that did not show on its backdrop as sent still does not.
+  const line = (rgb, alpha, was, now) =>
+    contrast(over(rgb, alpha, was), was) < 1.15 ? now : lightText(rgb);
 
   const PICTURES = new Set(['img', 'picture', 'video', 'canvas']);
   const CONTROLS = new Set(['input', 'textarea', 'select', 'button', 'meter', 'progress']);
@@ -231,7 +237,10 @@
         } else if (kept || PICTURES.has(tag)) {
           now = over(back.rgb, back.alpha, up.now);
         } else {
-          const dark = darkBackground(back.rgb);
+          // A box at most 3px thin is a divider drawn with a background.
+          const { width, height } = rectOf.call(el);
+          const thin = Math.min(width, height) > 0 && Math.min(width, height) <= 3;
+          const dark = thin ? line(back.rgb, back.alpha, up.was, up.now) : darkBackground(back.rgb);
           now = over(dark, back.alpha, up.now);
           set.push(['background-color', css(dark, back.alpha)]);
         }
@@ -273,7 +282,7 @@
           if (!edge) continue;
           let colour = edge.rgb;
           if (turned && edge.alpha > 0) {
-            colour = toLab(colour)[0] < 0.4 ? lightText(colour) : darkBackground(colour);
+            colour = line(colour, edge.alpha, was, now);
           }
           // Always written: left alone it would follow the new text colour.
           set.push([name, css(colour, edge.alpha)]);

@@ -8,6 +8,7 @@ compose-pill-draft = Draft
 # Fields
 compose-from = From
 compose-from-tip = Send from another address
+compose-add-account = Add account
 compose-to = To
 compose-cc = Cc
 compose-bcc = Bcc
@@ -134,6 +135,21 @@ compose-smime-missing =
 compose-editor-link-go = Go to link:
 compose-editor-link-change = Change
 compose-editor-link-remove = Remove
+# Under a picture in the message, once it is clicked or just put in: its sizes (Small,
+# Best fit for the message's width, its own size, the message's full width), in a
+# signature whether it stands beside the text after it or in line with it, its
+# description for people who can't see it (the file's name until it is edited), and
+# taking it out.
+compose-image-small = Small
+compose-image-fit = Best fit
+compose-image-original = Original size
+compose-image-full = Full width
+compose-image-beside = Beside text
+compose-image-inline = Inline
+compose-image-alt = Alt text
+compose-image-alt-edit = Edit alt text
+compose-image-alt-placeholder = Describe the picture for people who can’t see it
+compose-image-remove = Remove
 
 # The reminder when Send finds an attachment mentioned and nothing attached.
 # { $word } is the word it found, as written in the list below.

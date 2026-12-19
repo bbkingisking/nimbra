@@ -60,6 +60,7 @@ actions-menu-nowhere = Tätä ei voi vielä siirtää minnekään.
 actions-menu-copy = Kopioi
 actions-menu-open-link = Avaa linkki
 actions-menu-copy-link = Kopioi linkki
+actions-link-copied = Linkki kopioitu
 
 # The composer's signature menu.
 actions-menu-no-signature = Ei allekirjoitusta
@@ -96,15 +97,18 @@ actions-menu-empty-bin =
     }
 
 # The reading pane's ⋯ menu.
-actions-menu-reader-view = Vaihda lukunäkymään
-actions-menu-original = Vaihda alkuperäiseen
+actions-menu-reader-view = Lukunäkymä
+actions-menu-original = Alkuperäinen näkymä
 actions-menu-forward-attachment = Välitä liitteenä
-actions-menu-print-conversation = Tulosta keskustelu…
-actions-menu-print-message = Tulosta tämä viesti…
-actions-menu-print = Tulosta…
-actions-menu-block-sender = Estä lähettäjä
-actions-menu-unblock-sender = Poista lähettäjän esto
-actions-menu-remind-if-no-reply = Muistuta, jos vastausta ei tule…
+actions-menu-print-conversation = Tulosta keskustelu
+actions-menu-print = Tulosta
+actions-menu-block-name = Estä { $name }
+actions-menu-unblock-name = Poista esto: { $name }
+actions-menu-delete-message = Poista tämä viesti
+actions-menu-restore-message = Palauta tämä viesti
+actions-menu-mark-unread-from-here = Merkitse lukemattomaksi tästä alkaen
+actions-menu-translate = Käännä
+actions-menu-remind-if-no-reply = Muistuta, jos vastausta ei tule
 
 # Emptying Spam or Trash. { $name } is the bin's name (actions-bin-spam or actions-bin-trash).
 
@@ -209,4 +213,5 @@ actions-swipe-button-star = Tähti
 actions-swipe-button-star-tip = Lisää tähti
 actions-swipe-button-unstar = Ei tähteä
 actions-swipe-button-unstar-tip = Poista tähti
+actions-message-deleted = Viesti siirretty roskakoriin
 actions-menu-send-now = Lähetä nyt

@@ -317,9 +317,14 @@ fn is_link(text: &str) -> bool {
         .is_some_and(|(scheme, _)| scheme.eq_ignore_ascii_case(SCHEME))
 }
 
-/// Acts on a link: what it asks, if its key is this user's. Without the key, it only
-/// brings Nimbra forward.
+/// Acts on a link: a link to an email (`nimbra://message/…`) opens it, as one from any other
+/// app does; a notification's does what it asks, if its key is this user's. Anything else
+/// only brings Nimbra forward.
 fn take(link: &str) {
+    if nimbra_core::links::parse(link).is_some() {
+        crate::integration::post(crate::integration::Event::OpenUrls(vec![link.to_string()]));
+        return;
+    }
     let event = parse(link, key().as_deref());
     crate::integration::post(event.unwrap_or(crate::integration::Event::OpenUrls(Vec::new())));
 }

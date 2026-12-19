@@ -10,8 +10,6 @@ queue-count = { $done } av { $total }
 # An action in line behind another; { $name } is that action's name ("Move to trash").
 queue-starts-after = Börjar efter ”{ $name }”
 queue-waiting-online = Väntar på anslutning
-# The footer of Actions while offline.
-queue-offline-footer = Offline. De skickas när anslutningen är tillbaka.
 queue-empty = Inget väntar på att skickas.
 # The pill while one action runs; { $title } is its name ("Mark as read").
 queue-pill-one = { $title } · { $done } av { $total }

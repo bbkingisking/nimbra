@@ -4,11 +4,9 @@
 ## The reading toolbar (tooltips and button words)
 
 reading-done = Terminé
+reading-delete = Supprimer
 reading-mark-done = Marquer comme terminé
 reading-snooze = Reporter
-reading-reply = Répondre
-reading-reply-all = Répondre à tous
-reading-forward = Transférer
 reading-star = Suivre
 reading-remove-star = Ne plus suivre
 reading-add-label = Ajouter un libellé
@@ -23,8 +21,6 @@ reading-edit-draft = Modifier le brouillon
 reading-edit-draft-tip = Ouvrir ce brouillon dans l’éditeur
 reading-previous-thread = Conversation précédente
 reading-next-thread = Conversation suivante
-reading-reader-view = Mode lecture
-reading-show-original = Afficher l’original
 
 ## A message's header
 
@@ -32,8 +28,7 @@ reading-reply-to-message = Répondre à ce message
 reading-reply-all-to-message = Répondre à tous pour ce message
 reading-forward-message = Transférer ce message
 reading-text-size = Taille du texte
-# The shortcuts that make the text bigger and smaller, shown in the tooltip.
-reading-text-size-keys = { -mod }+  { -mod }−
+reading-message-actions = Plus d’actions pour ce message
 # A snoozed thread's chip; { $when } is a date and time.
 reading-snoozed-until = Jusqu’au { $when }
 # Who a message went to, under the sender. { $names } is a list of names, joined by commas.
@@ -141,6 +136,8 @@ reading-aside-in-trash-or-spam =
        *[other] { $n } messages dans la corbeille ou Spam
     }
 reading-aside-show = Afficher
+reading-message-deleted = Supprimé
+reading-message-in-spam = Dans le spam
 reading-aside-hide = Masquer
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =

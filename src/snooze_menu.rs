@@ -39,6 +39,8 @@ const TIME_GRID: f32 = 4. * CHIP + 5. * CHIP_GAP;
 pub(super) enum Purpose {
     /// Snoozing the threads it was opened for.
     Snooze,
+    /// The same, back only if nobody replied: Remind me if no reply, with no switch.
+    Remind,
     /// Sending the open composer's message then (`Nimbra::schedule_send`).
     SendLater,
     /// A new time for the scheduled message open in Scheduled (`Nimbra::reschedule_picked`).
@@ -50,6 +52,7 @@ impl Purpose {
     fn title(self) -> SharedString {
         match self {
             Purpose::Snooze => t!("snooze-menu-title"),
+            Purpose::Remind => t!("actions-menu-remind-if-no-reply"),
             Purpose::SendLater => t!("snooze-menu-title-send-later"),
             Purpose::Reschedule => t!("snooze-menu-title-reschedule"),
         }
@@ -58,13 +61,13 @@ impl Purpose {
     /// The button under the calendar.
     fn confirm(self) -> SharedString {
         match self {
-            Purpose::Snooze => t!("snooze-menu-confirm"),
+            Purpose::Snooze | Purpose::Remind => t!("snooze-menu-confirm"),
             Purpose::SendLater => t!("snooze-menu-confirm-send-later"),
             Purpose::Reschedule => t!("snooze-menu-confirm-reschedule"),
         }
     }
 
-    /// Only a snooze can wait for a reply.
+    /// Only a snooze can wait for a reply (a reminder always does).
     fn has_switch(self) -> bool {
         self == Purpose::Snooze
     }
@@ -72,7 +75,7 @@ impl Purpose {
     /// The times at the top of the list.
     fn times(self) -> Vec<SnoozeChoice> {
         match self {
-            Purpose::Snooze => quick_times(),
+            Purpose::Snooze | Purpose::Remind => quick_times(),
             Purpose::SendLater | Purpose::Reschedule => Nimbra::send_later_choices()
                 .into_iter()
                 .map(|(label, hint, at)| SnoozeChoice {
@@ -325,6 +328,7 @@ impl SnoozeMenu {
         self.owner
             .update(cx, |owner, cx| match purpose {
                 Purpose::Snooze => owner.snooze_picked(choice, alert, cx),
+                Purpose::Remind => owner.snooze_picked(choice, true, cx),
                 Purpose::SendLater => owner.send_later_picked(choice.until_ms, cx),
                 Purpose::Reschedule => owner.reschedule_picked(choice.until_ms, cx),
             })
@@ -1167,8 +1171,8 @@ impl Nimbra {
         self.open_snooze_in(at, Mode::List, fresh_menu_alert(), window, cx)
     }
 
-    /// Remind me if no reply… in the ⋯ menu: the Snooze menu where the ⋯ menu was, in the
-    /// window it was opened in, with "Only if nobody replies" already on.
+    /// Remind me if no reply in the ⋯ menu: the Snooze menu where the ⋯ menu was, in the
+    /// window it was opened in, as a reminder (no switch to make it a snooze).
     pub(super) fn open_remind_menu(&mut self, cx: &mut Context<Self>) {
         let Some(host) = self.more_from else {
             return;
@@ -1192,7 +1196,7 @@ impl Nimbra {
         });
     }
 
-    /// The same, showing `mode` first, with "only if nobody replies" on or off.
+    /// The same, showing `mode` first, as a reminder (`alert`) or a snooze.
     pub(super) fn open_snooze_in(
         &mut self,
         at: Option<gpui::Point<gpui::Pixels>>,
@@ -1222,7 +1226,7 @@ impl Nimbra {
         self.snooze_alert = alert;
         let viewport = window.viewport_size();
         let (vw, vh) = (from_screen(viewport.width), from_screen(viewport.height));
-        let height = Mode::List.height(quick_times().len(), true);
+        let height = Mode::List.height(quick_times().len(), !alert);
         let (x, y) = match at.or(self.snooze_anchor.get()) {
             Some(point) => (from_screen(point.x), from_screen(point.y)),
             // Under the reading pane's toolbar.
@@ -1244,7 +1248,12 @@ impl Nimbra {
             origin.y + to_screen(top - MENU_MARGIN),
         );
         let display = crate::popup::display_of(window, cx);
-        self.open_snooze_window(origin, display, mode, Purpose::Snooze, cx);
+        let purpose = if alert {
+            Purpose::Remind
+        } else {
+            Purpose::Snooze
+        };
+        self.open_snooze_window(origin, display, mode, purpose, cx);
     }
 
     /// Opens Send later's menu above the composer's Send later button (its times, then

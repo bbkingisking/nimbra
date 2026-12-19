@@ -55,6 +55,8 @@ system-update-error-reaching-packagekit = PackageKitiin yhdistettäessä
 # A mailto: link opened from another app.
 system-mailto-invalid = Tämä sähköpostilinkki ei ole kelvollinen.
 system-mailto-busy = Viimeistele tai sulje kirjoittamasi viesti ja avaa linkki sitten uudelleen.
+system-link-not-found = Nimbra ei löytänyt sitä sähköpostia tileiltäsi.
+system-link-not-understood = Nimbra ei voi avata sitä linkkiä.
 
 # The buttons of a new mail's notification, and what is said when one could not be done.
 system-notification-open = Avaa

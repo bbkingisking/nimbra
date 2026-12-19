@@ -10,8 +10,6 @@ queue-count = { $done } / { $total }
 # An action in line behind another; { $name } is that action's name ("Move to trash").
 queue-starts-after = „{ $name }” után indul
 queue-waiting-online = Kapcsolatra vár
-# The footer of Actions while offline.
-queue-offline-footer = Offline. Elküldjük, amint visszatér a kapcsolat.
 queue-empty = Semmi sem vár küldésre.
 # The pill while one action runs; { $title } is its name ("Mark as read").
 queue-pill-one = { $title } · { $done } / { $total }

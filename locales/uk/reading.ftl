@@ -4,11 +4,9 @@
 ## The reading toolbar (tooltips and button words)
 
 reading-done = Готово
+reading-delete = Видалити
 reading-mark-done = Позначити як готове
 reading-snooze = Відкласти
-reading-reply = Відповісти
-reading-reply-all = Відповісти всім
-reading-forward = Переслати
 reading-star = Позначити зірочкою
 reading-remove-star = Зняти зірочку
 reading-add-label = Додати мітку
@@ -23,8 +21,6 @@ reading-edit-draft = Редагувати чернетку
 reading-edit-draft-tip = Відкрити цю чернетку в редакторі
 reading-previous-thread = Попередній ланцюжок
 reading-next-thread = Наступний ланцюжок
-reading-reader-view = Режим читача
-reading-show-original = Показати оригінал
 
 ## A message's header
 
@@ -32,8 +28,7 @@ reading-reply-to-message = Відповісти на цей лист
 reading-reply-all-to-message = Відповісти всім на цей лист
 reading-forward-message = Переслати цей лист
 reading-text-size = Розмір тексту
-# The shortcuts that make the text bigger and smaller, shown in the tooltip.
-reading-text-size-keys = { -mod }+  { -mod }−
+reading-message-actions = Інші дії з цим листом
 # A snoozed thread's chip; { $when } is a date and time.
 reading-snoozed-until = До { $when }
 # Who a message went to, under the sender. { $names } is a list of names, joined by commas.
@@ -151,6 +146,8 @@ reading-aside-in-trash-or-spam =
        *[other] { $n } листа у кошику або «Спамі»
     }
 reading-aside-show = Показати
+reading-message-deleted = Видалено
+reading-message-in-spam = У спамі
 reading-aside-hide = Сховати
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =

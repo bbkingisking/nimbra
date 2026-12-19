@@ -14,6 +14,19 @@ use super::TEST_ACCOUNTS;
 use super::access::{self, Access, Level};
 use super::tools::Tools;
 
+/// `levels`, with each of `names` allowed, as the user allowed them when they connected.
+fn allowing(mut levels: Access, names: &[&str]) -> Access {
+    for name in names {
+        levels.clients.push(access::Client {
+            name: name.to_string(),
+            allowed: true,
+            answered_ms: 1,
+            seen_ms: 0,
+        });
+    }
+    levels
+}
+
 async fn call(
     client: &rmcp::service::RunningService<rmcp::RoleClient, ()>,
     tool: &str,
@@ -60,7 +73,7 @@ async fn assistants_reach_only_what_each_account_allows() {
     ];
     let mut levels = Access::default();
     levels.levels.insert("".into(), Level::Read);
-    access::set_loaded(levels);
+    access::set_loaded(allowing(levels, &["Test"]));
 
     let (server_end, client_end) = tokio::io::duplex(64 * 1024);
     tokio::spawn(async move {
@@ -180,6 +193,52 @@ async fn assistants_reach_only_what_each_account_allows() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_assistant_forgotten_while_connected_gets_nothing_more() {
+    let _serial = super::tests_serial().await;
+    let mail = Fake::new("me@example.com");
+    mail.add(Fake::thread("t1", &["INBOX"], 1_000));
+    *TEST_ACCOUNTS.lock().unwrap() = vec![(
+        "".into(),
+        "me@example.com".into(),
+        mail.clone() as Arc<mail::Client>,
+    )];
+    let mut levels = Access::default();
+    levels.levels.insert("".into(), Level::Read);
+    access::set_loaded(allowing(levels, &["Test"]));
+    let (server_end, client_end) = tokio::io::duplex(64 * 1024);
+    tokio::spawn(async move {
+        let server = Tools::new("Test").serve(server_end).await.expect("server");
+        let _ = server.waiting().await;
+    });
+    let client = ().serve(client_end).await.expect("client");
+    let accounts = call(&client, "list_accounts", json!({})).await;
+    assert_eq!(
+        structured(&accounts)["accounts"][0]["email"],
+        "me@example.com"
+    );
+
+    // Settings › Assistants MCP › Forget, while it stays connected.
+    let test = access::loaded()
+        .and_then(|a| a.clients.into_iter().find(|c| c.name == "Test"))
+        .expect("allowed");
+    access::change(|a| a.forget_client(&test)).unwrap();
+    let tools = client.list_all_tools().await.expect("tools/list");
+    let names: Vec<_> = tools.iter().map(|t| t.name.to_string()).collect();
+    assert!(names.is_empty(), "no tools offered: {names:?}");
+    let arguments = json!({"account": "me@example.com"})
+        .as_object()
+        .cloned()
+        .unwrap();
+    let read = client
+        .call_tool(CallToolRequestParams::new("list_threads").with_arguments(arguments))
+        .await;
+    assert!(
+        read.is_err() || read.as_ref().is_ok_and(|r| r.is_error == Some(true)),
+        "refused: {read:?}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn drafts_and_triage_follow_the_level_and_their_writer() {
     // Its own accounts and levels: tests run one after another here (`serial`).
     let _serial = super::tests_serial().await;
@@ -192,7 +251,7 @@ async fn drafts_and_triage_follow_the_level_and_their_writer() {
     )];
     let mut levels = Access::default();
     levels.levels.insert("".into(), Level::Drafts);
-    access::set_loaded(levels);
+    access::set_loaded(allowing(levels, &["Writer", "Other"]));
 
     let connect = |name: &'static str| async move {
         let (server_end, client_end) = tokio::io::duplex(64 * 1024);
@@ -214,6 +273,7 @@ async fn drafts_and_triage_follow_the_level_and_their_writer() {
         .collect();
     assert!(tools.contains(&"create_draft".to_string()));
     assert!(tools.contains(&"change_threads".to_string()));
+    assert!(tools.contains(&"change_messages".to_string()));
     assert!(!tools.contains(&"send_draft".to_string()), "{tools:?}");
 
     // A typo never becomes a recipient.
@@ -282,6 +342,30 @@ async fn drafts_and_triage_follow_the_level_and_their_writer() {
     );
     assert_eq!(archived["changed"], json!(["t1"]));
     assert!(!mail.labels_of("t1").contains(&"INBOX".to_string()));
+
+    // One message alone, by its row id; archiving is the thread's.
+    mail.add_message("t9", "m1", &["INBOX"], 1);
+    mail.add_message("t9", "m2", &["INBOX"], 2);
+    let starred = structured(
+        &call(
+            &writer,
+            "change_messages",
+            json!({"account": "me@example.com", "thread_id": "t9", "message_ids": ["m2"], "change": "star"}),
+        )
+        .await,
+    );
+    assert_eq!(starred["changed"], json!(["m2"]));
+    assert!(
+        mail.asked()
+            .contains(&(mail::message_row_id("t9", "m2"), "Star".to_string()))
+    );
+    let whole = call(
+        &writer,
+        "change_messages",
+        json!({"account": "me@example.com", "thread_id": "t9", "message_ids": ["m2"], "change": "archive"}),
+    )
+    .await;
+    assert_eq!(whole.is_error, Some(true));
 
     // Files: one it writes goes on the draft; one from mail must be in the thread; never
     // a path, and never a kind that runs.
@@ -647,4 +731,77 @@ async fn only_nimbras_signed_helper_passes_the_signature_check() {
         let _ = child.wait();
         listener.close();
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_server_that_could_not_listen_lets_the_next_start_try_again() {
+    let _serial = super::tests_serial().await;
+    let wait_until_stopped = || async {
+        for _ in 0..100 {
+            if super::running().lock().unwrap().is_none() {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        panic!("still marked running");
+    };
+    // It ends at once, as when the socket can't be had.
+    super::start_serving(|_stopped| async {});
+    wait_until_stopped().await;
+
+    let (served, serving) = std::sync::mpsc::channel();
+    super::start_serving(move |mut stopped| async move {
+        served.send(()).unwrap();
+        let _ = stopped.changed().await;
+    });
+    serving
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("started again");
+    // A stop and a start, as before.
+    super::stop();
+    wait_until_stopped().await;
+    let (served, serving) = std::sync::mpsc::channel();
+    super::start_serving(move |mut stopped| async move {
+        served.send(()).unwrap();
+        let _ = stopped.changed().await;
+    });
+    serving
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("started after a stop");
+    super::stop();
+    wait_until_stopped().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_server_ending_after_a_newer_one_started_leaves_it_running() {
+    let _serial = super::tests_serial().await;
+    // The old server takes its time to end after the stop.
+    let (release, released) = tokio::sync::oneshot::channel::<()>();
+    let (ended, old_ended) = std::sync::mpsc::channel();
+    super::start_serving(move |_stopped| async move {
+        let _ = released.await;
+        ended.send(()).unwrap();
+    });
+    super::stop();
+    let (served, serving) = std::sync::mpsc::channel();
+    super::start_serving(move |mut stopped| async move {
+        served.send(()).unwrap();
+        let _ = stopped.changed().await;
+    });
+    serving
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("the new one started");
+    let newer = super::running().lock().unwrap().as_ref().map(|r| r.started);
+    assert!(newer.is_some());
+
+    release.send(()).unwrap();
+    old_ended
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("the old one ended");
+    for _ in 0..25 {
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        let now = super::running().lock().unwrap().as_ref().map(|r| r.started);
+        assert_eq!(now, newer, "the new one is still marked running");
+    }
+    super::stop();
 }

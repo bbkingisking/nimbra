@@ -32,6 +32,9 @@ accounts-cleared = Mesajele păstrate pe acest { -device } au fost șterse. Se d
 accounts-still-sending = Un mesaj din acest cont încă se trimite. Deconectați-vă din nou peste câteva momente.
 # { $email } is the account’s address.
 accounts-removed = { $email } a fost eliminat. Mesajele lui au fost șterse de pe acest { -device }.
+# { $email } is the account’s address.
+accounts-turned-off = { $email } a fost dezactivat. Îl puteți activa din nou în Setări › Conturi.
+accounts-still-sending-off = Un mesaj din acest cont încă se trimite. Dezactivați-l din nou peste câteva momente.
 accounts-signed-out-other = V-ați deconectat de la acel cont. Mesajele lui au fost șterse de pe acest { -device }.
 accounts-signed-out = V-ați deconectat. Mesajele păstrate pe acest { -device } au fost șterse.
 accounts-picture-not-opened = Nimbra nu a putut deschide fișierul. Alegeți altă poză.

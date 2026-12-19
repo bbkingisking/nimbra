@@ -103,7 +103,6 @@ list-idle-open = Deschide
 
 ## Inbox Zero
 
-list-inbox-zero = Inbox zero.
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = Apăsați
 list-undo-after = pentru a anula

@@ -58,10 +58,13 @@ pub enum EditorEvent {
     Paste {
         session: u64,
     },
-    /// Files dropped on the editor, to attach (the Mac's and Windows' web views; on Linux
-    /// the app takes drops itself).
+    /// Files dropped on the editor (the Mac's and Windows' web views; on Linux the app takes
+    /// drops itself), `at` where in the view: pictures go in there, the rest is attached.
     #[cfg_attr(target_os = "linux", allow(dead_code))]
-    Dropped(Vec<PathBuf>),
+    Dropped {
+        paths: Vec<PathBuf>,
+        at: (f32, f32),
+    },
     /// The handle above the signature was clicked: `at` is the handle's bottom left in the
     /// view, where the menu of signatures goes.
     SignatureMenu {
@@ -85,9 +88,11 @@ pub enum EditorEvent {
         session: u64,
         html: String,
     },
-    /// The pointer went onto one of the page's buttons (`true`) or off it: the app shows the
-    /// pointing hand there, since on the Mac its window sets the cursor over the view too.
-    Pointer(bool),
+    /// The pointer went onto one of the page's buttons (the pointing hand) or a picture's
+    /// corner (resize arrows), a picture is being moved (the closed hand), or none of these
+    /// (`None`): the app shows that cursor there, since on the Mac its window sets the
+    /// cursor over the view too.
+    Pointer(Option<gpui::CursorStyle>),
     /// Go to link, in the pop-up under a link: an http, https or mailto address.
     OpenLink(String),
     /// What is selected in composer `session`'s message (empty: nothing), a moment after
@@ -150,6 +155,8 @@ enum Raw {
     },
     Pointer {
         on: bool,
+        #[serde(default)]
+        r: String,
     },
     Wheel {
         dy: f64,
@@ -237,7 +244,12 @@ fn parse(body: &str) -> Option<EditorEvent> {
             }
         }
         Raw::Source { s, text } => EditorEvent::Source { session: s, text },
-        Raw::Pointer { on } => EditorEvent::Pointer(on),
+        Raw::Pointer { on, r } => EditorEvent::Pointer(match r.as_str() {
+            "nwse" => Some(gpui::CursorStyle::ResizeUpLeftDownRight),
+            "nesw" => Some(gpui::CursorStyle::ResizeUpRightDownLeft),
+            "grab" => Some(gpui::CursorStyle::ClosedHand),
+            _ => on.then_some(gpui::CursorStyle::PointingHand),
+        }),
         Raw::Sigedit { s, html } => EditorEvent::SignatureEdited { session: s, html },
         Raw::Quote { s, html, text } => EditorEvent::Quoted {
             session: s,
@@ -344,6 +356,19 @@ fn page(nonce: &str) -> String {
         ("__ALIGN_LEFT__", t!("compose-align-left")),
         ("__ALIGN_CENTER__", t!("compose-align-center")),
         ("__ALIGN_RIGHT__", t!("compose-align-right")),
+        ("__IMAGE_SMALL__", t!("compose-image-small")),
+        ("__IMAGE_FIT__", t!("compose-image-fit")),
+        ("__IMAGE_ORIGINAL__", t!("compose-image-original")),
+        ("__IMAGE_FULL__", t!("compose-image-full")),
+        ("__IMAGE_BESIDE__", t!("compose-image-beside")),
+        ("__IMAGE_INLINE__", t!("compose-image-inline")),
+        ("__IMAGE_ALT__", t!("compose-image-alt")),
+        ("__IMAGE_ALT_EDIT__", t!("compose-image-alt-edit")),
+        (
+            "__IMAGE_ALT_PLACEHOLDER__",
+            t!("compose-image-alt-placeholder"),
+        ),
+        ("__IMAGE_REMOVE__", t!("compose-image-remove")),
     ];
     let page = include_str!("editor.html")
         .replace("__NONCE__", nonce)
@@ -375,6 +400,9 @@ mod platform {
 
     pub struct NativeEditor {
         view: WebView,
+        /// The window's scale (`set_scale`): Windows gives a drop's place in pixels.
+        #[cfg(target_os = "windows")]
+        scale: std::cell::Cell<f32>,
     }
 
     impl NativeEditor {
@@ -410,9 +438,10 @@ mod platform {
                     }
                 })
                 .with_drag_drop_handler(move |event| match event {
-                    // Files become attachments instead of being opened by the page.
-                    DragDropEvent::Drop { paths, .. } if !paths.is_empty() => {
-                        let _ = drops.unbounded_send(EditorEvent::Dropped(paths));
+                    // Files go to the app instead of being opened by the page.
+                    DragDropEvent::Drop { paths, position } if !paths.is_empty() => {
+                        let at = (position.0 as f32, position.1 as f32);
+                        let _ = drops.unbounded_send(EditorEvent::Dropped { paths, at });
                         true
                     }
                     DragDropEvent::Enter { paths, .. } => !paths.is_empty(),
@@ -439,7 +468,37 @@ mod platform {
                     crate::webkeys::mark_editor(&*webview as *const _ as *mut objc::runtime::Object)
                 };
             }
-            Some(Self { view })
+            Some(Self {
+                view,
+                #[cfg(target_os = "windows")]
+                scale: std::cell::Cell::new(1.),
+            })
+        }
+
+        /// Where in the page a drop `EditorEvent::Dropped` gave was. On the Mac wry flips
+        /// AppKit's place in the window against the view's height, not the window's: it is
+        /// turned back and into the view's own. On Windows it is in the view's pixels.
+        pub fn page_point(&self, (x, y): (f32, f32)) -> (f32, f32) {
+            #[cfg(target_os = "macos")]
+            {
+                use objc2_foundation::NSPoint;
+                use wry::WebViewExtMacOS as _;
+                let view = self.view.webview();
+                let height = view.frame().size.height;
+                let at =
+                    view.convertPoint_fromView(NSPoint::new(x as f64, height - y as f64), None);
+                let y = if view.isFlipped() {
+                    at.y
+                } else {
+                    height - at.y
+                };
+                (at.x as f32, y as f32)
+            }
+            #[cfg(target_os = "windows")]
+            {
+                let scale = self.scale.get().max(0.5);
+                (x / scale, y / scale)
+            }
         }
 
         fn call(&self, function: &str, args: &[serde_json::Value]) {
@@ -524,6 +583,12 @@ mod platform {
             self.call("allowImages", &[on.into()]);
         }
 
+        /// A signature's pictures (Settings' signature editor): centred on their line, as
+        /// the engine writes them, and one may stand beside the text.
+        pub fn signature_pictures(&self, on: bool) {
+            self.call("signaturePictures", &[on.into()]);
+        }
+
         /// Drops any previously registered inline images from the page's cache.
         pub fn clear_images(&self) {
             self.call("clearImages", &[]);
@@ -535,9 +600,18 @@ mod platform {
             self.call("putImage", &[id.into(), data_uri.into()]);
         }
 
-        /// Inserts an inline image at the cursor, backed by `id` for lightweight IPC.
-        pub fn insert_image(&self, id: &str, data_uri: &str) {
-            self.call("insertImage", &[id.into(), data_uri.into()]);
+        /// Inserts an inline image at the cursor (or at `at` in the page), backed by `id`
+        /// for lightweight IPC, with the file's `name` as its alt text.
+        pub fn insert_image(
+            &self,
+            id: &str,
+            data_uri: &str,
+            at: Option<(f32, f32)>,
+            name: Option<&str>,
+        ) {
+            let (x, y) = at.map_or((None, None), |(x, y)| (Some(x), Some(y)));
+            let args = [id.into(), data_uri.into(), x.into(), y.into(), name.into()];
+            self.call("insertImage", &args);
         }
 
         /// Pastes the last paste the page handed over (`EditorEvent::Paste`) as it pastes
@@ -572,8 +646,12 @@ mod platform {
             let _ = self.view.focus_parent();
         }
 
-        /// The system scales the view with its window: nothing to do.
-        pub fn set_scale(&self, _: f32) {}
+        /// The system scales the view with its window; Windows' drops are in pixels
+        /// (`page_point`).
+        pub fn set_scale(&self, _scale: f32) {
+            #[cfg(target_os = "windows")]
+            self.scale.set(_scale);
+        }
 
         pub fn set_bounds(&self, x: f32, y: f32, width: f32, height: f32) {
             let _ = self.view.set_bounds(Rect {
@@ -648,9 +726,13 @@ mod platform {
         pub fn replace_selection(&self, _: &str) {}
         pub fn replace_body(&self, _: &str) {}
         pub fn allow_images(&self, _: bool) {}
+        pub fn signature_pictures(&self, _: bool) {}
         pub fn clear_images(&self) {}
         pub fn put_image(&self, _: &str, _: &str) {}
-        pub fn insert_image(&self, _: &str, _: &str) {}
+        pub fn insert_image(&self, _: &str, _: &str, _: Option<(f32, f32)>, _: Option<&str>) {}
+        pub fn page_point(&self, at: (f32, f32)) -> (f32, f32) {
+            at
+        }
         pub fn paste_fallback(&self) {}
         pub fn theme(&self, _: serde_json::Value) {}
         pub fn tab_leaves(&self) {}
@@ -766,6 +848,12 @@ mod drawn {
             self.call("allowImages", &[on.into()]);
         }
 
+        /// A signature's pictures (Settings' signature editor): centred on their line, as
+        /// the engine writes them, and one may stand beside the text.
+        pub fn signature_pictures(&self, on: bool) {
+            self.call("signaturePictures", &[on.into()]);
+        }
+
         pub fn clear_images(&self) {
             self.call("clearImages", &[]);
         }
@@ -774,12 +862,25 @@ mod drawn {
             self.call("putImage", &[id.into(), data_uri.into()]);
         }
 
-        pub fn insert_image(&self, id: &str, data_uri: &str) {
-            self.call("insertImage", &[id.into(), data_uri.into()]);
+        pub fn insert_image(
+            &self,
+            id: &str,
+            data_uri: &str,
+            at: Option<(f32, f32)>,
+            name: Option<&str>,
+        ) {
+            let (x, y) = at.map_or((None, None), |(x, y)| (Some(x), Some(y)));
+            let args = [id.into(), data_uri.into(), x.into(), y.into(), name.into()];
+            self.call("insertImage", &args);
         }
 
         pub fn paste_fallback(&self) {
             self.call("pasteFallback", &[]);
+        }
+
+        /// The app takes drops itself here, in the page's own points (`EditorEvent::Dropped`).
+        pub fn page_point(&self, at: (f32, f32)) -> (f32, f32) {
+            at
         }
 
         pub fn exec(&self, command: &str) {
@@ -908,7 +1009,7 @@ mod tests {
         assert!(parse(r#"{"t":"key","k":"rm -rf"}"#).is_none());
         assert!(matches!(
             parse(r#"{"t":"pointer","on":true}"#),
-            Some(EditorEvent::Pointer(true))
+            Some(EditorEvent::Pointer(Some(gpui::CursorStyle::PointingHand)))
         ));
         assert!(parse(r#"{"t":"pointer","on":"yes"}"#).is_none());
         assert!(matches!(

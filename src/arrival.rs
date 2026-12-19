@@ -50,10 +50,6 @@ impl Arrival {
         self.part(0.2, 0.7)
     }
 
-    pub fn headline(self) -> f32 {
-        self.part(0.3, 0.9)
-    }
-
     pub fn line(self) -> f32 {
         self.part(0.5, 0.8)
     }
@@ -74,13 +70,7 @@ mod tests {
     use super::*;
 
     fn parts(at: Arrival) -> Vec<f32> {
-        let mut all = vec![
-            at.horizon(),
-            at.date(),
-            at.headline(),
-            at.line(),
-            at.below(),
-        ];
+        let mut all = vec![at.horizon(), at.date(), at.line(), at.below()];
         all.extend((0..4).map(|i| at.glow(i)));
         all.extend((0..48).map(|i| at.star(i)));
         all
@@ -105,6 +95,6 @@ mod tests {
     #[test]
     fn a_slow_frame_does_not_swallow_it() {
         let next = Arrival::START.after(3.).expect("still arriving");
-        assert!(next.headline() == 0.);
+        assert!(next.date() == 0.);
     }
 }

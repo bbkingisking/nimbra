@@ -15,8 +15,9 @@ use crate::discover::Found;
 use crate::imap_mail::Credential;
 use crate::mail::AppPasswordProvider;
 use crate::servers::{Secret, Security, Server, Servers};
-use crate::settings::AccountRef;
+use crate::settings::{AccountRef, Settings};
 use crate::ui::{error_callout, primary_fill, warning_callout};
+use nimbra_core::accounts::Kind;
 
 #[path = "add_account/convert.rs"]
 mod convert;
@@ -556,8 +557,9 @@ impl Nimbra {
             cx.notify();
             return;
         }
+        let kind = if sheet.jmap { Kind::Jmap } else { Kind::Imap };
         if sheet.for_account.is_none()
-            && let Some(why) = already_here(&self.settings.accounts, &email)
+            && let Some(why) = already_here(&self.settings, &email, kind)
         {
             sheet.error = Some(why.into());
             cx.notify();
@@ -866,8 +868,14 @@ impl Nimbra {
         from_sheet: bool,
         cx: &mut Context<Self>,
     ) -> Result<(), SharedString> {
+        let kind = match credential {
+            Credential::Microsoft(_) => Kind::Microsoft,
+            Credential::Password(_) => Kind::Imap,
+        };
+        // Added again while it is off: a new sign-in to that one, which turns it on.
+        let for_account = for_account.or_else(|| back_on(&self.settings, &email, kind));
         if for_account.is_none()
-            && let Some(why) = already_here(&self.settings.accounts, &email)
+            && let Some(why) = already_here(&self.settings, &email, kind)
         {
             return Err(why);
         }
@@ -967,9 +975,12 @@ impl Nimbra {
                     jmap: None,
                     own: Default::default(),
                 });
+                self.settings
+                    .add_sent_with_signature(&id, &t!("settings-signature-sent-with"));
                 self.start_first_sync(&id, cx);
             }
         }
+        nimbra_core::accounts::turn_on(&mut self.settings, &id);
         self.settings.active = id.clone();
         self.save_settings(cx);
         self.close_account_sheet(cx);
@@ -1036,8 +1047,10 @@ impl Nimbra {
         token: String,
         cx: &mut Context<Self>,
     ) -> Result<(), SharedString> {
+        // Added again while it is off: a new sign-in to that one, which turns it on.
+        let for_account = for_account.or_else(|| back_on(&self.settings, &email, Kind::Jmap));
         if for_account.is_none()
-            && let Some(why) = already_here(&self.settings.accounts, &email)
+            && let Some(why) = already_here(&self.settings, &email, Kind::Jmap)
         {
             return Err(why);
         }
@@ -1122,10 +1135,13 @@ impl Nimbra {
                     own: Default::default(),
                 };
                 self.settings.accounts.push(account.clone());
+                self.settings
+                    .add_sent_with_signature(&id, &t!("settings-signature-sent-with"));
                 self.start_first_sync(&id, cx);
                 account
             }
         };
+        nimbra_core::accounts::turn_on(&mut self.settings, &id);
         self.settings.active = id.clone();
         self.save_settings(cx);
         self.close_account_sheet(cx);
@@ -1168,7 +1184,7 @@ impl Nimbra {
                         .gap(dp(12.))
                         .pt(dp(10.))
                         .child(div().pb(dp(12.)).child(provider_fan(t)))
-                        .child(serif(&title, 32., t.text))
+                        .child(title_text(&title, 22., t.text))
                         .child(
                             div()
                                 .max_w(dp(330.))
@@ -1194,7 +1210,7 @@ impl Nimbra {
                 .flex()
                 .flex_col()
                 .gap(dp(14.))
-                .child(serif(
+                .child(title_text(
                     &match () {
                         _ if asking_again => t!("app-status-sign-in-again"),
                         _ if sheet.gmail => "Gmail".into(),
@@ -1202,7 +1218,7 @@ impl Nimbra {
                         _ if sheet.jmap => "JMAP".into(),
                         _ => t!("accounts-another-address"),
                     },
-                    28.,
+                    20.,
                     t.text,
                 ))
                 // Signing in again to a JMAP account still says where a new token is made.
@@ -2701,16 +2717,33 @@ fn guess(email: &str) -> Servers {
 }
 
 /// Why an address cannot be added: it is here already, signed in with Google or with its
-/// own servers.
-fn already_here(accounts: &[AccountRef], email: &str) -> Option<SharedString> {
-    let existing = accounts
+/// own servers. Not when it is turned off and signs in as `kind`: adding it again turns it
+/// back on (`back_on`).
+fn already_here(settings: &Settings, email: &str, kind: Kind) -> Option<SharedString> {
+    let existing = settings
+        .accounts
         .iter()
         .find(|a| a.email.eq_ignore_ascii_case(email.trim()))?;
+    if back_on(settings, email, kind).is_some() {
+        return None;
+    }
     Some(if existing.kind() == nimbra_core::accounts::Kind::Gmail {
         t!("accounts-already-with-google")
     } else {
         t!("accounts-already-there")
     })
+}
+
+/// The account turned off that adding `email` again as `kind` turns back on, with the
+/// sign-in just made, as Google's sign-in does (`remember_account`).
+fn back_on(settings: &Settings, email: &str, kind: Kind) -> Option<String> {
+    settings
+        .accounts
+        .iter()
+        .find(|a| {
+            settings.is_off(&a.id) && a.kind() == kind && a.email.eq_ignore_ascii_case(email.trim())
+        })
+        .map(|a| a.id.clone())
 }
 
 /// A way to add an account, as the sheet's first step offers it.
@@ -3816,30 +3849,62 @@ mod tests {
             jmap: None,
             own: Default::default(),
         };
-        let accounts = [
-            // An old install's first account, Gmail's, has no id of its own.
-            account("", "first@example.com", None),
-            account("g1", "jo@example.com", None),
-            account(
-                "i1",
-                "ana@example.com",
-                Some(crate::servers::gmail("ana@example.com")),
-            ),
-        ];
+        let mut settings = Settings {
+            accounts: vec![
+                // An old install's first account, Gmail's, has no id of its own.
+                account("", "first@example.com", None),
+                account("g1", "jo@example.com", None),
+                account(
+                    "i1",
+                    "ana@example.com",
+                    Some(crate::servers::gmail("ana@example.com")),
+                ),
+            ],
+            ..Settings::default()
+        };
         let google = Some("That address is already in Nimbra, with Google.".into());
-        assert_eq!(already_here(&accounts, "first@example.com"), google);
-        assert_eq!(already_here(&accounts, " JO@example.com "), google);
+        let there = Some("That account is already in Nimbra.".into());
         assert_eq!(
-            already_here(&accounts, "Ana@Example.com"),
-            Some("That account is already in Nimbra.".into())
+            already_here(&settings, "first@example.com", Kind::Imap),
+            google
         );
-        assert_eq!(already_here(&accounts, "new@example.com"), None);
+        assert_eq!(
+            already_here(&settings, " JO@example.com ", Kind::Imap),
+            google
+        );
+        assert_eq!(
+            already_here(&settings, "Ana@Example.com", Kind::Imap),
+            there
+        );
+        assert_eq!(already_here(&settings, "new@example.com", Kind::Imap), None);
+        // Turned off, it is added again as it signs in, turned back on; another way to
+        // sign in to it is still refused.
+        assert!(nimbra_core::accounts::turn_off(&mut settings, "i1"));
+        assert!(nimbra_core::accounts::turn_off(&mut settings, "g1"));
+        assert_eq!(already_here(&settings, "Ana@Example.com", Kind::Imap), None);
+        assert_eq!(
+            back_on(&settings, " ana@example.com", Kind::Imap).as_deref(),
+            Some("i1")
+        );
+        assert_eq!(
+            already_here(&settings, "ana@example.com", Kind::Jmap),
+            there
+        );
+        assert_eq!(back_on(&settings, "ana@example.com", Kind::Jmap), None);
+        assert_eq!(
+            already_here(&settings, "jo@example.com", Kind::Imap),
+            google
+        );
         // A JMAP account has no servers either, but it is not Google's.
         let mut fastmail = account("j1", "jo@fastmail.com", None);
         fastmail.jmap = Some(fastmail_session());
+        let settings = Settings {
+            accounts: vec![fastmail, account("", "first@example.com", None)],
+            ..Settings::default()
+        };
         assert_eq!(
-            already_here(&[fastmail], "Jo@Fastmail.com"),
-            Some("That account is already in Nimbra.".into())
+            already_here(&settings, "Jo@Fastmail.com", Kind::Jmap),
+            there
         );
     }
 

@@ -60,6 +60,7 @@ actions-menu-nowhere = Δεν υπάρχει ακόμη πού να μετακι
 actions-menu-copy = Αντιγραφή
 actions-menu-open-link = Άνοιγμα συνδέσμου
 actions-menu-copy-link = Αντιγραφή συνδέσμου
+actions-link-copied = Ο σύνδεσμος αντιγράφηκε
 
 # The composer's signature menu.
 actions-menu-no-signature = Χωρίς υπογραφή
@@ -96,15 +97,18 @@ actions-menu-empty-bin =
     }
 
 # The reading pane's ⋯ menu.
-actions-menu-reader-view = Μετάβαση σε προβολή ανάγνωσης
-actions-menu-original = Μετάβαση στο πρωτότυπο
+actions-menu-reader-view = Προβολή ανάγνωσης
+actions-menu-original = Αρχική προβολή
 actions-menu-forward-attachment = Προώθηση ως συνημμένο
-actions-menu-print-conversation = Εκτύπωση συζήτησης…
-actions-menu-print-message = Εκτύπωση αυτού του μηνύματος…
-actions-menu-print = Εκτύπωση…
-actions-menu-block-sender = Αποκλεισμός αποστολέα
-actions-menu-unblock-sender = Άρση αποκλεισμού αποστολέα
-actions-menu-remind-if-no-reply = Υπενθύμιση αν δεν υπάρξει απάντηση…
+actions-menu-print-conversation = Εκτύπωση συζήτησης
+actions-menu-print = Εκτύπωση
+actions-menu-block-name = Αποκλεισμός { $name }
+actions-menu-unblock-name = Άρση αποκλεισμού { $name }
+actions-menu-delete-message = Διαγραφή αυτού του μηνύματος
+actions-menu-restore-message = Επαναφορά αυτού του μηνύματος
+actions-menu-mark-unread-from-here = Σήμανση ως μη αναγνωσμένων από εδώ
+actions-menu-translate = Μετάφραση
+actions-menu-remind-if-no-reply = Υπενθύμιση αν δεν υπάρξει απάντηση
 
 # Emptying Spam or Trash. { $name } is the bin's name (actions-bin-spam or actions-bin-trash).
 
@@ -209,4 +213,5 @@ actions-swipe-button-star = Αστέρι
 actions-swipe-button-star-tip = Αστέρι
 actions-swipe-button-unstar = Χωρίς αστέρι
 actions-swipe-button-unstar-tip = Αφαίρεση αστεριού
+actions-message-deleted = Το μήνυμα μετακινήθηκε στον Κάδο
 actions-menu-send-now = Αποστολή τώρα

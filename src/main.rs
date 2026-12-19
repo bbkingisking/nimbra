@@ -20,6 +20,7 @@ mod codes;
 mod composer_place;
 mod csd;
 mod data;
+mod daylight;
 mod drag_scroll;
 mod edge_scroll;
 mod editor;
@@ -137,6 +138,7 @@ macro_rules! icons {
 }
 
 static ICONS: &[(&str, &[u8])] = icons![
+    "wordmark",
     "inbox",
     "wifi-off",
     "text-size",
@@ -209,6 +211,7 @@ static ICONS: &[(&str, &[u8])] = icons![
     "clear-format",
     "undo",
     "redo",
+    "crescent",
     "strikethrough",
     "text-color",
     "font",
@@ -788,12 +791,6 @@ fn main() {
                 Cow::Borrowed(include_bytes!("../assets/fonts/Geist-SemiBold.ttf").as_slice()),
                 Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-Regular.ttf").as_slice()),
                 Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-Medium.ttf").as_slice()),
-                Cow::Borrowed(
-                    include_bytes!("../assets/fonts/InstrumentSerif-Regular.ttf").as_slice(),
-                ),
-                Cow::Borrowed(
-                    include_bytes!("../assets/fonts/InstrumentSerif-Italic.ttf").as_slice(),
-                ),
             ])
             .expect("bundled fonts should load");
 

@@ -143,6 +143,11 @@ cat > "$APP/Contents/Info.plist" <<PLIST
       <key>CFBundleURLSchemes</key><array><string>mailto</string></array>
       <key>CFBundleTypeRole</key><string>Editor</string>
     </dict>
+    <dict>
+      <key>CFBundleURLName</key><string>Nimbra Email Link</string>
+      <key>CFBundleURLSchemes</key><array><string>nimbra</string></array>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+    </dict>
   </array>
 </dict>
 </plist>

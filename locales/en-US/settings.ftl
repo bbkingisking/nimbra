@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Refresh
 
 settings-blocked = Blocked senders
 settings-blocked-what = Their mail goes straight to the Blocked label, marked read, and never notifies.
-settings-blocked-how = To block someone, open their message and choose Block sender in the ⋯ menu.
+settings-blocked-how = To block someone, open their message and choose Block in that message's ⋯ menu.
 settings-blocked-none = No one is blocked
 settings-blocked-unblock = Unblock
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -61,6 +61,12 @@ settings-sign-out = Sign out
 # { $email } is the account's address.
 settings-sign-out-title = Sign out of { $email }?
 settings-sign-out-detail = Nimbra signs out of it and deletes its mail from this { -device }. Its mail on the server, and your other accounts, stay as they are.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = Turn off account
+settings-account-turn-on = Turn on account
+# The switch's tip when the account is the only one on.
+settings-account-last-on = At least one account stays on
 
 # Settings › General
 
@@ -190,6 +196,12 @@ settings-separation-lines = Lines
 settings-separation-stripes = Stripes
 settings-subject-own-line = Subject on its own line
 settings-subject-own-line-detail = In the message list, the start of the email goes under the subject.
+settings-two-line-preview = Preview on two lines
+settings-two-line-preview-detail = Under the subject, the start of the email takes two lines, in the space of one.
+settings-unread-stand-out = Make unread mail stand out
+settings-unread-stand-out-detail = Unread mail in bold, read mail quieter.
+settings-account-colors = Account colors
+settings-account-colors-detail = In a list of several accounts, such as All inboxes, a thin bar in each account’s color runs down the left of its emails.
 # Settings › Appearance: which buttons a conversation's row in the list shows under the pointer.
 settings-row-buttons = Buttons on a conversation, up to four
 settings-row-button-done = Mark done
@@ -257,7 +269,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Manually
 settings-original = Show original formatting
-settings-original-detail = Press V to switch one message.
+settings-original-detail = Press ⇧V to switch one message.
 settings-images = Load remote images
 settings-images-detail = Images can tell senders you opened their mail.
 # A list of senders (email addresses) and domains whose remote images load although the switch above is off.
@@ -331,6 +343,8 @@ settings-signatures-account = Each account has its signatures, and any shared wi
 # A notice: { $n } is how many signatures an account can have.
 settings-signature-limit = An account can have { $n } signatures.
 settings-signature-new = New signature
+# A new account's first signature. Keep the word "Nimbra" as it is: it becomes a link to nimbra.me.
+settings-signature-sent-with = Sent with Nimbra
 # Beside the default signature, and its badge.
 settings-signature-default = Default
 settings-signature-make-default = Make default
@@ -370,25 +384,15 @@ settings-signature-html-only = This signature has HTML the text editor can't kee
 settings-signature-edit-html = Edit in HTML
 settings-signature-empty = This signature is empty.
 settings-signature-placeholder = Write your signature…
-# The signature's picture (a logo), in rows under its editor. It is sent inside each
-# message, not as an attachment.
+# Pictures in the signature's text (a logo), added from the row under its editor. They
+# are sent inside each message, not as attachments.
 settings-signature-picture = Picture
-settings-signature-picture-detail = A logo or photo: PNG, JPEG, GIF or WebP. It goes inside each message, not as an attachment.
+settings-signature-picture-detail = A logo or photo: PNG, JPEG, GIF or WebP, put in at the cursor. Drag it to move it, click it to size it. It goes inside each message, not as an attachment.
 settings-signature-picture-add = Add picture…
-settings-signature-picture-change = Change…
 # On the button while the chosen file is being prepared.
 settings-signature-picture-adding = Adding…
-settings-signature-picture-remove = Remove picture
 # The Open dialog's button.
 settings-signature-picture-prompt = Choose
-# Where the picture goes, and how large it is shown.
-settings-signature-picture-placement = Placement
-settings-signature-picture-beside = Beside text
-settings-signature-picture-above = Above text
-settings-signature-picture-size = Size
-settings-signature-picture-small = Small
-settings-signature-picture-medium = Medium
-settings-signature-picture-large = Large
 # Why the file chosen could not be the picture.
 settings-signature-picture-unreadable = The file couldn't be read.
 settings-signature-picture-too-large = That file is over 10 MB. Choose a smaller one.

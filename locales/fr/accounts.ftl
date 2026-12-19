@@ -32,6 +32,9 @@ accounts-cleared = Le courrier conservé sur votre { -device } a été effacé. 
 accounts-still-sending = Un message de ce compte est encore en cours d’envoi. Réessayez de vous déconnecter dans un instant.
 # { $email } is the account’s address.
 accounts-removed = { $email } a été supprimé. Son courrier a été retiré de votre { -device }.
+# { $email } is the account’s address.
+accounts-turned-off = { $email } est désactivé. Réactivez-le dans Réglages › Comptes.
+accounts-still-sending-off = Un message de ce compte est encore en cours d’envoi. Réessayez de le désactiver dans un instant.
 accounts-signed-out-other = Vous êtes déconnecté de ce compte. Son courrier a été retiré de votre { -device }.
 accounts-signed-out = Vous êtes déconnecté. Le courrier conservé sur votre { -device } a été supprimé.
 accounts-picture-not-opened = Nimbra n’a pas pu ouvrir ce fichier. Choisissez une autre image.

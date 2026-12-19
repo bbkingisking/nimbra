@@ -293,6 +293,11 @@ pub(super) struct SettingsWindow {
     sig_chips_measured: bool,
     /// The signature (id) whose picture is being read and prepared.
     sig_picture_busy: Option<String>,
+    /// The pictures in the text editor's signature, by the placeholder id the editor holds
+    /// them by (`nimbra-img:`), as a message's are (`paste_media`).
+    sig_images: HashMap<String, crate::paste_media::InlineImage>,
+    /// Pictures chosen from another tab, put in once the text editor opens.
+    sig_pending_pictures: Vec<crate::paste_media::InlineImage>,
     /// Why the last picture chosen could not be used, for the signature (id) it was for.
     sig_picture_note: Option<(String, SharedString)>,
     /// A signature just made, whose chip the row scrolls to when it is next drawn.
@@ -611,6 +616,8 @@ impl SettingsWindow {
             sig_anchor: Default::default(),
             sig_chips_scroll: gpui::ScrollHandle::new(),
             sig_picture_busy: None,
+            sig_images: HashMap::new(),
+            sig_pending_pictures: Vec::new(),
             sig_picture_note: None,
             sig_scroll_to: None,
             sig_chips_measured: false,
@@ -1382,6 +1389,10 @@ impl Render for SettingsWindow {
                     this.blocked = None;
                     this.forget_usage();
                     cx.notify();
+                } else {
+                    // Gone to the back while a key was being typed: the app's keys were let
+                    // go for it (`start_record`), and the window in front needs them.
+                    this.end_record(cx);
                 }
             }));
         }
@@ -1408,7 +1419,7 @@ impl Render for SettingsWindow {
         let tab = self.tab;
         // The pane beside the sections (210), at most 680 wide, inside its padding (40 a
         // side), then inside a card's border (1 a side) and a row's padding (16 a side).
-        let width = from_screen(window.viewport_size().width);
+        let width = from_screen(crate::csd::content_size(window).width);
         self.single = width < SECTIONS_W + PAGE_MIN;
         let (single, listing) = (self.single, self.single && self.listing);
         let pane = if single { width } else { width - SECTIONS_W }.max(PAGE_FLOOR);
@@ -1453,7 +1464,7 @@ impl Render for SettingsWindow {
         let sidebar_focus = self.sidebar_focus.clone();
         let back_stop = self.stops.get("settings-back", cx);
         let sections_stop = self.stops.get("settings-sections-back", cx);
-        div()
+        let root = div()
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(t.surface))
             .key_context("Settings")
@@ -1626,7 +1637,7 @@ impl Render for SettingsWindow {
                                 // scroll sideways past.
                                 Tab::About => d
                                     .min_w(dp(0.))
-                                    .min_h(window.viewport_size().height)
+                                    .min_h(crate::csd::content_size(window).height)
                                     .justify_center()
                                     .py(dp(40.)),
                                 // A definite width rather than a maximum: text wrapped
@@ -1684,9 +1695,9 @@ impl Render for SettingsWindow {
                                 )
                             })
                             .when(tab != Tab::About, |d| {
-                                d.child(serif(
+                                d.child(title_text(
                                     &subpage.map_or(tab.label(), |(_, title)| title),
-                                    34.,
+                                    22.,
                                     t.text,
                                 ))
                             })
@@ -1709,7 +1720,8 @@ impl Render for SettingsWindow {
             // Its own frame where the desktop draws none (`csd`).
             .children(crate::csd::frame(window, &t, true, |window, cx| {
                 window.dispatch_action(Box::new(HideWindow), cx)
-            }))
+            }));
+        crate::csd::window(window, &t, root)
     }
 }
 
@@ -2040,6 +2052,35 @@ impl SettingsWindow {
                 .id(id)
                 .stop(self.stops.get(id, cx).round(10.5), t)
                 .on_click(cx.listener(move |this, _, _, cx| this.set(cx, |n| flip(n)))),
+        )
+    }
+
+    /// A switch row that flips part of the list's look (`ListLook`), saved with it.
+    #[allow(clippy::too_many_arguments)]
+    fn look_toggle(
+        &self,
+        t: &Theme,
+        id: &'static str,
+        label: &str,
+        detail: &str,
+        on: bool,
+        cx: &mut Context<Self>,
+        flip: fn(&mut ListLook),
+    ) -> AnyElement {
+        row(
+            t,
+            label,
+            detail,
+            switch(t, on)
+                .id(id)
+                .stop(self.stops.get(id, cx).round(10.5), t)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.owner.update(cx, |n, cx| {
+                        let mut next = n.look;
+                        flip(&mut next);
+                        n.set_look(next, cx);
+                    });
+                })),
         )
     }
 
@@ -2837,6 +2878,9 @@ impl SettingsWindow {
         let usage = self.usage(cx);
         let n = self.owner.read(cx);
         let accounts = n.settings.accounts.clone();
+        // Turned off, an account keeps its place here, with its switch off.
+        let off = n.settings.off_accounts.clone();
+        let on_count = n.settings.on_accounts().count();
         let active = n.account_id.clone();
         let connected = n.connection.is_some();
         // Google's sign-in needs its setup; any other address does not.
@@ -2867,13 +2911,15 @@ impl SettingsWindow {
             .map(|(i, account)| {
                 // The account whose mail the window has: its avatar is drawn as the user's own.
                 let current = account.id == active;
+                let on = !off.contains(&account.id);
                 let remove = (account.id.clone(), account.email.clone());
                 let choose_for = account.id.clone();
                 let unchoose_for = account.id.clone();
-                let has_chosen = chosen.contains(&account.id);
+                let has_chosen = on && chosen.contains(&account.id);
                 // A Microsoft sign-in made before Nimbra asked for the profile: signing in
                 // again lets Microsoft share the photo.
-                let photo_refused = provider_of(account).0 == Provider::Microsoft
+                let photo_refused = on
+                    && provider_of(account).0 == Provider::Microsoft
                     && !has_chosen
                     && photo_answers.get(&account.id) == Some(&PhotoAnswer::NotAllowed);
                 let sign_in_for = account.id.clone();
@@ -2883,6 +2929,7 @@ impl SettingsWindow {
                 let token_for = account
                     .jmap
                     .as_ref()
+                    .filter(|_| on)
                     .map(|server| (account.id.clone(), server.is_fastmail()));
                 let hint = account_hint
                     .as_ref()
@@ -2915,7 +2962,8 @@ impl SettingsWindow {
                     .unwrap_or_default();
                 let provider_line = format!("{provider}{kept_here}");
                 // The row as it shows, for its card while it is dragged (`glide::lifted`):
-                // its photo and badge, address, provider, any note, Sign out and the grip.
+                // its photo and badge, address, provider, any note, its switch, Sign out and
+                // the grip.
                 let look: crate::glide::Look = {
                     let dark = t.dark;
                     let photo = photos.get(&account.id).cloned();
@@ -2990,6 +3038,7 @@ impl SettingsWindow {
                                     .flex_none()
                                     .items_center()
                                     .gap(dp(4.))
+                                    .child(switch(&t, on).mr(dp(4.)))
                                     .child(
                                         div()
                                             .flex()
@@ -3021,13 +3070,17 @@ impl SettingsWindow {
                     .relative()
                     .flex_none()
                     .size(dp(36.))
-                    .cursor_pointer()
-                    .tooltip(tip(t.dark, t!("settings-account-choose-picture"), ""))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        let id = choose_for.clone();
-                        this.owner
-                            .update(cx, |n, cx| n.choose_account_picture(id, cx));
-                    }))
+                    // Turned off, it is dimmed and its picture is left as it is.
+                    .when(!on, |d| d.opacity(0.5))
+                    .when(on, |d| {
+                        d.cursor_pointer()
+                            .tooltip(tip(t.dark, t!("settings-account-choose-picture"), ""))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                let id = choose_for.clone();
+                                this.owner
+                                    .update(cx, |n, cx| n.choose_account_picture(id, cx));
+                            }))
+                    })
                     .child(if let Some(photo) = photos.get(&account.id) {
                         me_avatar(Some(photo), &initials, 36.)
                     } else if current {
@@ -3046,7 +3099,7 @@ impl SettingsWindow {
                             .rounded_full()
                             .bg(scrim)
                             .invisible()
-                            .group_hover(hover_group.clone(), |s| s.visible())
+                            .when(on, |d| d.group_hover(hover_group.clone(), |s| s.visible()))
                             .child(icon("image", 14., t.text)),
                     )
                     .child(
@@ -3174,6 +3227,7 @@ impl SettingsWindow {
                     .flex_1()
                     .min_w(dp(0.))
                     .gap(dp(4.))
+                    .when(!on, |d| d.opacity(0.5))
                     // The address.
                     .child(
                         div().flex().items_center().h(dp(22.)).min_w(dp(0.)).child(
@@ -3194,30 +3248,74 @@ impl SettingsWindow {
                 let rose = t.rose;
                 let hover = t.hover;
                 let edit_for = account.id.clone();
+                let flip_for = account.id.clone();
+                // The last account on stays on: its switch is dimmed and says so.
+                let last_on = on && on_count < 2;
                 let ends = div()
                     .flex()
                     .flex_none()
                     .items_center()
                     .gap(dp(4.))
-                    // Its page: name, colour, and signing in again.
-                    .child(
-                        div()
-                            .id(("edit-account", i))
-                            .stop(self.stops.get(("edit-account", i), cx), t)
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .size(dp(30.))
-                            .rounded(dp(8.))
-                            .cursor_pointer()
-                            .hover(move |s| s.bg(hover))
-                            .tooltip(tip(t.dark, t!("settings-account-edit"), ""))
-                            .child(icon("draft", 15., t.text3))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.editing_account = Some(edit_for.clone());
-                                cx.notify();
-                            })),
-                    )
+                    // On or off: off, it is not checked and the main window leaves it out.
+                    .when(several, |d| {
+                        d.child(
+                            switch(t, on)
+                                .id(("account-on", i))
+                                .mr(dp(4.))
+                                .when(last_on, |d| {
+                                    d.opacity(0.5).cursor_default().tooltip(tip(
+                                        t.dark,
+                                        t!("settings-account-last-on"),
+                                        "",
+                                    ))
+                                })
+                                .when(!last_on, |d| {
+                                    d.stop(self.stops.get(("account-on", i), cx).round(10.5), t)
+                                        .tooltip(tip(
+                                            t.dark,
+                                            if on {
+                                                t!("settings-account-turn-off")
+                                            } else {
+                                                t!("settings-account-turn-on")
+                                            },
+                                            "",
+                                        ))
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            let id = flip_for.clone();
+                                            this.owner.update(cx, |n, cx| {
+                                                if on {
+                                                    n.turn_account_off(id, cx)
+                                                } else {
+                                                    n.turn_account_on(id, cx)
+                                                }
+                                            });
+                                        }))
+                                }),
+                        )
+                    })
+                    // Its page: name, colour, and signing in again. Turned off, it has none
+                    // (signing in would connect it): room is kept, so the buttons line up.
+                    .when(on, |d| {
+                        d.child(
+                            div()
+                                .id(("edit-account", i))
+                                .stop(self.stops.get(("edit-account", i), cx), t)
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .size(dp(30.))
+                                .rounded(dp(8.))
+                                .cursor_pointer()
+                                .hover(move |s| s.bg(hover))
+                                .tooltip(tip(t.dark, t!("settings-account-edit"), ""))
+                                .child(icon("draft", 15., t.text3))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.editing_account = Some(edit_for.clone());
+                                    cx.notify();
+                                })),
+                        )
+                    })
+                    .when(!on, |d| d.child(div().flex_none().size(dp(30.))))
                     // Sign out asks first, in a dialog.
                     .child(
                         div()
@@ -3408,8 +3506,10 @@ impl SettingsWindow {
     fn appearance(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
         let conversations = n.settings.conversations;
-        let (theme, colors, size, zoom, newest_first, subject_own_line, look) = (
+        let several_accounts = n.settings.on_accounts().count() > 1;
+        let (theme, dark_emails, colors, size, zoom, newest_first, subject_own_line, look) = (
             n.settings.theme,
+            n.settings.dark_emails,
             n.settings.theme_colors,
             n.settings.reader_text,
             // The size drawn at: what was picked, or the largest that fits below it.
@@ -3719,6 +3819,40 @@ impl SettingsWindow {
                 |n| n.settings.subject_own_line = !n.settings.subject_own_line,
             )
         });
+        // Two lines take the room of one only at the default density, under a subject on its
+        // own line (`RowText::with_two_line_preview`).
+        let preview_row = (look.density == Density::Default && subject_own_line).then(|| {
+            self.look_toggle(
+                t,
+                "two-line-preview",
+                &t!("settings-two-line-preview"),
+                &t!("settings-two-line-preview-detail"),
+                look.two_line_preview,
+                cx,
+                |look| look.two_line_preview = !look.two_line_preview,
+            )
+        });
+        let unread_row = self.look_toggle(
+            t,
+            "unread-stand-out",
+            &t!("settings-unread-stand-out"),
+            &t!("settings-unread-stand-out-detail"),
+            look.unread_stand_out,
+            cx,
+            |look| look.unread_stand_out = !look.unread_stand_out,
+        );
+        // Only a list of several accounts has rows to tell apart.
+        let account_colors_row = several_accounts.then(|| {
+            self.look_toggle(
+                t,
+                "account-colors",
+                &t!("settings-account-colors"),
+                &t!("settings-account-colors-detail"),
+                look.account_colors,
+                cx,
+                |look| look.account_colors = !look.account_colors,
+            )
+        });
         // The mail list is listed again the other way at once (`Nimbra::set_conversations`).
         let conversations_row = row(
             t,
@@ -3746,6 +3880,17 @@ impl SettingsWindow {
                     cx.refresh_windows();
                 })),
         );
+        // Under the theme, as part of how the dark one looks: light emails darkened with it
+        // (`dark_mail.js`, on every platform), or left as their senders made them.
+        let dark_emails_row = self.toggle(
+            t,
+            "dark-emails",
+            &t!("settings-dark-emails"),
+            &t!("settings-dark-emails-detail"),
+            dark_emails,
+            cx,
+            |n| n.settings.dark_emails = !n.settings.dark_emails,
+        );
         let row_buttons = self.row_buttons(t, cx);
         let pictures = self.profile_pictures(t, cx);
         // Only the Mac's Dock takes another icon from a running app: Windows' shortcuts and a
@@ -3758,7 +3903,7 @@ impl SettingsWindow {
             )
         });
         [
-            group(t, Some(&t!("settings-theme")), vec![tiles]),
+            group(t, Some(&t!("settings-theme")), vec![tiles, dark_emails_row]),
             group(
                 t,
                 Some(&t!("settings-colors")),
@@ -3785,6 +3930,9 @@ impl SettingsWindow {
                 None,
                 lines_row
                     .into_iter()
+                    .chain(preview_row)
+                    .chain([unread_row])
+                    .chain(account_colors_row)
                     .chain([order_row, conversations_row])
                     .collect(),
             ),
@@ -4591,11 +4739,10 @@ impl SettingsWindow {
 
     fn reading(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
-        let (mark, original, images, dark_emails, reader_images) = (
+        let (mark, original, images, reader_images) = (
             n.settings.mark_read,
             n.settings.original_view,
             n.settings.load_images,
-            n.settings.dark_emails,
             n.settings.reader_images,
         );
         let mark_label = t!("settings-mark-read");
@@ -4623,7 +4770,7 @@ impl SettingsWindow {
                 |n, i| n.settings.mark_read = [MarkRead::Open, MarkRead::Delay, MarkRead::Never][i],
             ),
         );
-        let mut rows = vec![
+        let rows = vec![
             mark_row,
             self.toggle(
                 t,
@@ -4662,21 +4809,6 @@ impl SettingsWindow {
                 },
             ),
         ];
-        // Darkening needs WebKit (see webview.rs), so the switch is only where it works.
-        if cfg!(target_os = "macos") {
-            rows.insert(
-                2,
-                self.toggle(
-                    t,
-                    "dark-emails",
-                    &t!("settings-dark-emails"),
-                    &t!("settings-dark-emails-detail"),
-                    dark_emails,
-                    cx,
-                    |n| n.settings.dark_emails = !n.settings.dark_emails,
-                ),
-            );
-        }
         let mut out = vec![group(t, None, rows)];
         out.extend(self.images_from(t, cx));
         out
@@ -4797,7 +4929,7 @@ impl SettingsWindow {
         let mut rows = vec![undo_row, quote_row, done_row, remind_row];
         // With several accounts: the one All inboxes and links from other apps write from.
         let n = self.owner.read(cx);
-        if n.settings.accounts.len() >= 2
+        if n.settings.on_accounts().count() >= 2
             && let Some(id) = n.settings.default_account().map(str::to_string)
         {
             let email = n.settings.default_email().unwrap_or_default().to_string();
@@ -7043,7 +7175,7 @@ impl SettingsWindow {
                     editor.source(self.sig_session, &text);
                 }
                 SigMode::Preview => editor.preview(&crate::signature::for_display(&full)),
-                SigMode::Text => editor.load(self.sig_session, &html, "", false),
+                SigMode::Text => self.load_signature_text(self.sig_session, &html),
             }
             if std::mem::take(&mut self.sig_reveal) {
                 editor.reveal();
@@ -7071,6 +7203,7 @@ impl SettingsWindow {
             EditorEvent::Ready => {
                 if let Some(editor) = &self.sig_editor {
                     editor.tab_leaves();
+                    editor.signature_pictures(true);
                 }
                 self.sig_editor_ready = true;
                 self.sig_loaded = None;
@@ -7092,13 +7225,7 @@ impl SettingsWindow {
                 ..
             } if session == self.sig_session => {
                 if let Some((id, SigMode::Text)) = loaded {
-                    let html = crate::signature::clean_simple(&html);
-                    // Empty lines alone are no signature: messages get none.
-                    let html = if crate::signature::to_text(&html).trim().is_empty() {
-                        String::new()
-                    } else {
-                        html
-                    };
+                    let html = self.signature_from_text(&html);
                     self.sig_ai_edited(&id);
                     self.change_signature(&id, cx, |s| s.html = html);
                 }
@@ -7118,7 +7245,8 @@ impl SettingsWindow {
                     editor.insert_plain(&text);
                 }
             }
-            EditorEvent::Paste { .. } => {}
+            EditorEvent::Paste { .. } => self.paste_into_signature(cx),
+            EditorEvent::Dropped { paths, at } => self.drop_on_signature(paths, at, cx),
             EditorEvent::Focused => {
                 self.sig_parked = false;
                 self.pending_focus = Some(self.sig_editor_focus.clone());
@@ -7173,6 +7301,8 @@ impl SettingsWindow {
         let accounts: Vec<super::menus::AccountChoice> = n
             .signature_accounts()
             .into_iter()
+            // New messages are never from an account turned off.
+            .filter(|(id, _)| pick != AccountPick::SendFrom || !n.settings.is_off(id))
             .map(|(id, email)| super::menus::AccountChoice {
                 photo: n.photos.get(&id).cloned(),
                 on: id == selected,
@@ -8618,7 +8748,7 @@ impl SettingsWindow {
                             .size_full(),
                         ),
                 )
-                .child(serif("Nimbra", 44., t.text))
+                .child(crate::ui::wordmark(t.text))
                 .child(meta(
                     // The version, and what the last check for a new one found.
                     match &update_status {
@@ -9012,6 +9142,7 @@ fn window_picture(t: &Theme, look: ListLook) -> Div {
         density,
         separation,
         starred_first,
+        ..
     } = look;
     // Beside the reading pane rows stay stacked, only closer together (`RowText`).
     let (lines, pad) = match density {

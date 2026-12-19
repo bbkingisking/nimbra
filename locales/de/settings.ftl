@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Aktualisieren
 
 settings-blocked = Blockierte Absender
 settings-blocked-what = Ihre E-Mails landen direkt im Label „Blockiert“, als gelesen markiert und ohne Benachrichtigung.
-settings-blocked-how = Um jemanden zu blockieren, öffne eine Nachricht der Person und wähle „Absender blockieren“ im Menü ⋯.
+settings-blocked-how = Um jemanden zu blockieren, öffne eine Nachricht der Person und wähle „Blockieren“ im Menü ⋯ dieser Nachricht.
 settings-blocked-none = Niemand ist blockiert
 settings-blocked-unblock = Freigeben
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -61,6 +61,12 @@ settings-sign-out = Abmelden
 # { $email } is the account's address.
 settings-sign-out-title = Von { $email } abmelden?
 settings-sign-out-detail = Nimbra meldet sich ab und löscht die E-Mails des Kontos von diesem { -device }. Die E-Mails auf dem Server und deine anderen Konten bleiben, wie sie sind.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = Konto ausschalten
+settings-account-turn-on = Konto einschalten
+# The switch's tip when the account is the only one on.
+settings-account-last-on = Mindestens ein Konto bleibt eingeschaltet
 
 # Settings › General
 
@@ -189,6 +195,12 @@ settings-separation-lines = Linien
 settings-separation-stripes = Streifen
 settings-subject-own-line = Betreff in eigener Zeile
 settings-subject-own-line-detail = In der Nachrichtenliste steht der Anfang der E-Mail unter dem Betreff.
+settings-two-line-preview = Vorschau in zwei Zeilen
+settings-two-line-preview-detail = Unter dem Betreff nimmt der Anfang der E-Mail zwei Zeilen ein, in der Höhe von einer.
+settings-unread-stand-out = Ungelesene E-Mails hervorheben
+settings-unread-stand-out-detail = Ungelesene E-Mails fett, gelesene zurückhaltender.
+settings-account-colors = Kontofarben
+settings-account-colors-detail = In einer Liste mehrerer Konten, etwa Alle Posteingänge, zeigt ein schmaler Balken links die Farbe des Kontos jeder E-Mail.
 settings-row-buttons = Schaltflächen an einer Konversation, bis zu vier
 settings-row-button-done = Als erledigt markieren
 settings-row-button-snooze = Zurückstellen
@@ -255,7 +267,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Manuell
 settings-original = Originalformatierung zeigen
-settings-original-detail = Drücke V, um eine Nachricht umzuschalten.
+settings-original-detail = Drücke ⇧V, um eine Nachricht umzuschalten.
 settings-images = Externe Bilder laden
 settings-images-detail = Bilder können Absendern verraten, dass du ihre E-Mail geöffnet hast.
 settings-images-from = Bilder immer laden von
@@ -326,6 +338,7 @@ settings-signatures-account = Jedes Konto hat seine Signaturen und alle, die mit
 # A notice: { $n } is how many signatures an account can have.
 settings-signature-limit = Ein Konto kann { $n } Signaturen haben.
 settings-signature-new = Neue Signatur
+settings-signature-sent-with = Gesendet mit Nimbra
 # Beside the default signature, and its badge.
 settings-signature-default = Standard
 settings-signature-make-default = Als Standard
@@ -361,22 +374,12 @@ settings-signature-placeholder = Schreib deine Signatur …
 # The signature's picture (a logo), in rows under its editor. It is sent inside each
 # message, not as an attachment.
 settings-signature-picture = Bild
-settings-signature-picture-detail = Ein Logo oder Foto: PNG, JPEG, GIF oder WebP. Es steht in jeder Nachricht, nicht als Anhang.
+settings-signature-picture-detail = Ein Logo oder Foto: PNG, JPEG, GIF oder WebP. Es steht in jeder Nachricht, nicht als Anhang. Es wird an der Einfügemarke eingefügt: Zum Verschieben ziehen, zum Ändern der Größe anklicken.
 settings-signature-picture-add = Bild hinzufügen …
-settings-signature-picture-change = Ändern …
 # On the button while the chosen file is being prepared.
 settings-signature-picture-adding = Wird hinzugefügt …
-settings-signature-picture-remove = Bild entfernen
 # The Open dialog's button.
 settings-signature-picture-prompt = Auswählen
-# Where the picture goes, and how large it is shown.
-settings-signature-picture-placement = Position
-settings-signature-picture-beside = Neben dem Text
-settings-signature-picture-above = Über dem Text
-settings-signature-picture-size = Größe
-settings-signature-picture-small = Klein
-settings-signature-picture-medium = Mittel
-settings-signature-picture-large = Groß
 # Why the file chosen could not be the picture.
 settings-signature-picture-unreadable = Die Datei konnte nicht gelesen werden.
 settings-signature-picture-too-large = Diese Datei ist größer als 10 MB. Wähle eine kleinere.

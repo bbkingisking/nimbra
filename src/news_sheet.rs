@@ -205,13 +205,13 @@ impl Nimbra {
                 .to_uppercase(),
                 t.text3,
             ))
-            .child(serif(
+            .child(title_text(
                 &if done {
                     t!("news-done-title")
                 } else {
                     t!("news-title")
                 },
-                if narrow { 28. } else { 32. },
+                if narrow { 20. } else { 22. },
                 t.text,
             ));
         let body = div()

@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Оновити
 
 settings-blocked = Заблоковані відправники
 settings-blocked-what = Їхні листи потрапляють одразу до мітки «Заблоковані», позначені прочитаними, і ніколи не надсилають сповіщень.
-settings-blocked-how = Щоб когось заблокувати, відкрийте його лист і виберіть «Заблокувати відправника» в меню ⋯.
+settings-blocked-how = Щоб когось заблокувати, відкрийте його лист і виберіть «Заблокувати» в меню ⋯ цього листа.
 settings-blocked-none = Нікого не заблоковано
 settings-blocked-unblock = Розблокувати
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -61,6 +61,12 @@ settings-sign-out = Вийти
 # { $email } is the account's address.
 settings-sign-out-title = Вийти з { $email }?
 settings-sign-out-detail = Nimbra вийде з нього й видалить його пошту з цього { -device }. Його пошта на сервері та ваші інші облікові записи залишаться як є.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = Вимкнути обліковий запис
+settings-account-turn-on = Увімкнути обліковий запис
+# The switch's tip when the account is the only one on.
+settings-account-last-on = Принаймні один обліковий запис лишається ввімкненим
 
 # Settings › General
 
@@ -189,6 +195,12 @@ settings-separation-lines = Лінії
 settings-separation-stripes = Смуги
 settings-subject-own-line = Тема в окремому рядку
 settings-subject-own-line-detail = У списку листів початок листа показується під темою.
+settings-two-line-preview = Попередній перегляд у два рядки
+settings-two-line-preview-detail = Під темою початок листа займає два рядки у висоту одного.
+settings-unread-stand-out = Виділяти непрочитані листи
+settings-unread-stand-out-detail = Непрочитані листи жирним, прочитані приглушено.
+settings-account-colors = Кольори облікових записів
+settings-account-colors-detail = У списку кількох облікових записів, як-от «Усі вхідні», вузька смуга ліворуч від кожного листа показує колір його облікового запису.
 settings-row-buttons = Кнопки біля розмови, не більше чотирьох
 settings-row-button-done = Позначити як готове
 settings-row-button-snooze = Відкласти
@@ -257,7 +269,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Вручну
 settings-original = Показувати оригінальне форматування
-settings-original-detail = Натисніть V, щоб перемкнути один лист.
+settings-original-detail = Натисніть ⇧V, щоб перемкнути один лист.
 settings-images = Завантажувати віддалені зображення
 settings-images-detail = Зображення можуть повідомити відправникам, що ви відкрили їхній лист.
 settings-images-from = Завжди завантажувати зображення від
@@ -328,6 +340,7 @@ settings-signatures-account = Кожен обліковий запис має с
 # A notice: { $n } is how many signatures an account can have.
 settings-signature-limit = Найбільша кількість підписів для облікового запису: { $n }.
 settings-signature-new = Новий підпис
+settings-signature-sent-with = Надіслано з Nimbra
 # Beside the default signature, and its badge.
 settings-signature-default = Стандартний
 settings-signature-make-default = Зробити стандартним
@@ -363,22 +376,12 @@ settings-signature-placeholder = Напишіть свій підпис…
 # The signature's picture (a logo), in rows under its editor. It is sent inside each
 # message, not as an attachment.
 settings-signature-picture = Зображення
-settings-signature-picture-detail = Логотип або фото: PNG, JPEG, GIF чи WebP. Воно вбудовується в кожен лист, а не додається вкладенням.
+settings-signature-picture-detail = Логотип або фото: PNG, JPEG, GIF чи WebP. Воно вбудовується в кожен лист, а не додається вкладенням. Воно вставляється в місце курсора: перетягніть, щоб перемістити, або клацніть, щоб змінити розмір.
 settings-signature-picture-add = Додати зображення…
-settings-signature-picture-change = Змінити…
 # On the button while the chosen file is being prepared.
 settings-signature-picture-adding = Додавання…
-settings-signature-picture-remove = Вилучити зображення
 # The Open dialog's button.
 settings-signature-picture-prompt = Вибрати
-# Where the picture goes, and how large it is shown.
-settings-signature-picture-placement = Розташування
-settings-signature-picture-beside = Поруч із текстом
-settings-signature-picture-above = Над текстом
-settings-signature-picture-size = Розмір
-settings-signature-picture-small = Малий
-settings-signature-picture-medium = Середній
-settings-signature-picture-large = Великий
 # Why the file chosen could not be the picture.
 settings-signature-picture-unreadable = Не вдалося прочитати файл.
 settings-signature-picture-too-large = Цей файл більший за 10 МБ. Виберіть менший.

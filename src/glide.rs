@@ -481,7 +481,11 @@ pub fn over_zone(over: bool) {
 pub fn layer(window: &mut Window) -> AnyElement {
     let listen = gpui::canvas(
         |_, _, _| {},
-        |_, _, window, _| {
+        |_, _, window, cx| {
+            // Ended unheard (`release`): its rows would keep their slide over the new order.
+            if orphaned(window, cx) {
+                window.defer(cx, |window, _| finish(window));
+            }
             window.on_mouse_event(|_: &gpui::MouseUpEvent, phase, window, cx| {
                 if phase == gpui::DispatchPhase::Capture {
                     release(window, cx);
@@ -506,17 +510,43 @@ pub fn layer(window: &mut Window) -> AnyElement {
         .into_any_element()
 }
 
-/// A button came up in `window`: a drag of this window's ends, and once the drop listeners
-/// have had it, its card lands or flies back.
+/// A button came up in `window`: the drag ends, and once the drop listeners have had it,
+/// its card lands or flies back in the window it was dragged in. That can be another of the
+/// app's windows: on Wayland the pointer belongs to whatever window is under it, a pop-up
+/// such as a tooltip too, and GPUI ends the drag there all the same, so the window it
+/// started in never hears the button come up.
 fn release(window: &mut Window, cx: &mut App) {
     if !cx.has_active_drag() {
         return;
     }
-    let id = window.window_handle().window_id();
-    if LIVE.with(|live| live.borrow().as_ref().is_none_or(|l| l.window != id)) {
+    let Some(from) = LIVE.with(|live| live.borrow().as_ref().map(|l| l.window)) else {
         return;
+    };
+    if from == window.window_handle().window_id() {
+        window.defer(cx, |window, _| finish(window));
+    } else if let Some(handle) = cx.windows().into_iter().find(|w| w.window_id() == from) {
+        cx.defer(move |cx| {
+            handle.update(cx, |_, window, _| finish(window)).ok();
+        });
     }
-    window.defer(cx, move |window, _| {
+}
+
+/// Whether a drag of `window`'s is on record that GPUI no longer has: it ended without the
+/// button coming up where `release` hears it.
+fn orphaned(window: &Window, cx: &App) -> bool {
+    !cx.has_active_drag()
+        && LIVE.with(|live| {
+            live.borrow()
+                .as_ref()
+                .is_some_and(|l| l.window == window.window_handle().window_id())
+        })
+}
+
+/// The drag of `window`'s ends: a list it was dragged in takes its rows back to their
+/// places, and its card lands or flies back.
+fn finish(window: &mut Window) {
+    {
+        let id = window.window_handle().window_id();
         let Some(live) = LIVE.with(|live| live.borrow_mut().take()) else {
             return;
         };
@@ -571,7 +601,7 @@ fn release(window: &mut Window, cx: &mut App) {
             })
         });
         window.refresh();
-    });
+    }
 }
 
 /// The cards on their way after a drag in `window`: drawn over everything, gone once there.
@@ -906,6 +936,19 @@ impl Spring2 {
             && self.x.v.abs() < 1.
             && self.y.v.abs() < 1.
     }
+}
+
+/// The lists a drag is still going on in (`List::live`), by name.
+#[cfg(test)]
+pub fn live_lists() -> Vec<&'static str> {
+    LISTS.with(|lists| {
+        lists
+            .borrow()
+            .iter()
+            .filter(|(_, l)| l.live)
+            .map(|(name, _)| *name)
+            .collect()
+    })
 }
 
 #[cfg(test)]

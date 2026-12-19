@@ -93,7 +93,6 @@ list-idle-open = 開く
 
 ## Inbox Zero
 
-list-inbox-zero = インボックスゼロ。
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = 取り消すには
 list-undo-after = を押します

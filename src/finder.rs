@@ -15,8 +15,14 @@ static SMALL_ICON: std::sync::LazyLock<std::sync::Arc<gpui::Image>> =
 static SMALL_ICON_DARK: std::sync::LazyLock<std::sync::Arc<gpui::Image>> =
     std::sync::LazyLock::new(|| crate::ui::png(include_bytes!("../assets/app-icon-dark-36.png")));
 
-/// The search panel's width.
+/// The search panel's and the command palette's width, where the window has room for it.
 const FINDER_WIDTH: f32 = 680.;
+
+/// The least room the panels keep from the window's sides and bottom.
+const PANEL_SIDE: f32 = 16.;
+
+/// The narrowest panel that still shows Trash and Spam's name beside its icon.
+const ANYWHERE_NAMED: f32 = 520.;
 
 /// The space around the results inside their scrolling list, kept in view when the arrow
 /// keys move to the first or last row (`reveal_finder_row`).
@@ -27,9 +33,12 @@ const ROW_PAD: f32 = 12.;
 const ROW_AVATAR: f32 = 28.;
 const ROW_GAP: f32 = 12.;
 
-/// The room for a result's subject and preview lines: the panel, less its 1pt border on
-/// each side, the list's padding, the row's padding, the avatar and the gap after it.
-const HIT_TEXT: f32 = FINDER_WIDTH - 2. - 2. * FINDER_PAD - 2. * ROW_PAD - ROW_AVATAR - ROW_GAP;
+/// The room for a result's subject and preview lines in a panel `width` wide: less its 1pt
+/// border on each side, the list's padding, the row's padding, the avatar and the gap after
+/// it.
+fn hit_text(width: f32) -> f32 {
+    width - 2. - 2. * FINDER_PAD - 2. * ROW_PAD - ROW_AVATAR - ROW_GAP
+}
 /// The space between a result's subject and its paperclip (`attachment_pill`).
 const HIT_PILL_GAP: f32 = 6.;
 
@@ -407,6 +416,7 @@ fn facts(row: &Row) -> Row {
         unread: row.unread,
         starred: row.starred,
         has_attachments: row.has_attachments,
+        has_invite: row.has_invite,
         labels: row.labels.clone(),
         account: row.account.clone(),
         timestamp_ms: row.timestamp_ms,
@@ -502,10 +512,12 @@ pub(super) fn from_found(text: &str, words: &[String]) -> String {
         .rev()
         .nth(BEFORE)
         .map_or(0, |(at, _)| at);
-    // From the next word, not the middle of one.
+    // From the next word, not the middle of one: past the whole space, which may be wider
+    // than a byte (a no-break space).
     let from = text[start..]
-        .find(char::is_whitespace)
-        .map_or(start, |gap| start + gap + 1)
+        .char_indices()
+        .find(|(_, c)| c.is_whitespace())
+        .map_or(start, |(gap, space)| start + gap + space.len_utf8())
         .min(first.start);
     format!("…{}", &text[from..])
 }
@@ -701,7 +713,7 @@ pub(super) fn matching(
 impl Nimbra {
     /// Whether there is more than one account to search.
     pub(super) fn several_accounts(&self) -> bool {
-        !self.is_demo() && self.settings.accounts.len() >= 2
+        !self.is_demo() && self.settings.on_accounts().count() >= 2
     }
 
     /// The accounts a search started here looks in: the search's own, every account's
@@ -747,8 +759,7 @@ impl Nimbra {
         let scopes: Vec<Scope> = std::iter::once(Scope::All)
             .chain(
                 self.settings
-                    .accounts
-                    .iter()
+                    .on_accounts()
                     .map(|account| Scope::Account(account.id.clone())),
             )
             .collect();
@@ -885,11 +896,7 @@ impl Nimbra {
         let scope = self.scope();
         let folders = !self.is_demo()
             && match &scope {
-                Scope::All => self
-                    .settings
-                    .accounts
-                    .iter()
-                    .all(|a| self.has_folders(&a.id)),
+                Scope::All => self.settings.on_accounts().all(|a| self.has_folders(&a.id)),
                 Scope::Account(id) => self.has_folders(id),
             };
         let label_icon = if folders { "folder" } else { "tag" };
@@ -1152,7 +1159,7 @@ impl Nimbra {
                         let (summaries, _) = result.as_ref().ok()?;
                         summaries
                             .iter()
-                            .any(|s| s.has_attachments.is_none())
+                            .any(|s| s.has_attachments.is_none() || s.has_invite.is_none())
                             .then(|| {
                                 let ids = summaries.iter().map(|s| s.id.clone()).collect();
                                 let newest =
@@ -1252,7 +1259,7 @@ impl Nimbra {
     /// Whoever calls it has marked its source as answered (`finder_coming`) first.
     /// Sets whether results have files attached, as `attachment_flags` found, on those of
     /// `account` that do not know, shown or held.
-    pub(super) fn take_hit_flags(&mut self, account: &str, found: &HashMap<&str, bool>) {
+    pub(super) fn take_hit_flags(&mut self, account: &str, found: &HashMap<&str, mail::Attached>) {
         let shown = self.account_id.clone();
         let held = self.finder_held.as_mut().map(|held| &mut held.pending);
         for hit in self
@@ -1262,10 +1269,9 @@ impl Nimbra {
         {
             let mail = &mut hit.mail;
             if mail.account.as_deref().unwrap_or(&shown) == account
-                && mail.has_attachments.is_none()
-                && let Some(has) = mail.id.as_deref().and_then(|id| found.get(id))
+                && let Some(found) = mail.id.as_deref().and_then(|id| found.get(id))
             {
-                mail.has_attachments = Some(*has);
+                super::attachment_flags::take_found(mail, found);
             }
         }
     }
@@ -1873,6 +1879,7 @@ impl Nimbra {
     pub(super) fn finder_view(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
         let query = self.finder.read(cx).text().trim().to_string();
         let empty = query.is_empty();
+        let panel_w = self.panel_width();
         // What Return and the rows run: the chip's place and the dates read.
         let searched = self.searched(&query);
         let hover = t.hover;
@@ -1971,25 +1978,42 @@ impl Nimbra {
                 );
             }
             rows.push(section(&t!("search-tips")).into_any_element());
-            for (k, (tip, what)) in SEARCH_TIPS.iter().enumerate() {
+            for (k, (typed, what)) in SEARCH_TIPS.iter().enumerate() {
                 let i = recent.len() + k;
+                // What it does on one line, cut with "…" to what the row leaves it (the
+                // panel less its border and padding, the row's padding, the icon, the tip
+                // and their gaps); the whole of it in the tooltip when cut.
+                let what = crate::i18n::lookup(what, None);
+                let room = panel_w
+                    - 2.
+                    - 2. * FINDER_PAD
+                    - 2. * ROW_PAD
+                    - 15.
+                    - 2. * ROW_GAP
+                    - text_width(typed, 12.5, crate::theme::MONO, cx);
+                let shown = super::sidebar::fit_at(&what, room, 13., cx);
+                let cut = shown != what;
                 rows.push(
                     row_base(i, self.finder_sel == i)
                         .child(icon("zap", 15., t.text3))
                         .child(
                             div()
+                                .flex_none()
                                 .font_family(crate::theme::MONO)
                                 .text_size(dp(12.5))
-                                .child(*tip),
+                                .child(*typed),
                         )
                         .child(
                             div()
                                 .flex_1()
                                 .min_w(dp(0.))
+                                .whitespace_nowrap()
+                                .overflow_hidden()
                                 .text_color(t.text3)
-                                .child(crate::i18n::lookup(what, None)),
+                                .child(shown),
                         )
-                        .on_click(cx.listener(move |this, _, _, cx| this.use_tip(tip, cx)))
+                        .when(cut, |d| d.tooltip(tip(t.dark, what.clone(), "")))
+                        .on_click(cx.listener(move |this, _, _, cx| this.use_tip(typed, cx)))
                         .into_any_element(),
                 );
             }
@@ -2224,9 +2248,10 @@ impl Nimbra {
                                 // Files attached: a paperclip right after the subject, which
                                 // is cut shorter to make room for it.
                                 .map(|d| {
-                                    let files = hit.mail.has_attachments == Some(true);
+                                    let attached = Attached::of(&hit.mail);
+                                    let files = attached.any();
                                     let room = if files {
-                                        ATTACHMENT_PILL_WIDTH + HIT_PILL_GAP
+                                        attached.width() + HIT_PILL_GAP
                                     } else {
                                         0.
                                     };
@@ -2246,7 +2271,7 @@ impl Nimbra {
                                                         t,
                                                         fit_at(
                                                             &hit.subject,
-                                                            HIT_TEXT - room,
+                                                            hit_text(panel_w) - room,
                                                             13.,
                                                             cx,
                                                         ),
@@ -2263,7 +2288,7 @@ impl Nimbra {
                                                         .flex_none()
                                                         .items_center()
                                                         .h(dp(0.))
-                                                        .child(attachment_pill(t)),
+                                                        .child(attachment_pill(t, attached)),
                                                 )
                                             }),
                                     )
@@ -2280,7 +2305,7 @@ impl Nimbra {
                                                 t,
                                                 fit_at(
                                                     &found_preview(&hit.mail, &found),
-                                                    HIT_TEXT,
+                                                    hit_text(panel_w),
                                                     12.,
                                                     cx,
                                                 ),
@@ -2352,7 +2377,7 @@ impl Nimbra {
             };
             let all = every_accounts_face(t);
             let mut chips = vec![chip(0, Scope::All, all, t!("search-all-accounts"))];
-            for (i, account) in self.settings.accounts.iter().enumerate() {
+            for (i, account) in self.settings.on_accounts().enumerate() {
                 chips.push(chip(
                     i + 1,
                     Scope::Account(account.id.clone()),
@@ -2369,7 +2394,6 @@ impl Nimbra {
                 cx,
             ))
         });
-        let hint = |keys: &[&str], label: &str| panel_hint(t, keys, label);
         div()
             .id("finder-scrim")
             .absolute()
@@ -2385,7 +2409,7 @@ impl Nimbra {
                 cx.listener(|this, _, _, cx| this.close_finder(cx)),
             )
             .child(
-                panel(t)
+                panel(t, panel_w)
                     .id("finder")
                     .own_press()
                     .child(
@@ -2431,7 +2455,7 @@ impl Nimbra {
                                         .child(meta(t!("search-searching"), t.text3)),
                                 )
                             })
-                            .child(self.anywhere_pill(t, cx))
+                            .child(self.anywhere_pill(t, panel_w >= ANYWHERE_NAMED, cx))
                             // Something typed: ✕ empties the field, keeping it ready to type.
                             .when(!empty, |d| {
                                 d.child(
@@ -2469,27 +2493,31 @@ impl Nimbra {
                             .id("finder-rows")
                             .flex()
                             .flex_col()
-                            .max_h(dp(420.))
+                            .max_h(dp(self.panel_rows_height(if several { 38. } else { 0. })))
                             .overflow_y_scroll()
                             .track_scroll(&self.finder_scroll)
                             .p(dp(FINDER_PAD))
                             .children(rows),
                     )
-                    .child(
-                        panel_footer(t)
-                            .child(hint(&["↑", "↓"], &t!("search-hint-navigate")))
-                            .child(hint(&["↵"], &t!("search-hint-open")))
-                            .when(several, |d| {
-                                d.child(hint(&["tab"], &t!("search-hint-account")))
-                            })
-                            .child(hint(
-                                &[&crate::shortcuts::shown(ANYWHERE_KEY)],
-                                &t!("search-trash-and-spam"),
-                            ))
-                            .child(hint(&["esc"], &t!("search-hint-close")))
-                            .child(div().flex_1())
-                            .child(panel_brand(t)),
-                    ),
+                    .child({
+                        let anywhere = crate::shortcuts::shown(ANYWHERE_KEY);
+                        let (navigate, open, account, trash, close) = (
+                            t!("search-hint-navigate"),
+                            t!("search-hint-open"),
+                            t!("search-hint-account"),
+                            t!("search-trash-and-spam"),
+                            t!("search-hint-close"),
+                        );
+                        let mut hints: Vec<(&[&str], &str)> =
+                            vec![(&["↑", "↓"], &navigate), (&["↵"], &open)];
+                        if several {
+                            hints.push((&["tab"], &account));
+                        }
+                        let anywhere = [anywhere.as_str()];
+                        hints.push((&anywhere, &trash));
+                        hints.push((&["esc"], &close));
+                        panel_footer(t, panel_w, &hints, cx)
+                    }),
             )
     }
 
@@ -2595,7 +2623,9 @@ impl Nimbra {
     }
 
     /// The search panel's "Trash and Spam" switch: on, the search looks there too.
-    fn anywhere_pill(&self, t: &Theme, cx: &mut Context<Self>) -> Stateful<Div> {
+    /// `named`: with its name beside the icon (a narrow panel shows the icon alone, its
+    /// name in the tooltip).
+    fn anywhere_pill(&self, t: &Theme, named: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let face = div()
             .flex()
             .flex_none()
@@ -2609,7 +2639,11 @@ impl Nimbra {
             "finder-anywhere",
             self.search_anywhere,
             face,
-            t!("search-trash-and-spam"),
+            if named {
+                t!("search-trash-and-spam")
+            } else {
+                SharedString::default()
+            },
         )
         .tooltip(tip(t.dark, t!("search-trash-and-spam-tip"), ANYWHERE_KEY))
         .on_click(cx.listener(|this, _, _, cx| {
@@ -2684,11 +2718,32 @@ pub(super) fn reveal_row(scroll: &gpui::ScrollHandle, child: usize, pad: f32) {
 /// How far below the window's top the search panel and the command palette open.
 pub(super) const PANEL_TOP: f32 = 140.;
 
+impl Nimbra {
+    /// The panels' width: `FINDER_WIDTH`, or the window's less its sides where it is
+    /// narrower.
+    pub(super) fn panel_width(&self) -> f32 {
+        self.frame.map_or(FINDER_WIDTH, |f| {
+            (from_screen(f.size.width) - 2. * PANEL_SIDE).min(FINDER_WIDTH)
+        })
+    }
+
+    /// The most a panel's list of rows may take: 420 pt, or what the window leaves under
+    /// the panel's top, its field and whatever else is `above` the rows, and its footer.
+    pub(super) fn panel_rows_height(&self, above: f32) -> f32 {
+        const FIELD: f32 = 60.;
+        const FOOTER: f32 = 46.;
+        self.frame.map_or(420., |f| {
+            (from_screen(f.size.height) - PANEL_TOP - FIELD - above - FOOTER - PANEL_SIDE)
+                .clamp(120., 420.)
+        })
+    }
+}
+
 /// The search panel's and the command palette's card: the same size, place and look, so the
-/// two read as one kind of thing.
-pub(super) fn panel(t: &Theme) -> gpui::Div {
+/// two read as one kind of thing. `width` from `panel_width`.
+pub(super) fn panel(t: &Theme, width: f32) -> gpui::Div {
     div()
-        .w(dp(FINDER_WIDTH))
+        .w(dp(width))
         .flex()
         .flex_col()
         .overflow_hidden()
@@ -2712,8 +2767,42 @@ pub(super) fn panel_hint(t: &Theme, keys: &[&str], label: &str) -> gpui::Div {
         .child(meta(label.to_string(), t.text3))
 }
 
-/// A panel's footer: its key hints, then the app's icon and name at the right.
-pub(super) fn panel_footer(t: &Theme) -> gpui::Div {
+/// A panel's footer `width` wide: its key hints (keys, then what they do), as many as fit
+/// in their order, then the app's icon at the right.
+pub(super) fn panel_footer(
+    t: &Theme,
+    width: f32,
+    hints: &[(&[&str], &str)],
+    cx: &App,
+) -> gpui::Div {
+    // The footer's padding, the icon and the gap before it.
+    let mut room = width - 2. - 2. * 20. - 18. - 16.;
+    let mut shown = Vec::new();
+    for (keys, label) in hints {
+        let need = hint_width(keys, label, cx);
+        if need > room {
+            break;
+        }
+        room -= need + 16.;
+        shown.push(panel_hint(t, keys, label));
+    }
+    panel_footer_frame(t)
+        .children(shown)
+        .child(div().flex_1())
+        .child(panel_brand(t))
+}
+
+/// How wide `panel_hint` draws: its keys (each at least 18 pt, its label in 11 pt mono and
+/// 5 pt padding a side, in a 1 pt border), the gaps, and what they do in 12 pt.
+fn hint_width(keys: &[&str], label: &str, cx: &App) -> f32 {
+    let keys: f32 = keys
+        .iter()
+        .map(|k| (text_width(k, 11., crate::theme::MONO, cx) + 10.).max(18.) + 2. + 5.)
+        .sum();
+    keys + text_width(label, 12., crate::theme::SANS, cx)
+}
+
+fn panel_footer_frame(t: &Theme) -> gpui::Div {
     div()
         .flex()
         .items_center()
@@ -2728,25 +2817,15 @@ pub(super) fn panel_footer(t: &Theme) -> gpui::Div {
         .rounded_b(dp(17.))
 }
 
-/// The app's icon beside its name, in the theme's appearance, at the right of a footer.
-pub(super) fn panel_brand(t: &Theme) -> gpui::Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(dp(6.))
-        .child(
-            gpui::img(if t.dark {
-                SMALL_ICON_DARK.clone()
-            } else {
-                SMALL_ICON.clone()
-            })
-            .flex_none()
-            .size(dp(18.))
-            // Centred on the wordmark's capitals, not its line box: the serif sits low in
-            // its line.
-            .mb(dp(1.5)),
-        )
-        .child(serif("Nimbra", 18., t.text2))
+/// The app's icon, in the theme's appearance, at the right of a footer.
+pub(super) fn panel_brand(t: &Theme) -> gpui::Img {
+    gpui::img(if t.dark {
+        SMALL_ICON_DARK.clone()
+    } else {
+        SMALL_ICON.clone()
+    })
+    .flex_none()
+    .size(dp(18.))
 }
 
 /// What a thread's related mail is found by (Outlook's Find Related).
@@ -2923,6 +3002,21 @@ mod tests {
         assert!(cut.starts_with('…') && cut.contains("needle") && cut.len() < long.len());
         assert_eq!(from_found("short needle", &words), "short needle");
         assert_eq!(from_found(&long, &[]), long);
+    }
+
+    #[test]
+    fn a_long_preview_cut_after_a_wide_space_starts_at_the_next_word() {
+        let words = vec!["needle".to_string()];
+        // A space of more than one byte (no-break, ideographic) where the cut looks for the
+        // next word.
+        for space in ['\u{a0}', '\u{3000}'] {
+            let long = format!("{}xx{space}next words before the needle", "a".repeat(60));
+            assert_eq!(
+                from_found(&long, &words),
+                "…next words before the needle",
+                "{space:?}"
+            );
+        }
     }
 
     fn row_from(sender: &str, to: &[&str], subject: &str) -> listing::Row {
@@ -3219,7 +3313,9 @@ mod tests {
             labels: Vec::new(),
             message_labels: Vec::new(),
             senders: Vec::new(),
+            message_ids: Vec::new(),
             has_attachments: None,
+            has_invite: None,
             people: Vec::new(),
         };
         let mails = found_mails(vec![

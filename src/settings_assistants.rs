@@ -556,12 +556,16 @@ impl SettingsWindow {
                     .on_click(cx.listener(move |_, _, _, cx| {
                         let client = client.clone();
                         cx.spawn(async move |this, cx| {
-                            let _ = cx
+                            let result = cx
                                 .background_executor()
                                 .spawn(async move { access::change(|a| a.forget_client(&client)) })
                                 .await;
-                            this.update(cx, |this, cx| this.reload_assistants(None, cx))
-                                .ok();
+                            this.update(cx, |this, cx| {
+                                let said =
+                                    result.err().map(|e| SharedString::from(format!("{e:#}")));
+                                this.reload_assistants(said, cx);
+                            })
+                            .ok();
                         })
                         .detach();
                     })),
@@ -883,7 +887,7 @@ fn did(name: &str, tool: &str) -> String {
         "list_attachments" | "get_attachment" => {
             t!("settings-assistants-did-attachments", name = name)
         }
-        "change_threads" => t!("settings-assistants-did-change", name = name),
+        "change_threads" | "change_messages" => t!("settings-assistants-did-change", name = name),
         "create_draft" => t!("settings-assistants-did-draft", name = name),
         "update_draft" => t!("settings-assistants-did-edit-draft", name = name),
         "delete_draft" => t!("settings-assistants-did-delete-draft", name = name),

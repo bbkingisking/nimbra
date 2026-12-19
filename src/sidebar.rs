@@ -235,8 +235,7 @@ impl Nimbra {
         };
         let sum: u32 = self
             .settings
-            .accounts
-            .iter()
+            .on_accounts()
             .filter(|a| nimbra_core::listing::takes_part(view, a.kind() != AccountKind::Gmail))
             .map(|a| match (a.id == self.account_id, id == "INBOX") {
                 (true, true) => self.inbox_unread(),
@@ -251,17 +250,14 @@ impl Nimbra {
     /// Under All inboxes, or another of every account's mailboxes: the sidebar lists every
     /// account's mailboxes.
     pub(super) fn every_mode(&self) -> bool {
-        !self.is_demo() && self.settings.accounts.len() >= 2 && self.mailbox.is_every()
+        !self.is_demo() && self.settings.on_accounts().count() >= 2 && self.mailbox.is_every()
     }
 
     /// The sidebar's labels are folders: the shown account's, or under All inboxes every
     /// account's (not when any has labels). Sample data has labels.
     pub(super) fn shows_folders(&self) -> bool {
         if self.every_mode() {
-            self.settings
-                .accounts
-                .iter()
-                .all(|a| self.has_folders(&a.id))
+            self.settings.on_accounts().all(|a| self.has_folders(&a.id))
         } else {
             !self.is_demo() && self.has_folders(&self.account_id)
         }
@@ -271,19 +267,13 @@ impl Nimbra {
     pub(super) fn sidebar_now(&self) -> keyboard::Sidebar<'_> {
         let every = self.every_mode();
         keyboard::Sidebar {
-            accounts: self
-                .settings
-                .accounts
-                .iter()
-                .map(|a| a.id.clone())
-                .collect(),
+            accounts: self.settings.on_accounts().map(|a| a.id.clone()).collect(),
             shown: &self.account_id,
             mailbox: self.mailbox,
             every,
             folders: if every {
                 self.settings
-                    .accounts
-                    .iter()
+                    .on_accounts()
                     .all(|a| a.kind() != AccountKind::Gmail)
             } else {
                 self.own_servers()
@@ -1205,9 +1195,11 @@ impl Nimbra {
         };
         let tinted = tinted.in_sidebar();
         let t = &tinted;
+        // Once a draw: it copies every label's id and name.
+        let bar = self.sidebar_now();
         let cursor = (self.pane == Pane::Sidebar)
             .then(|| {
-                let rows = self.sidebar_now().rows();
+                let rows = bar.rows();
                 rows.get(self.sidebar_cursor.min(rows.len().saturating_sub(1)))
                     .cloned()
             })
@@ -1236,9 +1228,9 @@ impl Nimbra {
         let split_toggle = self.section_toggle(t, "split", t!("sidebar-section-split"), cx);
         // An IMAP account: its inbox heads MAILBOX, and its labels are folders. Under All
         // inboxes, only when every account is.
-        let folders = !demo && self.sidebar_now().folders;
+        let folders = !demo && bar.folders;
         // Several accounts: All inboxes, and each account on its own.
-        let many = !demo && self.settings.accounts.len() >= 2;
+        let many = !demo && self.settings.on_accounts().count() >= 2;
         let unread_of = |id: &str| -> u32 {
             if id == self.account_id {
                 self.inbox_unread()
@@ -1246,12 +1238,7 @@ impl Nimbra {
                 self.account_unread.get(id).copied().unwrap_or(0)
             }
         };
-        let all_unread: u32 = self
-            .settings
-            .accounts
-            .iter()
-            .map(|a| unread_of(&a.id))
-            .sum();
+        let all_unread: u32 = self.settings.on_accounts().map(|a| unread_of(&a.id)).sum();
         // An account's row: its inbox, and with Badge counts: All folders its own folders
         // too, as the Dock counts them, so mail filed away in another account shows.
         let row_unread = |id: &str| -> u32 {
@@ -1266,8 +1253,7 @@ impl Nimbra {
             many.then(|| self.section_toggle(t, "accounts", t!("sidebar-section-accounts"), cx));
         let account_rows: Vec<AnyElement> = if many {
             self.settings
-                .accounts
-                .iter()
+                .on_accounts()
                 .enumerate()
                 .filter_map(|(i, account)| {
                     // Not under every account's mailboxes: All inboxes is the one highlighted then.
@@ -1438,7 +1424,6 @@ impl Nimbra {
             },
             cx,
         );
-        let bar = self.sidebar_now();
         // Labels kept inside the inbox ("INBOX/Work"): under the Inbox row of this section,
         // or (with no Inbox row) first in the Labels, under a row of the inbox's own.
         let holds = if demo { None } else { bar.inbox_holds() };
@@ -2354,7 +2339,7 @@ impl Nimbra {
                                 // measured as the update row's text is.
                                 .child(one_line(meta(
                                     fit_at(
-                                        &match (demo, self.settings.accounts.len()) {
+                                        &match (demo, self.settings.on_accounts().count()) {
                                             (true, _) => t!("sidebar-demo-accounts").to_string(),
                                             (false, 0) => t!("sidebar-add-account").to_string(),
                                             // The one account's address: nothing else here shows it.

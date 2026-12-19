@@ -4,11 +4,9 @@
 ## The reading toolbar (tooltips and button words)
 
 reading-done = 完成
+reading-delete = 刪除
 reading-mark-done = 標示為完成
 reading-snooze = 延後
-reading-reply = 回覆
-reading-reply-all = 全部回覆
-reading-forward = 轉寄
 reading-star = 加上星號
 reading-remove-star = 移除星號
 reading-add-label = 加上標籤
@@ -23,8 +21,6 @@ reading-edit-draft = 編輯草稿
 reading-edit-draft-tip = 在編輯器中打開此草稿
 reading-previous-thread = 上一個對話
 reading-next-thread = 下一個對話
-reading-reader-view = 閱讀器檢視
-reading-show-original = 顯示原始內容
 
 ## A message's header
 
@@ -32,8 +28,7 @@ reading-reply-to-message = 回覆此郵件
 reading-reply-all-to-message = 全部回覆此郵件
 reading-forward-message = 轉寄此郵件
 reading-text-size = 文字大小
-# The shortcuts that make the text bigger and smaller, shown in the tooltip.
-reading-text-size-keys = { -mod }+  { -mod }−
+reading-message-actions = 此郵件的更多動作
 # A snoozed thread's chip; { $when } is a date and time.
 reading-snoozed-until = 至 { $when }
 # Who a message went to, under the sender. { $names } is a list of names, joined by commas.
@@ -136,6 +131,8 @@ reading-aside-in-trash-or-spam =
        *[other] { $n } 封郵件在垃圾桶或垃圾郵件中
     }
 reading-aside-show = 顯示
+reading-message-deleted = 已刪除
+reading-message-in-spam = 在垃圾郵件中
 reading-aside-hide = 隱藏
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =

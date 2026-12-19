@@ -32,6 +32,9 @@ accounts-cleared = E-posten som sparats på din { -device } har rensats. Den hä
 accounts-still-sending = Ett meddelande från det här kontot skickas fortfarande. Logga ut igen om en stund.
 # { $email } is the account’s address.
 accounts-removed = { $email } har tagits bort. Dess e-post har tagits bort från din { -device }.
+# { $email } is the account’s address.
+accounts-turned-off = { $email } är avslaget. Slå på det igen i Inställningar › Konton.
+accounts-still-sending-off = Ett meddelande från det här kontot skickas fortfarande. Slå av det igen om en stund.
 accounts-signed-out-other = Utloggad från kontot. Dess e-post har tagits bort från din { -device }.
 accounts-signed-out = Utloggad. E-posten som sparats på din { -device } har tagits bort.
 accounts-picture-not-opened = Nimbra kunde inte öppna filen. Välj en annan bild.

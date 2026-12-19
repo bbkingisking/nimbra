@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Reîmprospătează
 
 settings-blocked = Expeditori blocați
 settings-blocked-what = Mesajele lor merg direct la eticheta Blocați, marcate ca citite, fără notificări.
-settings-blocked-how = Pentru a bloca pe cineva, deschideți un mesaj de la acea persoană și alegeți Blochează expeditorul din meniul ⋯.
+settings-blocked-how = Pentru a bloca pe cineva, deschideți un mesaj de la acea persoană și alegeți Blochează din meniul ⋯ al mesajului.
 settings-blocked-none = Nimeni nu este blocat
 settings-blocked-unblock = Deblochează
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -61,6 +61,12 @@ settings-sign-out = Deconectează
 # { $email } is the account's address.
 settings-sign-out-title = Vă deconectați de la { $email }?
 settings-sign-out-detail = Nimbra se deconectează de la cont și îi șterge mesajele de pe acest { -device }. Mesajele de pe server și celelalte conturi rămân neschimbate.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = Dezactivați contul
+settings-account-turn-on = Activați contul
+# The switch's tip when the account is the only one on.
+settings-account-last-on = Cel puțin un cont rămâne activat
 
 # Settings › General
 
@@ -189,6 +195,12 @@ settings-separation-lines = Linii
 settings-separation-stripes = Dungi
 settings-subject-own-line = Subiectul pe un rând separat
 settings-subject-own-line-detail = În lista de mesaje, începutul e-mailului apare sub subiect.
+settings-two-line-preview = Previzualizare pe două rânduri
+settings-two-line-preview-detail = Sub subiect, începutul e-mailului ocupă două rânduri, în înălțimea unuia.
+settings-unread-stand-out = Evidențiază e-mailurile necitite
+settings-unread-stand-out-detail = E-mailurile necitite îngroșate, cele citite mai discrete.
+settings-account-colors = Culorile conturilor
+settings-account-colors-detail = Într-o listă cu mai multe conturi, precum Toate inboxurile, o bară subțire în stânga fiecărui e-mail arată culoarea contului său.
 settings-row-buttons = Butoane pe o conversație, până la patru
 settings-row-button-done = Marchează ca terminat
 settings-row-button-snooze = Amână
@@ -256,7 +268,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Manual
 settings-original = Afișează formatarea originală
-settings-original-detail = Apăsați V pentru a comuta un singur mesaj.
+settings-original-detail = Apăsați ⇧V pentru a comuta un singur mesaj.
 settings-images = Încarcă imaginile externe
 settings-images-detail = Imaginile le pot spune expeditorilor că le-ați deschis mesajul.
 settings-images-from = Încarcă mereu imaginile de la
@@ -327,6 +339,7 @@ settings-signatures-account = Fiecare cont are semnăturile lui, plus cele comun
 # A notice: { $n } is how many signatures an account can have.
 settings-signature-limit = Un cont poate avea { $n } semnături.
 settings-signature-new = Semnătură nouă
+settings-signature-sent-with = Trimis cu Nimbra
 # Beside the default signature, and its badge.
 settings-signature-default = Implicită
 settings-signature-make-default = Setează ca implicită
@@ -362,22 +375,12 @@ settings-signature-placeholder = Scrieți semnătura…
 # The signature's picture (a logo), in rows under its editor. It is sent inside each
 # message, not as an attachment.
 settings-signature-picture = Imagine
-settings-signature-picture-detail = Un logo sau o fotografie: PNG, JPEG, GIF sau WebP. Este inclusă în fiecare mesaj, nu ca atașament.
+settings-signature-picture-detail = Un logo sau o fotografie: PNG, JPEG, GIF sau WebP. Este inclusă în fiecare mesaj, nu ca atașament. Se inserează la cursor: trageți-o pentru a o muta și faceți clic pe ea pentru a-i schimba dimensiunea.
 settings-signature-picture-add = Adaugă imagine…
-settings-signature-picture-change = Schimbă…
 # On the button while the chosen file is being prepared.
 settings-signature-picture-adding = Se adaugă…
-settings-signature-picture-remove = Elimină imaginea
 # The Open dialog's button.
 settings-signature-picture-prompt = Alege
-# Where the picture goes, and how large it is shown.
-settings-signature-picture-placement = Poziție
-settings-signature-picture-beside = Lângă text
-settings-signature-picture-above = Deasupra textului
-settings-signature-picture-size = Dimensiune
-settings-signature-picture-small = Mică
-settings-signature-picture-medium = Medie
-settings-signature-picture-large = Mare
 # Why the file chosen could not be the picture.
 settings-signature-picture-unreadable = Fișierul nu a putut fi citit.
 settings-signature-picture-too-large = Fișierul depășește 10 MB. Alegeți unul mai mic.

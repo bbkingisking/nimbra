@@ -55,6 +55,8 @@ system-update-error-reaching-packagekit = spojení s PackageKitem
 # A mailto: link opened from another app.
 system-mailto-invalid = Tento e-mailový odkaz není platný.
 system-mailto-busy = Dokonči nebo zavři rozepsanou zprávu a pak odkaz otevři znovu.
+system-link-not-found = Nimbra ten e-mail ve vašich účtech nenašla.
+system-link-not-understood = Nimbra tento odkaz neumí otevřít.
 
 # The buttons of a new mail's notification, and what is said when one could not be done.
 system-notification-open = Otevřít

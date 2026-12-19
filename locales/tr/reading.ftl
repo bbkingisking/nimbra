@@ -4,11 +4,9 @@
 ## The reading toolbar (tooltips and button words)
 
 reading-done = Bitti
+reading-delete = Sil
 reading-mark-done = Bitti olarak işaretle
 reading-snooze = Ertele
-reading-reply = Yanıtla
-reading-reply-all = Tümünü yanıtla
-reading-forward = İlet
 reading-star = Yıldızla
 reading-remove-star = Yıldızı kaldır
 reading-add-label = Etiket ekle
@@ -23,8 +21,6 @@ reading-edit-draft = Taslağı düzenle
 reading-edit-draft-tip = Bu taslağı düzenleyicide aç
 reading-previous-thread = Önceki görüşme
 reading-next-thread = Sonraki görüşme
-reading-reader-view = Okuyucu görünümü
-reading-show-original = Orijinali göster
 
 ## A message's header
 
@@ -32,8 +28,7 @@ reading-reply-to-message = Bu iletiyi yanıtla
 reading-reply-all-to-message = Bu iletide tümünü yanıtla
 reading-forward-message = Bu iletiyi ilet
 reading-text-size = Metin boyutu
-# The shortcuts that make the text bigger and smaller, shown in the tooltip.
-reading-text-size-keys = { -mod }+  { -mod }−
+reading-message-actions = Bu ileti için diğer eylemler
 # A snoozed thread's chip; { $when } is a date and time.
 reading-snoozed-until = Bitiş: { $when }
 # Who a message went to, under the sender. { $names } is a list of names, joined by commas.
@@ -141,6 +136,8 @@ reading-aside-in-trash-or-spam =
        *[other] Çöp Kutusu’nda veya Spam’de { $n } ileti
     }
 reading-aside-show = Göster
+reading-message-deleted = Silindi
+reading-message-in-spam = Spam'de
 reading-aside-hide = Gizle
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =

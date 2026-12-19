@@ -42,7 +42,7 @@ settings-diagnostics-refresh = 刷新
 
 settings-blocked = 已阻止的发件人
 settings-blocked-what = 他们的邮件会直接进入“已阻止”标签，标记为已读，且不会发出通知。
-settings-blocked-how = 要阻止某人，请打开其邮件，然后在 ⋯ 菜单中选择“阻止发件人”。
+settings-blocked-how = 要阻止某人，请打开其邮件，然后在该邮件的 ⋯ 菜单中选择“阻止”。
 settings-blocked-none = 没有阻止任何人
 settings-blocked-unblock = 取消阻止
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -61,6 +61,12 @@ settings-sign-out = 退出登录
 # { $email } is the account's address.
 settings-sign-out-title = 要退出 { $email } 吗？
 settings-sign-out-detail = Nimbra 会退出该账户，并从这台{ -device }上删除其邮件。服务器上的邮件以及你的其他账户将保持不变。
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = 停用账户
+settings-account-turn-on = 启用账户
+# The switch's tip when the account is the only one on.
+settings-account-last-on = 至少有一个账户保持启用
 
 # Settings › General
 
@@ -189,6 +195,12 @@ settings-separation-lines = 线条
 settings-separation-stripes = 条纹
 settings-subject-own-line = 主题单独一行
 settings-subject-own-line-detail = 在邮件列表中，邮件开头显示在主题下方。
+settings-two-line-preview = 预览显示两行
+settings-two-line-preview-detail = 在主题下方，邮件开头以一行的高度显示两行。
+settings-unread-stand-out = 突出显示未读邮件
+settings-unread-stand-out-detail = 未读邮件以粗体显示，已读邮件更淡。
+settings-account-colors = 账户颜色
+settings-account-colors-detail = 在多个账户的列表中（如所有收件箱），每封邮件左侧的细条显示其账户的颜色。
 settings-row-buttons = 会话上的按钮，最多四个
 settings-row-button-done = 标记为已完成
 settings-row-button-snooze = 稍后提醒
@@ -254,7 +266,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = 手动
 settings-original = 显示原始格式
-settings-original-detail = 按 V 可切换单封邮件。
+settings-original-detail = 按 ⇧V 可切换单封邮件。
 settings-images = 载入远程图片
 settings-images-detail = 图片可能会让发件人知道你已打开他们的邮件。
 settings-images-from = 始终载入图片的发件人
@@ -325,6 +337,7 @@ settings-signatures-account = 每个账户都有自己的签名，以及所有�
 # A notice: { $n } is how many signatures an account can have.
 settings-signature-limit = 每个账户最多可有 { $n } 个签名。
 settings-signature-new = 新建签名
+settings-signature-sent-with = 通过 Nimbra 发送
 # Beside the default signature, and its badge.
 settings-signature-default = 默认
 settings-signature-make-default = 设为默认
@@ -360,22 +373,12 @@ settings-signature-placeholder = 撰写你的签名…
 # The signature's picture (a logo), in rows under its editor. It is sent inside each
 # message, not as an attachment.
 settings-signature-picture = 图片
-settings-signature-picture-detail = 徽标或照片：PNG、JPEG、GIF 或 WebP。它会放在每封邮件里，而不是作为附件。
+settings-signature-picture-detail = 徽标或照片：PNG、JPEG、GIF 或 WebP。它会放在每封邮件里，而不是作为附件。它会插入到光标处：拖动可移动，点按可调整大小。
 settings-signature-picture-add = 添加图片…
-settings-signature-picture-change = 更换…
 # On the button while the chosen file is being prepared.
 settings-signature-picture-adding = 正在添加…
-settings-signature-picture-remove = 移除图片
 # The Open dialog's button.
 settings-signature-picture-prompt = 选择
-# Where the picture goes, and how large it is shown.
-settings-signature-picture-placement = 位置
-settings-signature-picture-beside = 在文本旁边
-settings-signature-picture-above = 在文本上方
-settings-signature-picture-size = 大小
-settings-signature-picture-small = 小
-settings-signature-picture-medium = 中
-settings-signature-picture-large = 大
 # Why the file chosen could not be the picture.
 settings-signature-picture-unreadable = 无法读取该文件。
 settings-signature-picture-too-large = 该文件超过 10 MB。请选择更小的文件。

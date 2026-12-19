@@ -4,11 +4,9 @@
 ## The reading toolbar (tooltips and button words)
 
 reading-done = Ολοκλήρωση
+reading-delete = Διαγραφή
 reading-mark-done = Ολοκλήρωση
 reading-snooze = Αναβολή
-reading-reply = Απάντηση
-reading-reply-all = Απάντηση σε όλους
-reading-forward = Προώθηση
 reading-star = Αστέρι
 reading-remove-star = Αφαίρεση αστεριού
 reading-add-label = Προσθήκη ετικέτας
@@ -23,8 +21,6 @@ reading-edit-draft = Επεξεργασία πρόχειρου
 reading-edit-draft-tip = Άνοιγμα αυτού του πρόχειρου στον επεξεργαστή
 reading-previous-thread = Προηγούμενη συζήτηση
 reading-next-thread = Επόμενη συζήτηση
-reading-reader-view = Προβολή ανάγνωσης
-reading-show-original = Εμφάνιση πρωτοτύπου
 
 ## A message's header
 
@@ -32,8 +28,7 @@ reading-reply-to-message = Απάντηση σε αυτό το μήνυμα
 reading-reply-all-to-message = Απάντηση σε όλους σε αυτό το μήνυμα
 reading-forward-message = Προώθηση αυτού του μηνύματος
 reading-text-size = Μέγεθος κειμένου
-# The shortcuts that make the text bigger and smaller, shown in the tooltip.
-reading-text-size-keys = { -mod }+  { -mod }−
+reading-message-actions = Περισσότερες ενέργειες για αυτό το μήνυμα
 # A snoozed thread's chip; { $when } is a date and time.
 reading-snoozed-until = Έως { $when }
 # Who a message went to, under the sender. { $names } is a list of names, joined by commas.
@@ -141,6 +136,8 @@ reading-aside-in-trash-or-spam =
        *[other] { $n } μηνύματα στον Κάδο ή στα Ανεπιθύμητα
     }
 reading-aside-show = Εμφάνιση
+reading-message-deleted = Διαγράφηκε
+reading-message-in-spam = Στα ανεπιθύμητα
 reading-aside-hide = Απόκρυψη
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =

@@ -98,7 +98,6 @@ list-idle-open = Åbn
 
 ## Inbox Zero
 
-list-inbox-zero = Tom indbakke.
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = Tryk på
 list-undo-after = for at fortryde

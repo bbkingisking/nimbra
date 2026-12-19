@@ -60,6 +60,7 @@ actions-menu-nowhere = Még nincs hová áthelyezni.
 actions-menu-copy = Másolás
 actions-menu-open-link = Hivatkozás megnyitása
 actions-menu-copy-link = Hivatkozás másolása
+actions-link-copied = Hivatkozás másolva
 
 # The composer's signature menu.
 actions-menu-no-signature = Nincs aláírás
@@ -96,15 +97,18 @@ actions-menu-empty-bin =
     }
 
 # The reading pane's ⋯ menu.
-actions-menu-reader-view = Váltás olvasónézetre
-actions-menu-original = Váltás az eredetire
+actions-menu-reader-view = Olvasónézet
+actions-menu-original = Eredeti nézet
 actions-menu-forward-attachment = Továbbítás mellékletként
-actions-menu-print-conversation = Beszélgetés nyomtatása…
-actions-menu-print-message = Ez az üzenet nyomtatása…
-actions-menu-print = Nyomtatás…
-actions-menu-block-sender = Feladó letiltása
-actions-menu-unblock-sender = Feladó tiltásának feloldása
-actions-menu-remind-if-no-reply = Emlékeztessen, ha nem jön válasz…
+actions-menu-print-conversation = Beszélgetés nyomtatása
+actions-menu-print = Nyomtatás
+actions-menu-block-name = { $name } letiltása
+actions-menu-unblock-name = { $name } tiltásának feloldása
+actions-menu-delete-message = Ez az üzenet törlése
+actions-menu-restore-message = Ez az üzenet visszaállítása
+actions-menu-mark-unread-from-here = Megjelölés olvasatlanként innentől
+actions-menu-translate = Fordítás
+actions-menu-remind-if-no-reply = Emlékeztessen, ha nem jön válasz
 
 # Emptying Spam or Trash. { $name } is the bin's name (actions-bin-spam or actions-bin-trash).
 
@@ -209,4 +213,5 @@ actions-swipe-button-star = Csillag
 actions-swipe-button-star-tip = Csillagozás
 actions-swipe-button-unstar = Csillag le
 actions-swipe-button-unstar-tip = Csillag eltávolítása
+actions-message-deleted = Az üzenet a Kukába került
 actions-menu-send-now = Küldés most

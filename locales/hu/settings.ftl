@@ -42,7 +42,7 @@ settings-diagnostics-refresh = Frissítés
 
 settings-blocked = Letiltott feladók
 settings-blocked-what = A leveleik egyenesen a Letiltott címkéhez kerülnek, olvasottként, és soha nem küldenek értesítést.
-settings-blocked-how = Valaki letiltásához nyissa meg az üzenetét, és válassza a ⋯ menü Feladó letiltása parancsát.
+settings-blocked-how = Valaki letiltásához nyissa meg az üzenetét, és válassza az üzenet ⋯ menüjének letiltás parancsát.
 settings-blocked-none = Senki sincs letiltva
 settings-blocked-unblock = Tiltás feloldása
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -61,6 +61,12 @@ settings-sign-out = Kijelentkezés
 # { $email } is the account's address.
 settings-sign-out-title = Kijelentkezik ebből: { $email }?
 settings-sign-out-detail = A Nimbra kijelentkezik belőle, és törli a leveleit ezen a { -device }. A szerveren lévő levelei és a többi fiókja változatlanok maradnak.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = Fiók kikapcsolása
+settings-account-turn-on = Fiók bekapcsolása
+# The switch's tip when the account is the only one on.
+settings-account-last-on = Legalább egy fiók bekapcsolva marad
 
 # Settings › General
 
@@ -189,6 +195,12 @@ settings-separation-lines = Vonalak
 settings-separation-stripes = Sávok
 settings-subject-own-line = Tárgy külön sorban
 settings-subject-own-line-detail = Az üzenetlistában az e-mail eleje a tárgy alá kerül.
+settings-two-line-preview = Előnézet két sorban
+settings-two-line-preview-detail = A tárgy alatt az e-mail eleje két sort foglal el, egy sor magasságában.
+settings-unread-stand-out = Olvasatlan levelek kiemelése
+settings-unread-stand-out-detail = Olvasatlan levelek félkövéren, olvasottak visszafogottabban.
+settings-account-colors = Fiókszínek
+settings-account-colors-detail = Több fiók listájában, például az Összes bejövőben, minden levél bal oldalán egy keskeny sáv mutatja a fiókja színét.
 settings-row-buttons = Gombok egy beszélgetésen, legfeljebb négy
 settings-row-button-done = Késznek jelölés
 settings-row-button-snooze = Elhalasztás
@@ -255,7 +267,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = Kézzel
 settings-original = Eredeti formázás mutatása
-settings-original-detail = Egy üzenet váltásához nyomja meg a V billentyűt.
+settings-original-detail = Egy üzenet váltásához nyomja meg a ⇧V billentyűt.
 settings-images = Távoli képek betöltése
 settings-images-detail = A képekből a feladók megtudhatják, hogy megnyitotta a levelüket.
 settings-images-from = Képek betöltése mindig ezektől
@@ -326,6 +338,7 @@ settings-signatures-account = Minden fióknak megvannak a saját aláírásai, �
 # A notice: { $n } is how many signatures an account can have.
 settings-signature-limit = Egy fióknak legfeljebb { $n } aláírása lehet.
 settings-signature-new = Új aláírás
+settings-signature-sent-with = A Nimbra alkalmazással küldve
 # Beside the default signature, and its badge.
 settings-signature-default = Alapértelmezett
 settings-signature-make-default = Legyen alapértelmezett
@@ -361,22 +374,12 @@ settings-signature-placeholder = Írja meg az aláírását…
 # The signature's picture (a logo), in rows under its editor. It is sent inside each
 # message, not as an attachment.
 settings-signature-picture = Kép
-settings-signature-picture-detail = Logó vagy fénykép: PNG, JPEG, GIF vagy WebP. Minden üzenetbe bekerül, nem mellékletként.
+settings-signature-picture-detail = Logó vagy fénykép: PNG, JPEG, GIF vagy WebP. Minden üzenetbe bekerül, nem mellékletként. A kurzor helyére kerül: húzással áthelyezheti, kattintással átméretezheti.
 settings-signature-picture-add = Kép hozzáadása…
-settings-signature-picture-change = Csere…
 # On the button while the chosen file is being prepared.
 settings-signature-picture-adding = Hozzáadás…
-settings-signature-picture-remove = Kép eltávolítása
 # The Open dialog's button.
 settings-signature-picture-prompt = Kiválasztás
-# Where the picture goes, and how large it is shown.
-settings-signature-picture-placement = Elhelyezés
-settings-signature-picture-beside = A szöveg mellett
-settings-signature-picture-above = A szöveg fölött
-settings-signature-picture-size = Méret
-settings-signature-picture-small = Kicsi
-settings-signature-picture-medium = Közepes
-settings-signature-picture-large = Nagy
 # Why the file chosen could not be the picture.
 settings-signature-picture-unreadable = A fájlt nem sikerült beolvasni.
 settings-signature-picture-too-large = Ez a fájl nagyobb 10 MB-nál. Válasszon kisebbet.

@@ -10,8 +10,6 @@ queue-count = { $done }/{ $total }
 # An action in line behind another; { $name } is that action's name ("Move to trash").
 queue-starts-after = Alkaa toiminnon ”{ $name }” jälkeen
 queue-waiting-online = Odottaa yhteyttä
-# The footer of Actions while offline.
-queue-offline-footer = Offline. Nämä lähtevät, kun yhteys palaa.
 queue-empty = Mikään ei odota lähtöä.
 # The pill while one action runs; { $title } is its name ("Mark as read").
 queue-pill-one = { $title } · { $done }/{ $total }

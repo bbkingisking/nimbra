@@ -42,7 +42,7 @@ settings-diagnostics-refresh = 새로 고침
 
 settings-blocked = 차단된 발신자
 settings-blocked-what = 이들의 메일은 읽음으로 표시되어 바로 차단됨 라벨로 이동하며, 알림이 표시되지 않습니다.
-settings-blocked-how = 차단하려면 해당 사람의 메시지를 열고 ⋯ 메뉴에서 발신자 차단을 선택하십시오.
+settings-blocked-how = 차단하려면 해당 사람의 메시지를 열고 그 메시지의 ⋯ 메뉴에서 차단을 선택하십시오.
 settings-blocked-none = 차단된 사람 없음
 settings-blocked-unblock = 차단 해제
 # Beside "Blocked senders" when no one is blocked (else the number).
@@ -61,6 +61,12 @@ settings-sign-out = 로그아웃
 # { $email } is the account's address.
 settings-sign-out-title = { $email }에서 로그아웃하겠습니까?
 settings-sign-out-detail = Nimbra가 이 계정에서 로그아웃하고 이 { -device }에서 해당 메일을 삭제합니다. 서버에 있는 메일과 다른 계정은 그대로 유지됩니다.
+# The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
+# account and leaves it out of the main window, keeping its sign-in and mail.
+settings-account-turn-off = 계정 끄기
+settings-account-turn-on = 계정 켜기
+# The switch's tip when the account is the only one on.
+settings-account-last-on = 하나 이상의 계정은 켜진 상태로 유지됩니다
 
 # Settings › General
 
@@ -189,6 +195,12 @@ settings-separation-lines = 선
 settings-separation-stripes = 줄무늬
 settings-subject-own-line = 제목을 별도의 줄에 표시
 settings-subject-own-line-detail = 메시지 목록에서 이메일의 앞부분이 제목 아래에 표시됩니다.
+settings-two-line-preview = 미리보기를 두 줄로 표시
+settings-two-line-preview-detail = 제목 아래에 이메일의 앞부분을 한 줄 높이에 두 줄로 표시합니다.
+settings-unread-stand-out = 읽지 않은 메일 강조
+settings-unread-stand-out-detail = 읽지 않은 메일은 굵게, 읽은 메일은 차분하게 표시합니다.
+settings-account-colors = 계정 색상
+settings-account-colors-detail = 모든 받은 편지함처럼 여러 계정의 목록에서 각 이메일 왼쪽에 가는 막대로 계정 색상을 표시합니다.
 settings-row-buttons = 대화의 버튼, 최대 4개
 settings-row-button-done = 완료로 표시
 settings-row-button-snooze = 다시 알림
@@ -254,7 +266,7 @@ settings-mark-read-after =
     }
 settings-mark-read-manually = 수동으로
 settings-original = 원본 서식 보기
-settings-original-detail = 메시지 하나만 전환하려면 V를 누르십시오.
+settings-original-detail = 메시지 하나만 전환하려면 ⇧V를 누르십시오.
 settings-images = 원격 이미지 불러오기
 settings-images-detail = 이미지를 통해 발신자가 메일을 열었는지 알 수 있습니다.
 settings-images-from = 이미지를 항상 불러올 발신자
@@ -325,6 +337,7 @@ settings-signatures-account = 계정마다 고유한 서명이 있으며, 모든
 # A notice: { $n } is how many signatures an account can have.
 settings-signature-limit = 계정당 서명은 { $n }개까지 만들 수 있습니다.
 settings-signature-new = 새로운 서명
+settings-signature-sent-with = Nimbra에서 보냄
 # Beside the default signature, and its badge.
 settings-signature-default = 기본
 settings-signature-make-default = 기본으로 설정
@@ -360,22 +373,12 @@ settings-signature-placeholder = 서명 작성…
 # The signature's picture (a logo), in rows under its editor. It is sent inside each
 # message, not as an attachment.
 settings-signature-picture = 이미지
-settings-signature-picture-detail = 로고나 사진: PNG, JPEG, GIF 또는 WebP. 첨부 파일이 아니라 각 메시지 안에 들어갑니다.
+settings-signature-picture-detail = 로고나 사진: PNG, JPEG, GIF 또는 WebP. 첨부 파일이 아니라 각 메시지 안에 들어갑니다. 커서 위치에 들어갑니다. 끌어서 옮기고, 클릭해서 크기를 바꿀 수 있습니다.
 settings-signature-picture-add = 이미지 추가…
-settings-signature-picture-change = 변경…
 # On the button while the chosen file is being prepared.
 settings-signature-picture-adding = 추가 중…
-settings-signature-picture-remove = 이미지 삭제
 # The Open dialog's button.
 settings-signature-picture-prompt = 선택
-# Where the picture goes, and how large it is shown.
-settings-signature-picture-placement = 위치
-settings-signature-picture-beside = 텍스트 옆
-settings-signature-picture-above = 텍스트 위
-settings-signature-picture-size = 크기
-settings-signature-picture-small = 작게
-settings-signature-picture-medium = 보통
-settings-signature-picture-large = 크게
 # Why the file chosen could not be the picture.
 settings-signature-picture-unreadable = 파일을 읽을 수 없습니다.
 settings-signature-picture-too-large = 이 파일은 10MB를 넘습니다. 더 작은 파일을 선택하세요.

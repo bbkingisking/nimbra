@@ -4,11 +4,9 @@
 ## The reading toolbar (tooltips and button words)
 
 reading-done = Finalizat
+reading-delete = Șterge
 reading-mark-done = Marchează ca finalizat
 reading-snooze = Amână
-reading-reply = Răspunde
-reading-reply-all = Răspunde tuturor
-reading-forward = Redirecționează
 reading-star = Adaugă stea
 reading-remove-star = Elimină steaua
 reading-add-label = Adaugă o etichetă
@@ -23,8 +21,6 @@ reading-edit-draft = Editează ciorna
 reading-edit-draft-tip = Deschide această ciornă în editor
 reading-previous-thread = Conversația anterioară
 reading-next-thread = Conversația următoare
-reading-reader-view = Vizualizare cititor
-reading-show-original = Afișează originalul
 
 ## A message's header
 
@@ -32,8 +28,7 @@ reading-reply-to-message = Răspunde la acest mesaj
 reading-reply-all-to-message = Răspunde tuturor la acest mesaj
 reading-forward-message = Redirecționează acest mesaj
 reading-text-size = Mărimea textului
-# The shortcuts that make the text bigger and smaller, shown in the tooltip.
-reading-text-size-keys = { -mod }+  { -mod }−
+reading-message-actions = Mai multe acțiuni pentru acest mesaj
 # A snoozed thread's chip; { $when } is a date and time.
 reading-snoozed-until = Până pe { $when }
 # Who a message went to, under the sender. { $names } is a list of names, joined by commas.
@@ -146,6 +141,8 @@ reading-aside-in-trash-or-spam =
        *[other] { $n } de mesaje în coșul de gunoi sau în Spam
     }
 reading-aside-show = Afișează
+reading-message-deleted = Șters
+reading-message-in-spam = În spam
 reading-aside-hide = Ascunde
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =

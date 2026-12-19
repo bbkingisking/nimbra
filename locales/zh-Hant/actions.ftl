@@ -59,6 +59,7 @@ actions-menu-nowhere = 目前沒有可移動到的位置。
 actions-menu-copy = 拷貝
 actions-menu-open-link = 打開連結
 actions-menu-copy-link = 拷貝連結
+actions-link-copied = 已拷貝連結
 
 # The composer's signature menu.
 actions-menu-no-signature = 無簽名
@@ -95,15 +96,18 @@ actions-menu-empty-bin =
     }
 
 # The reading pane's ⋯ menu.
-actions-menu-reader-view = 切換至閱讀器檢視
-actions-menu-original = 切換至原始內容
+actions-menu-reader-view = 閱讀器檢視
+actions-menu-original = 原始檢視
 actions-menu-forward-attachment = 以附件形式轉寄
-actions-menu-print-conversation = 列印對話…
-actions-menu-print-message = 列印此郵件…
-actions-menu-print = 列印…
-actions-menu-block-sender = 封鎖寄件人
-actions-menu-unblock-sender = 解除封鎖寄件人
-actions-menu-remind-if-no-reply = 無回覆時提醒我…
+actions-menu-print-conversation = 列印對話
+actions-menu-print = 列印
+actions-menu-block-name = 封鎖{ $name }
+actions-menu-unblock-name = 解除封鎖{ $name }
+actions-menu-delete-message = 刪除此郵件
+actions-menu-restore-message = 復原此郵件
+actions-menu-mark-unread-from-here = 從此處標示為未讀
+actions-menu-translate = 翻譯
+actions-menu-remind-if-no-reply = 無回覆時提醒我
 
 # Emptying Spam or Trash. { $name } is the bin's name (actions-bin-spam or actions-bin-trash).
 
@@ -206,4 +210,5 @@ actions-swipe-button-star = 星號
 actions-swipe-button-star-tip = 加上星號
 actions-swipe-button-unstar = 取消星號
 actions-swipe-button-unstar-tip = 移除星號
+actions-message-deleted = 郵件已移到垃圾桶
 actions-menu-send-now = 立即傳送

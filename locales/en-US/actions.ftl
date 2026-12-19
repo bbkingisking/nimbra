@@ -63,6 +63,8 @@ actions-menu-nowhere = Nowhere to move this to yet.
 actions-menu-copy = Copy
 actions-menu-open-link = Open link
 actions-menu-copy-link = Copy link
+# Said once the link to an email (`nimbra://message/…`) is copied.
+actions-link-copied = Link copied
 
 # The composer's signature menu.
 actions-menu-no-signature = No signature
@@ -100,15 +102,18 @@ actions-menu-empty-bin =
     }
 
 # The reading pane's ⋯ menu.
-actions-menu-reader-view = Switch to reader view
-actions-menu-original = Switch to original
+actions-menu-reader-view = Reader view
+actions-menu-original = Original view
 actions-menu-forward-attachment = Forward as attachment
-actions-menu-print-conversation = Print conversation…
-actions-menu-print-message = Print this message…
-actions-menu-print = Print…
-actions-menu-block-sender = Block sender
-actions-menu-unblock-sender = Unblock sender
-actions-menu-remind-if-no-reply = Remind me if no reply…
+actions-menu-print-conversation = Print conversation
+actions-menu-print = Print
+actions-menu-block-name = Block { $name }
+actions-menu-unblock-name = Unblock { $name }
+actions-menu-delete-message = Delete this message
+actions-menu-restore-message = Restore this message
+actions-menu-mark-unread-from-here = Mark unread from here
+actions-menu-translate = Translate
+actions-menu-remind-if-no-reply = Remind me if no reply
 
 # Emptying Spam or Trash. { $name } is the bin's name (actions-bin-spam or actions-bin-trash).
 
@@ -213,3 +218,4 @@ actions-swipe-button-star = Star
 actions-swipe-button-star-tip = Star
 actions-swipe-button-unstar = Unstar
 actions-swipe-button-unstar-tip = Remove star
+actions-message-deleted = Message moved to Trash

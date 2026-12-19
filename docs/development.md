@@ -80,14 +80,14 @@ modules, brought in by name in `src/main.rs`. Changes to how mail is fetched, ke
 - `src/editor.rs`, `src/editor.html`: the formatted message editor, a system web view running Nimbra's own page
 - `src/app.rs`: the app's state, key actions and the window's layout; the rest of the `Nimbra` type continues in `accounts.rs`, `mailbox.rs`, `threads.rs`, `labels.rs`, `finder.rs`, `composer.rs`, `outgoing.rs` and `menus.rs`
 - `src/sidebar.rs`, `src/list.rs`, `src/reading.rs`, `src/snooze_menu.rs`, `src/palette.rs`: the sidebar, the thread list (with Inbox Zero), the reading pane, the Snooze menu and the command palette
-- `src/list_look.rs`, `src/when.rs`: the list's layout from Settings › Appearance (Reading pane and Density, kept in `list.json`), and the date groups and row times
+- `src/list_look.rs`, `src/when.rs`: the list's layout from Settings › Appearance (Reading pane, Density, Between messages, Preview on two lines, Make unread mail stand out and Account colors, kept in `list.json`), and the date groups and row times
 - `src/integration.rs`, `src/system_events.rs`, `src/notify.rs`, `src/system.rs`: what macOS tells the app (links, notification answers, wake, network, appearance, display options) and what the app does with it; notifications, the Dock badge and opening at login
 - `src/settings_window.rs`, `src/message_window.rs`, `src/add_account.rs`: the Settings window, a conversation in a window of its own, and the sheet that adds an IMAP account
 - `src/window_frame.rs`, `src/place.rs`: the main window's frame, and the account and mailbox it shows, across launches
 - `src/wallpaper.rs`, `src/blur.rs`: the sidebar's glass (see [Sidebar glass](#sidebar-glass))
 - `src/ui.rs`, `src/input.rs`: shared building blocks and the text field
 - `src/i18n.rs`, `locales/`: the languages Nimbra speaks: every word the app shows is a Fluent message in `locales/<id>/` (English in `en-US`), drawn with `t!("key")`; `build.rs` builds the files in (see [Translations](../CONTRIBUTING.md#translations))
-- `assets/`: the app icon, bundled Geist and Instrument Serif fonts (OFL) and Lucide-style icons
+- `assets/`: the app icon, bundled Geist fonts (OFL), the wordmark outlined from Instrument Serif (OFL) and Lucide-style icons
 
 Code that differs between macOS, Windows and other systems sits behind one module per capability; see [Platforms](platforms.md).
 

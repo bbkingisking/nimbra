@@ -1,10 +1,12 @@
-//! Paperclips on Gmail rows. Whether a thread has files attached is not in Gmail's rows: it
-//! is asked apart from them (`mailstore::attachment_flags`, one `has:attachment` list of the
-//! same mailbox), in the background once they are shown, so a list never waits for it and
-//! the paperclips appear a moment after the rows. The answers are kept with the rows in the
-//! account's store. IMAP rows say it as they are listed: nothing to ask.
+//! Paperclips and invitations' calendars on Gmail rows. Whether a thread has files attached
+//! or an invitation is not in Gmail's rows: it is asked apart from them
+//! (`mailstore::attachment_flags`, a `has:attachment` list of the same mailbox, then a
+//! `filename:ics` one), in the background once they are shown, so a list never waits for it
+//! and the marks appear a moment after the rows. The answers are kept with the rows in the
+//! account's store. IMAP and JMAP rows say it as they are listed: nothing to ask.
 
 use super::*;
+use nimbra_core::mail::Attached as Found;
 use nimbra_core::mailstore;
 
 /// Rows asked about at once: a run of the list as shown, as Gmail's own list reads it.
@@ -68,7 +70,7 @@ impl Nimbra {
             let row = (
                 id.to_string(),
                 mail.timestamp_ms,
-                mail.has_attachments.is_none(),
+                mail.has_attachments.is_none() || mail.has_invite.is_none(),
             );
             match accounts.iter_mut().find(|(a, _)| a == account) {
                 Some((_, rows)) => rows.push(row),
@@ -97,7 +99,7 @@ impl Nimbra {
 
     /// One run of an account's rows (`ask_attachment_flags`, and the search panel's
     /// results): asked at the background's pace, so it gives way to what is opened, and set
-    /// on the rows shown when it answers. Failing leaves them without a paperclip.
+    /// on the rows shown when it answers. Failing leaves them without a paperclip or calendar.
     pub(super) fn ask_files(
         &mut self,
         account: String,
@@ -147,11 +149,12 @@ impl Nimbra {
 
     /// Sets what was found on the rows shown that do not know, in the list and the search
     /// panel.
-    fn take_attachment_flags(&mut self, account: &str, ids: &[String], flags: &[Option<bool>]) {
-        let found: HashMap<&str, bool> = ids
+    fn take_attachment_flags(&mut self, account: &str, ids: &[String], flags: &[Found]) {
+        let found: HashMap<&str, Found> = ids
             .iter()
             .zip(flags)
-            .filter_map(|(id, has)| Some((id.as_str(), (*has)?)))
+            .filter(|(_, found)| **found != Found::default())
+            .map(|(id, found)| (id.as_str(), *found))
             .collect();
         if found.is_empty() {
             return;
@@ -160,14 +163,21 @@ impl Nimbra {
         for mail in &mut self.mails {
             let of = mail.account.as_deref().unwrap_or(&shown);
             if of == account
-                && mail.has_attachments.is_none()
-                && let Some(has) = mail.id.as_deref().and_then(|id| found.get(id))
+                && let Some(found) = mail.id.as_deref().and_then(|id| found.get(id))
             {
-                mail.has_attachments = Some(*has);
+                take_found(mail, found);
             }
         }
         self.take_hit_flags(account, &found);
     }
+}
+
+/// Sets on a row what was found of it, as the store keeps it: what was found replaces what
+/// the row said (a row kept before invitations were told apart counted one as a file), and
+/// what was not found leaves it.
+pub(super) fn take_found(row: &mut nimbra_core::listing::Row, found: &Found) {
+    row.has_attachments = found.files.or(row.has_attachments);
+    row.has_invite = found.invite.or(row.has_invite);
 }
 
 #[cfg(test)]
@@ -194,5 +204,37 @@ mod tests {
             .map(|(id, at, _)| (id.clone(), *at, false))
             .collect();
         assert!(next_run(&known, |_, _| false).is_none());
+    }
+
+    #[test]
+    fn what_was_found_replaces_what_a_row_said_and_the_rest_stays() {
+        let mut row = nimbra_core::listing::Row {
+            // Kept before invitations were told apart: the invitation counted as a file.
+            has_attachments: Some(true),
+            ..Default::default()
+        };
+        take_found(
+            &mut row,
+            &Found {
+                files: Some(false),
+                invite: Some(true),
+            },
+        );
+        assert_eq!(
+            (row.has_attachments, row.has_invite),
+            (Some(false), Some(true))
+        );
+        // Not found (the invitations' list failed): what the row says stays.
+        take_found(
+            &mut row,
+            &Found {
+                files: Some(false),
+                invite: None,
+            },
+        );
+        assert_eq!(
+            (row.has_attachments, row.has_invite),
+            (Some(false), Some(true))
+        );
     }
 }

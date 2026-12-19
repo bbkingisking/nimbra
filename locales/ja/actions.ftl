@@ -59,6 +59,7 @@ actions-menu-nowhere = 移動先がまだありません。
 actions-menu-copy = コピー
 actions-menu-open-link = リンクを開く
 actions-menu-copy-link = リンクをコピー
+actions-link-copied = リンクをコピーしました
 
 # The composer's signature menu.
 actions-menu-no-signature = 署名なし
@@ -95,15 +96,18 @@ actions-menu-empty-bin =
     }
 
 # The reading pane's ⋯ menu.
-actions-menu-reader-view = リーダー表示に切り替え
-actions-menu-original = オリジナルに切り替え
+actions-menu-reader-view = リーダー表示
+actions-menu-original = オリジナル表示
 actions-menu-forward-attachment = 添付ファイルとして転送
-actions-menu-print-conversation = 会話をプリント…
-actions-menu-print-message = このメッセージをプリント…
-actions-menu-print = プリント…
-actions-menu-block-sender = 送信者をブロック
-actions-menu-unblock-sender = 送信者のブロックを解除
-actions-menu-remind-if-no-reply = 返信がなければリマインド…
+actions-menu-print-conversation = 会話をプリント
+actions-menu-print = プリント
+actions-menu-block-name = { $name }をブロック
+actions-menu-unblock-name = { $name }のブロックを解除
+actions-menu-delete-message = このメッセージを削除
+actions-menu-restore-message = このメッセージを復元
+actions-menu-mark-unread-from-here = ここから未読にする
+actions-menu-translate = 翻訳
+actions-menu-remind-if-no-reply = 返信がなければリマインド
 
 # Emptying Spam or Trash. { $name } is the bin's name (actions-bin-spam or actions-bin-trash).
 
@@ -205,4 +209,5 @@ actions-swipe-button-star = スター
 actions-swipe-button-star-tip = スターを付ける
 actions-swipe-button-unstar = スター解除
 actions-swipe-button-unstar-tip = スターを外す
+actions-message-deleted = メッセージをゴミ箱に移動しました
 actions-menu-send-now = 今すぐ送信

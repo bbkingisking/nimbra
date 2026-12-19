@@ -32,6 +32,9 @@ accounts-cleared = Tässä { -device } säilytetyt viestit tyhjennettiin. Ne lad
 accounts-still-sending = Tältä tililtä lähetetään vielä viestiä. Kirjaudu ulos uudelleen hetken päästä.
 # { $email } is the account’s address.
 accounts-removed = Poistettu: { $email }. Sen viestejä ei enää säilytetä tässä { -device }.
+# { $email } is the account’s address.
+accounts-turned-off = { $email } on pois päältä. Laita se takaisin päälle kohdassa Asetukset › Tilit.
+accounts-still-sending-off = Tältä tililtä lähetetään vielä viestiä. Laita se pois päältä uudelleen hetken päästä.
 accounts-signed-out-other = Kirjauduit ulos tililtä. Sen viestejä ei enää säilytetä tässä { -device }.
 accounts-signed-out = Kirjauduit ulos. Tässä { -device } säilytetyt viestit poistettiin.
 accounts-picture-not-opened = Nimbra ei voinut avata tiedostoa. Valitse toinen kuva.

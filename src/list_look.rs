@@ -44,6 +44,13 @@ pub struct ListLook {
     pub separation: Separation,
     /// Inbox type: the inbox's starred threads in a section of their own, above the rest.
     pub starred_first: bool,
+    /// In a list of several accounts, each row marked with its account's colour.
+    pub account_colors: bool,
+    /// Unread mail bolder, read mail quieter and the unread dot larger.
+    pub unread_stand_out: bool,
+    /// With the subject on its own line, the start of the email on two lines under it, in
+    /// the height one took (`RowText::with_two_line_preview`).
+    pub two_line_preview: bool,
 }
 
 fn path() -> Option<std::path::PathBuf> {
@@ -89,5 +96,15 @@ mod tests {
         assert_eq!(kept.separation, Separation::None);
         let kept: ListLook = serde_json::from_str(r#"{"separation":"stripes"}"#).unwrap();
         assert_eq!(kept.separation, Separation::Stripes);
+        // The calm list stays the default; each emphasis is its own choice.
+        assert!(!none.two_line_preview && !none.account_colors);
+        let kept: ListLook = serde_json::from_str(r#"{"two_line_preview":true}"#).unwrap();
+        assert!(kept.two_line_preview && !kept.account_colors);
+        let kept: ListLook = serde_json::from_str(r#"{"account_colors":true}"#).unwrap();
+        assert!(kept.account_colors && !kept.two_line_preview);
+        assert!(!none.unread_stand_out);
+        let kept: ListLook =
+            serde_json::from_str(r#"{"unread_stand_out":true,"account_colors":true}"#).unwrap();
+        assert!(kept.account_colors && kept.unread_stand_out && !kept.two_line_preview);
     }
 }
