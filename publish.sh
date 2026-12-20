@@ -20,7 +20,7 @@ if gh release view "$tag" --json isDraft --jq .isDraft > draft-state; then
   test "$(cat draft-state)" = true
 else
   gh release create "$tag" --verify-tag --draft --title "Nimbra $VERSION for Linux ARM64" \
-    --notes "Merged upstream desktop ${UPSTREAM:0:12}. Use the ARM64 tarball for this fork's in-app updates; the Fedora ARM64 RPM is a manual install." \
+    --notes "Merged upstream desktop ${UPSTREAM:0:12}. Use the ARM64 tarball for this fork's in-app updates; the Fedora ARM64 RPM is a manual install. Corresponding source and build instructions: https://github.com/$GH_REPO/tree/$tag (see FORK-SOURCE.md for exact dependency sources and patches). Source archive: https://github.com/$GH_REPO/archive/refs/tags/$tag.tar.gz ." \
     "$tarball" "$rpm"
 fi
 url=$(gh release view "$tag" --json apiUrl --jq .apiUrl)
