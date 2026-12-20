@@ -8,7 +8,7 @@
   "author": { "name": "Nimbra", "url": "https://nimbra.me" },
   "homepage": "https://nimbra.me",
   "repository": { "type": "git", "url": "https://github.com/nimbra-mail/desktop" },
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
   "icon": "icon.png",
   "keywords": ["email", "mail", "gmail", "outlook", "imap"],
   "privacy_policies": ["https://nimbra.me/privacy"],

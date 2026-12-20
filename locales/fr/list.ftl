@@ -44,7 +44,7 @@ list-select = Sélectionner
 list-deselect = Désélectionner
 list-saving-to-drafts = Enregistrement dans Brouillons
 list-scheduled-to-send = Envoi programmé
-list-remind-if-no-reply = Me le rappeler sans réponse sous 3 jours
+list-remind-if-no-reply = Me rappeler sans réponse sous 3 jours
 
 ## Pull to refresh
 
@@ -87,7 +87,7 @@ list-empty-unlisted-line = Le reste n’a pas pu être vérifié. Rechargez pour
 list-empty-title = Rien dans { $mailbox }
 list-empty-snoozed-line = Appuyez sur H sur une conversation pour la mettre de côté jusqu’à plus tard.
 list-empty-scheduled-line = Les messages envoyés plus tard attendent ici leur départ.
-list-empty-reminders-line = Appuyez sur H et choisissez « Me le rappeler sans réponse » pour être prévenu quand personne ne répond.
+list-empty-reminders-line = Appuyez sur H et choisissez « Me rappeler sans réponse » pour être prévenu quand personne ne répond.
 list-empty-line = Les conversations apparaîtront ici.
 
 ## Beside the list, before a conversation is opened
@@ -99,6 +99,7 @@ list-idle-unread =
         [one] { $count } conversation non lue.
        *[other] { $count } conversations non lues.
     }
+list-idle-drafts-line = Les messages commencés attendent ici que vous les envoyiez.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Naviguer
 # Beside the Return key: it opens the conversation.
@@ -106,6 +107,7 @@ list-idle-open = Ouvrir
 
 ## Inbox Zero
 
+list-inbox-zero = Inbox Zero.
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = Appuyez sur
 list-undo-after = pour annuler
@@ -131,3 +133,5 @@ list-section-rest = TOUT LE RESTE
 
 list-drag-other-account = Ces conversations appartiennent à un autre compte.
 list-drag-already-in-inbox = Déjà dans la boîte de réception.
+# The user, among the people a conversation names in the list ("Ana, Me").
+list-me = Moi

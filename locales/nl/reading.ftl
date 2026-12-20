@@ -86,6 +86,7 @@ reading-preview-failed = Kan het bestand niet weergeven: { $error }
 reading-save-failed = Kan de bijlage niet bewaren: { $error }
 reading-ask-save-failed = Kan niet vragen waar het bewaard moet worden: { $error }
 reading-download-failed = Kan de bijlage niet ophalen: { $error }
+reading-open-not-what-it-says = Deze bijlage is niet wat de naam zegt, dus is ze niet geopend.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder } bestaat niet, dus het is bewaard in Downloads.
 
@@ -207,7 +208,7 @@ reading-print-no-subject = (geen onderwerp)
 reading-print-to = aan { $names }
 reading-print-cc = cc { $names }
 reading-print-opened-pdf = Dit bureaublad heeft geen afdrukvenster, dus het is als pdf geopend. Druk het daar af.
-reading-print-failed = De pagina's konden niet klaargemaakt worden om af te drukken. Probeer het zo opnieuw.
+reading-print-failed = De pagina’s konden niet klaargemaakt worden om af te drukken. Probeer het zo opnieuw.
 
 ## The email's own view (Show original)
 
@@ -234,3 +235,18 @@ reading-smime-mismatch-detail = De handtekening is geldig, maar het certificaat 
 reading-smime-invalid-detail = Het bericht is veranderd nadat het is ondertekend, of de handtekening is beschadigd.
 reading-smime-encrypted-detail = Dit bericht is voor jou versleuteld en op deze { -device } ontsleuteld.
 reading-smime-locked-detail = Dit bericht is versleuteld voor een certificaat dat niet op deze { -device } staat. Importeer het in Instellingen om het te lezen.
+
+reading-view-eml = Bron weergeven
+reading-source-title = Bron van bericht
+reading-source-tab-full = Volledig bericht
+reading-source-tab-headers = Kopregels
+reading-source-copy-eml = Bron kopiëren
+reading-source-copy-headers = Kopregels kopiëren
+reading-source-save-eml = Bron opslaan
+reading-source-loading = Bron laden…
+reading-source-unavailable = De bron is niet beschikbaar voor dit bericht.
+reading-source-failed = Kan bron niet laden: { $error }
+reading-source-truncated = De eerste 256 KB worden getoond om de weergave soepel te houden. Gebruik Bron kopiëren of Bron opslaan voor het volledige bericht.
+reading-source-too-large = Dit bericht is groter dan 10 MB en is daarom niet naar het klembord gekopieerd. Gebruik Bron opslaan.
+reading-source-copied = Bron gekopieerd
+reading-source-saved = { $name } opgeslagen

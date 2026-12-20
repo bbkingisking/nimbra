@@ -95,7 +95,7 @@ system-mail-app-failed = Nie udało się ustawić Nimbry jako domyślnej aplikac
 system-taskbar-unread = Nieprzeczytane: { $n }
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.
-system-about-credits = © 2026 Luan Gjokaj. Nimbra jest wolnym oprogramowaniem na licencji MIT, BEZ ŻADNEJ GWARANCJI. Jej kod źródłowy jest dostępny pod linkiem poniżej. Powstała na bazie GPUI i innych bibliotek open source, każdej na własnej licencji.
+system-about-credits = © 2026 Luan Gjokaj. Nimbra jest wolnym oprogramowaniem na licencji GNU General Public License v3.0 lub nowszej, BEZ ŻADNEJ GWARANCJI. Jej kod źródłowy jest dostępny pod linkiem poniżej. Powstała na bazie GPUI i innych bibliotek open source, każdej na własnej licencji.
 system-about-source-code = Kod źródłowy
 system-about-license = Licencja
 system-about-changelog = Lista zmian

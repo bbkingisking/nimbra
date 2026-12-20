@@ -19,8 +19,8 @@ reading-back-to-list = 목록으로 돌아가기
 reading-toggle-list = 메시지 목록 보기 또는 가리기
 reading-edit-draft = 임시 저장 메일 편집
 reading-edit-draft-tip = 이 임시 저장 메일을 편집기에서 열기
-reading-previous-thread = 이전 스레드
-reading-next-thread = 다음 스레드
+reading-previous-thread = 이전 대화
+reading-next-thread = 다음 대화
 
 ## A message's header
 
@@ -86,6 +86,7 @@ reading-preview-failed = 파일을 미리 볼 수 없습니다: { $error }
 reading-save-failed = 첨부 파일을 저장할 수 없습니다: { $error }
 reading-ask-save-failed = 저장 위치를 물어볼 수 없습니다: { $error }
 reading-download-failed = 첨부 파일을 가져올 수 없습니다: { $error }
+reading-open-not-what-it-says = 이 첨부 파일은 이름과 실제 내용이 달라 열지 않았습니다.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder } 폴더가 없어 다운로드 폴더에 저장했습니다.
 
@@ -225,3 +226,18 @@ reading-smime-mismatch-detail = 서명은 유효하지만, 인증서가 보낸 �
 reading-smime-invalid-detail = 서명된 후 메시지가 변경되었거나 서명이 손상되었습니다.
 reading-smime-encrypted-detail = 이 메시지는 사용자용으로 암호화되었으며 이 { -device }에서 복호화되었습니다.
 reading-smime-locked-detail = 이 메시지는 이 { -device }에 없는 인증서용으로 암호화되어 있습니다. 읽으려면 설정에서 인증서를 가져오십시오.
+
+reading-view-eml = 원본 보기
+reading-source-title = 메시지 원본
+reading-source-tab-full = 전체 메시지
+reading-source-tab-headers = 헤더
+reading-source-copy-eml = 원본 복사
+reading-source-copy-headers = 헤더 복사
+reading-source-save-eml = 원본 저장
+reading-source-loading = 원본 불러오는 중…
+reading-source-unavailable = 이 메시지의 원본을 사용할 수 없습니다.
+reading-source-failed = 원본을 불러오지 못했습니다: { $error }
+reading-source-truncated = 뷰어 속도를 유지하기 위해 처음 256 KB만 표시합니다. 전체 메시지는 원본 복사 또는 원본 저장을 사용하세요.
+reading-source-too-large = 이 메시지는 10 MB를 초과하여 클립보드에 복사하지 않았습니다. 대신 원본 저장을 사용하세요.
+reading-source-copied = 원본을 복사했습니다
+reading-source-saved = { $name } 저장됨

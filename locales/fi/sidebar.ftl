@@ -11,7 +11,7 @@ sidebar-check-mail = Tarkista uudet viestit
 
 sidebar-offline = Offline
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = Offline · odottavia muutoksia: { $n }
+sidebar-offline-waiting = Offline · odottavia toimintoja: { $n }
 sidebar-offline-detail = Muutokset säilytetään ja lähetetään, kun yhteys palaa
 
 ## Search field
@@ -89,5 +89,12 @@ sidebar-accounts =
 sidebar-downloading = Ladataan postia
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent } %
+# While the conversations are still being listed (no percent yet): how many are kept so far.
+# { $count } is the number, written for the language.
+sidebar-downloading-count =
+    { $n ->
+        [one] { $count } keskustelu
+       *[other] { $count } keskustelua
+    }
 sidebar-downloading-tip = Posti tallennetaan tälle tietokoneelle, jotta sen voi avata ja siitä voi hakea ilman palvelinta
 sidebar-downloaded = Posti ladattu

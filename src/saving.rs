@@ -43,6 +43,15 @@ impl SaveTo {
         Place::Folder { dir, missing }
     }
 
+    /// As a backup brought it, on this computer: a folder that isn't here (another
+    /// computer's) gives way to Downloads, rather than standing as one gone missing.
+    pub fn here(self) -> SaveTo {
+        SaveTo {
+            folder: self.folder.filter(|dir| dir.is_dir()),
+            ..self
+        }
+    }
+
     /// The folder's name, as Save's tooltip and Settings show it.
     pub fn name(&self) -> String {
         self.folder
@@ -88,6 +97,24 @@ pub fn save(to: SaveTo) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_from_another_computer_gives_way_to_downloads() {
+        let here = std::env::temp_dir();
+        let kept = SaveTo {
+            folder: Some(here.clone()),
+            ask: true,
+        }
+        .here();
+        assert_eq!(kept.folder, Some(here));
+        assert!(kept.ask);
+        let gone = SaveTo {
+            folder: Some("/nowhere/nimbra-backup-test".into()),
+            ask: false,
+        }
+        .here();
+        assert_eq!(gone, SaveTo::default());
+    }
 
     #[test]
     fn a_missing_file_reads_as_downloads() {

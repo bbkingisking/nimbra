@@ -86,6 +86,7 @@ reading-preview-failed = Vorschau der Datei nicht möglich: { $error }
 reading-save-failed = Anhang konnte nicht gespeichert werden: { $error }
 reading-ask-save-failed = Speicherort konnte nicht abgefragt werden: { $error }
 reading-download-failed = Anhang konnte nicht geladen werden: { $error }
+reading-open-not-what-it-says = Dieser Anhang ist nicht das, was sein Name sagt, und wurde deshalb nicht geöffnet.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = „{ $folder }“ gibt es nicht, daher wurde er in „Downloads“ gespeichert.
 
@@ -234,3 +235,18 @@ reading-smime-mismatch-detail = Die Signatur ist gültig, aber ihr Zertifikat gi
 reading-smime-invalid-detail = Die Nachricht wurde nach dem Signieren verändert, oder die Signatur ist beschädigt.
 reading-smime-encrypted-detail = Diese Nachricht wurde für dich verschlüsselt und auf diesem { -device } entschlüsselt.
 reading-smime-locked-detail = Diese Nachricht ist für ein Zertifikat verschlüsselt, das nicht auf diesem { -device } ist. Importiere es in den Einstellungen, um sie zu lesen.
+
+reading-view-eml = Quelltext anzeigen
+reading-source-title = Quelltext der Nachricht
+reading-source-tab-full = Ganze Nachricht
+reading-source-tab-headers = Header
+reading-source-copy-eml = Quelltext kopieren
+reading-source-copy-headers = Header kopieren
+reading-source-save-eml = Quelltext speichern
+reading-source-loading = Quelltext wird geladen…
+reading-source-unavailable = Der Quelltext ist für diese Nachricht nicht verfügbar.
+reading-source-failed = Quelltext konnte nicht geladen werden: { $error }
+reading-source-truncated = Es werden die ersten 256 KB angezeigt, damit die Ansicht flüssig bleibt. Nutze Quelltext kopieren oder Quelltext speichern für die ganze Nachricht.
+reading-source-too-large = Diese Nachricht ist größer als 10 MB und wurde nicht in die Zwischenablage kopiert. Nutze stattdessen Quelltext speichern.
+reading-source-copied = Quelltext kopiert
+reading-source-saved = { $name } gespeichert

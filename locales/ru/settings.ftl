@@ -201,7 +201,11 @@ settings-unread-stand-out = Выделять непрочитанные пись
 settings-unread-stand-out-detail = Непрочитанные письма жирным, прочитанные приглушённо.
 settings-account-colors = Цвета аккаунтов
 settings-account-colors-detail = В списке нескольких аккаунтов, например во «Все входящие», узкая полоса слева от каждого письма показывает цвет его аккаунта.
-settings-row-buttons = Кнопки у беседы, не больше четырёх
+settings-inbox-zero = Пустые входящие
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Солнце и луна
+settings-inbox-zero-classic = Классический
+settings-row-buttons = Кнопки у цепочки, не больше четырёх
 settings-row-button-done = Отметить как готовое
 settings-row-button-snooze = Отложить
 settings-row-button-remind = Напомнить, если нет ответа
@@ -268,6 +272,8 @@ settings-mark-read-after =
        *[other] Через { $n } секунды
     }
 settings-mark-read-manually = Вручную
+settings-space-next-unread = Пробел открывает следующее непрочитанное
+settings-space-next-unread-detail = В конце письма пробел переходит к следующей непрочитанной переписке.
 settings-original = Показывать исходное форматирование
 settings-original-detail = Нажмите ⇧V, чтобы переключить одно письмо.
 settings-images = Загружать внешние изображения
@@ -490,6 +496,13 @@ settings-mail-here = Почта на этом { -device }
 settings-keep-mail = Хранить на этом { -device } почту за
 settings-keep-mail-every = Для всех аккаунтов. У аккаунта может быть своя настройка на его странице в разделе «Аккаунты».
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } неделю
+        [few] { $n } недели
+        [many] { $n } недель
+       *[other] { $n } недели
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } месяц

@@ -6,7 +6,7 @@
 
 #[cfg(any(target_os = "macos", all(target_os = "linux", target_env = "gnu")))]
 mod settling {
-    use std::sync::{Condvar, Mutex};
+    use std::sync::{Condvar, Mutex, PoisonError};
     use std::time::{Duration, Instant};
 
     /// How long things stay quiet after the last `settle` before the memory is handed
@@ -20,7 +20,7 @@ mod settling {
     static WAKE: Condvar = Condvar::new();
 
     pub fn settle() {
-        *ASKED.lock().unwrap() = Some(Instant::now());
+        *ASKED.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
         WAKE.notify_one();
     }
 
@@ -28,22 +28,48 @@ mod settling {
     /// once things have been quiet for `QUIET`, and not while launching, hands back.
     pub fn run() {
         let started = Instant::now();
-        let mut asked = ASKED.lock().unwrap();
+        let mut asked = ASKED.lock().unwrap_or_else(PoisonError::into_inner);
         loop {
             let Some(at) = *asked else {
-                asked = WAKE.wait(asked).unwrap();
+                asked = WAKE.wait(asked).unwrap_or_else(PoisonError::into_inner);
                 continue;
             };
             let due = (at + QUIET).max(started + LAUNCHING);
             let now = Instant::now();
             if now < due {
-                asked = WAKE.wait_timeout(asked, due - now).unwrap().0;
+                asked = WAKE
+                    .wait_timeout(asked, due - now)
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .0;
                 continue;
             }
             *asked = None;
             drop(asked);
             super::give_back();
-            asked = ASKED.lock().unwrap();
+            asked = ASKED.lock().unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+}
+
+/// Shapes glibc's heap so that freed memory can go back at all: `malloc_trim` returns only
+/// whole free pages, and the holes that short large blocks leave inside the heap stay.
+/// - Blocks of 512 KiB and up (an email's HTML, a decoded picture) get a mapping of their
+///   own, which goes back to the system when freed. glibc otherwise raises this threshold
+///   to 32 MiB after the first large free, and puts such blocks in the heap from then on.
+/// - Two heaps (arenas) for every thread, not up to eight per core, each keeping the holes
+///   of its own thread's blocks. One heap would make threads that allocate together wait on
+///   each other's lock.
+///
+/// Call it first in `main`, before other threads allocate.
+pub fn shape_heap() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    // SAFETY: mallopt only sets glibc's own parameters, under its own lock.
+    unsafe {
+        if libc::mallopt(libc::M_MMAP_THRESHOLD, 512 * 1024) == 0 {
+            eprintln!("nimbra: the heap's mmap threshold could not be set");
+        }
+        if libc::mallopt(libc::M_ARENA_MAX, 2) == 0 {
+            eprintln!("nimbra: the heap's arena count could not be set");
         }
     }
 }

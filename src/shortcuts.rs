@@ -23,11 +23,11 @@ use crate::app::{
     Compose, Confirm, FindFromSender, FindSameSubject, FindWithSender, First, FocusSearch,
     FocusSidebar, Forward, ForwardMessage, GoAllMail, GoDrafts, GoInbox, GoScheduled, GoSent,
     GoSnoozed, GoStarred, HideApp, HideWindow, Last, MarkDone, MarkUnread, Minimize, MoveTo, Next,
-    OpenInWindow, OpenSettings, OpenSnooze, PageDown, PageUp, PickDown, PickThread, PickUp, Prev,
-    Print, PrintMessage, Reload, Reply, ReplyAll, ReportSpam, SaveDraft, SelectAllThreads,
-    SendLaterMenu, SendMail, SendScheduledNow, ToggleFullCompose, ToggleList, ToggleOriginal,
-    TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme,
-    Trash, Undo,
+    NextSpace, OpenInWindow, OpenSettings, OpenSnooze, PageDown, PageUp, PickDown, PickThread,
+    PickUp, Prev, PrevSpace, Print, PrintMessage, Reload, Reply, ReplyAll, ReportSpam, SaveDraft,
+    SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow, ToggleFullCompose, ToggleList,
+    ToggleOriginal, TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar,
+    ToggleTheme, Trash, Undo,
 };
 
 /// The operating system key bindings are read and written for: GPUI spells the platform
@@ -375,6 +375,15 @@ pub static TABLE: &[Shortcut] = {
             M,
             boxed::<ToggleShortcuts>,
         ),
+        // The next and the previous Space (`app::spaces`); ⌃1 to ⌃9 are fixed.
+        s("next-space", App, &["ctrl-tab"], None, boxed::<NextSpace>),
+        s(
+            "prev-space",
+            App,
+            &["ctrl-shift-tab"],
+            None,
+            boxed::<PrevSpace>,
+        ),
         s("settings", App, &["cmd-,"], None, boxed::<OpenSettings>),
         s("print", App, &["cmd-p"], None, boxed::<Print>),
         s(
@@ -476,6 +485,14 @@ pub fn keys_in(overrides: &Overrides, shortcut: &Shortcut) -> Vec<String> {
 }
 
 /// The action's keys now.
+/// Whether any action of the table has `key` now (its defaults, a preset or the user's).
+pub fn in_table(key: &str) -> bool {
+    let current = current();
+    TABLE
+        .iter()
+        .any(|shortcut| keys_in(&current, shortcut).iter().any(|k| k == key))
+}
+
 pub fn keys(id: &str) -> Vec<String> {
     find(id).map_or_else(Vec::new, |s| keys_in(&current(), s))
 }
@@ -1257,6 +1274,9 @@ mod tests {
         ("v", M, "MoveTo"),
         ("cmd-shift-l", None, "ToggleTheme"),
         ("ctrl-shift-l", None, "ToggleTheme"),
+        // Spaces' next and previous, new with them.
+        ("ctrl-tab", None, "NextSpace"),
+        ("ctrl-shift-tab", None, "PrevSpace"),
         ("cmd-b", None, "ToggleSidebar"),
         ("cmd-shift-b", None, "ToggleList"),
         ("ctrl-shift-b", None, "ToggleList"),

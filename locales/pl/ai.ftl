@@ -89,7 +89,7 @@ ai-card-again = Spróbuj ponownie
 ai-card-close = Zamknij
 ai-card-open-settings = Otwórz Ustawienia
 # { $provider }: a company ("Anthropic") or a service's address.
-ai-card-notice = Ta rozmowa zostanie wysłana do: { $provider }, na jego warunkach. Zapytamy o to tylko raz.
+ai-card-notice = Ten wątek zostanie wysłany do: { $provider }, na jego warunkach. Zapytamy o to tylko raz.
 ai-card-continue = Kontynuuj
 ai-card-cancel = Anuluj
 ai-menu-summarize = Podsumuj
@@ -129,7 +129,7 @@ ai-chip-accept = Zaakceptuj
 ai-chip-decline = Uprzejmie odmów
 ai-chip-more-time = Poproś o więcej czasu
 # { $provider }: a company ("Anthropic") or a service's address.
-ai-review-notice = Twój tekst i rozmowa, na którą odpowiadasz, zostaną wysłane do: { $provider }, na jego warunkach. Zapytamy o to tylko raz.
+ai-review-notice = Twój tekst i wątek, na który odpowiadasz, zostaną wysłane do: { $provider }, na jego warunkach. Zapytamy o to tylko raz.
 ai-review-nothing = Najpierw coś napisz albo zaznacz tekst do zmiany.
 ai-review-replace = Zastąp
 ai-review-insert = Wstaw

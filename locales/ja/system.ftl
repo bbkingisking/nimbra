@@ -95,7 +95,7 @@ system-mail-app-failed = Nimbraをデフォルトのメールアプリにでき�
 system-taskbar-unread = 未読{ $n }件
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.
-system-about-credits = © 2026 Luan Gjokaj. NimbraはMITライセンスのフリーソフトウェアであり、一切の保証はありません。ソースコードは下のリンクにあります。GPUIをはじめ、それぞれのライセンスに基づくオープンソースのライブラリで作られています。
+system-about-credits = © 2026 Luan Gjokaj. NimbraはGNU General Public License v3.0以降のフリーソフトウェアであり、一切の保証はありません。ソースコードは下のリンクにあります。GPUIをはじめ、それぞれのライセンスに基づくオープンソースのライブラリで作られています。
 system-about-source-code = ソースコード
 system-about-license = ライセンス
 system-about-changelog = 変更履歴

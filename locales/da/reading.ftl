@@ -19,8 +19,8 @@ reading-back-to-list = Tilbage til listen
 reading-toggle-list = Vis eller skjul beskedlisten
 reading-edit-draft = Rediger kladde
 reading-edit-draft-tip = Åbn denne kladde i editoren
-reading-previous-thread = Forrige tråd
-reading-next-thread = Næste tråd
+reading-previous-thread = Forrige samtale
+reading-next-thread = Næste samtale
 
 ## A message's header
 
@@ -86,6 +86,7 @@ reading-preview-failed = Kunne ikke vise et eksempel på filen: { $error }
 reading-save-failed = Kunne ikke gemme bilaget: { $error }
 reading-ask-save-failed = Kunne ikke spørge, hvor der skal gemmes: { $error }
 reading-download-failed = Kunne ikke hente bilaget: { $error }
+reading-open-not-what-it-says = Dette bilag er ikke det, navnet siger, så det blev ikke åbnet.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder } findes ikke, så det blev gemt i Overførsler.
 
@@ -234,3 +235,18 @@ reading-smime-mismatch-detail = Signaturen er gyldig, men dens certifikat gælde
 reading-smime-invalid-detail = Beskeden er ændret, efter den blev signeret, eller signaturen er beskadiget.
 reading-smime-encrypted-detail = Beskeden blev krypteret til dig og dekrypteret på denne { -device }.
 reading-smime-locked-detail = Beskeden er krypteret til et certifikat, der ikke er på denne { -device }. Importér det i Indstillinger for at læse den.
+
+reading-view-eml = Vis kildekode
+reading-source-title = Beskedens kildekode
+reading-source-tab-full = Hele beskeden
+reading-source-tab-headers = Headere
+reading-source-copy-eml = Kopiér kildekode
+reading-source-copy-headers = Kopiér headere
+reading-source-save-eml = Gem kildekode
+reading-source-loading = Indlæser kildekode…
+reading-source-unavailable = Kildekoden er ikke tilgængelig for denne besked.
+reading-source-failed = Kunne ikke indlæse kildekoden: { $error }
+reading-source-truncated = Viser de første 256 KB for at holde visningen hurtig. Brug Kopiér kildekode eller Gem kildekode for hele beskeden.
+reading-source-too-large = Denne besked er større end 10 MB, så den blev ikke kopieret til udklipsholderen. Brug Gem kildekode i stedet.
+reading-source-copied = Kildekode kopieret
+reading-source-saved = Gemte { $name }

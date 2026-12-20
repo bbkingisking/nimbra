@@ -3,7 +3,7 @@
 
 use super::finder::{found_preview, lit};
 use super::*;
-use crate::list_look::{Density, Separation};
+use crate::list_look::{Density, Separation, ZeroLook};
 use crate::when::Age;
 use nimbra_core::settings::RowButton;
 
@@ -14,6 +14,12 @@ pub(super) const PULL_TRIGGER: f32 = 64.;
 pub(super) const PULL_REST: f32 = 46.;
 
 pub(super) const PULL_LIMIT: f32 = 420.;
+
+/// The gap under the pull-to-refresh strip, `height` tall: it shrinks away as the strip
+/// closes.
+pub(super) fn pull_gap(height: f32) -> f32 {
+    SLOT_GAP.min(height.max(0.))
+}
 
 /// Rubber-band resistance: the further the pull, the less the list follows.
 pub(super) fn rubber_band(pull: f32) -> f32 {
@@ -39,6 +45,9 @@ pub(super) fn settle(from: f32, to: f32, start: std::time::Instant) -> f32 {
 
 /// How long the pull-to-refresh strip takes to close.
 pub(super) const CLOSE_SECONDS: f32 = 0.22;
+
+/// How long the momentum after a pull is let go is swallowed for, at most.
+pub(super) const PULL_COAST: Duration = Duration::from_millis(1500);
 
 pub(super) const SETTLE_SECONDS: f32 = 0.7;
 
@@ -153,7 +162,7 @@ impl Nimbra {
             left: self.done.iter().filter(|done| !**done).count(),
             saved_empty: self.inbox_saved_empty,
             saved_empty_elsewhere: self.inboxes_saved_empty.values().filter(|e| **e).count(),
-            accounts: self.settings.on_accounts().count(),
+            accounts: self.settings.space_accounts().count(),
             stores: usize::from(self.store.is_some()) + self.other_stores.len(),
         }
     }
@@ -302,12 +311,7 @@ impl Nimbra {
     /// Beside the list, before a thread is opened: the mailbox, what is unread in it, and
     /// the keys that open one. Nothing of any thread is shown, so none is read by accident.
     pub(super) fn idle_pane(&self, t: &Theme) -> impl IntoElement {
-        let unread = self.unread_shown();
-        let line = t!(
-            "list-idle-unread",
-            n = unread,
-            count = crate::i18n::number(unread as u64)
-        );
+        let line = idle_line(self.mailbox, || self.unread_shown());
         // A key and what it does; a key set to nothing is left out.
         let hint = |ids: &[&str], what: SharedString| {
             let keys: Vec<SharedString> = ids
@@ -351,15 +355,10 @@ impl Nimbra {
                     .child(icon("inbox", 24., t.text2)),
             )
             .child(div().h(dp(22.)).flex_none())
-            .child(title_text(&self.inbox_name(), 28., t.text))
-            .child(div().h(dp(8.)).flex_none())
-            .child(
-                div()
-                    .text_size(dp(15.))
-                    .line_height(dp(24.))
-                    .text_color(t.text2)
-                    .child(line),
-            )
+            .child(empty_heading(
+                title_text(&self.inbox_name(), 28., t.text),
+                empty_line(line, t.text2),
+            ))
             .child(div().h(dp(28.)).flex_none())
             .child(
                 div()
@@ -386,6 +385,7 @@ impl Nimbra {
                 .child(icon(name, 14., t.text2))
         };
         let row_of_actions = || div().flex().flex_wrap().justify_center().gap(dp(8.));
+        let drafts = self.in_drafts();
         let targets = self.targets();
         // The first on top; the next two peek out above it, narrower and fainter.
         const CARD_W: f32 = 300.;
@@ -412,7 +412,7 @@ impl Nimbra {
                         .items_center()
                         .gap(dp(12.))
                         .px(dp(14.))
-                        .child(avatar(m.tone, &m.initials, 32.))
+                        .child(self.sender_avatar(m, drafts, 32.))
                         .child(
                             div()
                                 .flex()
@@ -574,6 +574,7 @@ impl Nimbra {
         match event.touch_phase {
             gpui::TouchPhase::Started => {
                 self.pull_armed = at_top && !self.pull_hold;
+                self.pull_coast = None;
                 return;
             }
             gpui::TouchPhase::Ended | gpui::TouchPhase::Cancelled => {
@@ -583,6 +584,7 @@ impl Nimbra {
                 }
                 let shown = rubber_band(self.pull);
                 self.pull = 0.;
+                self.pull_coast = Some(std::time::Instant::now());
                 self.pull_gen += 1;
                 self.pull_done = false;
                 if shown >= PULL_TRIGGER && !self.fetching() {
@@ -597,6 +599,17 @@ impl Nimbra {
                 return;
             }
             gpui::TouchPhase::Moved => {}
+        }
+        // The momentum macOS sends once the fingers have lifted off a pull (as `Moved`) is
+        // the pull's: the list stays at the top while the strip closes or holds, as the
+        // system's own lists do. The list has already scrolled by it, so it goes back.
+        if let Some(since) = self.pull_coast {
+            if since.elapsed() < PULL_COAST && event.delta.precise() {
+                self.list_scroll.set_offset(gpui::point(px(0.), px(0.)));
+                cx.notify();
+                return;
+            }
+            self.pull_coast = None;
         }
         if !self.pull_armed {
             return;
@@ -652,7 +665,7 @@ impl Nimbra {
                 .into_any_element(),
             );
         }
-        let (from, to, start) = self.pull_anim?;
+        let (from, to, start) = self.pull_anim.filter(|_| self.pull_height().is_some())?;
         let label = if self.pull_hold {
             t!("list-checking-for-mail")
         } else if self.pull_done {
@@ -831,7 +844,7 @@ impl Nimbra {
             return el;
         }
         // Settings sits below the scrolled rows, always in view.
-        let scrolled = row != SidebarRow::Settings;
+        let scrolled = !matches!(row, SidebarRow::Settings | SidebarRow::Spaces);
         let el = if open { el } else { el.bg(t.hover) };
         let el = el.relative().child(
             div()
@@ -851,14 +864,16 @@ impl Nimbra {
         ))
     }
 
-    /// A row's sender picture, which turns into its checkbox under the pointer, and on
-    /// every row while any is picked. A click on it picks the row (or not) without opening it.
+    /// A row's picture (its two people's, stacked: `row_faces`), which turns into its
+    /// checkbox under the pointer, and on every row while any is picked. A click on it
+    /// picks the row (or not) without opening it.
     fn pick_box(
         &self,
         t: &Theme,
         i: usize,
         picked: bool,
         size: f32,
+        ring: Hsla,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let m = &self.mails[i];
@@ -887,7 +902,7 @@ impl Nimbra {
                 div()
                     .absolute()
                     .inset_0()
-                    .child(self.sender_avatar(m, self.in_drafts(), size))
+                    .child(self.row_faces(m, size, ring))
                     .map(|d| {
                         if picking {
                             d.invisible()
@@ -943,7 +958,7 @@ impl Nimbra {
     fn account_stripe(&self, mail: &Mail) -> Option<Hsla> {
         if !self.look.account_colors
             || !self.mailbox.is_every()
-            || self.settings.on_accounts().count() < 2
+            || self.settings.space_accounts().count() < 2
         {
             return None;
         }
@@ -1076,7 +1091,8 @@ impl Nimbra {
         let subject = short(&subject, subject_max);
         // A search's words, lit in its rows; the preview starts where they are found.
         let found: &[String] = if search { &self.search_words } else { &[] };
-        let sender = m.shown_sender(self.mailbox.base() == View::Drafts);
+        let (sender, more) = self.row_names(m);
+        let sender_max = sender_max.saturating_sub(more.as_ref().map_or(0, |m| m.len() + 1));
         // On lines of its own the start of the email wraps to two lines; beside the
         // subject, what the subject leaves.
         // On one line, a dash between them takes two characters more.
@@ -1172,6 +1188,14 @@ impl Nimbra {
 
         // Its draft being saved: dimmed, and it does not open until the save is answered.
         let saving = self.draft_saving(m);
+        // The row's own colour, solid: what parts two stacked faces (`row_faces`).
+        let ring = if selected || picked {
+            t.surface.blend(t.selected)
+        } else if striped {
+            t.surface.blend(t.stripe())
+        } else {
+            t.surface
+        };
         div()
             .id(("row", row_id(m, self.account_of(m))))
             .group("row")
@@ -1272,7 +1296,7 @@ impl Nimbra {
                     .flex_none()
                     .items_center()
                     .h(dp(text.beside()))
-                    .child(self.pick_box(t, i, picked, text.avatar, cx)),
+                    .child(self.pick_box(t, i, picked, text.avatar, ring, cx)),
             )
             .child(
                 div()
@@ -1302,7 +1326,19 @@ impl Nimbra {
                                     .whitespace_nowrap()
                                     .overflow_hidden()
                                     .child(lit(t, short(&sender, sender_max), found));
-                                let count = m.thread.clone().map(|n| mono(n, t.text3));
+                                // How many more people it has: kept whole, the names give way.
+                                let more = more
+                                    .clone()
+                                    .map(|more| div().flex_none().text_color(t.text3).child(more));
+                                let name = div()
+                                    .flex()
+                                    .min_w(dp(0.))
+                                    .gap(dp(4.))
+                                    .child(name)
+                                    .children(more);
+                                // How many messages, in a pill so it is never read as
+                                // more people ("+2").
+                                let count = m.thread.clone().map(|n| count_pill(t, n));
                                 if text.one_line {
                                     d.child(
                                         div()
@@ -1794,7 +1830,7 @@ impl Nimbra {
     ) -> impl IntoElement {
         let pull = self.pull_indicator(t);
         let row_h = self.row_height();
-        let lead = self.pull_height().map_or(0., |h| h + SLOT_GAP);
+        let lead = self.pull_lead();
         let view_h = from_screen(self.list_scroll.bounds().size.height);
         let target = self.pick_end.unwrap_or(self.selected);
         if view_h > 0.
@@ -1826,6 +1862,7 @@ impl Nimbra {
         let lines = self.look.separation == Separation::Lines;
         let group = |age: Age| {
             div()
+                .debug_selector(move || format!("list-heading-{age:?}"))
                 .flex()
                 .flex_none()
                 .items_center()
@@ -1845,6 +1882,7 @@ impl Nimbra {
                 ..t.surface
             };
             div()
+                .debug_selector(|| "list-pinned-heading".into())
                 .absolute()
                 .top(dp(top))
                 .left(dp(LIST_LEFT))
@@ -1885,7 +1923,10 @@ impl Nimbra {
             })
             .track_scroll(&self.list_scroll)
             .on_scroll(cx.listener(|this, event, _, cx| this.pull_list(event, cx)))
-            .children(pull.map(|strip| div().flex_none().mb(dp(SLOT_GAP)).child(strip)))
+            .children(pull.map(|strip| {
+                let gap = pull_gap(self.pull_height().unwrap_or(0.));
+                div().flex_none().mb(dp(gap)).child(strip)
+            }))
             .child(
                 // The rows, in a box that does not move and hears the trackpad before the
                 // list scrolls: a row's swipe takes its gestures (`swiping.rs`).
@@ -2102,7 +2143,7 @@ impl Nimbra {
         }
         let slots = self.list_slots(&self.visible());
         let row_h = self.row_height();
-        let lead = self.pull_height().map_or(0., |h| h + SLOT_GAP);
+        let lead = self.pull_lead();
         let scroll = -from_screen(self.list_scroll.offset().y) - lead;
         let k = anchor_slot(&slots, self.selected, scroll, height, row_h)?;
         let Slot::Row(row) = slots[k] else {
@@ -2133,13 +2174,20 @@ impl Nimbra {
             .set_offset(gpui::point(px(0.), to_screen(-scroll)));
     }
 
-    /// The pull-to-refresh strip's height now, when it is drawn.
-    fn pull_height(&self) -> Option<f32> {
+    /// The pull-to-refresh strip's height now, when it is drawn: never once it has closed.
+    pub(super) fn pull_height(&self) -> Option<f32> {
         if self.pull > 0. {
             return Some(rubber_band(self.pull));
         }
         self.pull_anim
+            .filter(|&(_, to, start)| to > 0. || start.elapsed().as_secs_f32() < CLOSE_SECONDS)
             .map(|(from, to, start)| settle(from, to, start).max(0.))
+    }
+
+    /// How far the strip (and the gap under it) pushes the rows down. The gap closes with
+    /// the strip, so the rows end exactly where they were before the pull.
+    fn pull_lead(&self) -> f32 {
+        self.pull_height().map_or(0., |h| h + pull_gap(h))
     }
 
     /// A search's own line above its results: what was searched for (the search field in
@@ -2231,14 +2279,10 @@ impl Nimbra {
             .px(dp(EMPTY_SIDE))
             .text_center()
             .bg(t.surface)
-            .child(title_text(&title, 34., t.text))
-            .child(
-                div()
-                    .text_size(dp(15.))
-                    .line_height(dp(24.))
-                    .text_color(t.text2)
-                    .child(line),
-            )
+            .child(empty_heading(
+                title_text(&title, 34., t.text),
+                empty_line(line, t.text2),
+            ))
             .into_any_element()
     }
 
@@ -2302,7 +2346,33 @@ impl Nimbra {
             self.rise = None;
             self.clock_hover = None;
             self.clock_tick = None;
+            self.body_shown = None;
+            self.turn = None;
+            self.turn_timer = None;
             return;
+        }
+        // The one that set turns into the one taking over, where it is.
+        let (body, _) = crate::daylight::place(chrono::Local::now().time());
+        if self.body_shown.is_some_and(|shown| shown != body) && !crate::system::reduces_motion() {
+            self.turn = Some(crate::daylight::Turn::into(body));
+        }
+        self.body_shown = Some(body);
+        if self.turn.is_some_and(|turn| !turn.turning()) {
+            self.turn = None;
+        }
+        if self.turn.is_some() {
+            window.request_animation_frame();
+        }
+        if self.turn_timer.is_none() {
+            let wait = crate::daylight::to_next_turn(chrono::Local::now().time());
+            self.turn_timer = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(wait).await;
+                this.update(cx, |this, cx| {
+                    this.turn_timer = None;
+                    cx.notify();
+                })
+                .ok();
+            }));
         }
         let rise = *self.rise.get_or_insert_with(|| {
             if crate::system::reduces_motion() {
@@ -2342,7 +2412,6 @@ impl Nimbra {
         height: f32,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        use crate::daylight::Body;
         let rise = self.rise.unwrap_or_else(crate::daylight::Rise::settled);
         let (up, glow) = (rise.up(), rise.glow());
         // Its centre, between where the headline was (the middle of the sky, BODY_DROP
@@ -2354,50 +2423,10 @@ impl Nimbra {
             1. + (share - 1.) * up,
             (BODY / 2. + 48.) + (drop - (BODY / 2. + 48.)) * up,
         );
-        let ink = c(0xf5f3ef, 1.);
-        let disc = match body {
-            Body::Sun => div()
-                .size_full()
-                .rounded_full()
-                .bg(gradient(160., c(0xfffaf0, 1.), c(0xffc27a, 1.)))
-                // As the moon's: soft layers, each twice as wide and fainter.
-                .shadow(
-                    [
-                        (12., 0.30),
-                        (24., 0.22),
-                        (48., 0.15),
-                        (96., 0.10),
-                        (192., 0.06),
-                    ]
-                    .into_iter()
-                    .map(|(blur, alpha)| shadow(c(0xffc98a, alpha * glow), 0., blur, 0.))
-                    .collect(),
-                ),
-            Body::Moon => div()
-                .relative()
-                .size_full()
-                .child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .rounded_full()
-                        .bg(c(0xf5f3ef, 0.035))
-                        // Soft layers, each twice as wide and fainter, so the light
-                        // falls off evenly with no ring at any one width.
-                        .shadow(
-                            [
-                                (12., 0.14),
-                                (24., 0.11),
-                                (48., 0.085),
-                                (96., 0.06),
-                                (192., 0.04),
-                            ]
-                            .into_iter()
-                            .map(|(blur, alpha)| shadow(c(0xf3eeff, alpha * glow), 0., blur, 0.))
-                            .collect(),
-                        ),
-                )
-                .child(icon("crescent", BODY, ink).absolute().top_0().left_0()),
+        let ink = c(MOON_INK, 1.);
+        let disc = match self.turn {
+            Some(turn) => turning_body(turn.moon(), glow).into_any_element(),
+            None => body_at_rest(body, glow, ink).into_any_element(),
         };
         div()
             .absolute()
@@ -2427,6 +2456,26 @@ impl Nimbra {
             )
     }
 
+    /// Classic's "Inbox zero." on one line: 120 pt, or smaller where the words are longer
+    /// than the pane is wide (as in some languages), within its sides.
+    fn classic_headline(&self, cx: &mut Context<Self>) -> Div {
+        const MOST: f32 = 120.;
+        let headline = t!("list-inbox-zero");
+        let size = {
+            let room = self.frame.map_or(0., |f| from_screen(f.size.width))
+                - self.sidebar_width(0.)
+                - 2. * EMPTY_SIDE;
+            let wide = text_width(&headline, MOST, crate::theme::serif(), cx);
+            if room > 0. && wide > room {
+                // A little under, for the italic word, which runs wider than it measures.
+                (MOST * room / wide * 0.94).floor().max(40.)
+            } else {
+                MOST
+            }
+        };
+        classic_text(size)
+    }
+
     /// The Inbox zero sky. `waiting`: an inbox known to be empty, shown at once while it is
     /// checked again: a light runs along the horizon until the check is through.
     pub(super) fn zero(
@@ -2436,8 +2485,11 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let arrival = self.arrival.unwrap_or(Arrival::SETTLED);
+        // Classic (Settings › Appearance): the "Inbox zero." headline in the serif under a
+        // night sky, where the sun or the moon would be.
+        let classic = self.look.zero == ZeroLook::Classic;
         let (body, height) = crate::daylight::place(chrono::Local::now().time());
-        let night = crate::daylight::stars(body, height);
+        let night = starlight(self.look.zero, body, height);
         let settle = |d: Div, shown: f32| d.relative().top(dp(drop_for(shown))).opacity(shown);
         // Deterministic star field.
         let mut seed = 7u32;
@@ -2515,24 +2567,16 @@ impl Nimbra {
                 })
                 .child(meta(t!("list-undo-after"), c(0xffffff, 0.5)))
         } else {
-            // The day's line, centred; a quote has its author set apart below it.
-            let today = crate::inspiration::line_for(chrono::Local::now().date_naive());
-            let (line, author) = crate::inspiration::split(&today);
-            div()
-                .w_full()
-                .px(dp(32.))
-                .flex()
-                .flex_col()
-                .items_center()
-                .gap(dp(12.))
-                .child(
-                    overline(crate::i18n::upper(line), c(0xffffff, 0.55))
-                        .max_w(dp(560.))
-                        .text_center(),
-                )
-                .children(
-                    author.map(|author| overline(crate::i18n::upper(author), c(0xffffff, 0.35))),
-                )
+            day_line(classic)
+        };
+        // Classic's headline, or the room the sun or the moon has at its highest.
+        let middle = if classic {
+            settle(
+                self.classic_headline(cx).px(dp(EMPTY_SIDE)).text_center(),
+                arrival.headline(),
+            )
+        } else {
+            div().h(dp(BODY)).flex_none()
         };
 
         div().flex_1().min_w(dp(0.)).h_full().bg(t.surface).child(
@@ -2543,15 +2587,13 @@ impl Nimbra {
                 .items_center()
                 .size_full()
                 .overflow_hidden()
-                .bg(c(0x0a0912, 1.))
-                // Aurora: GPUI has no blur filter, so the glow is layered two-stop gradients.
-                .child(layer(0, 45., 0x6b4dff, 0.9, 0.62))
-                .child(layer(2, 315., 0xffa94d, 0.6, 0.5))
-                .child(layer(1, 0., 0xff4fa0, 0.55, 0.42))
-                .child(layer(3, 300., 0x3fa9ff, 0.22, 0.4))
+                .bg(c(SKY, 1.))
+                .children(AURORA.map(|(index, angle, color, alpha, end)| {
+                    layer(index, angle, color, alpha, end)
+                }))
                 .children(stars)
                 .children(falling)
-                .child(self.daylight(body, height, cx))
+                .when(!classic, |d| d.child(self.daylight(body, height, cx)))
                 // Two halves with the horizon between: each holds its content in its middle.
                 .child(
                     div()
@@ -2589,8 +2631,7 @@ impl Nimbra {
                             arrival.date(),
                         ))
                         .child(div().h(dp(18.)).flex_none())
-                        // Where the sun or the moon sits at its highest.
-                        .child(div().h(dp(BODY)).flex_none())
+                        .child(middle)
                         .child(div().h(dp(14.)).flex_none())
                         // As a real account shows it: the date and the headline; the day's
                         // thought is below the horizon.
@@ -2599,22 +2640,10 @@ impl Nimbra {
                 // Drawn out from the middle, and fading towards both ends. While it is
                 // checked again, a light runs back and forth over it.
                 .child(
-                    div()
+                    horizon_line()
                         .relative()
-                        .flex()
                         .flex_none()
                         .w(relative(arrival.horizon()))
-                        .h(dp(1.))
-                        .child(div().flex_1().h_full().bg(gradient(
-                            90.,
-                            c(0xffffff, 0.),
-                            c(0xffffff, 0.28),
-                        )))
-                        .child(div().flex_1().h_full().bg(gradient(
-                            90.,
-                            c(0xffffff, 0.28),
-                            c(0xffffff, 0.),
-                        )))
                         // Over it, the loading bar, fading in and out.
                         .when(waiting, |d| {
                             d.child(
@@ -2680,6 +2709,42 @@ impl Nimbra {
     }
 }
 
+/// The day's line under Inbox zero's horizon, centred; a quote has its author set apart
+/// below it. Classic sets the line in the serif's italic, the sun and the moon in the
+/// date's small capitals.
+fn day_line(classic: bool) -> Div {
+    let today = crate::inspiration::line_for(chrono::Local::now().date_naive());
+    let (line, author) = crate::inspiration::split(&today);
+    let (line, author_alpha) = if classic {
+        let line = div()
+            .max_w(dp(620.))
+            .text_center()
+            .font_family(crate::theme::serif())
+            .when(crate::theme::serif_italic(), |d| d.italic())
+            .text_size(dp(28.))
+            .line_height(dp(34.))
+            .text_color(c(0xffffff, 0.7))
+            .child(line.to_string());
+        (line, 0.55)
+    } else {
+        let line = overline(crate::i18n::upper(line), c(0xffffff, 0.55))
+            .max_w(dp(560.))
+            .text_center();
+        (line, 0.35)
+    };
+    div()
+        .w_full()
+        .px(dp(32.))
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(dp(12.))
+        .child(line)
+        .children(
+            author.map(|author| overline(crate::i18n::upper(author), c(0xffffff, author_alpha))),
+        )
+}
+
 /// When the day after `now` starts: its midnight, or the first moment of it where a
 /// clock change skips midnight.
 pub(super) fn next_day_start<Tz: chrono::TimeZone>(
@@ -2700,7 +2765,8 @@ pub(super) fn next_day_start<Tz: chrono::TimeZone>(
 /// Whether an empty `view` is Inbox Zero rather than "Nothing in …": an account's Inbox or
 /// one of its Split Inbox tabs, or All inboxes. Never while mail is filtered away (Unread:
 /// not everything listed was `cleared`), while a page of it is still unchecked
-/// (`unchecked_page`), or, for All inboxes, until every account's was listed whole.
+/// (`unchecked_page`), or, for All inboxes, until every account's was listed whole. The
+/// sample's rows are all there is, in its Inbox and in its All inboxes (`NIMBRA_SPACES`).
 pub(super) fn shows_zero(
     view: View,
     demo: bool,
@@ -2709,7 +2775,7 @@ pub(super) fn shows_zero(
     all_inboxes_whole: bool,
 ) -> bool {
     match view {
-        View::ALL_INBOXES => all_inboxes_whole && cleared,
+        View::ALL_INBOXES => demo || (all_inboxes_whole && cleared),
         view if view.is_every() || !inbox_like(view) => false,
         _ if demo => true,
         _ => cleared && !unchecked_page,
@@ -2881,6 +2947,23 @@ pub(super) fn place_chip(t: &Theme, icon_name: &str, name: &str) -> Div {
         .child(meta(name.to_string(), t.text2))
 }
 
+/// The line under the mailbox's name while the reader waits (`idle_pane`): how many are
+/// unread, but in Scheduled and Drafts (your own mail, never unread) what waits there.
+fn idle_line(mailbox: View, unread: impl FnOnce() -> usize) -> SharedString {
+    match mailbox.base() {
+        View::Scheduled => t!("list-empty-scheduled-line"),
+        View::Drafts => t!("list-idle-drafts-line"),
+        _ => {
+            let unread = unread();
+            t!(
+                "list-idle-unread",
+                n = unread,
+                count = crate::i18n::number(unread as u64)
+            )
+        }
+    }
+}
+
 /// The list's fixed heights, so the rows out of view can be left out and stood in for
 /// exactly: a thread's row (its padding, its two lines and the gap between them), a day's
 /// heading, a placeholder row while the next page loads, and the space between any two.
@@ -2943,6 +3026,26 @@ const MIN_SUBJECT: usize = 10;
 fn files_beside_subject(attached: Attached, line: usize, char_w: f32) -> Option<usize> {
     let chars = pill_chars(attached, char_w);
     (attached.any() && line >= chars + MIN_SUBJECT).then_some(chars)
+}
+
+/// A conversation's message count beside its names, in a pill like the paperclip's
+/// (`attachment_pill`).
+fn count_pill(t: &Theme, count: String) -> Div {
+    div()
+        .relative()
+        .top(dp(-0.5))
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .h(dp(18.))
+        .min_w(dp(18.))
+        .px(dp(5.))
+        .rounded_full()
+        .bg(t.hover)
+        .border_1()
+        .border_color(t.border)
+        .child(mono(count, t.text2))
 }
 
 /// The characters of a line (`char_w` wide) `attachment_pill` takes, with the gap before it.
@@ -3300,6 +3403,188 @@ pub(super) fn row_id(mail: &Mail, account: &str) -> usize {
     }
     account.hash(&mut hash);
     hash.finish() as usize
+}
+
+/// Inbox zero's night sky, behind its aurora.
+pub(super) const SKY: u32 = 0x0a0912;
+
+/// The aurora over Inbox zero: GPUI has no blur filter, so its glow is layered two-stop
+/// gradients, each (the order it comes up in, angle, colour, alpha, how far it reaches).
+pub(super) const AURORA: [(usize, f32, u32, f32, f32); 4] = [
+    (0, 45., 0x6b4dff, 0.9, 0.62),
+    (2, 315., 0xffa94d, 0.6, 0.5),
+    (1, 0., 0xff4fa0, 0.55, 0.42),
+    (3, 300., 0x3fa9ff, 0.22, 0.4),
+];
+
+/// The sun's face, warm towards its lower edge.
+pub(super) fn sun_face() -> gpui::Background {
+    gradient(160., c(SUN_TOP, 1.), c(SUN_BOTTOM, 1.))
+}
+
+/// The moon's face, and the sun's: warm towards its lower edge.
+const MOON_INK: u32 = 0xf5f3ef;
+const SUN_TOP: u32 = 0xfffaf0;
+const SUN_BOTTOM: u32 = 0xffc27a;
+/// The sun's and the moon's light: soft layers, each twice as wide and fainter, so it
+/// falls off evenly with no ring at any one width (blur in points, opacity).
+const SUN_GLOW: (u32, [(f32, f32); 5]) = (
+    0xffc98a,
+    [
+        (12., 0.30),
+        (24., 0.22),
+        (48., 0.15),
+        (96., 0.10),
+        (192., 0.06),
+    ],
+);
+const MOON_GLOW: (u32, [(f32, f32); 5]) = (
+    0xf3eeff,
+    [
+        (12., 0.14),
+        (24., 0.11),
+        (48., 0.085),
+        (96., 0.06),
+        (192., 0.04),
+    ],
+);
+/// How much the moon's whole disc shows behind its crescent.
+const MOON_DISC: f32 = 0.035;
+
+/// The sun or the moon in its place, its light at `glow`.
+fn body_at_rest(body: crate::daylight::Body, glow: f32, ink: Hsla) -> Div {
+    use crate::daylight::Body;
+    match body {
+        Body::Sun => div()
+            .size_full()
+            .rounded_full()
+            .bg(sun_face())
+            .shadow(light(SUN_GLOW, glow)),
+        Body::Moon => div()
+            .relative()
+            .size_full()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded_full()
+                    .bg(c(MOON_INK, MOON_DISC))
+                    .shadow(light(MOON_GLOW, glow)),
+            )
+            .child(icon("crescent", BODY, ink).absolute().top_0().left_0()),
+    }
+}
+
+/// The layers of light round the sun or the moon, at `glow`.
+fn light((color, layers): (u32, [(f32, f32); 5]), glow: f32) -> Vec<gpui::BoxShadow> {
+    layers
+        .into_iter()
+        .map(|(blur, alpha)| shadow(c(color, alpha * glow), 0., blur, 0.))
+        .collect()
+}
+
+/// `a` to `b` by `t`, channel by channel.
+fn mix(a: u32, b: u32, t: f32) -> u32 {
+    [16, 8, 0].into_iter().fold(0, |out, shift| {
+        let (x, y) = (((a >> shift) & 0xff) as f32, ((b >> shift) & 0xff) as f32);
+        out | (((x + (y - x) * t).round() as u32) << shift)
+    })
+}
+
+/// The sun turning into the moon (`moon` 0 to 1) or back: a shadow slides across its face
+/// from the upper right and leaves the crescent, while the warm face and its light cool
+/// to the moon's. At either end it looks just as `body_at_rest` draws it.
+fn turning_body(moon: f32, glow: f32) -> Div {
+    let (sun_light, moon_light) = (SUN_GLOW.1, MOON_GLOW.1);
+    let color = mix(SUN_GLOW.0, MOON_GLOW.0, moon);
+    let layers: [(f32, f32); 5] = std::array::from_fn(|i| {
+        let (blur, sun) = sun_light[i];
+        (blur, sun + (moon_light[i].1 - sun) * moon)
+    });
+    let face = gradient(
+        160.,
+        c(mix(SUN_TOP, MOON_INK, moon), 1.),
+        c(mix(SUN_BOTTOM, MOON_INK, moon), 1.),
+    );
+    let reach = crate::daylight::shadow_reach(moon);
+    div()
+        .relative()
+        .size_full()
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .rounded_full()
+                .bg(c(MOON_INK, MOON_DISC * moon))
+                .shadow(light((color, layers), glow)),
+        )
+        .child(
+            gpui::canvas(
+                |_, _, _| (),
+                move |bounds, _, window, _| {
+                    let radius = bounds.size.width.min(bounds.size.height) / 2.;
+                    let centre = bounds.center();
+                    let mut path = gpui::PathBuilder::fill();
+                    let points: Vec<_> = crate::daylight::lit_outline(reach, 240)
+                        .into_iter()
+                        .map(|(x, y)| gpui::point(centre.x + radius * x, centre.y + radius * y))
+                        .collect();
+                    path.add_polygon(&points, true);
+                    if let Ok(path) = path.build() {
+                        window.paint_path(path, face);
+                    }
+                },
+            )
+            .absolute()
+            .inset_0(),
+        )
+}
+
+/// How bright Inbox zero's stars are: all out under Classic's night, and under the sun and
+/// the moon fewer as the sun climbs.
+pub(super) fn starlight(zero: ZeroLook, body: crate::daylight::Body, height: f32) -> f32 {
+    match zero {
+        ZeroLook::Classic => 1.,
+        ZeroLook::Daylight => crate::daylight::stars(body, height),
+    }
+}
+
+/// Inbox zero's horizon: a line drawn out from the middle, fading towards both ends.
+pub(super) fn horizon_line() -> Div {
+    let half = |from: f32, to: f32| {
+        div()
+            .flex_1()
+            .h_full()
+            .bg(gradient(90., c(0xffffff, from), c(0xffffff, to)))
+    };
+    div()
+        .flex()
+        .h(dp(1.))
+        .child(half(0., 0.28))
+        .child(half(0.28, 0.))
+}
+
+/// Classic's "Inbox zero." at `size`, in the language's serif, its tail (after the last
+/// comma, or the last word) in italic where that serif has one.
+pub(super) fn classic_text(size: f32) -> Div {
+    let headline = t!("list-inbox-zero");
+    let start = headline
+        .rfind(", ")
+        .map(|i| i + 2)
+        .or(headline.rfind(' ').map(|i| i + 1))
+        .filter(|_| crate::theme::serif_italic())
+        .unwrap_or(headline.len());
+    let italic = HighlightStyle {
+        font_style: Some(FontStyle::Italic),
+        ..Default::default()
+    };
+    let end = headline.len();
+    div()
+        .font_family(crate::theme::serif())
+        .text_size(dp(size))
+        .line_height(dp((size * 1.14).round()))
+        .text_color(c(0xf5f3ef, 1.))
+        .child(StyledText::new(headline.to_string()).with_highlights([(start..end, italic)]))
 }
 
 /// For each entry of `range`, whether a striped list shades it: every other message,
@@ -3958,6 +4243,15 @@ mod tests {
         assert!(shows_zero(View::ALL_INBOXES, false, true, false, true));
         assert!(!shows_zero(View::ALL_INBOXES, false, true, false, false));
         assert!(!shows_zero(View::ALL_INBOXES, false, false, false, true));
+        // The sample's rows are all of it: zero, never "Not all here yet", as its Inbox.
+        assert!(shows_zero(View::ALL_INBOXES, true, false, false, false));
+        assert!(!shows_zero(
+            View::every(View::Sent),
+            true,
+            true,
+            false,
+            true
+        ));
     }
 
     #[test]
@@ -3990,5 +4284,35 @@ mod tests {
         assert_eq!(stripe_hex(&all, 3, &palette), Some("#aa0000"));
         // No such account: no bar.
         assert_eq!(stripe_hex(&[None], 4, &palette), None);
+    }
+
+    #[test]
+    fn the_waiting_reader_says_what_fits_the_mailbox() {
+        use super::{View, idle_line};
+        let never = || -> usize { panic!("Scheduled and Drafts never count unread") };
+        // Scheduled and Drafts hold your own mail: what waits there, never "Nothing unread."
+        for view in [View::Scheduled, View::every(View::Scheduled)] {
+            assert_eq!(idle_line(view, never), t!("list-empty-scheduled-line"));
+        }
+        for view in [View::Drafts, View::every(View::Drafts)] {
+            assert_eq!(idle_line(view, never), t!("list-idle-drafts-line"));
+        }
+        // Elsewhere: how many are unread.
+        for view in [
+            View::Inbox,
+            View::Sent,
+            View::Snoozed,
+            View::every(View::Inbox),
+        ] {
+            let line = |n: usize| idle_line(view, move || n);
+            assert_eq!(
+                line(0),
+                t!("list-idle-unread", n = 0, count = crate::i18n::number(0))
+            );
+            assert_eq!(
+                line(3),
+                t!("list-idle-unread", n = 3, count = crate::i18n::number(3))
+            );
+        }
     }
 }

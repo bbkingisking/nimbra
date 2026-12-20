@@ -95,7 +95,7 @@ system-mail-app-failed = Nimbru nešlo nastavit jako výchozí poštovní aplika
 system-taskbar-unread = Nepřečtené: { $n }
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.
-system-about-credits = © 2026 Luan Gjokaj. Nimbra je svobodný software pod licencí MIT, BEZ JAKÉKOLI ZÁRUKY. Zdrojový kód najdeš na odkazu níže. Je postavená na GPUI a dalších open-source knihovnách, každé pod vlastní licencí.
+system-about-credits = © 2026 Luan Gjokaj. Nimbra je svobodný software pod licencí GNU General Public License v3.0 nebo novější, BEZ JAKÉKOLI ZÁRUKY. Zdrojový kód najdeš na odkazu níže. Je postavená na GPUI a dalších open-source knihovnách, každé pod vlastní licencí.
 system-about-source-code = Zdrojový kód
 system-about-license = Licence
 system-about-changelog = Seznam změn

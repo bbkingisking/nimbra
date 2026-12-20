@@ -86,6 +86,7 @@ reading-preview-failed = Dosya önizlenemedi: { $error }
 reading-save-failed = Ek kaydedilemedi: { $error }
 reading-ask-save-failed = Nereye kaydedileceği sorulamadı: { $error }
 reading-download-failed = Ek alınamadı: { $error }
+reading-open-not-what-it-says = Bu ekin içeriği adıyla uyuşmadığı için açılmadı.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder } klasörü bulunamadığı için İndirilenler’e kaydedildi.
 
@@ -137,7 +138,7 @@ reading-aside-in-trash-or-spam =
     }
 reading-aside-show = Göster
 reading-message-deleted = Silindi
-reading-message-in-spam = Spam'de
+reading-message-in-spam = Spam’de
 reading-aside-hide = Gizle
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -234,3 +235,18 @@ reading-smime-mismatch-detail = İmza geçerli, ancak sertifikası gönderenin a
 reading-smime-invalid-detail = İleti imzalandıktan sonra değişti ya da imza bozuk.
 reading-smime-encrypted-detail = Bu ileti sizin için şifrelendi ve bu { -device } üzerinde şifresi çözüldü.
 reading-smime-locked-detail = Bu ileti, bu { -device } üzerinde olmayan bir sertifika için şifrelenmiş. Okumak için sertifikayı Ayarlar’da içe aktarın.
+
+reading-view-eml = Kaynağı görüntüle
+reading-source-title = İleti kaynağı
+reading-source-tab-full = İletinin tamamı
+reading-source-tab-headers = Üstbilgiler
+reading-source-copy-eml = Kaynağı kopyala
+reading-source-copy-headers = Üstbilgileri kopyala
+reading-source-save-eml = Kaynağı kaydet
+reading-source-loading = Kaynak yükleniyor…
+reading-source-unavailable = Bu ileti için kaynak kullanılamıyor.
+reading-source-failed = Kaynak yüklenemedi: { $error }
+reading-source-truncated = Görüntüleyicinin akıcı kalması için ilk 256 KB gösteriliyor. İletinin tamamı için Kaynağı kopyala veya Kaynağı kaydet kullanın.
+reading-source-too-large = Bu ileti 10 MB boyutundan büyük olduğu için panoya kopyalanmadı. Bunun yerine Kaynağı kaydet kullanın.
+reading-source-copied = Kaynak kopyalandı
+reading-source-saved = { $name } kaydedildi

@@ -19,8 +19,8 @@ reading-back-to-list = Vissza a listához
 reading-toggle-list = Üzenetlista megjelenítése vagy elrejtése
 reading-edit-draft = Piszkozat szerkesztése
 reading-edit-draft-tip = A piszkozat megnyitása a szerkesztőben
-reading-previous-thread = Előző szál
-reading-next-thread = Következő szál
+reading-previous-thread = Előző beszélgetés
+reading-next-thread = Következő beszélgetés
 
 ## A message's header
 
@@ -86,6 +86,7 @@ reading-preview-failed = Nem sikerült megtekinteni a fájlt: { $error }
 reading-save-failed = Nem sikerült menteni a mellékletet: { $error }
 reading-ask-save-failed = Nem sikerült megkérdezni, hová mentsen: { $error }
 reading-download-failed = Nem sikerült letölteni a mellékletet: { $error }
+reading-open-not-what-it-says = Ez a melléklet nem az, aminek a neve mutatja, ezért nem nyílt meg.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = Nem található: { $folder }, ezért a Letöltések mappába került.
 
@@ -234,3 +235,18 @@ reading-smime-mismatch-detail = Az aláírás érvényes, de a tanúsítványa n
 reading-smime-invalid-detail = Az üzenet az aláírás után megváltozott, vagy az aláírás sérült.
 reading-smime-encrypted-detail = Ezt az üzenetet Önnek titkosították, és ezen a { -device } lett visszafejtve.
 reading-smime-locked-detail = Ez az üzenet egy olyan tanúsítványhoz van titkosítva, amely nincs ezen a { -device }. Importálja a Beállításokban, hogy elolvashassa.
+
+reading-view-eml = Forrás megtekintése
+reading-source-title = Az üzenet forrása
+reading-source-tab-full = Teljes üzenet
+reading-source-tab-headers = Fejlécek
+reading-source-copy-eml = Forrás másolása
+reading-source-copy-headers = Fejlécek másolása
+reading-source-save-eml = Forrás mentése
+reading-source-loading = Forrás betöltése…
+reading-source-unavailable = Ehhez az üzenethez nem érhető el a forráskód.
+reading-source-failed = Nem sikerült betölteni a forrást: { $error }
+reading-source-truncated = Az első 256 KB látszik a gyors megjelenítéshez. A teljes üzenethez használd a Forrás másolása vagy Forrás mentése gombot.
+reading-source-too-large = Ez az üzenet nagyobb mint 10 MB, ezért nem került a vágólapra. Használd inkább a Forrás mentése gombot.
+reading-source-copied = Forrás másolva
+reading-source-saved = Mentve: { $name }

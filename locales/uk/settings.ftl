@@ -201,6 +201,10 @@ settings-unread-stand-out = Виділяти непрочитані листи
 settings-unread-stand-out-detail = Непрочитані листи жирним, прочитані приглушено.
 settings-account-colors = Кольори облікових записів
 settings-account-colors-detail = У списку кількох облікових записів, як-от «Усі вхідні», вузька смуга ліворуч від кожного листа показує колір його облікового запису.
+settings-inbox-zero = Inbox Zero
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Сонце й місяць
+settings-inbox-zero-classic = Класичний
 settings-row-buttons = Кнопки біля розмови, не більше чотирьох
 settings-row-button-done = Позначити як готове
 settings-row-button-snooze = Відкласти
@@ -268,6 +272,8 @@ settings-mark-read-after =
        *[other] Через { $n } секунди
     }
 settings-mark-read-manually = Вручну
+settings-space-next-unread = Пробіл відкриває наступне непрочитане
+settings-space-next-unread-detail = У кінці листа пробіл переходить до наступної непрочитаної розмови.
 settings-original = Показувати оригінальне форматування
 settings-original-detail = Натисніть ⇧V, щоб перемкнути один лист.
 settings-images = Завантажувати віддалені зображення
@@ -493,6 +499,13 @@ settings-mail-here = Пошта на цьому { -device }
 settings-keep-mail = Зберігати пошту на цьому { -device }
 settings-keep-mail-every = Для всіх облікових записів. Обліковий запис може мати власний вибір на своїй сторінці в розділі «Облікові записи».
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } тиждень
+        [few] { $n } тижні
+        [many] { $n } тижнів
+       *[other] { $n } тижня
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } місяць

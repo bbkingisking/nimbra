@@ -11,7 +11,7 @@ sidebar-check-mail = Sprawdź pocztę
 
 sidebar-offline = Offline
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = Offline · oczekujące zmiany: { $n }
+sidebar-offline-waiting = Offline · oczekujące działania: { $n }
 sidebar-offline-detail = Zmiany są zachowywane i wysyłane, gdy połączenie wróci
 
 ## Search field
@@ -91,5 +91,14 @@ sidebar-accounts =
 sidebar-downloading = Pobieranie poczty
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent }%
+# While the conversations are still being listed (no percent yet): how many are kept so far.
+# { $count } is the number, written for the language.
+sidebar-downloading-count =
+    { $n ->
+        [one] { $count } wątek
+        [few] { $count } wątki
+        [many] { $count } wątków
+       *[other] { $count } wątku
+    }
 sidebar-downloading-tip = Poczta jest zapisywana na tym komputerze, aby można ją było otwierać i przeszukiwać bez serwera
 sidebar-downloaded = Poczta pobrana

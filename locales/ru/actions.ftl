@@ -62,6 +62,7 @@ actions-menu-nowhere = Пока некуда переместить.
 actions-menu-copy = Скопировать
 actions-menu-open-link = Открыть ссылку
 actions-menu-copy-link = Скопировать ссылку
+actions-menu-copy-nimbra-link = Скопировать ссылку Nimbra
 actions-link-copied = Ссылка скопирована
 
 # The composer's signature menu.
@@ -221,3 +222,6 @@ actions-swipe-button-unstar = Снять
 actions-swipe-button-unstar-tip = Снять пометку
 actions-message-deleted = Письмо перемещено в корзину
 actions-menu-send-now = Отправить сейчас
+
+actions-menu-view-source = Показать исходный код
+actions-menu-appearance = Оформление

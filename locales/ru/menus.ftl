@@ -125,3 +125,7 @@ palette-enter-run = Выполнить
 palette-hint-navigate = Навигация
 palette-hint-commands = Команды
 palette-hint-close = Закрыть
+
+menu-message-view-source = Показать исходный код
+palette-view-source = Показать исходный код
+palette-copy-source = Копировать исходный код

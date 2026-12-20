@@ -95,7 +95,7 @@ system-mail-app-failed = Não foi possível tornar o Nimbra o app de e-mail padr
 system-taskbar-unread = { $n } não lidas
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.
-system-about-credits = © 2026 Luan Gjokaj. O Nimbra é software livre sob a Licença MIT, SEM NENHUMA GARANTIA. O código-fonte está no link abaixo. Ele é feito com o GPUI e outras bibliotecas de código aberto, cada uma sob sua própria licença.
+system-about-credits = © 2026 Luan Gjokaj. O Nimbra é software livre sob a GNU General Public License v3.0 ou posterior, SEM NENHUMA GARANTIA. O código-fonte está no link abaixo. Ele é feito com o GPUI e outras bibliotecas de código aberto, cada uma sob sua própria licença.
 system-about-source-code = Código-fonte
 system-about-license = Licença
 system-about-changelog = Novidades

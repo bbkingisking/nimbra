@@ -134,14 +134,22 @@ impl Tools {
     }
 }
 
-/// The level a tool needs.
+/// The level a tool needs. A tool not named here (a new one, forgotten) needs the highest,
+/// so it is never offered above what an account allows.
 fn level_of(tool: &str) -> Level {
-    match tool {
+    named_level(tool).unwrap_or(Level::Send)
+}
+
+/// The level of each tool there is.
+fn named_level(tool: &str) -> Option<Level> {
+    Some(match tool {
+        "list_accounts" | "list_mailboxes" | "list_threads" | "search_threads" | "read_thread"
+        | "read_link" | "list_attachments" | "get_attachment" => Level::Read,
         "change_threads" | "change_messages" => Level::Triage,
         "create_draft" | "update_draft" | "delete_draft" => Level::Drafts,
         "send_draft" => Level::Send,
-        _ => Level::Read,
-    }
+        _ => return None,
+    })
 }
 
 /// Runs a blocking engine call off the async threads.
@@ -301,7 +309,7 @@ pub struct ThreadSummary {
 
 #[derive(Deserialize, JsonSchema)]
 pub struct LinkIn {
-    /// A link to an email, as Nimbra's Copy link gives it (nimbra://message/…).
+    /// A link to an email, as Nimbra's Copy Nimbra link gives it (nimbra://message/…).
     pub link: String,
     /// Include quoted earlier messages inside each message (default false).
     #[serde(default)]
@@ -643,7 +651,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "The thread of the email a link names (nimbra://message/…, from Nimbra's Copy link, which the user may paste), read as read_thread reads one, from whichever allowed account has it. Looks in each account's mail, asking its server for older mail.",
+        description = "The thread of the email a link names (nimbra://message/…, from Nimbra's Copy Nimbra link, which the user may paste), read as read_thread reads one, from whichever allowed account has it. Looks in each account's mail, asking its server for older mail.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn read_link(
@@ -815,6 +823,26 @@ mod tests {
         assert_eq!(level_of("read_thread"), Level::Read);
         assert_eq!(level_of("create_draft"), Level::Drafts);
         assert_eq!(level_of("send_draft"), Level::Send);
+        // One not named is offered only where an account allows everything.
+        assert_eq!(level_of("a_tool_added_later"), Level::Send);
+    }
+
+    #[test]
+    fn every_tool_has_its_level_named() {
+        let tools = Tools::tool_router() + Tools::write_router();
+        let unnamed: Vec<String> = tools
+            .list_all()
+            .into_iter()
+            .map(|tool| tool.name.to_string())
+            .filter(|name| named_level(name).is_none())
+            .collect();
+        assert!(unnamed.is_empty(), "no level named for {unnamed:?}");
+        assert!(
+            tools
+                .list_all()
+                .iter()
+                .any(|tool| tool.name == "send_draft")
+        );
     }
 
     #[test]

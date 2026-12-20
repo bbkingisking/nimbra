@@ -19,8 +19,8 @@ reading-back-to-list = Tilbake til listen
 reading-toggle-list = Vis eller skjul meldingslisten
 reading-edit-draft = Rediger utkast
 reading-edit-draft-tip = Åpne dette utkastet i redigeringsprogrammet
-reading-previous-thread = Forrige tråd
-reading-next-thread = Neste tråd
+reading-previous-thread = Forrige samtale
+reading-next-thread = Neste samtale
 
 ## A message's header
 
@@ -86,6 +86,7 @@ reading-preview-failed = Kunne ikke forhåndsvise filen: { $error }
 reading-save-failed = Kunne ikke lagre vedlegget: { $error }
 reading-ask-save-failed = Kunne ikke spørre hvor det skal lagres: { $error }
 reading-download-failed = Kunne ikke hente vedlegget: { $error }
+reading-open-not-what-it-says = Dette vedlegget er ikke det navnet sier, så det ble ikke åpnet.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder } finnes ikke, så det ble lagret i Nedlastinger.
 
@@ -234,3 +235,18 @@ reading-smime-mismatch-detail = Signaturen er gyldig, men sertifikatet gjelder e
 reading-smime-invalid-detail = Meldingen er endret etter at den ble signert, eller signaturen er skadet.
 reading-smime-encrypted-detail = Denne meldingen ble kryptert for deg og dekryptert på denne { -device }.
 reading-smime-locked-detail = Denne meldingen er kryptert for et sertifikat som ikke finnes på denne { -device }. Importer det i Innstillinger for å lese den.
+
+reading-view-eml = Vis kildekode
+reading-source-title = Meldingens kildekode
+reading-source-tab-full = Hele meldingen
+reading-source-tab-headers = Hoder
+reading-source-copy-eml = Kopier kildekode
+reading-source-copy-headers = Kopier hoder
+reading-source-save-eml = Lagre kildekode
+reading-source-loading = Laster kildekode…
+reading-source-unavailable = Kildekoden er ikke tilgjengelig for denne meldingen.
+reading-source-failed = Kunne ikke laste kildekoden: { $error }
+reading-source-truncated = Viser de første 256 KB for å holde visningen rask. Bruk Kopier kildekode eller Lagre kildekode for hele meldingen.
+reading-source-too-large = Denne meldingen er større enn 10 MB, så den ble ikke kopiert til utklippstavlen. Bruk Lagre kildekode i stedet.
+reading-source-copied = Kildekode kopiert
+reading-source-saved = Lagret { $name }

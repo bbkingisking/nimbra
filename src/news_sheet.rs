@@ -268,7 +268,12 @@ impl Nimbra {
                             t,
                             ("news-account", n),
                             typed.trim().eq_ignore_ascii_case(&email),
-                            account_face(&email, self.photos.get(&account.id), 18.),
+                            account_face(
+                                &crate::data::account_initials(account),
+                                &email,
+                                self.photos.get(&account.id),
+                                18.,
+                            ),
                             short(&email, 32),
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {

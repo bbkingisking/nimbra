@@ -95,7 +95,7 @@ system-mail-app-failed = Nimbra varsayılan posta uygulaması yapılamadı.
 system-taskbar-unread = { $n } okunmamış
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.
-system-about-credits = © 2026 Luan Gjokaj. Nimbra, MIT Lisansı altında sunulan özgür bir yazılımdır ve HİÇBİR GARANTİ içermez. Kaynak kodu aşağıdaki bağlantıdadır. GPUI ve her biri kendi lisansına tabi diğer açık kaynak kitaplıklar üzerine kurulmuştur.
+system-about-credits = © 2026 Luan Gjokaj. Nimbra, GNU General Public License v3.0 veya sonrası altında sunulan özgür bir yazılımdır ve HİÇBİR GARANTİ içermez. Kaynak kodu aşağıdaki bağlantıdadır. GPUI ve her biri kendi lisansına tabi diğer açık kaynak kitaplıklar üzerine kurulmuştur.
 system-about-source-code = Kaynak kodu
 system-about-license = Lisans
 system-about-changelog = Değişiklik günlüğü

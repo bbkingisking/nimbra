@@ -900,6 +900,23 @@ impl Nimbra {
             .or_else(|| self.picture(address, authenticity))
     }
 
+    /// The colour and initials of mail from one of the user's own accounts (as
+    /// `own_picture` decides it: never a forged "From: me"): the account's tone, as its
+    /// row in the sidebar has it, and its name's initials when it has a name or nickname,
+    /// else the message's own (`initials`, from the name the mail went out with).
+    pub(super) fn own_look(
+        &self,
+        address: &str,
+        held: Held,
+        initials: &str,
+    ) -> Option<(Tone, String)> {
+        let account = nimbra_core::accounts::own_account(&self.settings.accounts, address, held)?;
+        Some((
+            crate::data::tone_for(&account.email),
+            crate::data::account_name_initials(account).unwrap_or_else(|| initials.to_string()),
+        ))
+    }
+
     /// A person's avatar on mail that arrived: their picture when one is known (the user's
     /// own account's, for their own address on mail that passed), else their initials.
     pub(super) fn face(
@@ -922,7 +939,26 @@ impl Nimbra {
         initials: &str,
         size: f32,
     ) -> AnyElement {
-        face_of(self.picture_held(address, held), tone, initials, size)
+        match self.own_look(address, held, initials) {
+            Some((tone, initials)) => {
+                face_of(self.picture_held(address, held), tone, &initials, size)
+            }
+            None => face_of(self.picture_held(address, held), tone, initials, size),
+        }
+    }
+
+    /// An account's avatar, as its row in the sidebar draws it: its photo, else its
+    /// initials on its tone (`menus::account_face`).
+    pub(super) fn account_avatar(&self, account: &str, size: f32) -> AnyElement {
+        match self.settings.accounts.iter().find(|a| a.id == account) {
+            Some(account) => super::menus::account_face(
+                &crate::data::account_initials(account),
+                &account.email,
+                self.photos.get(&account.id),
+                size,
+            ),
+            None => avatar(Tone::Graphite, &self.me_initials, size).into_any_element(),
+        }
     }
 
     /// The avatar of whoever a row is from, by the latest message's sender. `drafts`: the
@@ -945,11 +981,11 @@ impl Nimbra {
             &m.sender_address
         };
         let held = held(m.header.own_copy || drafts, m.authenticity);
-        (
-            self.picture_held(address, held),
-            m.tone,
-            initials.to_string(),
-        )
+        // The user's own: as their account looks everywhere.
+        let (tone, initials) = self
+            .own_look(address, held, initials)
+            .unwrap_or_else(|| (m.tone, initials.to_string()));
+        (self.picture_held(address, held), tone, initials)
     }
 
     /// What notifications look their senders' pictures up with, while they show at all.

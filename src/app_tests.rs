@@ -21,7 +21,9 @@ pub(super) fn open(
 }
 
 /// The app's window, as `main` opens it on what the tests' folders hold.
-fn window(app: &mut gpui::TestAppContext) -> (Entity<Nimbra>, &mut gpui::VisualTestContext) {
+pub(super) fn window(
+    app: &mut gpui::TestAppContext,
+) -> (Entity<Nimbra>, &mut gpui::VisualTestContext) {
     app.update(crate::apply_shortcuts);
     let (nimbra, cx) = app.add_window_view(|window, cx| {
         let nimbra = Nimbra::new(cx);
@@ -42,6 +44,12 @@ fn sign_ins() -> MutexGuard<'static, Vec<(String, Arc<mail::Client>)>> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// Every saved sign-in but `account`'s gone, as when the keychain has not answered for
+/// them yet.
+pub(super) fn forget_sign_ins_but(account: &str) {
+    sign_ins().retain(|(id, _)| id == account);
+}
+
 /// `account`'s saved sign-in, if a test saved one.
 pub(super) fn sign_in_of(account: &str) -> Option<Arc<mail::Client>> {
     let sign_ins = sign_ins();
@@ -58,6 +66,7 @@ fn account(
 ) -> crate::settings::AccountRef {
     crate::settings::AccountRef {
         shared_mailboxes: Vec::new(),
+        space: None,
         nickname: String::new(),
         color: None,
         id: id.to_string(),
@@ -1275,6 +1284,74 @@ fn an_account_that_opens_late_fills_in_all_inboxes() {
     assert_eq!(listed, ["h1", "w1"]);
 }
 
+#[test]
+fn all_inboxes_entered_again_lists_an_account_whose_inbox_is_not_on_disk() {
+    // Their mail is older than what the kept mail holds, and the other account was never
+    // shown on its own: nothing of its Inbox is on disk.
+    let (work, home) = (
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[work, home]);
+    let all_inboxes = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.select_mailbox(View::ALL_INBOXES, cx)
+        });
+        cx.run_until_parked();
+        let mut listed = rows(nimbra, cx);
+        listed.sort();
+        listed
+    };
+    assert_eq!(all_inboxes(&nimbra, cx), ["h1", "w1"]);
+    // Back to the Inbox, and All inboxes no longer kept in memory (as when an account is
+    // turned on or off): read from disk again, which has only the account shown's.
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Inbox, cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |nimbra, _| {
+        nimbra.cache.retain(|view, _| !view.is_every())
+    });
+    assert_eq!(all_inboxes(&nimbra, cx), ["h1", "w1"]);
+}
+
+#[test]
+fn all_inboxes_entered_after_an_account_is_turned_on_lists_its_new_mail() {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("after 1970")
+        .as_millis();
+    let now = i64::try_from(now).expect("a date");
+    let servers = ["work", "home", "play"].map(|name| {
+        let fake = Fake::new(&format!("me@{name}.example"));
+        fake.add(Fake::thread(&name[..1], &["INBOX"], now - 3_600_000));
+        fake
+    });
+    let play = servers[2].clone();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &servers);
+    let all_inboxes = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.select_mailbox(View::ALL_INBOXES, cx)
+        });
+        cx.run_until_parked();
+        let mut listed = rows(nimbra, cx);
+        listed.sort();
+        nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Inbox, cx));
+        cx.run_until_parked();
+        listed
+    };
+    assert_eq!(all_inboxes(&nimbra, cx), ["h", "p", "w"]);
+    nimbra.update(cx, |nimbra, cx| nimbra.turn_account_off(ids[2].clone(), cx));
+    cx.run_until_parked();
+    assert_eq!(all_inboxes(&nimbra, cx), ["h", "w"]);
+    // Mail for it while it is off, and back on from the Inbox.
+    play.add(Fake::thread("p2", &["INBOX"], now - 60_000));
+    play.changes.lock().unwrap().threads = vec!["p2".to_string()];
+    nimbra.update(cx, |nimbra, cx| nimbra.turn_account_on(ids[2].clone(), cx));
+    cx.run_until_parked();
+    assert_eq!(all_inboxes(&nimbra, cx), ["h", "p", "p2", "w"]);
+}
+
 /// The names of every account's labels, as All inboxes has them (`every_labels`).
 fn every_label_names(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
     nimbra.read_with(cx, |nimbra, _| {
@@ -1451,6 +1528,31 @@ fn signing_out_of_the_last_account_leaves_nothing_of_its_mail() {
     assert!(rows(&nimbra, cx).is_empty());
     assert_eq!(notice(&nimbra, cx), Some(t!("accounts-signed-out")));
     assert!(saved_accounts().is_empty());
+}
+
+#[test]
+fn an_expired_sign_in_keeps_the_mail_kept_on_this_computer() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    nimbra_core::store::Store::open(&ids[0])
+        .unwrap()
+        .save("kept-mark", &7u32)
+        .unwrap();
+    // Google ended the sign-in (Sign out on another device revoked it, say).
+    let expired = anyhow::Error::new(mail::SignedOut {
+        account: ids[0].clone(),
+    });
+    nimbra.update(cx, |nimbra, cx| nimbra.fail(expired, cx));
+    cx.run_until_parked();
+    let signed_out = nimbra.read_with(cx, |nimbra, _| matches!(nimbra.status, Status::SignedOut));
+    assert!(signed_out);
+    // Long enough for a wipe off the main thread, as it was done before.
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let kept = nimbra_core::store::Store::open(&ids[0])
+        .unwrap()
+        .load::<u32>("kept-mark");
+    assert_eq!(kept, Some(7), "signing in again finds the kept mail");
+    assert_eq!(saved_accounts(), ids);
 }
 
 #[test]
@@ -2831,4 +2933,117 @@ fn a_thread_made_up_for_a_new_draft_keeps_its_text_for_trash() {
         assert_eq!(trash.len(), 1);
         assert!(trash[0].html.is_some() && trash[0].loaded);
     });
+}
+
+/// Opens the first thread, with the switch `on` and exactly the rows in `unread` unread.
+fn space_setup(
+    cx: &mut gpui::VisualTestContext,
+    nimbra: &Entity<Nimbra>,
+    on: bool,
+    unread: &[usize],
+) -> Vec<usize> {
+    cx.simulate_keystrokes("j");
+    nimbra.update(cx, |n, cx| {
+        n.settings.space_next_unread = on;
+        let rows = n.visible();
+        let open = n.selected;
+        for &row in &rows {
+            n.mails[row].unread =
+                row != open && unread.contains(&rows.iter().position(|r| *r == row).unwrap());
+        }
+        cx.notify();
+        rows
+    })
+}
+
+#[test]
+fn space_at_the_bottom_opens_the_next_unread() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    // The reader has nothing to scroll in a test, so it is at its bottom.
+    let rows = space_setup(cx, &nimbra, true, &[3]);
+    let first = nimbra.read_with(cx, |n, _| n.selected);
+    assert_eq!(first, rows[0]);
+    cx.simulate_keystrokes("space");
+    assert_eq!(
+        nimbra.read_with(cx, |n, _| n.selected),
+        rows[3],
+        "skips read ones"
+    );
+}
+
+#[test]
+fn space_with_the_switch_off_opens_nothing() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    let rows = space_setup(cx, &nimbra, false, &[1]);
+    cx.simulate_keystrokes("space");
+    assert_eq!(nimbra.read_with(cx, |n, _| n.selected), rows[0]);
+}
+
+#[test]
+fn space_with_no_unread_below_stays_and_does_not_wrap() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    // The only unread one is above the open one.
+    let rows = space_setup(cx, &nimbra, true, &[]);
+    nimbra.update(cx, |n, cx| {
+        n.open(rows[2]);
+        n.mails[rows[0]].unread = true;
+        cx.notify();
+    });
+    cx.simulate_keystrokes("space");
+    assert_eq!(nimbra.read_with(cx, |n, _| n.selected), rows[2]);
+}
+
+#[test]
+fn space_with_several_picked_opens_nothing() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    let rows = space_setup(cx, &nimbra, true, &[2]);
+    nimbra.update(cx, |n, cx| {
+        n.picked.insert(rows[0]);
+        n.picked.insert(rows[1]);
+        cx.notify();
+    });
+    cx.simulate_keystrokes("space");
+    assert_eq!(nimbra.read_with(cx, |n, _| n.selected), rows[0]);
+}
+
+#[test]
+fn a_row_names_two_people_the_user_last_and_counts_the_rest() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    let person = |name: &str, address: &str| mail::Person {
+        name: name.into(),
+        address: address.into(),
+    };
+    let names = nimbra.update(cx, |nimbra, _| {
+        let me = nimbra.own_addresses(&nimbra.account_id).remove(0);
+        let mut m = crate::data::Mail::default();
+        m.cast.senders = vec![
+            person("Me", &me),
+            person("Ana Lima", "ana@x.test"),
+            person("Ben Ode", "ben@x.test"),
+            person("Cy", "cy@x.test"),
+        ];
+        m.cast.recipients = vec![person("Me", &me.to_uppercase())];
+        nimbra.mailbox = View::Inbox;
+        let inbox = nimbra.row_names(&m);
+        nimbra.mailbox = View::Sent;
+        let sent = nimbra.row_names(&m);
+        m.cast.recipients.insert(0, person("", "dee@x.test"));
+        let shared = nimbra.row_names(&m);
+        [inbox, sent, shared]
+    });
+    let shown =
+        |(names, more): &(gpui::SharedString, Option<String>)| (names.to_string(), more.clone());
+    assert_eq!(
+        names.each_ref().map(shown),
+        [
+            ("Ana, Ben".into(), Some("+2".into())),
+            ("Me".into(), None),
+            ("dee, Me".into(), None),
+        ]
+    );
 }

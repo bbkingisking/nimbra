@@ -95,7 +95,7 @@ system-mail-app-failed = Nimbra를 기본 메일 앱으로 설정할 수 없습�
 system-taskbar-unread = 읽지 않음 { $n }개
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.
-system-about-credits = © 2026 Luan Gjokaj. Nimbra는 MIT 라이선스에 따른 자유 소프트웨어이며, 어떠한 보증도 제공하지 않습니다. 소스는 아래 링크에서 볼 수 있습니다. GPUI 및 기타 오픈 소스 라이브러리를 기반으로 하며, 각 라이브러리에는 고유한 라이선스가 적용됩니다.
+system-about-credits = © 2026 Luan Gjokaj. Nimbra는 GNU General Public License v3.0 이상에 따른 자유 소프트웨어이며, 어떠한 보증도 제공하지 않습니다. 소스는 아래 링크에서 볼 수 있습니다. GPUI 및 기타 오픈 소스 라이브러리를 기반으로 하며, 각 라이브러리에는 고유한 라이선스가 적용됩니다.
 system-about-source-code = 소스 코드
 system-about-license = 라이선스
 system-about-changelog = 변경 사항

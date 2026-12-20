@@ -95,7 +95,7 @@ system-mail-app-failed = Не вдалося зробити Nimbra поштов�
 system-taskbar-unread = Непрочитаних: { $n }
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.
-system-about-credits = © 2026 Luan Gjokaj. Nimbra є вільним програмним забезпеченням за ліцензією MIT, БЕЗ БУДЬ-ЯКИХ ГАРАНТІЙ. Її вихідний код доступний за посиланням нижче. Вона побудована на GPUI та інших бібліотеках з відкритим кодом, кожна з яких має власну ліцензію.
+system-about-credits = © 2026 Luan Gjokaj. Nimbra є вільним програмним забезпеченням за ліцензією GNU General Public License v3.0 або новішою, БЕЗ БУДЬ-ЯКИХ ГАРАНТІЙ. Її вихідний код доступний за посиланням нижче. Вона побудована на GPUI та інших бібліотеках з відкритим кодом, кожна з яких має власну ліцензію.
 system-about-source-code = Вихідний код
 system-about-license = Ліцензія
 system-about-changelog = Журнал змін

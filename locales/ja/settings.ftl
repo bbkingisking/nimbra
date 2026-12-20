@@ -201,6 +201,10 @@ settings-unread-stand-out = 未読メールを目立たせる
 settings-unread-stand-out-detail = 未読メールを太字に、既読メールを控えめにします。
 settings-account-colors = アカウントの色
 settings-account-colors-detail = 「すべての受信ボックス」など複数アカウントの一覧で、各メールの左に細いバーでアカウントの色を表示します。
+settings-inbox-zero = インボックスゼロ
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = 太陽と月
+settings-inbox-zero-classic = クラシック
 settings-row-buttons = 会話のボタン（最大4つ）
 settings-row-button-done = 完了にする
 settings-row-button-snooze = スヌーズ
@@ -265,6 +269,8 @@ settings-mark-read-after =
        *[other] { $n }秒後
     }
 settings-mark-read-manually = 手動
+settings-space-next-unread = スペースキーで次の未読を開く
+settings-space-next-unread-detail = メッセージの最後でスペースキーを押すと、次の未読の会話に移動します。
 settings-original = オリジナルのフォーマットで表示
 settings-original-detail = ⇧Vを押すと、1件のメッセージだけ切り替えられます。
 settings-images = リモート画像を読み込む
@@ -474,6 +480,10 @@ settings-mail-here = この{ -device }上のメール
 settings-keep-mail = この{ -device }にメールを保存する期間
 settings-keep-mail-every = すべてのアカウントに適用されます。アカウントごとの設定は「アカウント」の各ページで選べます。
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+       *[other] { $n }週間
+    }
 settings-keep-months =
     { $n ->
        *[other] { $n }か月
@@ -682,11 +692,11 @@ settings-assistants-clear-armed = もう一度クリックして消去
 # { $name } is the assistant, such as "Claude".
 settings-assistants-did-accounts = { $name }がアカウントを確認しました
 settings-assistants-did-mailboxes = { $name }がメールボックスを一覧表示しました
-settings-assistants-did-list = { $name }がスレッドを一覧表示しました
+settings-assistants-did-list = { $name }が会話を一覧表示しました
 settings-assistants-did-search = { $name }がメールを検索しました
-settings-assistants-did-read = { $name }がスレッドを読みました
+settings-assistants-did-read = { $name }が会話を読みました
 settings-assistants-did-attachments = { $name }が添付ファイルを確認しました
-settings-assistants-did-change = { $name }がスレッドを整理しました
+settings-assistants-did-change = { $name }が会話を整理しました
 settings-assistants-did-draft = { $name }が下書きを作成しました
 settings-assistants-did-edit-draft = { $name }が下書きを編集しました
 settings-assistants-did-delete-draft = { $name }が下書きを削除しました

@@ -32,7 +32,7 @@
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux: Ubuntu 24.04 ose më i ri" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-GPUI-8b7cff?style=flat" alt="GPUI" />
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-3da639?style=flat" alt="Licenca MIT" /></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3da639?style=flat" alt="Licenca GPL-3.0" /></a>
     <a href="https://nimbra.me/discord"><img src="https://img.shields.io/badge/chat-Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord" /></a>
   </p>
 
@@ -62,6 +62,7 @@
 - **E shpejtë nga natyra.** Rust vendas i vizatuar në GPU, pa Electron. Hapet drejt e te posta juaj.
 - **Një tast për gjithçka.** `E` e kryer, `H` shtyj, `R` përgjigju, `/` kërko, dhe `⌘K` gjen çdo veprim.
 - **Të gjitha llogaritë në një kuti hyrëse.** Gmail, Microsoft, IMAP dhe JMAP, me një kërkim të vetëm në të gjitha.
+- **Hapësira.** Gruponi llogaritë tuaja në Puna, Personale e të tjera, secila me kutinë e vet hyrëse, kërkimin dhe menynë Nga, dhe kaloni nga njëra te tjetra me një rrëshqitje ose një tast.
 - **Kutia hyrëse e ndarë.** Kryesore, Përditësime, Promovime dhe Sociale të Gmail-it, secila me numëruesin e vet.
 - **Shtyrje dhe kujtesa,** zhbërje e dërgimit dhe dërgim më vonë, në çdo llogari.
 - **Posta juaj mbetet në kompjuterin tuaj,** e enkriptuar, dhe funksionon edhe pa internet.
@@ -70,6 +71,88 @@
 - **Flet gjuhën tuaj,** atë të sistemit tuaj.
 
 [Gjithçka që bën](../../docs/guide.md#features)
+
+## Temat
+
+Gjashtë grupe ngjyrash, secili në version të çelët dhe të errët, dhe lista e vendosur si ju pëlqen: pranë panelit të leximit ose përgjatë gjithë dritares, në tri dendësi. Të gjitha te Preferencat › Pamja. [Provojini të gjitha te nimbra.me/themes](https://nimbra.me/themes).
+
+### Paraqitjet
+
+<table>
+  <tr>
+    <th>Djathtas listës</th>
+    <th>Pa ndarje</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Lista pranë panelit të leximit, me dendësinë E parazgjedhur." width="100%" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="Lista përgjatë gjithë dritares, çdo mesazh në një rresht (E rehatshme)." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+### Ngjyrat
+
+<table>
+  <tr>
+    <th>Nimbra</th>
+    <th>Mono</th>
+    <th>One</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Nimbra me ngjyrat Nimbra: shiriti anësor, lista dhe një buletin i hapur." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/mono-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/mono-light.webp" alt="Nimbra me ngjyrat Mono: shiriti anësor, lista dhe një buletin i hapur." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/one-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/one-light.webp" alt="Nimbra me ngjyrat One: shiriti anësor, lista dhe një buletin i hapur." width="100%" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <th>Nord</th>
+    <th>JetBrains</th>
+    <th>Meridian</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nord-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nord-light.webp" alt="Nimbra me ngjyrat Nord: shiriti anësor, lista dhe një buletin i hapur." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/jetbrains-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/jetbrains-light.webp" alt="Nimbra me ngjyrat JetBrains: shiriti anësor, lista dhe një buletin i hapur." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/meridian-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/meridian-light.webp" alt="Nimbra me ngjyrat Meridian: shiriti anësor, lista dhe një buletin i hapur." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
 
 ## Llogaritë
 
@@ -89,8 +172,12 @@ Posta e re mbërrin menjëherë kur serveri e mbështet (IMAP IDLE, JMAP push), 
 - **Mac** (macOS 12+): [`Nimbra.dmg`](https://nimbra.me/download), ose `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows** (10 dhe 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Windows mund t’ju paralajmërojë për një botues të panjohur: zgjidhni **Më shumë informacion**, pastaj **Ekzekuto gjithsesi**.
 - **Linux** (Ubuntu 24.04+, Debian; x86_64 dhe arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
+- **Fedora 40+, openSUSE Tumbleweed:** `sudo dnf install ./nimbra-<version>-1.<arch>.rpm` (`zypper install` në openSUSE)
+- **Arch, Manjaro, EndeavourOS, Arch Linux ARM:** shtoni një herë repozitorin e Nimbra-s, siç tregon [nimbra.me/downloads](https://nimbra.me/downloads), pastaj `sudo pacman -Syu nimbra-bin`. Ose shkarkoni `PKGBUILD` e versionit, pastaj `makepkg -si`.
+- **Çdo shpërndarje, pa instaluar asgjë:** AppImage e versionit (`nimbra-<version>-linux-<arch>.AppImage`, me WPE WebKit brenda): jepini `chmod +x` dhe hapeni. Kërkon glibc 2.35 ose më të ri (Ubuntu 22.04, Debian 12, Fedora 36 e më vonë).
+- **Ose** arkivi tar i versionit, pastaj `./install.sh` (në `~/.local`, pa root).
 
-Nimbra përditësohet vetë në të treja. Është në fazën alfa: prisni disa mangësi. [Lidhja e postës suaj](../../docs/accounts.md) mbulon Gmail, Microsoft, IMAP dhe JMAP, [CHANGELOG.md](../../CHANGELOG.md) tregon çfarë ka të re, dhe [Zhvillimi i Nimbra-s](../../docs/development.md) shpjegon si ta ndërtoni vetë.
+Nimbra përditësohet vetë në Mac dhe Windows, dhe në Linux me përditësimet e sistemit: .deb dhe .rpm shtojnë repozitorin e Nimbra-s (apt, dnf, zypper), në Arch versionet e reja vijnë me `pacman -Syu`, ndërsa AppImage dhe Nimbra nga arkivi tar përditësohen vetë. Çdo paketë dhe repozitor për Linux është nënshkruar me çelësin `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`. Është në fazën alfa: prisni disa mangësi. [Lidhja e postës suaj](../../docs/accounts.md) mbulon Gmail, Microsoft, IMAP dhe JMAP, [CHANGELOG.md](../../CHANGELOG.md) tregon çfarë ka të re, dhe [Zhvillimi i Nimbra-s](../../docs/development.md) shpjegon si ta ndërtoni vetë.
 
 <a id="keys"></a>
 
@@ -135,4 +222,4 @@ Rregullimet e gabimeve janë të mirëpritura; për diçka më të madhe, nisni 
 
 ## Licenca
 
-[MIT](../../LICENSE)
+Nimbra është softuer i lirë me licencën GNU General Public License v3.0 ose më të re ([LICENSE](../../LICENSE)), me një leje shtesë për dyqanet e aplikacioneve ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): kushdo mund të shpërndajë Nimbra ose një fork të saj përmes App Store, Google Play ose Microsoft Store, për sa kohë që kodi i saj burimor mbetet i disponueshëm me të njëjtën licencë. Versionet e publikuara para këtij ndryshimi ishin me licencën MIT ([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).

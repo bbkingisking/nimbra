@@ -13,8 +13,8 @@ sidebar-offline = Εκτός σύνδεσης
 # The Offline pill when changes or mail wait to go out; $n is how many.
 sidebar-offline-waiting =
     { $n ->
-        [one] Εκτός σύνδεσης · { $n } αλλαγή σε αναμονή
-       *[other] Εκτός σύνδεσης · { $n } αλλαγές σε αναμονή
+        [one] Εκτός σύνδεσης · { $n } ενέργεια σε αναμονή
+       *[other] Εκτός σύνδεσης · { $n } ενέργειες σε αναμονή
     }
 sidebar-offline-detail = Οι αλλαγές φυλάσσονται και στέλνονται μόλις επανέλθει η σύνδεση
 
@@ -93,5 +93,12 @@ sidebar-accounts =
 sidebar-downloading = Λήψη αλληλογραφίας
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent }%
+# While the conversations are still being listed (no percent yet): how many are kept so far.
+# { $count } is the number, written for the language.
+sidebar-downloading-count =
+    { $n ->
+        [one] { $count } συζήτηση
+       *[other] { $count } συζητήσεις
+    }
 sidebar-downloading-tip = Η αλληλογραφία σας αποθηκεύεται σε αυτόν τον υπολογιστή, ώστε να ανοίγει και να αναζητείται χωρίς τον διακομιστή
 sidebar-downloaded = Η αλληλογραφία λήφθηκε

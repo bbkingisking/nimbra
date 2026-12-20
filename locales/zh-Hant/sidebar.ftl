@@ -11,7 +11,7 @@ sidebar-check-mail = 收取郵件
 
 sidebar-offline = 離線
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = 離線 · { $n } 項變更等待中
+sidebar-offline-waiting = 離線 · { $n } 項動作等待中
 sidebar-offline-detail = 變更會先保存，連線恢復後再送出
 
 ## Search field
@@ -88,5 +88,11 @@ sidebar-accounts =
 sidebar-downloading = 正在下載郵件
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent }%
+# While the conversations are still being listed (no percent yet): how many are kept so far.
+# { $count } is the number, written for the language.
+sidebar-downloading-count =
+    { $n ->
+       *[other] { $count } 個對話
+    }
 sidebar-downloading-tip = 正在將郵件儲存到這部電腦，不需伺服器也能開啟和搜尋
 sidebar-downloaded = 郵件已下載

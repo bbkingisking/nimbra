@@ -86,6 +86,7 @@ reading-preview-failed = 无法预览文件：{ $error }
 reading-save-failed = 无法存储附件：{ $error }
 reading-ask-save-failed = 无法询问存储位置：{ $error }
 reading-download-failed = 无法获取附件：{ $error }
+reading-open-not-what-it-says = 此附件的内容与其名称不符，因此未打开。
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = “{ $folder }”不存在，因此已存储到“下载”。
 
@@ -225,3 +226,18 @@ reading-smime-mismatch-detail = 签名有效，但其证书属于另一个地址
 reading-smime-invalid-detail = 邮件在签名后被更改，或签名已损坏。
 reading-smime-encrypted-detail = 这封邮件是为你加密的，并已在这台{ -device }上解密。
 reading-smime-locked-detail = 这封邮件是为一个不在这台{ -device }上的证书加密的。请在设置中导入该证书以阅读邮件。
+
+reading-view-eml = 查看源文件
+reading-source-title = 邮件源文件
+reading-source-tab-full = 完整邮件
+reading-source-tab-headers = 邮件头
+reading-source-copy-eml = 复制源文件
+reading-source-copy-headers = 复制邮件头
+reading-source-save-eml = 保存源文件
+reading-source-loading = 正在加载源文件…
+reading-source-unavailable = 此邮件没有可用的源文件。
+reading-source-failed = 无法加载源文件：{ $error }
+reading-source-truncated = 为保持流畅，仅显示前 256 KB。请使用“复制源文件”或“保存源文件”获取完整邮件。
+reading-source-too-large = 此邮件大于 10 MB，未复制到剪贴板。请改用“保存源文件”。
+reading-source-copied = 已复制源文件
+reading-source-saved = 已保存 { $name }

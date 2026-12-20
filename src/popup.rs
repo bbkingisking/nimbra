@@ -123,6 +123,9 @@ mod platform {
             f32,
             f32,
         ) -> *mut Object;
+        // SAFETY: objc_msgSend with the signature of +[CAMediaTimingFunction
+        // functionWithControlPoints::::] (four floats in, an object out), on the main
+        // thread as `timing` asks.
         unsafe {
             let send: Send = std::mem::transmute(objc_msgSend as *const ());
             let select = objc::runtime::Sel::register("functionWithControlPoints::::");
@@ -141,6 +144,8 @@ mod platform {
         curve: super::Curve,
         animate: impl FnOnce(*mut Object),
     ) {
+        // SAFETY: main thread and a live NSWindow, as the caller promises; the animation
+        // group begun here is ended below.
         unsafe {
             let _: () = msg_send![class!(NSAnimationContext), beginGrouping];
             let context: *mut Object = msg_send![class!(NSAnimationContext), currentContext];
@@ -169,6 +174,8 @@ mod platform {
         curve: super::Curve,
         hold: bool,
     ) {
+        // SAFETY: main thread and a live NSWindow, as the caller promises; its content view
+        // is checked for nil.
         unsafe {
             let view: *mut Object = msg_send![ns_window, contentView];
             if view.is_null() {
@@ -388,6 +395,7 @@ mod platform {
     /// # Safety
     /// Main thread only, with a live NSScreen.
     unsafe fn screen_number(screen: *mut Object) -> Option<u32> {
+        // SAFETY: main thread and a live NSScreen, as the caller promises.
         unsafe {
             let description: *mut Object = msg_send![screen, deviceDescription];
             let key: *mut Object = msg_send![class!(NSString),

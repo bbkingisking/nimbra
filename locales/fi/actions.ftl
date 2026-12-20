@@ -60,6 +60,7 @@ actions-menu-nowhere = Tätä ei voi vielä siirtää minnekään.
 actions-menu-copy = Kopioi
 actions-menu-open-link = Avaa linkki
 actions-menu-copy-link = Kopioi linkki
+actions-menu-copy-nimbra-link = Kopioi Nimbra-linkki
 actions-link-copied = Linkki kopioitu
 
 # The composer's signature menu.
@@ -215,3 +216,6 @@ actions-swipe-button-unstar = Ei tähteä
 actions-swipe-button-unstar-tip = Poista tähti
 actions-message-deleted = Viesti siirretty roskakoriin
 actions-menu-send-now = Lähetä nyt
+
+actions-menu-view-source = Näytä lähdekoodi
+actions-menu-appearance = Ulkoasu

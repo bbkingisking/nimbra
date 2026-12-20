@@ -28,7 +28,7 @@ pub(super) fn exact_date(timestamp_ms: i64) -> String {
     crate::when::millis(timestamp_ms, crate::when::LONG_SECONDS)
 }
 
-fn downloads_dir() -> anyhow::Result<std::path::PathBuf> {
+pub(super) fn downloads_dir() -> anyhow::Result<std::path::PathBuf> {
     crate::folders::downloads().ok_or_else(|| anyhow::anyhow!("no home folder"))
 }
 
@@ -84,7 +84,83 @@ pub(super) enum Fetch {
     /// the system's app for it (Calendar on the Mac), which offers to add it: on every
     /// system, in the place of Quick Look or Show in Folder. Quick Look's calendar preview
     /// failed through qlmanage ("XPC error communicating with calaccessd").
+    /// Also a PDF or an image (`viewable`) whose card is clicked on Windows and Linux: the
+    /// system's viewer for it is their Quick Look.
     Open,
+}
+
+/// The name a PDF or an image is opened with in the system's viewer, `None` for any other
+/// file. The system picks the app by the extension, so that is what decides, never the type
+/// the sender claims alone: `invoice.pdf.exe` sent as a PDF is named `invoice.pdf.exe.pdf`.
+/// SVG is left out: it opens in a browser, which runs the scripts in it. Decided on the name
+/// the file is saved under, so the card and the copy it opens always agree.
+fn viewable(name: &str, mime: &str) -> Option<String> {
+    const SHOWN: [&str; 11] = [
+        "pdf", "png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "heic", "heif",
+    ];
+    let name = mail::safe_file_name(name);
+    if let Some((_, ext)) = name.rsplit_once('.')
+        && SHOWN.contains(&ext.to_ascii_lowercase().as_str())
+    {
+        return Some(name);
+    }
+    // An invitation is one whatever type it is sent as.
+    if is_calendar(&name, mime) {
+        return None;
+    }
+    let ext = match mime.to_ascii_lowercase().as_str() {
+        "application/pdf" => "pdf",
+        "image/png" => "png",
+        "image/jpeg" | "image/jpg" => "jpg",
+        "image/gif" => "gif",
+        "image/webp" => "webp",
+        "image/bmp" => "bmp",
+        "image/tiff" => "tiff",
+        "image/heic" => "heic",
+        "image/heif" => "heif",
+        _ => return None,
+    };
+    Some(format!("{name}.{ext}"))
+}
+
+/// A PDF or an image whose bytes are something else (`is_what_it_says`): not opened.
+#[derive(Debug)]
+struct NotWhatItSays;
+
+impl std::fmt::Display for NotWhatItSays {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the file is not what its name says")
+    }
+}
+
+impl std::error::Error for NotWhatItSays {}
+
+/// Whether a file's first bytes are what its extension says (`viewable`'s types). Some
+/// Linux desktops pick the app from the contents, not the name, so a file sent as a PDF
+/// that is something else would reach that something else's app: it is not opened.
+fn is_what_it_says(name: &str, bytes: &[u8]) -> bool {
+    let ext = name
+        .rsplit_once('.')
+        .map(|(_, ext)| ext.to_ascii_lowercase())
+        .unwrap_or_default();
+    match ext.as_str() {
+        "pdf" => bytes.starts_with(b"%PDF-"),
+        "png" => bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
+        "jpg" | "jpeg" => bytes.starts_with(&[0xFF, 0xD8, 0xFF]),
+        "gif" => bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a"),
+        "webp" => bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP",
+        "bmp" => bytes.starts_with(b"BM"),
+        "tif" | "tiff" => bytes.starts_with(b"II*\0") || bytes.starts_with(b"MM\0*"),
+        "heic" | "heif" => {
+            bytes.len() >= 12
+                && &bytes[4..8] == b"ftyp"
+                && matches!(
+                    &bytes[8..12],
+                    b"heic" | b"heix" | b"hevc" | b"hevx" | b"heim" | b"heis" | b"mif1" | b"msf1"
+                )
+        }
+        _ => false,
+    }
 }
 
 /// Whether an attachment is a calendar invitation or event (`.ics`, `text/calendar`).
@@ -102,7 +178,7 @@ enum Target {
 
 /// Writes `bytes` to `path`, which the user named in the Save dialog (replacing what is
 /// there, as they agreed to).
-fn save_at(path: &std::path::Path, bytes: &[u8]) -> anyhow::Result<()> {
+pub(super) fn save_at(path: &std::path::Path, bytes: &[u8]) -> anyhow::Result<()> {
     use std::io::Write as _;
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create(true).truncate(true);
@@ -156,8 +232,15 @@ fn quarantine(file: &std::fs::File) {
 #[cfg(not(target_os = "macos"))]
 fn quarantine(_: &std::fs::File) {}
 
+#[cfg(not(test))]
 fn previews_root() -> std::path::PathBuf {
     std::env::temp_dir().join("nimbra-previews")
+}
+
+/// The tests' own, so they never touch (or race) the app's copies.
+#[cfg(test)]
+fn previews_root() -> std::path::PathBuf {
+    crate::folders::sandbox().join("previews")
 }
 
 /// The folder of an account's Quick Look copies.
@@ -934,16 +1017,22 @@ impl Nimbra {
     /// Whether the open thread's emails show in their own formatting right now. They are
     /// hidden whenever something is drawn over the reading pane, because a native web view
     /// always sits on top of everything GPUI paints.
-    fn original_shown(&self) -> bool {
+    pub(super) fn original_shown(&self) -> bool {
         // (A toolbar menu does not hide them: menus open in a window of their own.)
         let covered = self.palette
             || self.finder_open
             || self.picked.len() >= 2
             || self.new_label.is_some()
+            || self.space_sheet_here()
+            || self.space_menu.is_some()
+            || self.home_menu.is_some()
             || self.news.is_some()
             || self.account_sheet_over_main()
             || self.confirm.is_some()
-            || self.list_fills();
+            || self.raw_source_over_main()
+            || self.list_fills()
+            // Its reader shows nothing: the thread still open is the Space left's.
+            || self.in_empty_space();
         !covered && self.visible().contains(&self.selected)
     }
 
@@ -1006,8 +1095,14 @@ impl Nimbra {
         let (images_from, drafts) = (&self.settings.images_from, self.in_drafts());
         let trusted = |header: &Header| sender_trusted(images_from, header, drafts);
         let latest_images = trusted(&mail.header);
-        let mut wanted =
-            crate::mail_views::wanted(mail, &thread, false, &self.history_shown, trusted);
+        let mut wanted = crate::mail_views::wanted(
+            mail,
+            &thread,
+            false,
+            &self.history_shown,
+            &self.light_shown,
+            trusted,
+        );
         // The conversations beside it in the list: their latest email loaded and laid out,
         // hidden, so that moving to one (J, K, a click) shows it at once.
         let visible = self.visible();
@@ -1020,12 +1115,14 @@ impl Nimbra {
                 let Some(html) = other.html.as_deref() else {
                     continue;
                 };
+                let key = crate::mail_views::message_key(
+                    &self.original_thread(other),
+                    &other.header.message_id,
+                    0,
+                );
                 wanted.push(crate::mail_views::Wanted {
-                    key: crate::mail_views::message_key(
-                        &self.original_thread(other),
-                        &other.header.message_id,
-                        0,
-                    ),
+                    light: self.light_shown.contains(&key),
+                    key,
                     html,
                     open: false,
                     latest: true,
@@ -1397,7 +1494,7 @@ impl Nimbra {
 
     /// Downloads an attachment and does `what` with it: Quick Look from a private temporary
     /// folder (the Mac's), or saves it where Settings › General says and shows it in its
-    /// folder (`Fetch`). Nothing is opened with another app.
+    /// folder (`Fetch`). Only an invitation, a PDF or an image is opened with another app.
     pub(super) fn fetch_attachment(
         &mut self,
         att: mail::Attachment,
@@ -1417,7 +1514,7 @@ impl Nimbra {
             return;
         }
         // The sample mail's invitation, with no account to fetch it from, is made here.
-        if what == Fetch::Open && self.is_demo() {
+        if what == Fetch::Open && self.is_demo() && is_calendar(&att.name, &att.mime) {
             let path = private_folder_in(&previews_root()).and_then(|dir| {
                 save_new(&dir, "invite.ics", crate::data::SAMPLE_INVITE.as_bytes())
             });
@@ -1439,9 +1536,20 @@ impl Nimbra {
         let from = account.unwrap_or(&self.account_id).to_string();
         let mut name = mail::safe_file_name(&att.name);
         // The system picks the app by the extension: an invitation sent without one opens
-        // as one all the same.
-        if what == Fetch::Open && !name.to_ascii_lowercase().ends_with(".ics") {
-            name.push_str(".ics");
+        // as one all the same, and so does a PDF or an image, once its bytes say it is one.
+        // Nothing else is opened with another app.
+        let mut check = false;
+        if what == Fetch::Open {
+            if let Some(shown) = viewable(&att.name, &att.mime) {
+                name = shown;
+                check = true;
+            } else if is_calendar(&att.name, &att.mime) {
+                if !name.to_ascii_lowercase().ends_with(".ics") {
+                    name.push_str(".ics");
+                }
+            } else {
+                return;
+            }
         }
         let place = match what {
             Fetch::Preview | Fetch::Open => None,
@@ -1501,6 +1609,9 @@ impl Nimbra {
             }
             let result = within(cx.background_executor(), move || {
                 let bytes = client.download(&att.message_id, &att.attachment_id)?;
+                if check && !is_what_it_says(&name, &bytes) {
+                    return Err(anyhow::Error::new(NotWhatItSays));
+                }
                 match target {
                     Target::New(Some(dir)) => save_new(&dir, &name, &bytes),
                     Target::New(None) => save_new(&preview_dir(&from)?, &name, &bytes),
@@ -1535,6 +1646,9 @@ impl Nimbra {
                             })
                             .detach();
                         }
+                    }
+                    Err(error) if error.is::<NotWhatItSays>() => {
+                        this.notice = Some(t!("reading-open-not-what-it-says"))
                     }
                     Err(error) => {
                         this.notice = Some(t!("reading-download-failed", error = error.to_string()))
@@ -1808,7 +1922,9 @@ impl Nimbra {
         }
     }
 
-    /// Space and Shift-Space: the conversation a page further or back.
+    /// Space and Shift-Space: the conversation a page further or back. With Space opens the
+    /// next unread on (`Settings::space_next_unread`), Space at the bottom opens the next
+    /// unread conversation instead.
     pub(super) fn page_message(&mut self, down: bool, cx: &mut Context<Self>) {
         if self.palette || self.pane == Pane::Sidebar || self.visible().is_empty() {
             return;
@@ -1817,6 +1933,12 @@ impl Nimbra {
         let page = f32::from(handle.bounds().size.height) * 0.9;
         let max = f32::from(handle.max_offset().y);
         let offset = handle.offset();
+        // Already at the bottom before this press (so the press that reaches it never
+        // also jumps), with the setting on: on to the next unread conversation.
+        if down && self.settings.space_next_unread && at_the_bottom(f32::from(offset.y), max) {
+            self.open_next_unread(cx);
+            return;
+        }
         let y = (f32::from(offset.y) + if down { -page } else { page }).clamp(-max, 0.);
         handle.set_offset(gpui::point(offset.x, px(y)));
         self.notify_reader(cx);
@@ -2637,6 +2759,9 @@ impl Nimbra {
                                             &initials,
                                             28.,
                                         )
+                                    } else if n == usize::from(m.rich) + 1 {
+                                        // The user, as their account shows everywhere.
+                                        self.account_avatar(self.account_of(m), 28.)
                                     } else {
                                         avatar(tone, &initials, 28.).into_any_element()
                                     };
@@ -3371,13 +3496,6 @@ impl Nimbra {
                 None => summary.to_string(),
             }
         };
-        let person = |p: &mail::Person| {
-            if p.name.is_empty() {
-                p.address.clone()
-            } else {
-                format!("{} <{}>", p.name, p.address)
-            }
-        };
         let source_index = index;
         let reply_button =
             |name: &'static str, tip_text: SharedString, kind: ComposeKind, id: usize| {
@@ -3449,17 +3567,23 @@ impl Nimbra {
                                 this.fold(&target, index - 1, true, cx)
                             }))
                     })
-                    .child(if index == 0 {
-                        self.sender_avatar(mail, self.in_drafts(), 28.)
-                    } else {
-                        self.face_held(
-                            &header.from.address,
-                            super::pictures::held(header.own_copy, header.authenticity),
-                            tone,
-                            &initials,
-                            28.,
-                        )
-                    })
+                    // The latest message's own sender, as the others', not the row's: a
+                    // reply drafted in the conversation makes the row's yours until the next
+                    // check, also once the draft is discarded. Drafts lists your own, and a
+                    // message not read yet has no sender of its own.
+                    .child(
+                        if index == 0 && (self.in_drafts() || header.from.address.is_empty()) {
+                            self.sender_avatar(mail, self.in_drafts(), 28.)
+                        } else {
+                            self.face_held(
+                                &header.from.address,
+                                super::pictures::held(header.own_copy, header.authenticity),
+                                tone,
+                                &initials,
+                                28.,
+                            )
+                        },
+                    )
                     .child(
                         div()
                             .flex_1()
@@ -3747,8 +3871,17 @@ impl Nimbra {
             // As far from what is over and under it as from the pane's side: 8 is the
             // header's own gap over it, and 12 the gap under the header to the email's line.
             .when(open && !header.from.address.is_empty(), |d| {
+                let raw_target = (!self.is_demo()
+                    && !header.key.is_empty()
+                    && self.mailbox.base() != View::Drafts)
+                    .then(|| {
+                        (
+                            self.account_of(mail).to_string(),
+                            mail.shown_subject().to_string(),
+                        )
+                    });
                 d.child(
-                    self.details_card(t, header, &card_thread, index, &person, cx)
+                    self.details_card(t, header, &card_thread, index, raw_target, cx)
                         .mt(dp(ORIGINAL_SIDE - 8.))
                         .when(original, |card| card.mb(dp(ORIGINAL_SIDE - ORIGINAL_GAP))),
                 )
@@ -3864,9 +3997,16 @@ impl Nimbra {
         header: &crate::data::Header,
         thread: &str,
         index: usize,
-        person: &dyn Fn(&mail::Person) -> String,
+        raw_target: Option<(String, String)>,
         cx: &mut Context<Self>,
     ) -> Div {
+        let person = |p: &mail::Person| {
+            if p.name.is_empty() {
+                p.address.clone()
+            } else {
+                format!("{} <{}>", p.name, p.address)
+            }
+        };
         let copied = |key: &str| {
             self.copied
                 .as_ref()
@@ -4191,11 +4331,49 @@ impl Nimbra {
                 div()
                     .flex()
                     .justify_end()
+                    .gap(dp(4.))
                     // As much room above Copy all as the card leaves below it.
                     .pt(dp(8.))
                     .mt(dp(2.))
                     .border_t_1()
                     .border_color(t.border)
+                    .when_some(raw_target, |d, (account, subject)| {
+                        let key = header.key.clone();
+                        let message_id = header.message_id.clone();
+                        let from = header.from.label().to_string();
+                        d.child(
+                            div()
+                                .id(("detail-view-source", index))
+                                .flex()
+                                .items_center()
+                                .gap(dp(6.))
+                                .px(dp(8.))
+                                .py(dp(4.))
+                                .rounded(dp(7.))
+                                .cursor_pointer()
+                                .text_color(t.text2)
+                                .font_weight(FontWeight::MEDIUM)
+                                .hover(move |s| s.bg(hover))
+                                .press(t)
+                                .child(icon("file-code", 13., t.text2))
+                                .child(t!("reading-view-eml"))
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    let host = window
+                                        .root::<MessageWindow>()
+                                        .flatten()
+                                        .map(|_| window.window_handle());
+                                    this.open_raw_source(
+                                        account.clone(),
+                                        key.clone(),
+                                        message_id.clone(),
+                                        subject.clone(),
+                                        from.clone(),
+                                        host,
+                                        cx,
+                                    )
+                                })),
+                        )
+                    })
                     .child(
                         div()
                             .id(("detail-copy-all", index))
@@ -4249,6 +4427,14 @@ impl Nimbra {
                 let (preview, save) = (att.clone(), att.clone());
                 let from = account.map(str::to_string);
                 let save_from = from.clone();
+                let (open, open_from) = (att.clone(), from.clone());
+                // Not in the sample mail, which has no account to fetch the file from.
+                let opens = cfg!(not(target_os = "macos"))
+                    && !self.is_demo()
+                    && viewable(&att.name, &att.mime).is_some();
+                let opening =
+                    opens && self.attachment_busy.get(&att.attachment_id) == Some(&Fetch::Open);
+                let (glyph, tint) = file_look(&att.name, &att.mime);
                 let kind = att
                     .name
                     .rsplit('.')
@@ -4266,45 +4452,75 @@ impl Nimbra {
                     .pr(dp(6.))
                     .py(dp(6.))
                     .max_w(dp(CARD_MAX))
+                    // The file itself: a click on a PDF or an image opens it in the system's
+                    // viewer, where there is no Quick Look.
                     .child(
                         div()
+                            .id(("attachment-open", base + i))
+                            .debug_selector(move || format!("attachment-open-{}", base + i))
                             .flex()
-                            .flex_none()
-                            .items_center()
-                            .justify_center()
-                            .size(dp(30.))
-                            .rounded(dp(8.))
-                            .bg({
-                                let (_, (from, to)) = file_look(&att.name, &att.mime);
-                                gradient(135., c(from, 1.), c(to, 1.))
-                            })
-                            .child(icon(file_look(&att.name, &att.mime).0, 16., gpui::white())),
-                    )
-                    .child(
-                        div()
                             .flex_1()
                             .min_w(dp(0.))
-                            // One line, however long, cut to fit with "…": GPUI's own
-                            // ellipsis measures the text before the card has its width, so
-                            // a long name ran on over Quick Look and Save.
+                            .items_center()
+                            .gap(dp(10.))
+                            .when(opens, |d| {
+                                let accent = t.violet;
+                                d.cursor_pointer()
+                                    .hover(move |s| s.text_color(accent))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.fetch_attachment(
+                                            open.clone(),
+                                            open_from.as_deref(),
+                                            Fetch::Open,
+                                            cx,
+                                        )
+                                    }))
+                            })
                             .child(
                                 div()
-                                    .id(("attachment-name", base + i))
-                                    // The whole name, for when the line cuts it short.
-                                    .tooltip(tip(t.dark, &att.name, ""))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .whitespace_nowrap()
-                                    .overflow_hidden()
-                                    .child(fit_name(&att.name, name_room, cx)),
+                                    .flex()
+                                    .flex_none()
+                                    .items_center()
+                                    .justify_center()
+                                    .size(dp(30.))
+                                    .rounded(dp(8.))
+                                    .bg(gradient(135., c(tint.0, 1.), c(tint.1, 1.)))
+                                    .child(if opening {
+                                        crate::ui::spinning(
+                                            icon("reload", 15., gpui::white()),
+                                            Duration::from_millis(900),
+                                        )
+                                        .into_any_element()
+                                    } else {
+                                        icon(glyph, 16., gpui::white()).into_any_element()
+                                    }),
                             )
-                            .child(meta(
-                                [kind, file_size(att.size)]
-                                    .into_iter()
-                                    .filter(|s| !s.is_empty())
-                                    .collect::<Vec<_>>()
-                                    .join(" · "),
-                                t.text3,
-                            )),
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w(dp(0.))
+                                    // One line, however long, cut to fit with "…": GPUI's own
+                                    // ellipsis measures the text before the card has its width,
+                                    // so a long name ran on over Quick Look and Save.
+                                    .child(
+                                        div()
+                                            .id(("attachment-name", base + i))
+                                            // The whole name, for when the line cuts it short.
+                                            .tooltip(tip(t.dark, &att.name, ""))
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .whitespace_nowrap()
+                                            .overflow_hidden()
+                                            .child(fit_name(&att.name, name_room, cx)),
+                                    )
+                                    .child(meta(
+                                        [kind, file_size(att.size)]
+                                            .into_iter()
+                                            .filter(|s| !s.is_empty())
+                                            .collect::<Vec<_>>()
+                                            .join(" · "),
+                                        t.text3,
+                                    )),
+                            ),
                     )
                     // Preview (or Show in Folder) and Save side by side, closer to each
                     // other than to the name.
@@ -5097,6 +5313,8 @@ impl Nimbra {
             .map_or_else(|| self.original_thread(m), |(_, thread)| thread.to_string());
         let key = crate::mail_views::message_key(&thread, message_id, index);
         let shown = self.history_shown.contains(&key);
+        // Its email's page dark, as the frame under it shows until it has painted.
+        let darkened = self.darkens_mail() && !self.light_shown.contains(&key);
         let frame = |slot, gaps, line| {
             let frame = email_frame(
                 slot,
@@ -5104,7 +5322,7 @@ impl Nimbra {
                 gaps,
                 conv.lead,
                 Some(conv.fold_lead.clone()),
-                self.darkens_mail(),
+                darkened,
                 self.folds_moving() || conv.scrolling,
                 line,
                 t,
@@ -5135,11 +5353,7 @@ impl Nimbra {
                         .w_full()
                         .h(px(height))
                         .overflow_hidden()
-                        .bg(if self.darkens_mail() {
-                            t.surface
-                        } else {
-                            gpui::white()
-                        })
+                        .bg(if darkened { t.surface } else { gpui::white() })
                         .child(
                             div()
                                 .absolute()
@@ -6437,6 +6651,66 @@ mod tests {
     }
 
     #[test]
+    fn only_a_pdf_or_an_image_is_viewable_and_always_by_its_extension() {
+        let shown = |name, mime| viewable(name, mime);
+        assert_eq!(shown("report.pdf", "").as_deref(), Some("report.pdf"));
+        assert_eq!(
+            shown("Scan.JPG", "application/octet-stream").as_deref(),
+            Some("Scan.JPG")
+        );
+        assert_eq!(shown("scan", "image/PNG").as_deref(), Some("scan.png"));
+        // What the sender calls it never opens it as what it is.
+        assert_eq!(
+            shown("invoice.pdf.exe", "application/pdf").as_deref(),
+            Some("invoice.pdf.exe.pdf")
+        );
+        assert_eq!(shown("invoice.pdf.exe", "application/octet-stream"), None);
+        assert_eq!(shown("logo.svg", "image/svg+xml"), None);
+        assert_eq!(shown("page.html", "text/html"), None);
+        assert_eq!(shown("invite.ics", "text/calendar"), None);
+        assert_eq!(shown("invite.ics", "application/pdf"), None);
+        // Decided on the name it is saved under: one cut to fit, or bare, is no PDF by its
+        // name any more, and is one again only when it is sent as one.
+        let long = format!("{}.pdf", "x".repeat(130));
+        assert_eq!(viewable(&long, "application/octet-stream"), None);
+        assert!(viewable(&long, "application/pdf").is_some_and(|n| n.ends_with(".pdf")));
+        assert_eq!(shown(".pdf", "application/octet-stream"), None);
+    }
+
+    #[test]
+    fn a_file_is_opened_only_when_its_bytes_are_what_its_name_says() {
+        let heic = b"\0\0\0\x18ftypheic\0\0\0\0";
+        for (name, bytes) in [
+            ("a.pdf", &b"%PDF-1.7\n"[..]),
+            ("a.PNG", &b"\x89PNG\r\n\x1a\n\0"[..]),
+            ("a.jpg", &[0xFF, 0xD8, 0xFF, 0xE0][..]),
+            ("a.jpeg", &[0xFF, 0xD8, 0xFF, 0xE1][..]),
+            ("a.gif", &b"GIF89a"[..]),
+            ("a.webp", &b"RIFF\0\0\0\0WEBPVP8 "[..]),
+            ("a.bmp", &b"BM\0\0"[..]),
+            ("a.tiff", &b"MM\0*"[..]),
+            ("a.tif", &b"II*\0"[..]),
+            ("a.heic", &heic[..]),
+            ("a.heif", &b"\0\0\0\x18ftypmif1\0\0\0\0"[..]),
+        ] {
+            assert!(is_what_it_says(name, bytes), "{name}");
+        }
+        for (name, bytes) in [
+            // Something else sent as a PDF or an image: a document, a script, a program.
+            ("a.pdf", &b"PK\x03\x04"[..]),
+            ("a.pdf", &b"#!/bin/sh\n"[..]),
+            ("a.png", &b"MZ\x90\0"[..]),
+            ("a.pdf", &b" %PDF-1.7"[..]),
+            ("a.webp", &b"RIFF\0\0\0\0WAVE"[..]),
+            ("a.heic", &b"\0\0\0\x18ftypisom\0\0\0\0"[..]),
+            ("a.pdf", &b""[..]),
+            ("a.ics", &b"BEGIN:VCALENDAR"[..]),
+        ] {
+            assert!(!is_what_it_says(name, bytes), "{name}");
+        }
+    }
+
+    #[test]
     fn always_is_offered_unless_the_mail_failed_dmarc() {
         use mail::Authenticity::{Fail, Pass, Unknown};
         let offer = |address: &str, authenticity, own| match always_offer(
@@ -7071,6 +7345,70 @@ mod window_tests {
         assert_eq!(files_in(&dir), [named("lunch.txt", b"file")]);
     }
 
+    /// Opens `t1` with one attachment, clicks its card and says what the system was asked to
+    /// open, and the notice it left.
+    #[cfg(not(target_os = "macos"))]
+    fn opened_by_a_click(
+        name: &str,
+        mime: &str,
+    ) -> (Option<std::path::PathBuf>, Option<SharedString>) {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, one_thread());
+        nimbra.update(cx, |n, cx| {
+            n.open(0);
+            n.open_selected(cx);
+        });
+        cx.run_until_parked();
+        nimbra.update(cx, |n, cx| {
+            n.mails[0].header.attachments = vec![mail::Attachment {
+                name: name.into(),
+                mime: mime.into(),
+                ..menu()
+            }];
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let card = cx
+            .debug_bounds("attachment-open-0")
+            .expect("the attachment's card");
+        cx.simulate_click(card.center(), gpui::Modifiers::default());
+        cx.run_until_parked();
+        let notice = nimbra.read_with(cx, |n, _| n.notice.clone());
+        (cx.opened_path(), notice)
+    }
+
+    /// The fake server's `file` is no PDF and no image: a card that says it is one is
+    /// downloaded, found out and not opened, with a word saying why.
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn a_pdf_or_an_image_that_is_something_else_is_not_opened() {
+        for (name, mime) in [
+            ("report.pdf", "application/pdf"),
+            ("photo.JPG", "application/octet-stream"),
+            ("invoice.pdf.exe", "application/pdf"),
+        ] {
+            assert_eq!(
+                opened_by_a_click(name, mime),
+                (None, Some(t!("reading-open-not-what-it-says"))),
+                "{name}"
+            );
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn a_click_on_any_other_file_opens_nothing() {
+        let long = format!("{}.pdf", "x".repeat(130));
+        for (name, mime) in [
+            ("menu.txt", "text/plain"),
+            ("setup.exe", "application/x-msdownload"),
+            // Its name cut to fit, no longer a PDF's: never opened as an invitation either.
+            (long.as_str(), "application/octet-stream"),
+        ] {
+            assert_eq!(opened_by_a_click(name, mime), (None, None), "{name}");
+        }
+    }
+
     #[test]
     fn a_save_dialog_closed_saves_nothing() {
         let fake = one_thread();
@@ -7098,5 +7436,32 @@ mod window_tests {
         assert!(files_in(&dir).is_empty());
         let notice = nimbra.read_with(cx, |n, _| n.notice.clone());
         assert!(notice.is_some(), "it says the download failed");
+    }
+}
+
+/// Whether the reader, scrolled to `offset` (zero at the top, down to `-max`), shows the
+/// end of the conversation. A conversation that fits the pane (`max` zero) is at its end.
+fn at_the_bottom(offset: f32, max: f32) -> bool {
+    offset <= -max + 1.
+}
+
+#[cfg(test)]
+mod space_tests {
+    use super::at_the_bottom;
+
+    #[test]
+    fn the_press_that_reaches_the_bottom_is_not_at_it_before() {
+        let (max, page): (f32, f32) = (1000., 900.);
+        // Space from the top: not at the bottom, so it pages, and lands at the bottom.
+        assert!(!at_the_bottom(0., max));
+        let landed = (0_f32 - page).clamp(-max, 0.);
+        assert!(!at_the_bottom(landed, max));
+        let landed = (landed - page).clamp(-max, 0.);
+        assert!(at_the_bottom(landed, max), "the press after that moves on");
+    }
+
+    #[test]
+    fn a_short_conversation_is_at_its_bottom() {
+        assert!(at_the_bottom(0., 0.));
     }
 }

@@ -77,10 +77,10 @@ list-empty-unlisted-title = Még nincs itt minden
 list-empty-unlisted-line = A többit nem sikerült ellenőrizni. Töltse újra a próbálkozáshoz.
 # { $mailbox } is the mailbox's name, such as Snoozed.
 list-empty-title = Nincs semmi itt: { $mailbox }
-list-empty-snoozed-line = Nyomja meg a H billentyűt egy szálon, hogy későbbre félretegye.
+list-empty-snoozed-line = Nyomja meg a H billentyűt egy beszélgetésen, hogy későbbre félretegye.
 list-empty-scheduled-line = A Küldés később funkcióval küldött üzenetek itt várnak, amíg el nem mennek.
 list-empty-reminders-line = Nyomja meg a H billentyűt, és válassza az „Emlékeztessen, ha nincs válasz” lehetőséget, hogy szóljunk, ha senki sem válaszol.
-list-empty-line = A szálak itt jelennek meg.
+list-empty-line = A beszélgetések itt jelennek meg.
 
 ## Beside the list, before a conversation is opened
 
@@ -91,6 +91,7 @@ list-idle-unread =
         [one] { $count } olvasatlan beszélgetés.
        *[other] { $count } olvasatlan beszélgetés.
     }
+list-idle-drafts-line = Az elkezdett üzenetek itt várnak, amíg el nem küldi őket.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Lépkedés
 # Beside the Return key: it opens the conversation.
@@ -98,6 +99,7 @@ list-idle-open = Megnyitás
 
 ## Inbox Zero
 
+list-inbox-zero = Inbox Zero.
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = Nyomja meg:
 list-undo-after = a visszavonáshoz
@@ -123,3 +125,5 @@ list-section-rest = MINDEN MÁS
 
 list-drag-other-account = Ezek a beszélgetések egy másik fiókhoz tartoznak.
 list-drag-already-in-inbox = Már a Bejövőben van.
+# The user, among the people a conversation names in the list ("Ana, Me").
+list-me = Én

@@ -209,6 +209,10 @@ settings-unread-stand-out = Zvýraznit nepřečtené e-maily
 settings-unread-stand-out-detail = Nepřečtené e-maily tučně, přečtené tlumeněji.
 settings-account-colors = Barvy účtů
 settings-account-colors-detail = V seznamu více účtů, například Všechny doručené, ukazuje úzký pruh vlevo od každého e-mailu barvu jeho účtu.
+settings-inbox-zero = Inbox Zero
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Slunce a měsíc
+settings-inbox-zero-classic = Klasický
 settings-row-buttons = Tlačítka u konverzace, nejvýše čtyři
 settings-row-button-done = Označit jako hotové
 settings-row-button-snooze = Odložit
@@ -276,6 +280,8 @@ settings-mark-read-after =
        *[other] Po { $n } sekundách
     }
 settings-mark-read-manually = Ručně
+settings-space-next-unread = Mezerník otevře další nepřečtené
+settings-space-next-unread-detail = Na konci zprávy mezerník přejde na další nepřečtenou konverzaci.
 settings-original = Zobrazit původní formátování
 settings-original-detail = Klávesou ⇧V přepneš jednu zprávu.
 settings-images = Načítat vzdálené obrázky
@@ -514,6 +520,13 @@ settings-keep-mail = Uchovávat poštu { $os ->
     }
 settings-keep-mail-every = Pro všechny účty. Účet může mít vlastní volbu na své stránce v části Účty.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } týden
+        [few] { $n } týdny
+        [many] { $n } týdne
+       *[other] { $n } týdnů
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } měsíc

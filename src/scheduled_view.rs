@@ -28,10 +28,21 @@ impl Nimbra {
         scheduled_box::waiting(lists, shown, every)
     }
 
+    /// What Scheduled lists: `waiting`, of every account of the Space shown only (sending
+    /// goes by `waiting` itself, whatever Space is shown).
+    pub(super) fn waiting_listed(&self, every: bool) -> Vec<Waiting> {
+        let mut found = self.waiting(every);
+        if every && self.settings.spaces_on() {
+            let shown = self.settings.active_space_id();
+            found.retain(|w| self.settings.space_of(&w.account) == shown);
+        }
+        found
+    }
+
     /// How many the sidebar's Scheduled counts: the account shown's, or under All inboxes
     /// every account's. Scheduled is listed only while this is more than zero.
     pub(super) fn waiting_count(&self) -> usize {
-        self.waiting(self.every_mode()).len()
+        self.waiting_listed(self.every_mode()).len()
     }
 
     /// What is waiting, as it changes: a change to this redraws Scheduled.
@@ -45,7 +56,7 @@ impl Nimbra {
     /// Scheduled's rows, soonest first.
     pub(super) fn scheduled_rows(&self) -> Vec<Mail> {
         let every = self.mailbox.is_every();
-        self.waiting(every)
+        self.waiting_listed(every)
             .iter()
             .map(|w| self.scheduled_mail(w, every))
             .collect()
@@ -175,7 +186,7 @@ impl Nimbra {
             return;
         }
         if self.in_scheduled() {
-            let left = self.waiting(self.mailbox.is_every()).len();
+            let left = self.waiting_listed(self.mailbox.is_every()).len();
             if scheduled_box::leaves(true, left) {
                 let inbox = if self.mailbox.is_every() {
                     View::ALL_INBOXES

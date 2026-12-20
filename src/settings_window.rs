@@ -9,7 +9,7 @@ use super::settings_keys::{
     OptionNext, OptionPrev, PageNext, PagePrev, ShowPage, Stops,
 };
 use super::*;
-use crate::list_look::{Density, ListLook, Separation};
+use crate::list_look::{Density, ListLook, Separation, ZeroLook};
 use crate::settings::{
     BadgeCount, MarkRead, NotificationAction, NotifyAbout, TextSize, ThemeChoice,
 };
@@ -29,6 +29,11 @@ mod settings_smime;
 
 #[path = "settings_assistants.rs"]
 mod settings_assistants;
+// Settings › Spaces: the Spaces, and the accounts in each (`super::spaces`).
+#[path = "settings_spaces.rs"]
+mod settings_spaces;
+#[path = "settings_spaces_intro.rs"]
+mod settings_spaces_intro;
 // Settings › AI: writing help and where its requests go (`crate::ai`).
 #[path = "settings_ai.rs"]
 pub(super) mod settings_ai;
@@ -89,6 +94,8 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-assistants", Tab::Assistants),
     ("settings-assistants-files", Tab::Assistants),
     ("settings-ai", Tab::Ai),
+    ("settings-spaces", Tab::Spaces),
+    ("settings-space", Tab::Spaces),
     ("settings-shortcuts", Tab::Shortcuts),
     ("settings-shortcuts-record", Tab::Shortcuts),
     ("settings-shortcuts-replace", Tab::Shortcuts),
@@ -145,14 +152,34 @@ pub(super) enum Tab {
     Shortcuts,
     // After Shortcuts, so ⌘1 to ⌘9 keep going to the sections they did.
     Ai,
+    Spaces,
     About,
     Diagnostics,
 }
 
 impl Tab {
-    const ALL: [Tab; 12] = [
+    const ALL: [Tab; 13] = [
         Tab::General,
         Tab::Accounts,
+        Tab::Appearance,
+        Tab::Reading,
+        Tab::Composing,
+        Tab::Notifications,
+        Tab::Privacy,
+        Tab::Assistants,
+        Tab::Shortcuts,
+        Tab::Ai,
+        Tab::Spaces,
+        Tab::About,
+        Tab::Diagnostics,
+    ];
+
+    /// The order the sections are drawn (and ↑ ↓ and the page keys go) in: Spaces after
+    /// Accounts. ⌘1 to ⌘9 go by `ALL`, so they keep the sections they had.
+    const DRAWN: [Tab; 13] = [
+        Tab::General,
+        Tab::Accounts,
+        Tab::Spaces,
         Tab::Appearance,
         Tab::Reading,
         Tab::Composing,
@@ -176,6 +203,7 @@ impl Tab {
             Tab::Privacy => t!("settings-tab-privacy"),
             Tab::Assistants => t!("settings-tab-assistants"),
             Tab::Ai => t!("settings-tab-ai"),
+            Tab::Spaces => t!("settings-tab-spaces"),
             Tab::Shortcuts => t!("settings-tab-shortcuts"),
             Tab::About => t!("settings-tab-about"),
             Tab::Diagnostics => t!("settings-tab-diagnostics"),
@@ -193,6 +221,7 @@ impl Tab {
             Tab::Privacy => "lock",
             Tab::Assistants => "link",
             Tab::Ai => "wand-sparkles",
+            Tab::Spaces => "layers",
             Tab::Shortcuts => "list",
             Tab::About => "sparkles",
             Tab::Diagnostics => "pulse",
@@ -238,6 +267,13 @@ pub(super) struct SettingsWindow {
     own_name_for: Option<String>,
     /// Accounts › an account's page (its pencil): the account, by id.
     editing_account: Option<String>,
+    /// Spaces › a card's ×: the Space asking to be deleted, in a dialog.
+    confirm_space_delete: Option<String>,
+    /// An account dragged over a Space's card in Settings › Spaces: that Space's id and the
+    /// account's, where a slot opens for it (`settings_spaces.rs`).
+    space_drop: Option<(String, String)>,
+    /// The chips for the next list opened (`open_list`): the account page's Spaces.
+    list_chips: Vec<crate::settings::Space>,
     /// The account page's Name field (`AccountRef::nickname`), and whose it holds.
     nickname: Entity<TextInput>,
     nickname_for: Option<String>,
@@ -590,6 +626,9 @@ impl SettingsWindow {
             own_name,
             own_name_for: None,
             editing_account,
+            confirm_space_delete: None,
+            space_drop: None,
+            list_chips: Vec::new(),
             nickname,
             nickname_for: None,
             sig_source: None,
@@ -1437,6 +1476,7 @@ impl Render for SettingsWindow {
             Tab::Privacy => self.privacy(&t, cx),
             Tab::Assistants => self.assistants(&t, cx),
             Tab::Ai => self.ai(&t, cx),
+            Tab::Spaces => self.spaces(&t, cx),
             Tab::Shortcuts => self.shortcuts(&t, window, cx),
             Tab::About => self.about(&t, cx),
             Tab::Diagnostics => self.diagnostics(&t, cx),
@@ -1459,6 +1499,8 @@ impl Render for SettingsWindow {
         let dialog = self
             .remove_dialog(&t, cx)
             .or_else(|| self.delete_dialog(&t, cx))
+            .or_else(|| self.space_delete_dialog(&t, cx))
+            .or_else(|| self.space_sheet_view(&t, cx))
             .or_else(|| self.reset_shortcuts_dialog(&t, cx))
             .or_else(|| self.import_dialog(&t, cx));
         let sidebar_focus = self.sidebar_focus.clone();
@@ -1551,7 +1593,7 @@ impl Render for SettingsWindow {
                             .pt(dp(3.))
                             .pb(dp(12.))
                             .gap(dp(2.))
-                            .children(Tab::ALL.iter().enumerate().map(|(i, item)| {
+                            .children(Tab::DRAWN.iter().enumerate().map(|(i, item)| {
                                 let t = t.in_sidebar();
                                 let item = *item;
                                 let on = item == tab;
@@ -2677,6 +2719,7 @@ impl SettingsWindow {
     fn dialog_open(&self) -> bool {
         self.confirm_remove.is_some()
             || self.confirm_delete.is_some()
+            || self.confirm_space_delete.is_some()
             || self.confirm_reset_shortcuts
             || self.confirm_import.is_some()
     }
@@ -2721,9 +2764,9 @@ impl SettingsWindow {
 
     /// The next section (`by` 1) or the one before (-1), stopping at the ends.
     fn step_page(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
-        let at = Tab::ALL.iter().position(|&t| t == self.tab).unwrap_or(0) as isize;
-        let to = (at + by).clamp(0, Tab::ALL.len() as isize - 1) as usize;
-        self.go_to_page(Tab::ALL[to], window, cx);
+        let at = Tab::DRAWN.iter().position(|&t| t == self.tab).unwrap_or(0) as isize;
+        let to = (at + by).clamp(0, Tab::DRAWN.len() as isize - 1) as usize;
+        self.go_to_page(Tab::DRAWN[to], window, cx);
     }
 
     /// Back from a page under a section (its back link, or Escape): from Blocked senders
@@ -2909,8 +2952,6 @@ impl SettingsWindow {
             .iter()
             .enumerate()
             .map(|(i, account)| {
-                // The account whose mail the window has: its avatar is drawn as the user's own.
-                let current = account.id == active;
                 let on = !off.contains(&account.id);
                 let remove = (account.id.clone(), account.email.clone());
                 let choose_for = account.id.clone();
@@ -2939,12 +2980,7 @@ impl SettingsWindow {
                     .as_ref()
                     .filter(|(id, _)| *id == account.id)
                     .map(|(_, error)| error.clone());
-                let initials = account
-                    .email
-                    .chars()
-                    .next()
-                    .map(|c| c.to_uppercase().to_string())
-                    .unwrap_or_default();
+                let initials = crate::data::account_initials(account);
                 let grip_id = account.id.clone();
                 let (kind, provider) = provider_of(account);
                 // What it keeps on this device, once measured: after the provider, in the row
@@ -2975,12 +3011,8 @@ impl SettingsWindow {
                     let (error, hint) = (error.clone(), hint.clone());
                     std::rc::Rc::new(move || {
                         let t = Theme::of(dark);
-                        let face = match &photo {
-                            Some(photo) => me_avatar(Some(photo), &initials, 36.),
-                            None if current => me_avatar(None, &initials, 36.),
-                            None => avatar(crate::data::tone_for(&email), &initials, 36.)
-                                .into_any_element(),
-                        };
+                        let face =
+                            super::menus::account_face(&initials, &email, photo.as_ref(), 36.);
                         let badge = div()
                             .absolute()
                             .right(dp(-4.))
@@ -3081,14 +3113,12 @@ impl SettingsWindow {
                                     .update(cx, |n, cx| n.choose_account_picture(id, cx));
                             }))
                     })
-                    .child(if let Some(photo) = photos.get(&account.id) {
-                        me_avatar(Some(photo), &initials, 36.)
-                    } else if current {
-                        me_avatar(None, &initials, 36.)
-                    } else {
-                        avatar(crate::data::tone_for(&account.email), &initials, 36.)
-                            .into_any_element()
-                    })
+                    .child(super::menus::account_face(
+                        &initials,
+                        &account.email,
+                        photos.get(&account.id),
+                        36.,
+                    ))
                     .child(
                         div()
                             .absolute()
@@ -3807,6 +3837,26 @@ impl SettingsWindow {
             cx,
             pick_look(|look, i| look.separation = Separation::ALL[i]),
         );
+        let zero_tiles = self.picture_tiles(
+            t,
+            "inbox-zero",
+            vec![
+                (
+                    t!("settings-inbox-zero-daylight"),
+                    zero_picture(ZeroLook::Daylight),
+                ),
+                (
+                    t!("settings-inbox-zero-classic"),
+                    zero_picture(ZeroLook::Classic),
+                ),
+            ],
+            ZeroLook::ALL
+                .iter()
+                .position(|z| *z == look.zero)
+                .unwrap_or(0),
+            cx,
+            pick_look(|look, i| look.zero = ZeroLook::ALL[i]),
+        );
         // On one line, the subject has no line of its own to take.
         let lines_row = (look.density == Density::Default || !look.no_split).then(|| {
             self.toggle(
@@ -3936,6 +3986,7 @@ impl SettingsWindow {
                     .chain([order_row, conversations_row])
                     .collect(),
             ),
+            group(t, Some(&t!("settings-inbox-zero")), vec![zero_tiles]),
             group(t, Some(&t!("settings-row-buttons")), row_buttons),
             group_divided(t, Some(&t!("settings-pictures")), pictures),
         ])
@@ -4739,11 +4790,12 @@ impl SettingsWindow {
 
     fn reading(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
-        let (mark, original, images, reader_images) = (
+        let (mark, original, images, reader_images, space_next_unread) = (
             n.settings.mark_read,
             n.settings.original_view,
             n.settings.load_images,
             n.settings.reader_images,
+            n.settings.space_next_unread,
         );
         let mark_label = t!("settings-mark-read");
         let mark_options = [
@@ -4772,6 +4824,15 @@ impl SettingsWindow {
         );
         let rows = vec![
             mark_row,
+            self.toggle(
+                t,
+                "space-next-unread",
+                &t!("settings-space-next-unread"),
+                &t!("settings-space-next-unread-detail"),
+                space_next_unread,
+                cx,
+                |n| n.settings.space_next_unread = !n.settings.space_next_unread,
+            ),
             self.toggle(
                 t,
                 "original",
@@ -5375,21 +5436,20 @@ impl SettingsWindow {
         // A password IMAP account: Check for JMAP, and Switch to JMAP once found.
         let mut sign_in = vec![sign_in_row];
         sign_in.extend(self.jmap_row(t, &account, cx));
-        let mut out = vec![
-            group(
+        let mut first = vec![
+            name_row,
+            color_row,
+            row(
                 t,
-                None,
-                vec![
-                    name_row,
-                    color_row,
-                    row(
-                        t,
-                        &t!("settings-mute-new-mail"),
-                        "",
-                        self.mute_switch(t, account.id.clone(), 0, cx),
-                    ),
-                ],
+                &t!("settings-mute-new-mail"),
+                "",
+                self.mute_switch(t, account.id.clone(), 0, cx),
             ),
+        ];
+        // With Spaces, the one it is in.
+        first.extend(self.account_space_row(t, &account.id, cx));
+        let mut out = vec![
+            group(t, None, first),
             group(t, Some(&t!("settings-account-sign-in")), sign_in),
         ];
         if account.kind() == AccountKind::Microsoft {
@@ -5583,8 +5643,10 @@ impl SettingsWindow {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         use nimbra_core::mailstore::Window;
-        const WINDOWS: [Window; 6] = Window::ALL;
+        const WINDOWS: [Window; 8] = Window::ALL;
         let keep_options = [
+            t!("settings-keep-weeks", n = 1),
+            t!("settings-keep-months", n = 1),
             t!("settings-keep-months", n = 3),
             t!("settings-keep-months", n = 6),
             t!("settings-keep-years", n = 1),
@@ -5597,7 +5659,7 @@ impl SettingsWindow {
             id,
             "",
             &keep_options.iter().map(|o| o.as_ref()).collect::<Vec<_>>(),
-            WINDOWS.iter().position(|w| *w == keep).unwrap_or(2),
+            WINDOWS.iter().position(|w| *w == keep).unwrap_or_default(),
             cx,
             move |this, i, cx| {
                 let account = account.clone();
@@ -6190,7 +6252,9 @@ impl SettingsWindow {
         several: bool,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        let face = super::menus::account_face(email, photo, 24.);
+        let initials =
+            crate::data::account_initials_of(&self.owner.read(cx).settings.accounts, email);
+        let face = super::menus::account_face(&initials, email, photo, 24.);
         let anchor = match pick {
             AccountPick::Signatures => self.sig_anchor.clone(),
             AccountPick::SendFrom => self.send_anchor.clone(),
@@ -7304,6 +7368,7 @@ impl SettingsWindow {
             // New messages are never from an account turned off.
             .filter(|(id, _)| pick != AccountPick::SendFrom || !n.settings.is_off(id))
             .map(|(id, email)| super::menus::AccountChoice {
+                initials: crate::data::account_initials_of(&n.settings.accounts, &email),
                 photo: n.photos.get(&id).cloned(),
                 on: id == selected,
                 id,
@@ -7341,6 +7406,7 @@ impl SettingsWindow {
             return;
         }
         let dark = self.owner.read(cx).dark;
+        let chips = std::mem::take(&mut self.list_chips);
         let (left, bottom, width) = anchor;
         let (width, height) = if options.is_empty() {
             (
@@ -7393,6 +7459,7 @@ impl SettingsWindow {
                     pick,
                     accounts,
                     options,
+                    chips,
                     dark,
                     focus: cx.focus_handle(),
                     focused: false,
@@ -9134,6 +9201,99 @@ fn bar(color: gpui::Hsla) -> Div {
     div().flex_none().h(dp(4.)).rounded_full().bg(color)
 }
 
+/// A picture of Inbox zero as `zero` draws it, the same in both themes as the screen is:
+/// its sky, the date over the sun or the moon (as the clock puts it now) or Classic's
+/// headline, the horizon, and the line of the day under it.
+fn zero_picture(zero: ZeroLook) -> Div {
+    use super::list::{AURORA, SKY, classic_text, horizon_line, starlight, sun_face};
+    use crate::daylight::Body;
+    use crate::theme::{c, fade};
+    let (body, height) = crate::daylight::place(chrono::Local::now().time());
+    let night = starlight(zero, body, height);
+    let stars = [
+        (0.12, 0.10),
+        (0.27, 0.22),
+        (0.41, 0.07),
+        (0.63, 0.15),
+        (0.78, 0.06),
+        (0.88, 0.24),
+        (0.06, 0.31),
+        (0.55, 0.28),
+    ]
+    .into_iter()
+    .map(|(x, y)| {
+        div()
+            .absolute()
+            .left(gpui::relative(x))
+            .top(gpui::relative(y))
+            .size(dp(1.5))
+            .rounded_full()
+            .bg(c(0xffffff, 0.6 * night))
+    });
+    let middle = match (zero, body) {
+        (ZeroLook::Classic, _) => classic_text(18.).px(dp(8.)).text_center(),
+        // Lower in the sky the lower it is, as on the screen.
+        (ZeroLook::Daylight, Body::Sun) => div().pt(dp(10. * (1. - height))).child(
+            div()
+                .size(dp(16.))
+                .rounded_full()
+                .bg(sun_face())
+                .shadow(vec![shadow(c(0xffc98a, 0.35), 0., 10., 0.)]),
+        ),
+        (ZeroLook::Daylight, Body::Moon) => {
+            div()
+                .pt(dp(10. * (1. - height)))
+                .child(icon("crescent", 16., c(0xf5f3ef, 1.)))
+        }
+    };
+    // GPUI clips to a rectangle, not to the rounded tile: the sky and each glow over it
+    // round their own corners to fit inside the border, as the other pictures do.
+    div()
+        .relative()
+        .size_full()
+        .overflow_hidden()
+        .rounded(dp(INNER))
+        .bg(c(SKY, 1.))
+        .children(AURORA.map(|(_, angle, color, alpha, end)| {
+            div()
+                .absolute()
+                .inset_0()
+                .rounded(dp(INNER))
+                .bg(fade(angle, color, alpha, end))
+        }))
+        .children(stars)
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .flex_col()
+                .items_center()
+                .child(
+                    div()
+                        .h(gpui::relative(super::list::HORIZON))
+                        .w_full()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .justify_center()
+                        .gap(dp(6.))
+                        .child(bar(c(0xffffff, 0.45)).w(gpui::relative(0.24)).h(dp(3.)))
+                        .child(middle),
+                )
+                .child(horizon_line().w(gpui::relative(0.8)))
+                .child(
+                    div()
+                        .flex_1()
+                        .w_full()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(bar(c(0xffffff, 0.35)).w(gpui::relative(0.5)).h(dp(3.))),
+                ),
+        )
+}
+
 /// A picture of the window in the current theme: the sidebar, and the list's rows as
 /// `look` lays them out, across the window with no split, else beside a conversation.
 fn window_picture(t: &Theme, look: ListLook) -> Div {
@@ -9571,6 +9731,8 @@ pub(super) struct AccountPicker {
     accounts: Vec<super::menus::AccountChoice>,
     /// A choice's options (label, picked), when it lists those.
     options: Vec<(String, bool)>,
+    /// Each option's Space, drawn as its chip before its label (the account page's Space).
+    chips: Vec<crate::settings::Space>,
     dark: bool,
     /// The list's keyboard focus (taken as it opens), and the item ↑ and ↓ moved to.
     focus: FocusHandle,
@@ -9663,6 +9825,11 @@ impl Render for AccountPicker {
                         .hover(move |s| s.bg(hover))
                         .when(marked == Some(i), |d| d.bg(hover))
                         .press(&t)
+                        .children(
+                            self.chips
+                                .get(i)
+                                .map(|space| super::spaces::space_chip(&t, space, 20., 14., 6.)),
+                        )
                         .child(
                             div()
                                 .flex_1()
@@ -9804,6 +9971,7 @@ mod provider_tests {
         let server = |host: &str| Server::new(host, 993, Security::Tls);
         crate::settings::AccountRef {
             shared_mailboxes: Vec::new(),
+            space: None,
             nickname: String::new(),
             color: None,
             id: "a".into(),

@@ -1,6 +1,6 @@
 # Accounts: signing in and out, adding and removing them, and their pictures.
 
-accounts-convert-jmap = JMAP'e geç
+accounts-convert-jmap = JMAP’e geç
 accounts-convert-wait = Önce taslakları ve bekleyen değişiklikleri tamamlayın.
 accounts-convert-later = Önce planlanan ve ertelenen iletileri kaldırın.
 accounts-convert-failed = Geçiş yapılamadı. IMAP değişmedi.
@@ -166,8 +166,8 @@ accounts-certificate-other-name = { $which ->
     }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
-        [incoming] Bu bilgisayardaki gelen (IMAP) sunucusunun ({ $host }) kendi sertifikası var, Proton Mail Bridge'de olduğu gibi. Yalnızca böyle bir program kurduysanız ona güvenin. SHA-256: { $fingerprint }
-       *[outgoing] Bu bilgisayardaki giden (SMTP) sunucusunun ({ $host }) kendi sertifikası var, Proton Mail Bridge'de olduğu gibi. Yalnızca böyle bir program kurduysanız ona güvenin. SHA-256: { $fingerprint }
+        [incoming] Bu bilgisayardaki gelen (IMAP) sunucusunun ({ $host }) kendi sertifikası var, Proton Mail Bridge’de olduğu gibi. Yalnızca böyle bir program kurduysanız ona güvenin. SHA-256: { $fingerprint }
+       *[outgoing] Bu bilgisayardaki giden (SMTP) sunucusunun ({ $host }) kendi sertifikası var, Proton Mail Bridge’de olduğu gibi. Yalnızca böyle bir program kurduysanız ona güvenin. SHA-256: { $fingerprint }
     }
 # The button under accounts-certificate-other-name.
 accounts-certificate-use-host = { $name } adını kullan

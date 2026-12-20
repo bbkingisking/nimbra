@@ -31,7 +31,7 @@
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux: Ubuntu 24.04 or newer" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-GPUI-8b7cff?style=flat" alt="GPUI" />
-    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3da639?style=flat" alt="MIT license" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3da639?style=flat" alt="GPL-3.0 license" /></a>
     <a href="https://nimbra.me/discord"><img src="https://img.shields.io/badge/chat-Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord" /></a>
   </p>
 
@@ -59,6 +59,7 @@
 - **Fast by nature.** Native Rust drawn on the GPU, no Electron. It opens straight into your mail.
 - **One key for everything.** `E` done, `H` snooze, `R` reply, `/` search, and `⌘K` finds any action.
 - **Every account in one inbox.** Gmail, Microsoft, IMAP and JMAP, with one search across them all.
+- **Spaces.** Group your accounts into Work, Personal and more, each with its own inbox, search and From menu, and switch with a swipe or a key.
 - **Split inbox.** Gmail's Primary, Updates, Promotions and Social, each with its own count.
 - **Snooze and reminders,** undo send and send later, on every account.
 - **Your mail stays on your computer,** encrypted, and works offline.
@@ -212,4 +213,4 @@ Bug fixes are welcome; for anything bigger, start a discussion first. [CONTRIBUT
 
 ## License
 
-[MIT](LICENSE)
+Nimbra is free software, licensed under the GNU General Public License v3.0 or later ([LICENSE](LICENSE)), with an additional permission for app stores ([APP_STORE_EXCEPTION.md](APP_STORE_EXCEPTION.md)): anyone may ship Nimbra or a fork through the App Store, Google Play or the Microsoft Store, as long as its source stays available under the same license. Versions released before this change were MIT ([docs/license-history/MIT-LICENSE.txt](docs/license-history/MIT-LICENSE.txt)).

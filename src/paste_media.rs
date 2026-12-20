@@ -510,6 +510,8 @@ fn read_macos_pasteboard() -> Option<ClipboardMedia> {
 
     const UTF8: usize = 4;
     unsafe fn ns_string(text: &str) -> *mut Object {
+        // SAFETY: an NSString made from the bytes and length of a valid UTF-8 str, then
+        // autoreleased.
         unsafe {
             let s: *mut Object = msg_send![class!(NSString), alloc];
             let s: *mut Object =

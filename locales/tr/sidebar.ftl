@@ -11,7 +11,7 @@ sidebar-check-mail = Yeni posta var mı bak
 
 sidebar-offline = Çevrimdışı
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = Çevrimdışı · { $n } değişiklik bekliyor
+sidebar-offline-waiting = Çevrimdışı · { $n } işlem bekliyor
 sidebar-offline-detail = Değişiklikler tutulur ve bağlantı geri geldiğinde gönderilir
 
 ## Search field
@@ -89,5 +89,12 @@ sidebar-accounts =
 sidebar-downloading = Posta indiriliyor
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = %{ $percent }
+# While the conversations are still being listed (no percent yet): how many are kept so far.
+# { $count } is the number, written for the language.
+sidebar-downloading-count =
+    { $n ->
+        [one] { $count } görüşme
+       *[other] { $count } görüşme
+    }
 sidebar-downloading-tip = Postanız, sunucu olmadan açılıp aranabilmesi için bu bilgisayara kaydediliyor
 sidebar-downloaded = Posta indirildi

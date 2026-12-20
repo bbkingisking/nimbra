@@ -11,7 +11,7 @@ sidebar-check-mail = Zkontrolovat poštu
 
 sidebar-offline = Offline
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = Offline · čekající změny: { $n }
+sidebar-offline-waiting = Offline · čekající akce: { $n }
 sidebar-offline-detail = Změny se uchovají a odešlou, až bude připojení zpět
 
 ## Search field
@@ -91,5 +91,14 @@ sidebar-accounts =
 sidebar-downloading = Stahování pošty
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent } %
+# While the conversations are still being listed (no percent yet): how many are kept so far.
+# { $count } is the number, written for the language.
+sidebar-downloading-count =
+    { $n ->
+        [one] { $count } konverzace
+        [few] { $count } konverzace
+        [many] { $count } konverzace
+       *[other] { $count } konverzací
+    }
 sidebar-downloading-tip = Pošta se ukládá do tohoto počítače, aby šla otevřít a prohledat bez serveru
 sidebar-downloaded = Pošta stažena

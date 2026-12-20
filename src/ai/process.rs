@@ -287,6 +287,7 @@ fn own_group(command: &mut Command) {
 fn end_group(pid: u32) {
     // The group's id is the child's pid (`process_group(0)`). Negative: the whole group.
     if let Ok(pid) = i32::try_from(pid) {
+        // SAFETY: kill takes any pid and signal; for a group already gone it only fails (ESRCH).
         unsafe {
             libc::kill(-pid, libc::SIGKILL);
         }

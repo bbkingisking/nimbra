@@ -11,7 +11,7 @@ sidebar-check-mail = Проверить почту
 
 sidebar-offline = Не в сети
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = Не в сети · ожидают изменения: { $n }
+sidebar-offline-waiting = Не в сети · ожидают действия: { $n }
 sidebar-offline-detail = Изменения сохраняются и отправятся, когда связь вернётся
 
 ## Search field
@@ -91,5 +91,14 @@ sidebar-accounts =
 sidebar-downloading = Загрузка почты
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent } %
+# While the conversations are still being listed (no percent yet): how many are kept so far.
+# { $count } is the number, written for the language.
+sidebar-downloading-count =
+    { $n ->
+        [one] { $count } цепочка
+        [few] { $count } цепочки
+        [many] { $count } цепочек
+       *[other] { $count } цепочки
+    }
 sidebar-downloading-tip = Почта сохраняется на этом компьютере, чтобы её можно было открывать и искать без сервера
 sidebar-downloaded = Почта загружена

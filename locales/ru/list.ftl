@@ -101,6 +101,7 @@ list-idle-unread =
         [many] { $count } непрочитанных цепочек.
        *[other] { $count } непрочитанной цепочки.
     }
+list-idle-drafts-line = Начатые письма ждут здесь, пока вы их не отправите.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Навигация
 # Beside the Return key: it opens the conversation.
@@ -108,6 +109,7 @@ list-idle-open = Открыть
 
 ## Inbox Zero
 
+list-inbox-zero = Входящие пусты.
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = Нажмите
 list-undo-after = для отмены
@@ -133,3 +135,5 @@ list-section-rest = ВСЁ ОСТАЛЬНОЕ
 
 list-drag-other-account = Эти цепочки принадлежат другому аккаунту.
 list-drag-already-in-inbox = Уже во входящих.
+# The user, among the people a conversation names in the list ("Ana, Me").
+list-me = Я

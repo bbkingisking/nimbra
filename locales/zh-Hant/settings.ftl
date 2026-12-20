@@ -204,6 +204,10 @@ settings-unread-stand-out = 突顯未讀郵件
 settings-unread-stand-out-detail = 未讀郵件以粗體顯示，已讀郵件較淡。
 settings-account-colors = 帳號顏色
 settings-account-colors-detail = 在多個帳號的列表中（如所有收件匣），每封郵件左側的細條會顯示其帳號的顏色。
+settings-inbox-zero = 收件匣清空
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = 太陽和月亮
+settings-inbox-zero-classic = 經典
 settings-row-buttons = 對話上的按鈕，最多四個
 settings-row-button-done = 標示為已完成
 settings-row-button-snooze = 稍後提醒
@@ -268,6 +272,8 @@ settings-mark-read-after =
        *[other] { $n } 秒後
     }
 settings-mark-read-manually = 手動
+settings-space-next-unread = 空白鍵開啟下一封未讀
+settings-space-next-unread-detail = 到達郵件結尾時，按空白鍵會前往下一個未讀對話。
 settings-original = 顯示原始格式
 settings-original-detail = 按 ⇧V 可切換單封郵件。
 settings-images = 載入遠端圖片
@@ -480,6 +486,10 @@ settings-mail-here = 這部{ -device }上的郵件
 settings-keep-mail = 在這部{ -device }上保存郵件的期間
 settings-keep-mail-every = 適用於所有帳號。每個帳號可在「帳號」中自己的頁面上另外設定。
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+       *[other] { $n } 週
+    }
 settings-keep-months =
     { $n ->
        *[other] { $n } 個月

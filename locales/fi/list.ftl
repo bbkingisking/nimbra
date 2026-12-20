@@ -77,10 +77,10 @@ list-empty-unlisted-title = Kaikki eivät ole vielä täällä
 list-empty-unlisted-line = Loppuja ei voitu tarkistaa. Lataa uudelleen yrittääksesi taas.
 # { $mailbox } is the mailbox's name, such as Snoozed.
 list-empty-title = { $mailbox } on tyhjä
-list-empty-snoozed-line = Paina H ketjun kohdalla siirtääksesi sen syrjään myöhemmäksi.
+list-empty-snoozed-line = Paina H keskustelun kohdalla siirtääksesi sen syrjään myöhemmäksi.
 list-empty-scheduled-line = Myöhemmin lähetettävät viestit odottavat täällä lähtöään.
 list-empty-reminders-line = Paina H ja valitse ”Muistuta, jos ei vastausta”, niin saat tiedon, kun kukaan ei vastaa.
-list-empty-line = Ketjut näkyvät täällä.
+list-empty-line = Keskustelut näkyvät täällä.
 
 ## Beside the list, before a conversation is opened
 
@@ -91,6 +91,7 @@ list-idle-unread =
         [one] { $count } lukematon keskustelu.
        *[other] { $count } lukematonta keskustelua.
     }
+list-idle-drafts-line = Aloittamasi viestit odottavat täällä, kunnes lähetät ne.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Siirry
 # Beside the Return key: it opens the conversation.
@@ -98,6 +99,7 @@ list-idle-open = Avaa
 
 ## Inbox Zero
 
+list-inbox-zero = Inbox Zero.
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = Paina
 list-undo-after = kumotaksesi
@@ -123,3 +125,5 @@ list-section-rest = KAIKKI MUU
 
 list-drag-other-account = Nuo keskustelut kuuluvat toiselle tilille.
 list-drag-already-in-inbox = Jo saapuneissa.
+# The user, among the people a conversation names in the list ("Ana, Me").
+list-me = Minä

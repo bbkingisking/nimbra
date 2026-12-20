@@ -11,7 +11,7 @@ sidebar-check-mail = Levelek ellenőrzése
 
 sidebar-offline = Offline
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = Offline · várakozó módosítások: { $n }
+sidebar-offline-waiting = Offline · várakozó műveletek: { $n }
 sidebar-offline-detail = A módosítások megmaradnak, és a kapcsolat visszatérésekor mennek el
 
 ## Search field
@@ -89,5 +89,12 @@ sidebar-accounts =
 sidebar-downloading = Levelek letöltése
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent }%
+# While the conversations are still being listed (no percent yet): how many are kept so far.
+# { $count } is the number, written for the language.
+sidebar-downloading-count =
+    { $n ->
+        [one] { $count } beszélgetés
+       *[other] { $count } beszélgetés
+    }
 sidebar-downloading-tip = A levelek erre a számítógépre mentődnek, hogy szerver nélkül is megnyithatók és kereshetők legyenek
 sidebar-downloaded = Levelek letöltve

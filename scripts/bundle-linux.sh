@@ -118,6 +118,16 @@ name="nimbra-$VERSION-linux-$ARCH"
 tree="$scratch/$name"
 lay_out "$tree"
 install -m644 LICENSE "$tree/LICENSE"
+install -m644 docs/license-history/MIT-LICENSE.txt "$tree/MIT-LICENSE.txt"
+install -m644 APP_STORE_EXCEPTION.md "$tree/APP_STORE_EXCEPTION.md"
+install -m644 FORK-SOURCE.md "$tree/FORK-SOURCE.md"
+printf "\nExact desktop source: https://github.com/bbkingisking/nimbra/archive/refs/tags/linux-v%s.tar.gz\n" "$VERSION" >>"$tree/FORK-SOURCE.md"
+# Older tarball updaters replace lib/nimbra as a whole; carry the new notices
+# there too so an in-place update receives the notices along with the binary.
+if [ -d "$tree/lib/nimbra" ]; then
+  mkdir -p "$tree/lib/nimbra/licenses"
+  cp "$tree"/{LICENSE,MIT-LICENSE.txt,APP_STORE_EXCEPTION.md,FORK-SOURCE.md} "$tree/lib/nimbra/licenses/"
+fi
 
 cat >"$tree/install.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -136,6 +146,10 @@ APP_ID=com.riangle.nimbra
 
 install -Dm755 bin/nimbra "$PREFIX/bin/nimbra"
 install -Dm755 bin/nimbra-mcp "$PREFIX/bin/nimbra-mcp"
+install -Dm644 LICENSE "$PREFIX/share/licenses/nimbra/LICENSE"
+install -Dm644 MIT-LICENSE.txt "$PREFIX/share/licenses/nimbra/MIT-LICENSE.txt"
+install -Dm644 APP_STORE_EXCEPTION.md "$PREFIX/share/licenses/nimbra/APP_STORE_EXCEPTION.md"
+install -Dm644 FORK-SOURCE.md "$PREFIX/share/doc/nimbra/FORK-SOURCE.md"
 # WPE WebKit, replaced as a whole, where the binary looks for it (../lib/nimbra).
 if [ -d lib/nimbra ]; then
   rm -rf "$PREFIX/lib/nimbra"
@@ -196,6 +210,8 @@ debarch="$(dpkg --print-architecture)"
 root="$scratch/deb"
 lay_out "$root/usr"
 install -Dm644 LICENSE "$root/usr/share/doc/nimbra/copyright"
+install -Dm644 APP_STORE_EXCEPTION.md "$root/usr/share/doc/nimbra/APP_STORE_EXCEPTION.md"
+install -Dm644 FORK-SOURCE.md "$root/usr/share/doc/nimbra/FORK-SOURCE.md"
 # Nimbra's package source (nimbra.me/apt, served from the GitHub releases by the website) and
 # the key its index is signed with, so the system's updates bring new versions. The source
 # is a conffile: one the person edits or removes stays as they left it.
@@ -314,6 +330,10 @@ pack_rpm() {
 local top="$scratch/rpmbuild" tree="$scratch/rpm"
 lay_out "$tree/usr"
 install -Dm644 LICENSE "$tree/usr/share/licenses/nimbra/LICENSE"
+install -Dm644 docs/license-history/MIT-LICENSE.txt "$tree/usr/share/licenses/nimbra/MIT-LICENSE.txt"
+install -Dm644 APP_STORE_EXCEPTION.md "$tree/usr/share/licenses/nimbra/APP_STORE_EXCEPTION.md"
+install -Dm644 FORK-SOURCE.md "$tree/usr/share/doc/nimbra/FORK-SOURCE.md"
+printf "\nExact desktop source: https://github.com/bbkingisking/nimbra/archive/refs/tags/linux-v%s.tar.gz\n" "$VERSION" >>"$tree/usr/share/doc/nimbra/FORK-SOURCE.md"
 install -Dm644 linux/nimbra-archive-key.asc "$tree/usr/share/nimbra/nimbra.asc"
 mkdir -p "$tree/etc/yum.repos.d" "$top"
 cat >"$tree/etc/yum.repos.d/nimbra.repo" <<'EOF'
@@ -354,7 +374,7 @@ Name: nimbra
 Version: $VERSION
 Release: 1
 Summary: A calm, fast email client
-License: MIT
+License: GPL-3.0-or-later
 URL: https://nimbra.me
 Requires: libvulkan.so.1()(64bit)
 Requires: libfontconfig.so.1()(64bit)
@@ -388,6 +408,9 @@ fi
 
 %files
 %license /usr/share/licenses/nimbra/LICENSE
+%license /usr/share/licenses/nimbra/MIT-LICENSE.txt
+%license /usr/share/licenses/nimbra/APP_STORE_EXCEPTION.md
+%doc /usr/share/doc/nimbra/FORK-SOURCE.md
 %config(noreplace) /etc/yum.repos.d/nimbra.repo
 /usr/share/nimbra/nimbra.asc
 /usr/bin/nimbra

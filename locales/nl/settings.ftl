@@ -201,6 +201,10 @@ settings-unread-stand-out = Ongelezen e-mail laten opvallen
 settings-unread-stand-out-detail = Ongelezen e-mail vet, gelezen e-mail rustiger.
 settings-account-colors = Accountkleuren
 settings-account-colors-detail = In een lijst van meerdere accounts, zoals Alle inboxen, toont een smalle balk links van elke e-mail de kleur van zijn account.
+settings-inbox-zero = Inbox zero
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Zon en maan
+settings-inbox-zero-classic = Klassiek
 settings-row-buttons = Knoppen bij een gesprek, maximaal vier
 settings-row-button-done = Markeren als klaar
 settings-row-button-snooze = Uitstellen
@@ -266,6 +270,8 @@ settings-mark-read-after =
        *[other] Na { $n } seconden
     }
 settings-mark-read-manually = Handmatig
+settings-space-next-unread = Spatie opent het volgende ongelezen bericht
+settings-space-next-unread-detail = Aan het einde van een bericht gaat de spatiebalk door naar het volgende ongelezen gesprek.
 settings-original = Toon originele opmaak
 settings-original-detail = Druk op ⇧V om één bericht te wisselen.
 settings-images = Laad externe afbeeldingen
@@ -479,6 +485,11 @@ settings-mail-here = E-mail op deze { -device }
 settings-keep-mail = Bewaar e-mail op deze { -device } voor
 settings-keep-mail-every = Voor alle accounts. Een account kan een eigen keuze hebben op zijn pagina onder Accounts.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } week
+       *[other] { $n } weken
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } maand

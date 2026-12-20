@@ -32,7 +32,7 @@
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux: Ubuntu 24.04 of nieuwer" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-GPUI-8b7cff?style=flat" alt="GPUI" />
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-3da639?style=flat" alt="MIT-licentie" /></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3da639?style=flat" alt="GPL-3.0-licentie" /></a>
     <a href="https://nimbra.me/discord"><img src="https://img.shields.io/badge/chat-Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord" /></a>
   </p>
 
@@ -62,6 +62,7 @@
 - **Snel van nature.** Native Rust, getekend op de GPU, geen Electron. Het opent meteen in je mail.
 - **Eén toets voor alles.** `E` klaar, `H` uitstellen, `R` beantwoorden, `/` zoeken, en `⌘K` vindt elke actie.
 - **Al je accounts in één inbox.** Gmail, Microsoft, IMAP en JMAP, met één zoekopdracht voor allemaal.
+- **Ruimtes.** Groepeer je accounts in Werk, Persoonlijk en meer, elk met een eigen inbox, zoekfunctie en Van-menu, en wissel met een veeg of een toets.
 - **Gesplitste inbox.** Primair, Updates, Reclame en Sociaal van Gmail, elk met een eigen teller.
 - **Uitstellen en herinneringen,** versturen ongedaan maken en later versturen, op elk account.
 - **Je mail blijft op je computer,** versleuteld, en werkt offline.
@@ -70,6 +71,88 @@
 - **Spreekt je taal,** dezelfde als je systeem.
 
 [Alles wat het kan](../../docs/guide.md#features)
+
+## Thema's
+
+Zes kleursets, elk in licht en donker, en de lijst ingedeeld zoals jij wilt: naast het leesvenster of over het hele venster, in drie dichtheden. Alles in Instellingen › Uiterlijk. [Probeer ze allemaal op nimbra.me/themes](https://nimbra.me/themes).
+
+### Indelingen
+
+<table>
+  <tr>
+    <th>Rechts van lijst</th>
+    <th>Niet gesplitst</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="De lijst naast het leesvenster, in de dichtheid Standaard." width="100%" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="De lijst over het hele venster, één regel per gesprek (Ruim)." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+### Kleuren
+
+<table>
+  <tr>
+    <th>Nimbra</th>
+    <th>Mono</th>
+    <th>One</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Nimbra in de kleuren van Nimbra: de zijbalk, de lijst en een geopende nieuwsbrief." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/mono-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/mono-light.webp" alt="Nimbra in de kleuren van Mono: de zijbalk, de lijst en een geopende nieuwsbrief." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/one-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/one-light.webp" alt="Nimbra in de kleuren van One: de zijbalk, de lijst en een geopende nieuwsbrief." width="100%" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <th>Nord</th>
+    <th>JetBrains</th>
+    <th>Meridian</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nord-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nord-light.webp" alt="Nimbra in de kleuren van Nord: de zijbalk, de lijst en een geopende nieuwsbrief." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/jetbrains-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/jetbrains-light.webp" alt="Nimbra in de kleuren van JetBrains: de zijbalk, de lijst en een geopende nieuwsbrief." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/meridian-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/meridian-light.webp" alt="Nimbra in de kleuren van Meridian: de zijbalk, de lijst en een geopende nieuwsbrief." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
 
 ## Accounts
 
@@ -89,8 +172,12 @@ Nieuwe mail komt meteen binnen als de server dat ondersteunt (IMAP IDLE, JMAP pu
 - **Mac** (macOS 12+): [`Nimbra.dmg`](https://nimbra.me/download), of `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows** (10 en 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Windows kan waarschuwen voor een onbekende uitgever: kies **Meer informatie** en daarna **Toch uitvoeren**.
 - **Linux** (Ubuntu 24.04+, Debian; x86_64 en arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
+- **Fedora 40+, openSUSE Tumbleweed:** `sudo dnf install ./nimbra-<version>-1.<arch>.rpm` (`zypper install` op openSUSE)
+- **Arch, Manjaro, EndeavourOS, Arch Linux ARM:** voeg eenmalig de repository van Nimbra toe, zoals [nimbra.me/downloads](https://nimbra.me/downloads) laat zien, en daarna `sudo pacman -Syu nimbra-bin`. Of download de `PKGBUILD` van de release en voer daarna `makepkg -si` uit.
+- **Elke distributie, niets te installeren:** de AppImage van de release (`nimbra-<version>-linux-<arch>.AppImage`, met WPE WebKit erin): maak hem uitvoerbaar met `chmod +x` en start hem. Vereist glibc 2.35 of nieuwer (Ubuntu 22.04, Debian 12, Fedora 36 en later).
+- **Of** de tarball van de release, en daarna `./install.sh` (in `~/.local`, zonder root).
 
-Nimbra werkt zichzelf bij op alle drie. Het is nog in alfa: reken op wat ruwe randjes. [Je mail koppelen](../../docs/accounts.md) behandelt Gmail, Microsoft, IMAP en JMAP, in [CHANGELOG.md](../../CHANGELOG.md) staat wat er nieuw is, en [Nimbra ontwikkelen](../../docs/development.md) legt uit hoe je het zelf bouwt.
+Nimbra werkt zichzelf bij op de Mac en Windows, en op Linux via de systeemupdates: de .deb en de .rpm voegen de repository van Nimbra toe (apt, dnf, zypper), op Arch brengt `pacman -Syu` nieuwe versies, en de AppImage en de Nimbra uit de tarball werken zichzelf bij. Elk Linux-pakket en elke repository is ondertekend met de sleutel `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`. Het is nog in alfa: reken op wat ruwe randjes. [Je mail koppelen](../../docs/accounts.md) behandelt Gmail, Microsoft, IMAP en JMAP, in [CHANGELOG.md](../../CHANGELOG.md) staat wat er nieuw is, en [Nimbra ontwikkelen](../../docs/development.md) legt uit hoe je het zelf bouwt.
 
 <a id="keys"></a>
 
@@ -135,4 +222,4 @@ Bugfixes zijn welkom; begin voor iets groters eerst een discussie. In [CONTRIBUT
 
 ## Licentie
 
-[MIT](../../LICENSE)
+Nimbra is vrije software onder de GNU General Public License v3.0 of later ([LICENSE](../../LICENSE)), met een extra toestemming voor appstores ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): iedereen mag Nimbra of een fork verspreiden via de App Store, Google Play of de Microsoft Store, zolang de broncode beschikbaar blijft onder dezelfde licentie. Versies die vóór deze wijziging zijn uitgebracht, vielen onder de MIT-licentie ([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).

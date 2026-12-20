@@ -59,6 +59,7 @@ actions-menu-nowhere = 移動先がまだありません。
 actions-menu-copy = コピー
 actions-menu-open-link = リンクを開く
 actions-menu-copy-link = リンクをコピー
+actions-menu-copy-nimbra-link = Nimbraのリンクをコピー
 actions-link-copied = リンクをコピーしました
 
 # The composer's signature menu.
@@ -156,8 +157,8 @@ actions-snooze-in-three-hours = 3時間後
 actions-snooze-tomorrow-morning = 明日の朝
 actions-snooze-this-weekend = 今週末
 actions-snooze-next-week = 来週
-actions-snooze-no-reply-three-days = 3日以内に返信がなければ通知
-actions-snooze-no-reply-week = 1週間以内に返信がなければ通知
+actions-snooze-no-reply-three-days = 3日以内に返信がなければリマインド
+actions-snooze-no-reply-week = 1週間以内に返信がなければリマインド
 
 # After snoozing. { $when } is the date and time it comes back ("Fri, Nov 21, 9:41 PM").
 actions-snoozed-reminder = 返信がなければ{ $when }に戻します
@@ -211,3 +212,6 @@ actions-swipe-button-unstar = スター解除
 actions-swipe-button-unstar-tip = スターを外す
 actions-message-deleted = メッセージをゴミ箱に移動しました
 actions-menu-send-now = 今すぐ送信
+
+actions-menu-view-source = ソースを表示
+actions-menu-appearance = 外観

@@ -91,7 +91,7 @@ Accounts are named by their email address.
 ## Links to an email
 
 Every thread and message an assistant reads carries its `link` (`nimbra://message/…`), the
-link **Copy link** gives in Nimbra: the email's Message-ID, so it holds through moves
+link **Copy Nimbra link** gives in Nimbra: the email's Message-ID, so it holds through moves
 between folders and on every device. An assistant can put it in a to-do or an issue it
 writes, and clicking it opens the email in Nimbra. `read_link` takes a link you paste and
 reads that email's thread from whichever account you allowed has it: Nimbra asks each

@@ -19,8 +19,8 @@ reading-back-to-list = Takaisin listaan
 reading-toggle-list = Näytä tai piilota viestilista
 reading-edit-draft = Muokkaa luonnosta
 reading-edit-draft-tip = Avaa tämä luonnos editoriin
-reading-previous-thread = Edellinen ketju
-reading-next-thread = Seuraava ketju
+reading-previous-thread = Edellinen keskustelu
+reading-next-thread = Seuraava keskustelu
 
 ## A message's header
 
@@ -86,6 +86,7 @@ reading-preview-failed = Tiedostoa ei voitu esikatsella: { $error }
 reading-save-failed = Liitettä ei voitu tallentaa: { $error }
 reading-ask-save-failed = Tallennuspaikkaa ei voitu kysyä: { $error }
 reading-download-failed = Liitettä ei voitu hakea: { $error }
+reading-open-not-what-it-says = Tämä liite ei ole sitä, mitä sen nimi kertoo, joten sitä ei avattu.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = Kansiota { $folder } ei löydy, joten liite tallennettiin Latauksiin.
 
@@ -234,3 +235,18 @@ reading-smime-mismatch-detail = Allekirjoitus on kelvollinen, mutta sen varmenne
 reading-smime-invalid-detail = Viesti on muuttunut allekirjoittamisen jälkeen, tai allekirjoitus on vahingoittunut.
 reading-smime-encrypted-detail = Tämä viesti salattiin sinulle, ja sen salaus purettiin tässä { -device }.
 reading-smime-locked-detail = Tämä viesti on salattu varmenteelle, jota ei ole tässä { -device }. Tuo se Asetuksissa, niin voit lukea viestin.
+
+reading-view-eml = Näytä lähdekoodi
+reading-source-title = Viestin lähdekoodi
+reading-source-tab-full = Koko viesti
+reading-source-tab-headers = Otsakkeet
+reading-source-copy-eml = Kopioi lähdekoodi
+reading-source-copy-headers = Kopioi otsakkeet
+reading-source-save-eml = Tallenna lähdekoodi
+reading-source-loading = Ladataan lähdekoodia…
+reading-source-unavailable = Tämän viestin lähdekoodi ei ole saatavilla.
+reading-source-failed = Lähdekoodia ei voitu ladata: { $error }
+reading-source-truncated = Näytetään ensimmäiset 256 KB sujuvuuden säilyttämiseksi. Käytä Kopioi lähdekoodi tai Tallenna lähdekoodi koko viestiä varten.
+reading-source-too-large = Tämä viesti on yli 10 MB, joten sitä ei kopioitu leikepöydälle. Käytä sen sijaan Tallenna lähdekoodi.
+reading-source-copied = Lähdekoodi kopioitu
+reading-source-saved = Tallennettu: { $name }

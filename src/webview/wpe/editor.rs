@@ -130,7 +130,7 @@ impl WpeEditor {
         }
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(FIRST_ID);
         let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let scale = window.scale_factor();
+        let scale = super::page_scale(window.scale_factor());
         let page = Arc::new(c_string(page));
         let made = run({
             let page = page.clone();
@@ -234,14 +234,24 @@ impl WpeEditor {
         });
     }
 
-    /// The window's scale, which follows the monitor it is on: the page is drawn at it.
+    /// The window's scale, which follows the monitor it is on: the page is drawn at it,
+    /// rounded up to a whole one (`page_scale`).
     pub fn set_scale(&self, scale: f32) {
+        let scale = super::page_scale(scale);
         if scale > 0. && self.shared.scale.replace(scale) != scale {
             on_view(self.shared.id, move |fns, view, _| {
                 // SAFETY: a live view.
                 unsafe { (fns.nimbra_wpe_view_set_scale)(view, scale as f64) };
             });
         }
+    }
+
+    /// The page's zoom (1 at its own size), with the mail text size.
+    pub fn set_zoom(&self, zoom: f32) {
+        on_view(self.shared.id, move |fns, view, _| {
+            // SAFETY: a live view.
+            unsafe { (fns.nimbra_wpe_view_set_zoom)(view, zoom as f64) };
+        });
     }
 
     /// Where the editor is, in window points.

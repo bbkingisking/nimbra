@@ -95,7 +95,7 @@ system-mail-app-failed = Nimbraa ei voitu asettaa oletussähköpostisovellukseks
 system-taskbar-unread = { $n } lukematonta
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.
-system-about-credits = © 2026 Luan Gjokaj. Nimbra on vapaa ohjelmisto MIT-lisenssillä, EHDOTTOMASTI ILMAN TAKUUTA. Sen lähdekoodi löytyy alla olevasta linkistä. Se on rakennettu GPUI:n ja muiden avoimen lähdekoodin kirjastojen varaan, joilla kullakin on oma lisenssinsä.
+system-about-credits = © 2026 Luan Gjokaj. Nimbra on vapaa ohjelmisto, jonka lisenssi on GNU General Public License v3.0 tai uudempi, EHDOTTOMASTI ILMAN TAKUUTA. Sen lähdekoodi löytyy alla olevasta linkistä. Se on rakennettu GPUI:n ja muiden avoimen lähdekoodin kirjastojen varaan, joilla kullakin on oma lisenssinsä.
 system-about-source-code = Lähdekoodi
 system-about-license = Lisenssi
 system-about-changelog = Muutosloki

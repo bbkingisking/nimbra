@@ -50,6 +50,11 @@ impl Arrival {
         self.part(0.2, 0.7)
     }
 
+    /// Classic's "Inbox zero." headline.
+    pub fn headline(self) -> f32 {
+        self.part(0.3, 0.9)
+    }
+
     pub fn line(self) -> f32 {
         self.part(0.5, 0.8)
     }
@@ -70,7 +75,13 @@ mod tests {
     use super::*;
 
     fn parts(at: Arrival) -> Vec<f32> {
-        let mut all = vec![at.horizon(), at.date(), at.line(), at.below()];
+        let mut all = vec![
+            at.horizon(),
+            at.date(),
+            at.headline(),
+            at.line(),
+            at.below(),
+        ];
         all.extend((0..4).map(|i| at.glow(i)));
         all.extend((0..48).map(|i| at.star(i)));
         all

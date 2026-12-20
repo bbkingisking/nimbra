@@ -91,6 +91,7 @@ list-idle-unread =
         [one] { $count } conversazione da leggere.
        *[other] { $count } conversazioni da leggere.
     }
+list-idle-drafts-line = I messaggi che hai iniziato aspettano qui finché non li invii.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Scorri
 # Beside the Return key: it opens the conversation.
@@ -98,6 +99,7 @@ list-idle-open = Apri
 
 ## Inbox Zero
 
+list-inbox-zero = Inbox zero.
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = Premi
 list-undo-after = per annullare
@@ -123,3 +125,5 @@ list-section-rest = TUTTO IL RESTO
 
 list-drag-other-account = Quelle conversazioni appartengono a un altro account.
 list-drag-already-in-inbox = Già in Posta in arrivo.
+# The user, among the people a conversation names in the list ("Ana, Me").
+list-me = Io

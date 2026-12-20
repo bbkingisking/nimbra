@@ -6,7 +6,7 @@
 use super::*;
 use mailbox::{StoreOpened, StoreRead};
 use nimbra_core::mailstore;
-use std::sync::{Condvar, Mutex};
+use std::sync::{Condvar, Mutex, PoisonError};
 
 enum State {
     /// Nothing read: a sample copy, or started too late.
@@ -34,19 +34,19 @@ pub(crate) fn start() {
     if screen || other {
         return;
     }
-    *STATE.lock().unwrap() = State::Running;
+    *STATE.lock().unwrap_or_else(PoisonError::into_inner) = State::Running;
     let started = std::thread::Builder::new()
         .name("nimbra-prefetch".into())
         .spawn(|| {
             let read = read();
-            *STATE.lock().unwrap() = match read {
+            *STATE.lock().unwrap_or_else(PoisonError::into_inner) = match read {
                 Some(read) => State::Done(Box::new(read)),
                 None => State::Off,
             };
             DONE.notify_all();
         });
     if started.is_err() {
-        *STATE.lock().unwrap() = State::Off;
+        *STATE.lock().unwrap_or_else(PoisonError::into_inner) = State::Off;
     }
 }
 
@@ -124,6 +124,13 @@ fn read() -> Option<Read> {
         messages,
         window: kept::window_of(&settings, &account.id),
         client: client.clone(),
+        open: None,
+        // Every Space's sidebar lists their labels from the first frame.
+        others: settings
+            .on_accounts()
+            .filter(|a| a.id != account.id)
+            .map(|a| a.id.clone())
+            .collect(),
     }
     .run(None);
     Some(Read {
@@ -135,9 +142,9 @@ fn read() -> Option<Read> {
 
 /// Waits while it is being read (`wait`), and takes what `take` finds in what was read.
 fn with_read<T>(wait: bool, take: impl FnOnce(&mut Read) -> Option<T>) -> Option<T> {
-    let mut state = STATE.lock().unwrap();
+    let mut state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
     while wait && matches!(*state, State::Running) {
-        state = DONE.wait(state).unwrap();
+        state = DONE.wait(state).unwrap_or_else(PoisonError::into_inner);
     }
     match &mut *state {
         State::Done(read) => take(read),
@@ -147,7 +154,7 @@ fn with_read<T>(wait: bool, take: impl FnOnce(&mut Read) -> Option<T>) -> Option
 
 /// Whether there is something read, or being read, for `account`'s sign-in.
 pub(super) fn reading(account: &str) -> bool {
-    match &*STATE.lock().unwrap() {
+    match &*STATE.lock().unwrap_or_else(PoisonError::into_inner) {
         State::Running => true,
         State::Done(read) => read.account == account && read.connection.is_some(),
         State::Off => false,
@@ -174,9 +181,9 @@ pub(super) fn store(
     client: Option<&Arc<mail::Client>>,
     wait: bool,
 ) -> Option<anyhow::Result<StoreOpened>> {
-    let mut state = STATE.lock().unwrap();
+    let mut state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
     while wait && matches!(*state, State::Running) {
-        state = DONE.wait(state).unwrap();
+        state = DONE.wait(state).unwrap_or_else(PoisonError::into_inner);
     }
     if matches!(*state, State::Running) {
         return None;
@@ -194,5 +201,8 @@ pub(super) fn store(
 
 /// Whether the store is still being read (`store` with `wait` then has it).
 pub(super) fn running() -> bool {
-    matches!(*STATE.lock().unwrap(), State::Running)
+    matches!(
+        *STATE.lock().unwrap_or_else(PoisonError::into_inner),
+        State::Running
+    )
 }

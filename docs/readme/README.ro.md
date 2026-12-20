@@ -32,7 +32,7 @@
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux: Ubuntu 24.04 sau mai nou" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-GPUI-8b7cff?style=flat" alt="GPUI" />
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-3da639?style=flat" alt="Licență MIT" /></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3da639?style=flat" alt="Licență GPL-3.0" /></a>
     <a href="https://nimbra.me/discord"><img src="https://img.shields.io/badge/chat-Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord" /></a>
   </p>
 
@@ -62,6 +62,7 @@
 - **Rapid prin natura sa.** Rust nativ desenat pe GPU, fără Electron. Se deschide direct în e-mailurile dvs.
 - **O tastă pentru orice.** `E` finalizat, `H` amânare, `R` răspuns, `/` căutare, iar `⌘K` găsește orice acțiune.
 - **Toate conturile într-un singur inbox.** Gmail, Microsoft, IMAP și JMAP, cu o singură căutare în toate.
+- **Spații.** Grupați-vă conturile în Muncă, Personal și altele, fiecare cu propria căsuță de intrare, căutare și meniu De la, și comutați cu o glisare sau o tastă.
 - **Inbox împărțit.** Principale, Noutăți, Promoții și Social din Gmail, fiecare cu propriul contor.
 - **Amânare și mementouri,** anularea trimiterii și trimitere mai târziu, pe fiecare cont.
 - **E-mailurile rămân pe computerul dvs.,** criptate, și funcționează offline.
@@ -70,6 +71,88 @@
 - **Vorbește limba dvs.,** după cea a sistemului.
 
 [Tot ce poate face](../../docs/guide.md#features)
+
+## Teme
+
+Șase seturi de culori, fiecare în variantă luminoasă și întunecată, și lista așezată cum vă place: lângă panoul de citire sau pe toată lățimea ferestrei, în trei densități. Totul în Setări › Aspect. [Încercați-le pe toate pe nimbra.me/themes](https://nimbra.me/themes).
+
+### Aranjamente
+
+<table>
+  <tr>
+    <th>În dreapta listei</th>
+    <th>Fără împărțire</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Lista lângă panoul de citire, la densitatea Implicită." width="100%" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="Lista pe toată lățimea ferestrei, câte o conversație pe rând (Aerisită)." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+### Culori
+
+<table>
+  <tr>
+    <th>Nimbra</th>
+    <th>Mono</th>
+    <th>One</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Nimbra în culorile Nimbra: bara laterală, lista și un buletin informativ deschis." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/mono-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/mono-light.webp" alt="Nimbra în culorile Mono: bara laterală, lista și un buletin informativ deschis." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/one-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/one-light.webp" alt="Nimbra în culorile One: bara laterală, lista și un buletin informativ deschis." width="100%" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <th>Nord</th>
+    <th>JetBrains</th>
+    <th>Meridian</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nord-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nord-light.webp" alt="Nimbra în culorile Nord: bara laterală, lista și un buletin informativ deschis." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/jetbrains-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/jetbrains-light.webp" alt="Nimbra în culorile JetBrains: bara laterală, lista și un buletin informativ deschis." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/meridian-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/meridian-light.webp" alt="Nimbra în culorile Meridian: bara laterală, lista și un buletin informativ deschis." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
 
 ## Conturi
 
@@ -89,8 +172,12 @@ E-mailurile noi sosesc imediat acolo unde serverul permite (IMAP IDLE, JMAP push
 - **Mac** (macOS 12+): [`Nimbra.dmg`](https://nimbra.me/download) sau `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows** (10 și 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Windows poate avertiza despre un editor necunoscut: alegeți **Mai multe informații**, apoi **Rulare oricum**.
 - **Linux** (Ubuntu 24.04+, Debian; x86_64 și arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
+- **Fedora 40+, openSUSE Tumbleweed:** `sudo dnf install ./nimbra-<version>-1.<arch>.rpm` (`zypper install` pe openSUSE)
+- **Arch, Manjaro, EndeavourOS, Arch Linux ARM:** adăugați o singură dată depozitul Nimbra, cum arată [nimbra.me/downloads](https://nimbra.me/downloads), apoi `sudo pacman -Syu nimbra-bin`. Sau descărcați `PKGBUILD` din versiune, apoi rulați `makepkg -si`.
+- **Orice distribuție, fără instalare:** fișierul AppImage al versiunii (`nimbra-<version>-linux-<arch>.AppImage`, cu WPE WebKit inclus): faceți-l executabil cu `chmod +x` și rulați-l. Necesită glibc 2.35 sau mai nou (Ubuntu 22.04, Debian 12, Fedora 36 și ulterioare).
+- **Sau** arhiva tar a versiunii, apoi `./install.sh` (în `~/.local`, fără root).
 
-Nimbra se actualizează singură pe toate cele trei sisteme. Este în versiune alfa: așteptați-vă la imperfecțiuni. [Conectarea e-mailului](../../docs/accounts.md) acoperă Gmail, Microsoft, IMAP și JMAP, [CHANGELOG.md](../../CHANGELOG.md) conține noutățile, iar [Dezvoltarea Nimbra](../../docs/development.md) explică cum o puteți compila.
+Nimbra se actualizează singură pe Mac și Windows, iar pe Linux odată cu actualizările sistemului: pachetele .deb și .rpm adaugă depozitul Nimbra (apt, dnf, zypper), pe Arch versiunile noi vin prin `pacman -Syu`, iar AppImage-ul și Nimbra din arhiva tar se actualizează singure. Toate pachetele și depozitele pentru Linux sunt semnate cu cheia `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`. Este în versiune alfa: așteptați-vă la imperfecțiuni. [Conectarea e-mailului](../../docs/accounts.md) acoperă Gmail, Microsoft, IMAP și JMAP, [CHANGELOG.md](../../CHANGELOG.md) conține noutățile, iar [Dezvoltarea Nimbra](../../docs/development.md) explică cum o puteți compila.
 
 <a id="keys"></a>
 
@@ -135,4 +222,4 @@ Corecturile de erori sunt binevenite; pentru orice mai mare, începeți mai înt
 
 ## Licență
 
-[MIT](../../LICENSE)
+Nimbra este software liber, sub licența GNU General Public License v3.0 sau ulterioară ([LICENSE](../../LICENSE)), cu o permisiune suplimentară pentru magazinele de aplicații ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): oricine poate distribui Nimbra sau un fork prin App Store, Google Play sau Microsoft Store, atât timp cât codul sursă rămâne disponibil sub aceeași licență. Versiunile lansate înainte de această schimbare erau sub licența MIT ([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).

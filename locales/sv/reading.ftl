@@ -19,8 +19,8 @@ reading-back-to-list = Tillbaka till listan
 reading-toggle-list = Visa eller göm meddelandelistan
 reading-edit-draft = Redigera utkast
 reading-edit-draft-tip = Öppna utkastet i redigeraren
-reading-previous-thread = Föregående tråd
-reading-next-thread = Nästa tråd
+reading-previous-thread = Föregående konversation
+reading-next-thread = Nästa konversation
 
 ## A message's header
 
@@ -86,6 +86,7 @@ reading-preview-failed = Det gick inte att förhandsvisa filen: { $error }
 reading-save-failed = Det gick inte att spara bilagan: { $error }
 reading-ask-save-failed = Det gick inte att fråga var den ska sparas: { $error }
 reading-download-failed = Det gick inte att hämta bilagan: { $error }
+reading-open-not-what-it-says = Den här bilagan är inte det som namnet säger, så den öppnades inte.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder } finns inte, så den sparades i Hämtade filer.
 
@@ -234,3 +235,18 @@ reading-smime-mismatch-detail = Signaturen är giltig, men dess certifikat gäll
 reading-smime-invalid-detail = Meddelandet har ändrats efter att det signerades, eller så är signaturen skadad.
 reading-smime-encrypted-detail = Meddelandet krypterades för dig och dekrypterades på din { -device }.
 reading-smime-locked-detail = Meddelandet är krypterat för ett certifikat som inte finns på din { -device }. Importera det i Inställningar för att läsa det.
+
+reading-view-eml = Visa källkod
+reading-source-title = Meddelandets källkod
+reading-source-tab-full = Hela meddelandet
+reading-source-tab-headers = Sidhuvuden
+reading-source-copy-eml = Kopiera källkod
+reading-source-copy-headers = Kopiera sidhuvuden
+reading-source-save-eml = Spara källkod
+reading-source-loading = Läser in källkod…
+reading-source-unavailable = Källkoden är inte tillgänglig för det här meddelandet.
+reading-source-failed = Det gick inte att läsa in källkoden: { $error }
+reading-source-truncated = Visar de första 256 KB för att hålla visningen snabb. Använd Kopiera källkod eller Spara källkod för hela meddelandet.
+reading-source-too-large = Det här meddelandet är större än 10 MB och kopierades inte till urklipp. Använd Spara källkod i stället.
+reading-source-copied = Källkod kopierad
+reading-source-saved = Sparade { $name }

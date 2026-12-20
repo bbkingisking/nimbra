@@ -55,6 +55,10 @@ thread_local! {
     static SHOWN: Cell<bool> = const { Cell::new(false) };
     /// The setting, as loaded at launch and changed since (`TrayPrefs::keep_in_tray`).
     static KEPT: Cell<bool> = const { Cell::new(true) };
+    /// The app set the tray up at launch (`install`). Until then a change of the setting is
+    /// only kept: the tests never install it, and the system's tray (AppKit's status bar on
+    /// a Mac) must not be touched from them.
+    static INSTALLED: Cell<bool> = const { Cell::new(false) };
 }
 
 /// The tray's preferences, only the desktop app's: kept in `tray.json` in the data folder.
@@ -107,6 +111,7 @@ fn save(prefs: TrayPrefs) {
 
 /// Shows the icon in the tray as the app starts, unless turned off.
 pub fn install() {
+    INSTALLED.with(|i| i.set(true));
     let on = load().keep_in_tray;
     KEPT.with(|k| k.set(on));
     if on {
@@ -119,11 +124,14 @@ pub fn kept_in_tray() -> bool {
     KEPT.with(Cell::get)
 }
 
-/// Turns keeping Nimbra in the tray on or off (Settings › General): the icon comes or goes
-/// at once.
+/// Turns keeping Nimbra in the tray on or off (Settings › General, or a settings backup
+/// imported): the icon comes or goes at once, once the tray is set up (`install`).
 pub fn set_kept_in_tray(on: bool) {
     KEPT.with(|k| k.set(on));
     save(TrayPrefs { keep_in_tray: on });
+    if !INSTALLED.with(Cell::get) {
+        return;
+    }
     if on {
         show_icon();
     } else {

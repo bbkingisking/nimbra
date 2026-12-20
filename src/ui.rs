@@ -376,22 +376,82 @@ pub fn key_symbol(ch: char) -> Option<&'static str> {
     })
 }
 
+/// How far below the middle of their line the initials' capitals sit, as a fraction of
+/// the font size (`capitals_below_middle`), for the font `avatar` sets them in. Zero until
+/// `measure_capitals` has read the font, which is right for Geist.
+static CAPITALS_BELOW: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// How far below the middle of a line its capitals' middle sits, as a fraction of the font
+/// size, from the font's metrics (all in the same units, `descent` either sign). GPUI puts
+/// the baseline `(ascent - descent) / 2` below the line's middle, and the capitals rise
+/// `cap_height` from it. Geist's (ascent 1005, descent 295, capitals 710) give zero.
+pub fn capitals_below_middle(ascent: f32, descent: f32, cap_height: f32, units: f32) -> f32 {
+    if units <= 0. {
+        return 0.;
+    }
+    (ascent - descent.abs() - cap_height) / 2. / units
+}
+
+/// Reads where Geist SemiBold's capitals sit in their line, for `avatar`. Once, after the
+/// bundled fonts are added.
+pub fn measure_capitals(cx: &gpui::App) {
+    let text = cx.text_system();
+    let font = text.resolve_font(&gpui::Font {
+        weight: FontWeight::SEMIBOLD,
+        ..gpui::font(crate::theme::SANS)
+    });
+    let em = px(1.);
+    let below = capitals_below_middle(
+        text.ascent(font, em).into(),
+        text.descent(font, em).into(),
+        text.cap_height(font, em).into(),
+        1.,
+    );
+    if below.is_finite() {
+        CAPITALS_BELOW.store(below.to_bits(), std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// Initials on a tone, in a circle `size` points across with a white hairline on its edge.
+///
+/// The initials are not a box centred in the circle: GPUI snaps such a box to whole pixels
+/// (its width rounded up, its edges rounded toward zero) and then the baseline, so they
+/// sat up to a pixel and a half off. Their line is as tall and as wide as the circle and
+/// laid over it, centred by the text's own alignment, and moved by where the font's
+/// capitals sit in a line, so the capitals' middle is the circle's (only the baseline is
+/// still rounded to a pixel).
 pub fn avatar(tone: Tone, initials: &str, size: f32) -> Div {
+    let font_size = size * 0.37;
+    let below = f32::from_bits(CAPITALS_BELOW.load(std::sync::atomic::Ordering::Relaxed));
     div()
-        .flex()
+        .relative()
         .flex_none()
-        .items_center()
-        .justify_center()
         .size(dp(size))
-        .rounded_full()
-        .bg(tone.gradient())
-        .border_1()
-        .border_color(c(0xffffff, 0.18))
-        .text_size(dp(size * 0.37))
-        .line_height(dp(size * 0.5))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(gpui::white())
-        .child(initials.to_string())
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size(dp(size))
+                .rounded_full()
+                .bg(tone.gradient())
+                .border_1()
+                .border_color(c(0xffffff, 0.18)),
+        )
+        .child(
+            div()
+                .absolute()
+                .top(dp(-below * font_size))
+                .left_0()
+                .size(dp(size))
+                .text_size(dp(font_size))
+                .line_height(dp(size))
+                .text_center()
+                .whitespace_nowrap()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(gpui::white())
+                .child(initials.to_string()),
+        )
 }
 
 /// The hairline on an avatar's edge, as a ring to lay over a picture of `size` points
@@ -1279,4 +1339,35 @@ pub fn ai_working(t: &crate::theme::Theme, label: impl IntoElement) -> gpui::Div
         .gap(dp(8.))
         .child(ai_dots(t.mint))
         .child(label)
+}
+
+#[cfg(test)]
+mod capitals_tests {
+    use super::capitals_below_middle;
+
+    #[test]
+    fn geist_capitals_sit_in_the_middle_of_their_line() {
+        // Geist SemiBold: ascent 1005, descent 295 (font-kit gives it negative), capitals 710.
+        assert_eq!(capitals_below_middle(1005., -295., 710., 1000.), 0.);
+        assert_eq!(capitals_below_middle(1005., 295., 710., 1000.), 0.);
+    }
+
+    #[test]
+    fn capitals_low_or_high_in_their_line_are_measured_from_its_middle() {
+        // A tall ascent puts the baseline, and the capitals on it, below the middle: in a
+        // line 2 em tall the baseline is 0.15 em down and the capitals' middle 0.05 em.
+        let below = capitals_below_middle(1000., -200., 700., 1000.);
+        assert!((below - 0.05).abs() < 1e-6, "{below}");
+        // A deep descent lifts them above it.
+        let above = capitals_below_middle(800., -400., 700., 1000.);
+        assert!((above + 0.15).abs() < 1e-6, "{above}");
+        // Units of 2048 to the em (TrueType's usual) scale the same.
+        let scaled = capitals_below_middle(2048., -410., 1434., 2048.);
+        assert!((scaled - (2048. - 410. - 1434.) / 2. / 2048.).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_font_without_metrics_is_left_where_its_line_puts_it() {
+        assert_eq!(capitals_below_middle(0., 0., 0., 0.), 0.);
+    }
 }

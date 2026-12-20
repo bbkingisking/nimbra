@@ -95,7 +95,7 @@ system-mail-app-failed = 无法将 Nimbra 设为默认邮件应用。
 system-taskbar-unread = { $n } 封未读
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.
-system-about-credits = © 2026 Luan Gjokaj。Nimbra 是基于 MIT 许可证的自由软件，不提供任何担保。其源代码位于下方链接。它基于 GPUI 及其他开源库构建，各库遵循各自的许可证。
+system-about-credits = © 2026 Luan Gjokaj。Nimbra 是采用 GNU General Public License v3.0 或更高版本的自由软件，不提供任何担保。其源代码位于下方链接。它基于 GPUI 及其他开源库构建，各库遵循各自的许可证。
 system-about-source-code = 源代码
 system-about-license = 许可证
 system-about-changelog = 更新日志

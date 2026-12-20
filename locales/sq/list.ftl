@@ -91,6 +91,7 @@ list-idle-unread =
         [one] { $count } bisedë e palexuar.
        *[other] { $count } biseda të palexuara.
     }
+list-idle-drafts-line = Mesazhet që keni nisur presin këtu deri sa t’i dërgoni.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Lëviz
 # Beside the Return key: it opens the conversation.
@@ -98,6 +99,7 @@ list-idle-open = Hap
 
 ## Inbox Zero
 
+list-inbox-zero = Inbox Zero.
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = Shtypni
 list-undo-after = për ta zhbërë
@@ -123,3 +125,5 @@ list-section-rest = GJITHÇKA TJETËR
 
 list-drag-other-account = Ato biseda i përkasin një llogarie tjetër.
 list-drag-already-in-inbox = Është tashmë në kutinë hyrëse.
+# The user, among the people a conversation names in the list ("Ana, Me").
+list-me = Unë

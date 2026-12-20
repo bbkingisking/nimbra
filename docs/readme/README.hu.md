@@ -32,7 +32,7 @@
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux: Ubuntu 24.04 vagy újabb" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-GPUI-8b7cff?style=flat" alt="GPUI" />
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-3da639?style=flat" alt="MIT-licenc" /></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3da639?style=flat" alt="GPL-3.0-licenc" /></a>
     <a href="https://nimbra.me/discord"><img src="https://img.shields.io/badge/chat-Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord" /></a>
   </p>
 
@@ -62,6 +62,7 @@
 - **Természeténél fogva gyors.** Natív Rust a GPU-n rajzolva, Electron nélkül. Rögtön a leveleivel nyílik meg.
 - **Egy billentyű mindenre.** `E` kész, `H` halasztás, `R` válasz, `/` keresés, a `⌘K` pedig bármely műveletet megtalálja.
 - **Minden fiók egy postafiókban.** Gmail, Microsoft, IMAP és JMAP, egyetlen kereséssel mindegyikben.
+- **Terek.** Csoportosítsa fiókjait Munka, Személyes és további terekbe, mindegyik saját beérkezett mappával, kereséssel és Feladó menüvel, és váltson egy húzással vagy egy billentyűvel.
 - **Felosztott bejövő.** A Gmail Elsődleges, Frissítések, Promóciók és Közösségi lapja, mindegyik saját számlálóval.
 - **Halasztás és emlékeztetők,** küldés visszavonása és küldés később, minden fióknál.
 - **A levelei a számítógépén maradnak,** titkosítva, és offline is elérhetők.
@@ -70,6 +71,88 @@
 - **Az Ön nyelvén beszél,** a rendszeréhez igazodva.
 
 [Minden, amire képes](../../docs/guide.md#features)
+
+## Témák
+
+Hat színkészlet, mindegyik világos és sötét változatban, és a lista úgy elrendezve, ahogy Ön szeretné: az olvasóablak mellett vagy az ablak teljes szélességében, háromféle sűrűséggel. Mindez a Beállítások › Megjelenés alatt található. [Próbálja ki mindet a nimbra.me/themes oldalon](https://nimbra.me/themes).
+
+### Elrendezések
+
+<table>
+  <tr>
+    <th>A listától jobbra</th>
+    <th>Nincs felosztás</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="A lista az olvasóablak mellett, Alapértelmezett sűrűséggel." width="100%" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="A lista az egész ablakban, soronként egy beszélgetés (Kényelmes)." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+### Színek
+
+<table>
+  <tr>
+    <th>Nimbra</th>
+    <th>Mono</th>
+    <th>One</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="A Nimbra a Nimbra színeivel: az oldalsáv, a lista és egy megnyitott hírlevél." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/mono-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/mono-light.webp" alt="A Nimbra a Mono színeivel: az oldalsáv, a lista és egy megnyitott hírlevél." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/one-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/one-light.webp" alt="A Nimbra a One színeivel: az oldalsáv, a lista és egy megnyitott hírlevél." width="100%" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <th>Nord</th>
+    <th>JetBrains</th>
+    <th>Meridian</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nord-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nord-light.webp" alt="A Nimbra a Nord színeivel: az oldalsáv, a lista és egy megnyitott hírlevél." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/jetbrains-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/jetbrains-light.webp" alt="A Nimbra a JetBrains színeivel: az oldalsáv, a lista és egy megnyitott hírlevél." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/meridian-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/meridian-light.webp" alt="A Nimbra a Meridian színeivel: az oldalsáv, a lista és egy megnyitott hírlevél." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
 
 ## Fiókok
 
@@ -89,8 +172,12 @@ Az új levelek azonnal megérkeznek, ahol a szerver támogatja (IMAP IDLE, JMAP 
 - **Mac** (macOS 12+): [`Nimbra.dmg`](https://nimbra.me/download) vagy `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows** (10 és 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). A Windows figyelmeztethet ismeretlen közzétevőre: válassza a **További információ**, majd a **Futtatás mindenképp** lehetőséget.
 - **Linux** (Ubuntu 24.04+, Debian; x86_64 és arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
+- **Fedora 40+, openSUSE Tumbleweed:** `sudo dnf install ./nimbra-<version>-1.<arch>.rpm` (openSUSE-on `zypper install`)
+- **Arch, Manjaro, EndeavourOS, Arch Linux ARM:** adja hozzá egyszer a Nimbra tárolóját a [nimbra.me/downloads](https://nimbra.me/downloads) oldalon látható módon, majd `sudo pacman -Syu nimbra-bin`. Vagy töltse le a kiadás `PKGBUILD` fájlját, majd `makepkg -si`.
+- **Bármely disztribúció, telepítés nélkül:** a kiadás AppImage-fájlja (`nimbra-<version>-linux-<arch>.AppImage`, benne a WPE WebKittel): tegye futtathatóvá a `chmod +x` paranccsal, és indítsa el. A glibc 2.35-ös vagy újabb verziója kell hozzá (Ubuntu 22.04, Debian 12, Fedora 36 és újabbak).
+- **Vagy** a kiadás tar-archívuma, majd `./install.sh` (a `~/.local` mappába, root nélkül).
 
-A Nimbra mindhárom rendszeren magától frissül. Alfa állapotban van: számítson egyenetlenségekre. [A levelezés csatlakoztatása](../../docs/accounts.md) a Gmailt, a Microsoftot, az IMAP-ot és a JMAP-ot tárgyalja, a [CHANGELOG.md](../../CHANGELOG.md) az újdonságokat sorolja fel, [A Nimbra fejlesztése](../../docs/development.md) pedig azt, hogyan építheti meg saját maga.
+A Nimbra Macen és Windowson magától frissül, Linuxon pedig a rendszerfrissítésekkel: a .deb és az .rpm csomag hozzáadja a Nimbra tárolóját (apt, dnf, zypper), Archon a `pacman -Syu` hozza az új verziókat, az AppImage és a tar-archívumból telepített Nimbra pedig magától frissül. Minden Linux-csomag és -tároló a `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5` kulccsal van aláírva. A Nimbra alfa állapotban van: számítson egyenetlenségekre. [A levelezés csatlakoztatása](../../docs/accounts.md) a Gmailt, a Microsoftot, az IMAP-ot és a JMAP-ot tárgyalja, a [CHANGELOG.md](../../CHANGELOG.md) az újdonságokat sorolja fel, [A Nimbra fejlesztése](../../docs/development.md) pedig azt, hogyan építheti meg saját maga.
 
 <a id="keys"></a>
 
@@ -135,4 +222,4 @@ A hibajavításokat szívesen fogadjuk; bármi nagyobb előtt először indítso
 
 ## Licenc
 
-[MIT](../../LICENSE)
+A Nimbra szabad szoftver a GNU General Public License v3.0 vagy újabb licenc alatt ([LICENSE](../../LICENSE)), az alkalmazásboltokra vonatkozó további engedéllyel ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): bárki terjesztheti a Nimbrát vagy annak egy forkját az App Store-on, a Google Playen vagy a Microsoft Store-on keresztül, amíg a forráskódja ugyanazon licenc alatt elérhető marad. Az e változás előtt kiadott verziók MIT-licencesek voltak ([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).

@@ -1,1 +1,4 @@
 patches/*.patch -whitespace
+
+# Preserve the upstream GPL text byte-for-byte, including its final blank line.
+LICENSE whitespace=-blank-at-eof

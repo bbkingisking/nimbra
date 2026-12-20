@@ -95,7 +95,7 @@ system-mail-app-failed = Δεν ήταν δυνατό να οριστεί το N
 system-taskbar-unread = { $n } μη αναγνωσμένα
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.
-system-about-credits = © 2026 Luan Gjokaj. Το Nimbra είναι ελεύθερο λογισμικό με την άδεια MIT, ΧΩΡΙΣ ΚΑΜΙΑ ΑΠΟΛΥΤΩΣ ΕΓΓΥΗΣΗ. Ο πηγαίος κώδικάς του βρίσκεται στον παρακάτω σύνδεσμο. Βασίζεται στο GPUI και σε άλλες βιβλιοθήκες ανοιχτού κώδικα, η καθεμία με τη δική της άδεια.
+system-about-credits = © 2026 Luan Gjokaj. Το Nimbra είναι ελεύθερο λογισμικό με την άδεια GNU General Public License v3.0 ή νεότερη, ΧΩΡΙΣ ΚΑΜΙΑ ΑΠΟΛΥΤΩΣ ΕΓΓΥΗΣΗ. Ο πηγαίος κώδικάς του βρίσκεται στον παρακάτω σύνδεσμο. Βασίζεται στο GPUI και σε άλλες βιβλιοθήκες ανοιχτού κώδικα, η καθεμία με τη δική της άδεια.
 system-about-source-code = Πηγαίος κώδικας
 system-about-license = Άδεια
 system-about-changelog = Αρχείο αλλαγών

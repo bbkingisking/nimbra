@@ -86,6 +86,7 @@ reading-preview-failed = Не удалось просмотреть файл: { 
 reading-save-failed = Не удалось сохранить вложение: { $error }
 reading-ask-save-failed = Не удалось спросить, куда сохранить: { $error }
 reading-download-failed = Не удалось получить вложение: { $error }
+reading-open-not-what-it-says = Содержимое вложения не совпадает с его названием, поэтому оно не открыто.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = Папки «{ $folder }» нет, поэтому файл сохранён в «Загрузки».
 
@@ -252,3 +253,18 @@ reading-smime-mismatch-detail = Подпись действительна, но 
 reading-smime-invalid-detail = Письмо изменилось после подписи, или подпись повреждена.
 reading-smime-encrypted-detail = Это письмо было зашифровано для вас и расшифровано на этом { -device }.
 reading-smime-locked-detail = Это письмо зашифровано для сертификата, которого нет на этом { -device }. Импортируйте его в Настройках, чтобы прочитать письмо.
+
+reading-view-eml = Показать исходный код
+reading-source-title = Исходный код сообщения
+reading-source-tab-full = Всё письмо
+reading-source-tab-headers = Заголовки
+reading-source-copy-eml = Копировать исходный код
+reading-source-copy-headers = Копировать заголовки
+reading-source-save-eml = Сохранить исходный код
+reading-source-loading = Загрузка исходного кода…
+reading-source-unavailable = Исходный код недоступен для этого сообщения.
+reading-source-failed = Не удалось загрузить исходный код: { $error }
+reading-source-truncated = Показаны первые 256 КБ, чтобы просмотр работал плавно. Используйте Копировать исходный код или Сохранить исходный код для всего письма.
+reading-source-too-large = Это сообщение больше 10 МБ, поэтому оно не скопировано в буфер обмена. Используйте Сохранить исходный код.
+reading-source-copied = Исходный код скопирован
+reading-source-saved = Сохранено: { $name }

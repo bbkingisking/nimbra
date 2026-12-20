@@ -122,3 +122,7 @@ palette-enter-run = Εκτέλεση
 palette-hint-navigate = Πλοήγηση
 palette-hint-commands = Εντολές
 palette-hint-close = Κλείσιμο
+
+menu-message-view-source = Προβολή πηγαίου κώδικα
+palette-view-source = Προβολή πηγαίου κώδικα
+palette-copy-source = Αντιγραφή πηγαίου κώδικα

@@ -19,8 +19,8 @@ reading-back-to-list = リストに戻る
 reading-toggle-list = メッセージリストを表示/非表示
 reading-edit-draft = 下書きを編集
 reading-edit-draft-tip = この下書きをエディタで開く
-reading-previous-thread = 前のスレッド
-reading-next-thread = 次のスレッド
+reading-previous-thread = 前の会話
+reading-next-thread = 次の会話
 
 ## A message's header
 
@@ -86,6 +86,7 @@ reading-preview-failed = ファイルをプレビューできませんでした�
 reading-save-failed = 添付ファイルを保存できませんでした：{ $error }
 reading-ask-save-failed = 保存先を確認できませんでした：{ $error }
 reading-download-failed = 添付ファイルを取得できませんでした：{ $error }
+reading-open-not-what-it-says = この添付ファイルは名前と中身が一致しないため、開きませんでした。
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder }が見つからないため、ダウンロードに保存しました。
 
@@ -225,3 +226,18 @@ reading-smime-mismatch-detail = 署名は有効ですが、証明書は差出人
 reading-smime-invalid-detail = メッセージが署名後に変更されたか、署名が破損しています。
 reading-smime-encrypted-detail = このメッセージはあなた宛てに暗号化され、この{ -device }で復号されました。
 reading-smime-locked-detail = このメッセージは、この{ -device }にない証明書宛てに暗号化されています。読むには、設定で証明書を読み込んでください。
+
+reading-view-eml = ソースを表示
+reading-source-title = メッセージのソース
+reading-source-tab-full = メッセージ全体
+reading-source-tab-headers = ヘッダー
+reading-source-copy-eml = ソースをコピー
+reading-source-copy-headers = ヘッダーをコピー
+reading-source-save-eml = ソースを保存
+reading-source-loading = ソースを読み込んでいます…
+reading-source-unavailable = このメッセージのソースは利用できません。
+reading-source-failed = ソースを読み込めませんでした: { $error }
+reading-source-truncated = 表示を軽快に保つため、最初の 256 KB のみ表示しています。全体には「ソースをコピー」または「ソースを保存」を使ってください。
+reading-source-too-large = このメッセージは 10 MB を超えるため、クリップボードにコピーしませんでした。「ソースを保存」を使ってください。
+reading-source-copied = ソースをコピーしました
+reading-source-saved = { $name } を保存しました

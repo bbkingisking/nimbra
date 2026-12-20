@@ -86,6 +86,7 @@ reading-preview-failed = Impossible d’afficher l’aperçu du fichier : { $er
 reading-save-failed = Impossible d’enregistrer la pièce jointe : { $error }
 reading-ask-save-failed = Impossible de demander où enregistrer : { $error }
 reading-download-failed = Impossible de récupérer la pièce jointe : { $error }
+reading-open-not-what-it-says = Cette pièce jointe n’est pas ce que son nom indique, elle n’a donc pas été ouverte.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder } est introuvable, le fichier a donc été enregistré dans Téléchargements.
 
@@ -167,8 +168,8 @@ reading-show-images = Afficher les images
 reading-images-shown = Les images sont affichées en mode lecture.
 reading-hide-images = Masquer les images
 reading-images-always-from = Toujours de { $sender }
-reading-images-unverified = Nimbra n'a pas pu vérifier cet expéditeur.
-reading-images-failed = Cet e-mail n'a pas passé la vérification de son expéditeur, ses images ne se chargeront donc pas automatiquement.
+reading-images-unverified = Nimbra n’a pas pu vérifier cet expéditeur.
+reading-images-failed = Cet e-mail n’a pas passé la vérification de son expéditeur, ses images ne se chargeront donc pas automatiquement.
 # An image that is not shown, with its description.
 reading-image-alt = Image : { $alt }
 reading-no-content = Aucun contenu
@@ -206,8 +207,8 @@ reading-print-no-subject = (sans objet)
 # Who a printed message went to; { $names } is a list of names.
 reading-print-to = à { $names }
 reading-print-cc = cc { $names }
-reading-print-opened-pdf = Ce bureau n'a pas de fenêtre d'impression : le document s'est ouvert en PDF. Imprimez-le depuis là.
-reading-print-failed = Impossible de préparer les pages pour l'impression. Réessayez dans un instant.
+reading-print-opened-pdf = Ce bureau n’a pas de fenêtre d’impression : le document s’est ouvert en PDF. Imprimez-le depuis là.
+reading-print-failed = Impossible de préparer les pages pour l’impression. Réessayez dans un instant.
 
 ## The email's own view (Show original)
 
@@ -234,3 +235,18 @@ reading-smime-mismatch-detail = La signature est valide, mais son certificat con
 reading-smime-invalid-detail = Le message a changé après sa signature, ou la signature est endommagée.
 reading-smime-encrypted-detail = Ce message a été chiffré pour vous, et déchiffré sur votre { -device }.
 reading-smime-locked-detail = Ce message est chiffré pour un certificat qui n’est pas sur votre { -device }. Importez-le dans Réglages pour le lire.
+
+reading-view-eml = Afficher la source
+reading-source-title = Source du message
+reading-source-tab-full = Message complet
+reading-source-tab-headers = En-têtes
+reading-source-copy-eml = Copier la source
+reading-source-copy-headers = Copier les en-têtes
+reading-source-save-eml = Enregistrer la source
+reading-source-loading = Chargement de la source…
+reading-source-unavailable = La source n’est pas disponible pour ce message.
+reading-source-failed = Impossible de charger la source : { $error }
+reading-source-truncated = Affichage des 256 premiers Ko pour garder l’interface fluide. Utilisez Copier la source ou Enregistrer la source pour le message complet.
+reading-source-too-large = Ce message dépasse 10 Mo et n’a pas été copié dans le presse-papiers. Utilisez Enregistrer la source.
+reading-source-copied = Source copiée
+reading-source-saved = Enregistré : { $name }

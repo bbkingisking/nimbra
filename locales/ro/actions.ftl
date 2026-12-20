@@ -61,6 +61,7 @@ actions-menu-nowhere = Încă nu există unde să mutați asta.
 actions-menu-copy = Copiază
 actions-menu-open-link = Deschide linkul
 actions-menu-copy-link = Copiază linkul
+actions-menu-copy-nimbra-link = Copiază linkul Nimbra
 actions-link-copied = Link copiat
 
 # The composer's signature menu.
@@ -219,3 +220,6 @@ actions-swipe-button-unstar = Fără stea
 actions-swipe-button-unstar-tip = Elimină steaua
 actions-message-deleted = Mesaj mutat la coș
 actions-menu-send-now = Trimite acum
+
+actions-menu-view-source = Vezi sursa
+actions-menu-appearance = Aspect

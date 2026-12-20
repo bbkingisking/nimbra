@@ -32,7 +32,7 @@
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux：Ubuntu 24.04 或以上版本" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-GPUI-8b7cff?style=flat" alt="GPUI" />
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-3da639?style=flat" alt="MIT 授權" /></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3da639?style=flat" alt="GPL-3.0 授權" /></a>
     <a href="https://nimbra.me/discord"><img src="https://img.shields.io/badge/chat-Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord" /></a>
   </p>
 
@@ -62,6 +62,7 @@
 - **天生就快。** 原生 Rust，在 GPU 上繪製，不用 Electron。一打開就直接進入你的郵件。
 - **一個鍵搞定一切。** `E` 完成，`H` 延後，`R` 回覆，`/` 搜尋，`⌘K` 能找到任何動作。
 - **所有帳號，一個收件匣。** Gmail、Microsoft、IMAP 和 JMAP，一次搜尋就能涵蓋全部。
+- **空間。** 將帳號分組為工作、個人等空間，每個空間都有自己的收件匣、搜尋和寄件者選單，輕掃或按一個鍵即可切換。
 - **分類收件匣。** Gmail 的主要、最新快訊、促銷內容和社交網路，各有各的計數。
 - **延後和提醒，** 取消寄出和稍後寄出，每個帳號都能用。
 - **你的郵件留在你的電腦上，** 加密儲存，離線也能用。
@@ -70,6 +71,88 @@
 - **說你的語言，** 跟隨系統設定。
 
 [它能做的一切](../../docs/guide.md#features)
+
+## 主題
+
+六組配色，每組都有淺色和深色，列表也能依你的習慣排列：放在閱讀窗格旁邊，或橫跨整個視窗，並有三種密度可選。全部位於設定 › 外觀。[到 nimbra.me/themes 逐一試試](https://nimbra.me/themes)。
+
+### 版面配置
+
+<table>
+  <tr>
+    <th>列表右側</th>
+    <th>不分割</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="列表位於閱讀窗格旁邊，密度為預設。" width="100%" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="列表橫跨整個視窗，每封郵件佔一行（寬鬆）。" width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+### 配色
+
+<table>
+  <tr>
+    <th>Nimbra</th>
+    <th>Mono</th>
+    <th>One</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Nimbra 配色下的 Nimbra：側邊欄、列表和一封開啟的電子報。" width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/mono-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/mono-light.webp" alt="Mono 配色下的 Nimbra：側邊欄、列表和一封開啟的電子報。" width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/one-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/one-light.webp" alt="One 配色下的 Nimbra：側邊欄、列表和一封開啟的電子報。" width="100%" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <th>Nord</th>
+    <th>JetBrains</th>
+    <th>Meridian</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nord-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nord-light.webp" alt="Nord 配色下的 Nimbra：側邊欄、列表和一封開啟的電子報。" width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/jetbrains-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/jetbrains-light.webp" alt="JetBrains 配色下的 Nimbra：側邊欄、列表和一封開啟的電子報。" width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/meridian-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/meridian-light.webp" alt="Meridian 配色下的 Nimbra：側邊欄、列表和一封開啟的電子報。" width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
 
 ## 帳號
 
@@ -89,8 +172,12 @@
 - **Mac**（macOS 12+）：[`Nimbra.dmg`](https://nimbra.me/download)，或 `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows**（10 和 11）：[`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest)。Windows 可能會警告發行者不明：選擇**其他資訊**，再選擇**仍要執行**。
 - **Linux**（Ubuntu 24.04+、Debian；x86_64 和 arm64）：`sudo apt install ./nimbra_<version>_<arch>.deb`
+- **Fedora 40+、openSUSE Tumbleweed：**`sudo dnf install ./nimbra-<version>-1.<arch>.rpm`（openSUSE 上用 `zypper install`）
+- **Arch、Manjaro、EndeavourOS、Arch Linux ARM：**依 [nimbra.me/downloads](https://nimbra.me/downloads) 上的說明加入一次 Nimbra 的軟體庫，然後執行 `sudo pacman -Syu nimbra-bin`。也可以下載該版本的 `PKGBUILD`，再執行 `makepkg -si`。
+- **任何發行版，無需安裝：**該版本的 AppImage（`nimbra-<version>-linux-<arch>.AppImage`，內含 WPE WebKit）：用 `chmod +x` 設為可執行後直接執行。需要 glibc 2.35 或更新版本（Ubuntu 22.04、Debian 12、Fedora 36 及更新版本）。
+- **或**下載該版本的 tar 壓縮檔，再執行 `./install.sh`（安裝到 `~/.local`，無需 root）。
 
-Nimbra 在三個平台上都會自動更新。目前處於 Alpha 階段：難免有些粗糙。[連線你的郵件](../../docs/accounts.md)介紹了 Gmail、Microsoft、IMAP 和 JMAP，[CHANGELOG.md](../../CHANGELOG.md) 列出了新功能，[開發 Nimbra](../../docs/development.md) 說明了如何自行建置。
+Nimbra 在 Mac 和 Windows 上會自動更新，在 Linux 上則隨系統更新：.deb 和 .rpm 套件會加入 Nimbra 的軟體庫（apt、dnf、zypper），Arch 上透過 `pacman -Syu` 取得新版本，AppImage 和從 tar 壓縮檔安裝的 Nimbra 會自動更新。所有 Linux 套件和軟體庫都使用金鑰 `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5` 簽署。目前處於 Alpha 階段：難免有些粗糙。[連線你的郵件](../../docs/accounts.md)介紹了 Gmail、Microsoft、IMAP 和 JMAP，[CHANGELOG.md](../../CHANGELOG.md) 列出了新功能，[開發 Nimbra](../../docs/development.md) 說明了如何自行建置。
 
 <a id="keys"></a>
 
@@ -135,4 +222,4 @@ Nimbra 在三個平台上都會自動更新。目前處於 Alpha 階段：難免
 
 ## 授權
 
-[MIT](../../LICENSE)
+Nimbra 是自由軟體，採用 GNU General Public License v3.0 或更新版本（[LICENSE](../../LICENSE)）授權，並附有適用於應用程式商店的額外許可（[APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)）：只要原始碼繼續以相同的授權條款提供，任何人都可以透過 App Store、Google Play 或 Microsoft Store 發佈 Nimbra 或其分支。此次變更之前發佈的版本採用 MIT 授權條款（[../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)）。

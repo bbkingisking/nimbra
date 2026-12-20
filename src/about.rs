@@ -50,6 +50,8 @@ pub fn show() {
         location: usize,
         length: usize,
     }
+    // SAFETY: NSRange's encoding on 64-bit macOS (two 64-bit unsigned fields), which the
+    // `repr(C)` struct above matches.
     unsafe impl Encode for NSRange {
         fn encode() -> Encoding {
             // SAFETY: the encoding of NSRange on 64-bit macOS.

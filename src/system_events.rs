@@ -148,6 +148,16 @@ pub(super) struct MenuState {
     pub undo: bool,
     /// Original formatting or the reader, for a message that has both.
     pub original: bool,
+    /// Raw RFC 5322 source (.eml) viewer for the open message.
+    pub source: bool,
+}
+
+/// Whether `account` is muted: on its own (Settings › Notifications) or with its Space. Its
+/// new mail doesn't notify and the Dock badge leaves it out, whether notifications are on
+/// app-wide or not (`Settings::notifies_account` is also false when they are off).
+pub(crate) fn is_muted(settings: &crate::settings::Settings, account: &str) -> bool {
+    settings.muted_accounts.contains(account)
+        || (settings.spaces_on() && settings.muted_spaces.contains(settings.space_of(account)))
 }
 
 impl Nimbra {
@@ -158,6 +168,14 @@ impl Nimbra {
         // No split with no row lit: nothing is aimed at (`aimless`).
         let open = !modal && !self.aimless() && self.visible().contains(&self.selected);
         let targets = !modal && !self.palette && !self.aimless() && !self.targets().is_empty();
+        let source = open
+            && !self.palette
+            && !self.is_demo()
+            && self.mailbox.base() != View::Drafts
+            && self
+                .mails
+                .get(self.selected)
+                .is_some_and(|m| !m.header.key.is_empty());
         MenuState {
             open,
             answer: open && !self.palette && self.compose.is_none(),
@@ -167,6 +185,7 @@ impl Nimbra {
             undo: !modal && self.can_undo(),
             original: open
                 && (self.original || self.mails.get(self.selected).is_some_and(|m| m.has_html())),
+            source,
         }
     }
 
@@ -641,6 +660,10 @@ impl Nimbra {
         }
         if host.is_none() {
             self.leave_sidebar(cx);
+            // Written from an account of another Space: that Space, so From offers it.
+            if let Some(account) = &account {
+                self.show_space_of(account, cx);
+            }
         }
         self.open_compose_from(ComposeKind::New, None, cx);
         if let Some(composer) = &mut self.compose
@@ -830,7 +853,9 @@ impl Nimbra {
     /// so an inbox that shows nothing unread never has a count: the server's own number can
     /// lag behind what was just read or archived, and IMAP's counts messages, not threads.
     pub(super) fn inbox_unread(&self) -> u32 {
-        let listed_whole = self.mailbox == View::Inbox
+        // Another Space's page (`space_swipe.rs`): the list on screen is not its.
+        let listed_whole = !self.sidebar_preview
+            && self.mailbox == View::Inbox
             && self.query.is_empty()
             && self.status == Status::Ready
             && self.paged.contains(&View::Inbox)
@@ -850,15 +875,7 @@ impl Nimbra {
     /// with Count: All folders in their own folders and labels too.
     pub(super) fn update_badge(&mut self) {
         let count = if self.settings.dock_badge && crate::notify::badges_allowed() {
-            let shown = self.connection.is_some().then(|| self.inbox_unread());
-            badge(
-                self.settings.badge_count,
-                &self.account_id,
-                shown,
-                &self.account_unread,
-                &self.unread_elsewhere,
-                |id| self.others.contains_key(id),
-            )
+            self.badge_count()
         } else {
             0
         };
@@ -866,6 +883,24 @@ impl Nimbra {
             crate::system::set_badge(count);
             self.badge = Some(count);
         }
+    }
+
+    /// The badge's number for every account connected, whatever Space is shown, leaving out
+    /// the muted ones (`is_muted`): they stay quiet, though their unread shows in the app.
+    pub(super) fn badge_count(&self) -> u32 {
+        if self.sample_with_spaces() {
+            return self.sample_badge();
+        }
+        let shown = (self.connection.is_some() && !is_muted(&self.settings, &self.account_id))
+            .then(|| self.inbox_unread());
+        badge(
+            self.settings.badge_count,
+            &self.account_id,
+            shown,
+            &self.account_unread,
+            &self.unread_elsewhere,
+            |id| self.others.contains_key(id) && !is_muted(&self.settings, id),
+        )
     }
 
     /// Whether the badge counts every folder now, so each account's unread outside its

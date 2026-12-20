@@ -5,6 +5,6 @@
   "author": { "name": "Nimbra", "url": "https://nimbra.me" },
   "homepage": "https://nimbra.me",
   "repository": "https://github.com/nimbra-mail/desktop",
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
   "keywords": ["email", "mail", "gmail", "outlook", "imap"]
 }

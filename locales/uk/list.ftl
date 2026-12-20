@@ -85,10 +85,10 @@ list-empty-unlisted-title = Тут ще не все
 list-empty-unlisted-line = Решту не вдалося перевірити. Оновіть, щоб спробувати ще раз.
 # { $mailbox } is the mailbox's name, such as Snoozed.
 list-empty-title = У «{ $mailbox }» порожньо
-list-empty-snoozed-line = Натисніть H на ланцюжку, щоб відкласти його на потім.
+list-empty-snoozed-line = Натисніть H на розмові, щоб відкласти її на потім.
 list-empty-scheduled-line = Листи, надіслані пізніше, чекають тут, доки не підуть.
 list-empty-reminders-line = Натисніть H і виберіть «Нагадати, якщо немає відповіді», щоб дізнатися, коли ніхто не відповість.
-list-empty-line = Тут з’являтимуться ланцюжки.
+list-empty-line = Тут з’являтимуться розмови.
 
 ## Beside the list, before a conversation is opened
 
@@ -101,6 +101,7 @@ list-idle-unread =
         [many] { $count } непрочитаних розмов.
        *[other] { $count } непрочитаної розмови.
     }
+list-idle-drafts-line = Розпочаті листи чекають тут, доки ви їх не надішлете.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Навігація
 # Beside the Return key: it opens the conversation.
@@ -108,6 +109,7 @@ list-idle-open = Відкрити
 
 ## Inbox Zero
 
+list-inbox-zero = Inbox Zero.
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = Натисніть
 list-undo-after = для скасування
@@ -133,3 +135,5 @@ list-section-rest = РЕШТА
 
 list-drag-other-account = Ці розмови належать іншому обліковому запису.
 list-drag-already-in-inbox = Уже у «Вхідних».
+# The user, among the people a conversation names in the list ("Ana, Me").
+list-me = Я

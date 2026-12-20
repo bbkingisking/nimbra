@@ -86,6 +86,7 @@ reading-preview-failed = Não foi possível pré-visualizar o arquivo: { $error 
 reading-save-failed = Não foi possível salvar o anexo: { $error }
 reading-ask-save-failed = Não foi possível perguntar onde salvar: { $error }
 reading-download-failed = Não foi possível obter o anexo: { $error }
+reading-open-not-what-it-says = Este anexo não é o que o nome diz, por isso não foi aberto.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder } não existe, então foi salvo em Downloads.
 
@@ -234,3 +235,18 @@ reading-smime-mismatch-detail = A assinatura é válida, mas o certificado dela 
 reading-smime-invalid-detail = A mensagem mudou depois de ser assinada, ou a assinatura está danificada.
 reading-smime-encrypted-detail = Esta mensagem foi criptografada para você e descriptografada neste { -device }.
 reading-smime-locked-detail = Esta mensagem está criptografada para um certificado que não está neste { -device }. Importe-o em Ajustes para lê-la.
+
+reading-view-eml = Ver código-fonte
+reading-source-title = Código-fonte da mensagem
+reading-source-tab-full = Mensagem completa
+reading-source-tab-headers = Cabeçalhos
+reading-source-copy-eml = Copiar código-fonte
+reading-source-copy-headers = Copiar cabeçalhos
+reading-source-save-eml = Salvar código-fonte
+reading-source-loading = Carregando código-fonte…
+reading-source-unavailable = O código-fonte não está disponível para esta mensagem.
+reading-source-failed = Não foi possível carregar o código-fonte: { $error }
+reading-source-truncated = Mostrando os primeiros 256 KB para manter a visualização rápida. Use Copiar código-fonte ou Salvar código-fonte para a mensagem completa.
+reading-source-too-large = Esta mensagem tem mais de 10 MB, então não foi copiada para a área de transferência. Use Salvar código-fonte.
+reading-source-copied = Código-fonte copiado
+reading-source-saved = Salvo: { $name }

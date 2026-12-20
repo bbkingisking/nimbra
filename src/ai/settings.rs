@@ -189,6 +189,33 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// What a settings backup carries: the choices, without this computer's own parts
+    /// (where its CLIs are, which keys it has saved, the notices accepted on it).
+    pub fn for_backup(&self) -> Settings {
+        Settings {
+            claude_path: None,
+            codex_path: None,
+            antigravity_path: None,
+            keys: Vec::new(),
+            acknowledged: Vec::new(),
+            ..self.clone()
+        }
+    }
+
+    /// These choices, from a backup, over the settings `here`: this computer keeps its own
+    /// parts, so mail goes to a provider off this machine only once its notice is accepted
+    /// here (and Local is held to this machine as ever, by `model`).
+    pub fn restored_over(self, here: &Settings) -> Settings {
+        Settings {
+            claude_path: here.claude_path.clone(),
+            codex_path: here.codex_path.clone(),
+            antigravity_path: here.antigravity_path.clone(),
+            keys: here.keys.clone(),
+            acknowledged: here.acknowledged.clone(),
+            ..self
+        }
+    }
+
     /// Whether requests stay on this machine.
     pub fn stays_local(&self) -> bool {
         match self.provider {
@@ -581,6 +608,38 @@ pub fn detect_local() -> Vec<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_backup_keeps_the_choices_and_each_computer_its_own_parts() {
+        let mine = Settings {
+            on: true,
+            provider: Provider::Anthropic,
+            anthropic_model: "claude-x".into(),
+            claude_path: Some("/opt/claude".into()),
+            keys: vec![Provider::Anthropic],
+            acknowledged: vec![Provider::Anthropic],
+            limit: 20_000,
+            ..Settings::default()
+        };
+        let file = mine.for_backup();
+        assert_eq!(file.claude_path, None);
+        assert!(file.keys.is_empty() && file.acknowledged.is_empty());
+        let here = Settings {
+            codex_path: Some("/usr/bin/codex".into()),
+            keys: vec![Provider::OpenAi],
+            ..Settings::default()
+        };
+        let read = file.restored_over(&here);
+        assert!(read.on);
+        assert_eq!(read.provider, Provider::Anthropic);
+        assert_eq!(read.anthropic_model, "claude-x");
+        assert_eq!(read.limit, 20_000);
+        assert_eq!(read.codex_path, here.codex_path);
+        assert_eq!(read.keys, here.keys);
+        // Mail would go off this machine: its notice is asked for again here.
+        assert!(read.acknowledged.is_empty());
+        assert!(read.needs_notice());
+    }
 
     #[test]
     fn off_by_default_and_local_first() {

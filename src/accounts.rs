@@ -16,6 +16,28 @@ fn no_microsoft() -> SharedString {
     t!("accounts-no-microsoft")
 }
 
+/// How an account was left as another was shown (`Nimbra::left_views`): its open mailbox
+/// and list (light, as `remember_mailbox` keeps it), the thread picked and how far the list
+/// was scrolled, its own mailboxes' lists, and what they go on from. Switching back puts it
+/// on screen at once; its store's read and a check bring it up to date after.
+pub(super) struct LeftView {
+    mailbox: View,
+    /// The open label's id: label mailboxes go by position, which may move meanwhile.
+    label: Option<String>,
+    mails: Vec<Mail>,
+    /// The thread picked, by (thread, account), and its row in `mails` as a fallback.
+    open: Option<ThreadKey>,
+    selected: usize,
+    reader_idle: bool,
+    scroll: gpui::Point<gpui::Pixels>,
+    /// Its own mailboxes' lists kept for a return (not labels', which go by position).
+    cache: Vec<(View, Vec<Mail>)>,
+    next_pages: HashMap<View, String>,
+    synced_to: HashMap<String, String>,
+    account: SharedString,
+    initials: SharedString,
+}
+
 /// A browser can finish after the account has been removed. The empty ID is
 /// also a valid legacy Gmail account, so comparing account IDs alone is unsafe.
 struct BrowserLogin {
@@ -39,22 +61,20 @@ impl BrowserLogin {
 
     /// Gmail's exchange stores the token before returning. A switched-away
     /// account keeps it, but a removed one must not regain it: the token is
-    /// revoked at Google, as signing out does, then forgotten, off the UI thread.
+    /// forgotten off the UI thread, as signing out does (never revoked at Google, which
+    /// would sign the account out of Nimbra on every other device too).
     /// Whether the sign-in that finished (`saved`: its token is in the keychain) belongs
     /// to an account removed meanwhile (`listed`: whether it is listed now), whose token must
     /// not stay.
-    fn must_revoke(&self, saved: bool, listed: bool) -> bool {
+    fn must_forget(&self, saved: bool, listed: bool) -> bool {
         saved && self.listed && !listed
     }
 
     fn accept_google(&self, app: &Nimbra, saved: bool) -> bool {
         let listed = app.account_ref(&self.id).is_some();
-        if self.must_revoke(saved, listed) {
+        if self.must_forget(saved, listed) {
             let removed = self.id.clone();
-            std::thread::spawn(move || {
-                gmail::revoke_refresh_token(&removed);
-                gmail::forget_refresh_token(&removed);
-            });
+            std::thread::spawn(move || gmail::forget_refresh_token(&removed));
         }
         self.current(&app.account_id, app.account_gen, listed)
     }
@@ -303,15 +323,192 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// Shows another of the accounts signed in on this Mac.
+    /// Shows another of the accounts signed in on this Mac. One connected in the background
+    /// (`connect_others`) with its store open is handed over as it is, and comes back as it
+    /// was left (`LeftView`), at once; another connects first.
     pub(super) fn switch_account(&mut self, id: String, cx: &mut Context<Self>) {
+        if self.sample_with_spaces() {
+            self.switch_sample_account(id, cx);
+            return;
+        }
         self.leave_sidebar(cx);
         let reachable = self.config.is_some() || self.not_gmail(&id);
         if !reachable || id == self.account_id || !mail::is_account_id(&id) {
             return;
         }
+        let began = std::time::Instant::now();
+        let open = self
+            .others
+            .get(&id)
+            .cloned()
+            .zip(self.other_stores.get(&id).cloned());
+        let db = self.db_of(&id);
         self.reset_account(id, cx);
-        self.connect(false, cx);
+        self.switch_began = Some(began);
+        // Its labels as known (read from its store with the shown account's, or kept up to
+        // date while it was not shown): the sidebar lists them from the switch's first
+        // frame, not once its store is read again.
+        if let Some(labels) = self.account_labels.get(&self.account_id) {
+            self.labels = labels.clone();
+            self.labels_listed = self.labels_whole.contains(&self.account_id);
+        }
+        match open {
+            Some((client, store)) => {
+                self.connection = Some(client);
+                // Its counts as last known, kept up to date while it was not shown (its
+                // store's are older, and not read again).
+                if let Some(counts) = self.account_counts.get(&self.account_id) {
+                    self.counts = counts.clone();
+                }
+                self.bring_back_view(cx);
+                self.save_waiting_drafts(cx);
+                self.reopen_store(super::mailbox::OpenStore { store, db }, cx);
+                cx.notify();
+            }
+            None => {
+                // Not connected, so not as it was left: it opens on its Inbox.
+                self.left_views.remove(&self.account_id);
+                self.connect(false, cx);
+            }
+        }
+    }
+
+    /// Keeps how the account shown is left (`LeftView`), as another is about to be shown.
+    /// Only a list on screen whole (not a search, nor one loading).
+    fn keep_left_view(&mut self) {
+        let id = self.account_id.clone();
+        self.left_views.remove(&id);
+        if self.status != Status::Ready || self.is_demo() || self.mailbox.base() == View::Search {
+            return;
+        }
+        // As `remember_mailbox` just kept it.
+        let Some(mails) = self.cache.get(&self.mailbox).cloned() else {
+            return;
+        };
+        let label = match self.mailbox {
+            View::Label(index) => match self.labels.get(index) {
+                Some(label) => Some(label.id.clone()),
+                None => return,
+            },
+            _ => None,
+        };
+        let open = self
+            .mails
+            .get(self.selected)
+            .filter(|_| !self.done.get(self.selected).copied().unwrap_or(false))
+            .map(|mail| {
+                (
+                    super::message_window::key_of(mail),
+                    self.account_of(mail).to_string(),
+                )
+            });
+        let own = |view: &View| !view.is_every() && !matches!(view, View::Label(_));
+        let cache = self
+            .cache
+            .iter()
+            .filter(|(view, _)| own(view) && view.base() != View::Search)
+            .map(|(view, mails)| (*view, mails.clone()))
+            .collect();
+        let next_pages = self
+            .next_pages
+            .iter()
+            .filter(|(view, _)| own(view))
+            .map(|(view, next)| (*view, next.clone()))
+            .collect();
+        self.left_views.insert(
+            id,
+            LeftView {
+                mailbox: self.mailbox,
+                label,
+                mails,
+                open,
+                // Its place among the rows kept: those cleared from the list are not.
+                selected: self.done[..self.selected.min(self.done.len())]
+                    .iter()
+                    .filter(|done| !**done)
+                    .count(),
+                reader_idle: self.reader_idle,
+                scroll: self.list_scroll.offset(),
+                cache,
+                next_pages,
+                synced_to: self.synced_to.clone(),
+                account: self.account.clone(),
+                initials: self.me_initials.clone(),
+            },
+        );
+    }
+
+    /// Puts the account just switched to back on screen as it was left (`keep_left_view`),
+    /// with its labels and counts as last known (kept up to date while it was not shown).
+    /// Without a `LeftView` (or one whose label is gone) nothing changes: its store's read
+    /// shows its Inbox.
+    fn bring_back_view(&mut self, cx: &mut Context<Self>) {
+        let id = self.account_id.clone();
+        let Some(left) = self.left_views.remove(&id) else {
+            return;
+        };
+        let labels = self
+            .labels_whole
+            .contains(&id)
+            .then(|| self.account_labels.get(&id).cloned())
+            .flatten();
+        let mailbox = match &left.label {
+            Some(label) => {
+                let index = labels
+                    .as_ref()
+                    .and_then(|labels| labels.iter().position(|l| &l.id == label));
+                match index {
+                    Some(index) => View::Label(index),
+                    None => return,
+                }
+            }
+            None => left.mailbox,
+        };
+        if let Some(labels) = labels {
+            self.labels = labels;
+            self.labels_listed = true;
+        }
+        self.account = left.account;
+        self.me_initials = left.initials;
+        self.synced_to = left.synced_to;
+        self.next_pages = left.next_pages;
+        for (view, mails) in left.cache {
+            self.cache.entry(view).or_insert(mails);
+        }
+        // Every account's mailboxes outlived the switch, and may be newer than when it left.
+        let mut mails = match self.cache.get(&mailbox) {
+            Some(mails) if mailbox.is_every() => mails.clone(),
+            _ => left.mails,
+        };
+        // With what was changed here since (in every account's mailboxes), as
+        // `show_listed` lists a kept list.
+        self.pending.apply(
+            mailbox,
+            &id,
+            &mut mails,
+            false,
+            |_| false,
+            |m| m.account.clone().unwrap_or_else(|| id.clone()),
+        );
+        if !self.hidden_drafts.is_empty() {
+            mails.retain(|m| {
+                let account = m.account.clone().unwrap_or_else(|| id.clone());
+                m.id.clone()
+                    .is_none_or(|thread| !self.hidden_drafts.contains_key(&(thread, account)))
+            });
+        }
+        self.cache.insert(mailbox, mails.clone());
+        self.mailbox = mailbox;
+        self.done = vec![false; mails.len()];
+        self.mails = mails;
+        self.selected = left
+            .open
+            .and_then(|(thread, account)| self.row_of(&thread, &account))
+            .unwrap_or_else(|| left.selected.min(self.mails.len().saturating_sub(1)));
+        self.reader_idle = left.reader_idle;
+        self.list_scroll.set_offset(left.scroll);
+        self.loaded();
+        self.load_selected(cx);
     }
 
     /// Connects the account shown with its saved sign-in. `sign_in` is for when there is
@@ -587,8 +784,11 @@ impl Nimbra {
                         cx.notify();
                     }
                     // Its counts last known, until its first check: in the sidebar, its
-                    // row and the badge from launch.
-                    if let Some(kept) = tally {
+                    // row and the badge from launch. Not again when read with the shown
+                    // account's store (`keep_elsewhere`), or counted since.
+                    if let Some(kept) = tally
+                        && !this.tallies_kept.contains_key(&account)
+                    {
                         this.restore_tally(&account, kept);
                         cx.notify();
                     }
@@ -721,6 +921,9 @@ impl Nimbra {
         // again each time. Not for an account being added (its mail is not in them), and
         // without the mail of one signed out.
         self.remember_mailbox();
+        if self.account_id != id && self.account_ref(&self.account_id).is_some() {
+            self.keep_left_view();
+        }
         let listed = |account: &str| self.settings.accounts.iter().any(|a| a.id == account);
         let every: Vec<(View, Vec<Mail>)> = if listed(&id) {
             self.cache
@@ -922,6 +1125,8 @@ impl Nimbra {
             None => {
                 self.settings.accounts.push(crate::settings::AccountRef {
                     shared_mailboxes: Vec::new(),
+                    // Added in the Space shown.
+                    space: self.shown_space(),
                     nickname: String::new(),
                     color: None,
                     id: id.clone(),
@@ -1557,6 +1762,7 @@ impl Nimbra {
     /// written back after the clear, in the writer's order (as
     /// `accounts::clear_kept_mail` does).
     fn clear_kept_of(&mut self, account: &str) {
+        self.left_views.remove(account);
         if let Some(store) = self.store_of(account) {
             clear_store(&store);
         }
@@ -1569,6 +1775,7 @@ impl Nimbra {
     /// and the open mailbox loads again from the server.
     fn mail_cleared(&mut self, cx: &mut Context<Self>) {
         self.cache.clear();
+        self.left_views.clear();
         self.synced_to.clear();
         self.notify_feeds.remove(&self.account_id);
         self.forget_checked();
@@ -1611,10 +1818,10 @@ impl Nimbra {
         self.detach_account(&account);
         self.save_settings(cx);
         // Every account's mailboxes kept so far still have its mail.
-        self.cache.retain(|view, _| !view.is_every());
-        // The one open: listed again, or, with one account left on, its inbox.
+        self.forget_every();
+        // The one open: listed again, or, with one account left on (in the Space), its inbox.
         if self.mailbox.is_every() {
-            if self.settings.on_accounts().count() < 2 {
+            if self.settings.space_accounts().count() < 2 {
                 self.select_mailbox(View::Inbox, cx);
             } else {
                 self.refresh(cx);
@@ -1628,9 +1835,11 @@ impl Nimbra {
     /// the main window. Its sign-in, kept mail and settings stay for when it is on again.
     /// The last account on stays on.
     pub(super) fn turn_account_off(&mut self, account: String, cx: &mut Context<Self>) {
+        // Shown next: another of its Space's, else any.
         let Some(next) = self
             .settings
-            .on_accounts()
+            .space_accounts()
+            .chain(self.settings.on_accounts())
             .find(|a| a.id != account)
             .map(|a| a.id.clone())
         else {
@@ -1655,6 +1864,7 @@ impl Nimbra {
             if account == self.account_id {
                 return;
             }
+            self.follow_shown_space(cx);
         }
         if !nimbra_core::accounts::turn_off(&mut self.settings, &account) {
             return;
@@ -1662,10 +1872,10 @@ impl Nimbra {
         self.detach_account(&account);
         self.save_settings(cx);
         // Every account's mailboxes kept so far still have its mail.
-        self.cache.retain(|view, _| !view.is_every());
-        // The one open: listed again, or, with one account left on, its inbox.
+        self.forget_every();
+        // The one open: listed again, or, with one account left on (in the Space), its inbox.
         if self.mailbox.is_every() {
-            if self.settings.on_accounts().count() < 2 {
+            if self.settings.space_accounts().count() < 2 {
                 self.select_mailbox(View::Inbox, cx);
             } else {
                 self.refresh(cx);
@@ -1684,7 +1894,7 @@ impl Nimbra {
         self.save_settings(cx);
         self.connect_others(cx);
         // Every account's mailboxes kept so far lack its mail.
-        self.cache.retain(|view, _| !view.is_every());
+        self.forget_every();
         if self.mailbox.is_every() {
             self.refresh(cx);
         }
@@ -1692,7 +1902,9 @@ impl Nimbra {
     }
 
     pub(super) fn detach_account(&mut self, account: &str) {
+        self.forget_space_rows(account);
         self.forget_db(account);
+        self.left_views.remove(account);
         self.others.remove(account);
         self.notify_feeds.remove(account);
         self.forget_photo(account);
@@ -1730,6 +1942,7 @@ impl Nimbra {
             nimbra_core::accounts::sign_out(&gone);
             forget_previews(&gone);
         });
+        self.forget_space_rows(&account);
         self.settings.accounts.retain(|a| a.id != account);
         self.settings.muted_accounts.remove(&account);
         self.settings.off_accounts.remove(&account);
@@ -1741,6 +1954,7 @@ impl Nimbra {
             self.save_settings(cx);
         }
         self.forget_db(&account);
+        self.left_views.remove(&account);
         self.others.remove(&account);
         self.notify_feeds.remove(&account);
         self.forget_photo(&account);
@@ -1755,9 +1969,16 @@ impl Nimbra {
         self.tally.forget(&account);
         self.inboxes_saved_empty.remove(&account);
         // Another account is signed in: show that one.
-        let next = self.settings.on_accounts().next().map(|a| a.id.clone());
+        // Another of its Space's first, else any (the Space follows it).
+        let next = self
+            .settings
+            .space_accounts()
+            .chain(self.settings.on_accounts())
+            .next()
+            .map(|a| a.id.clone());
         if let Some(next) = next {
             self.switch_account(next, cx);
+            self.follow_shown_space(cx);
             // Said until the user moves on: the other account's list arriving keeps it.
             self.tell(t!("accounts-signed-out-other"));
             return;
@@ -2168,13 +2389,13 @@ mod tests {
             generation: 7,
             listed,
         };
-        assert!(login(true).must_revoke(true, false));
+        assert!(login(true).must_forget(true, false));
         // Still there: its token stays, switched away from or not.
-        assert!(!login(true).must_revoke(true, true));
+        assert!(!login(true).must_forget(true, true));
         // Nothing saved: nothing to take back.
-        assert!(!login(true).must_revoke(false, false));
+        assert!(!login(true).must_forget(false, false));
         // A new account's first sign-in: not listed before it finished.
-        assert!(!login(false).must_revoke(true, false));
+        assert!(!login(false).must_forget(true, false));
     }
 
     #[test]

@@ -122,3 +122,7 @@ palette-enter-run = 実行
 palette-hint-navigate = 選択
 palette-hint-commands = コマンド
 palette-hint-close = 閉じる
+
+menu-message-view-source = ソースを表示
+palette-view-source = ソースを表示
+palette-copy-source = ソースをコピー

@@ -50,3 +50,4 @@ settings-backup-replace-missing =
 # Follows the sentences above. { $accounts } lists the accounts the file adds to this
 # device, signed out ("a, b and c"): passwords and sign-ins are never in the file.
 settings-backup-replace-added = Het voegt ook { $accounts } toe, uitgelogd: log in zodra het klaar is.
+settings-backup-replace-spaces = De { $n } ruimtes erin vervangen de jouwe.

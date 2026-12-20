@@ -65,6 +65,13 @@ impl Peek {
         *self = Peek::new();
     }
 
+    /// In at once, as if the pointer had come to the edge (tests of the floating sidebar).
+    #[cfg(test)]
+    pub fn show_now(&mut self) {
+        self.shown = true;
+        self.since = None;
+    }
+
     /// In place or away at once, without the slide (Reduce Motion).
     pub fn settle(&mut self) {
         self.since = None;

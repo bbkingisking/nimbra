@@ -11,7 +11,7 @@ sidebar-check-mail = 新着メールを確認
 
 sidebar-offline = オフライン
 # The Offline pill when changes or mail wait to go out; $n is how many.
-sidebar-offline-waiting = オフライン · { $n }件の変更が待機中
+sidebar-offline-waiting = オフライン · { $n }件のアクションが待機中
 sidebar-offline-detail = 変更は保存され、接続が戻ると送信されます
 
 ## Search field
@@ -88,5 +88,11 @@ sidebar-accounts =
 sidebar-downloading = メールをダウンロード中
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent }%
+# While the conversations are still being listed (no percent yet): how many are kept so far.
+# { $count } is the number, written for the language.
+sidebar-downloading-count =
+    { $n ->
+       *[other] { $count }件の会話
+    }
 sidebar-downloading-tip = サーバーなしでも開いたり検索したりできるよう、メールをこのコンピュータに保存しています
 sidebar-downloaded = メールのダウンロード完了

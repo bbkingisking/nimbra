@@ -34,6 +34,9 @@ use nimbra_core::accounts::Kind as AccountKind;
 mod message_window;
 use message_window::MessageWindow;
 
+#[path = "raw_source.rs"]
+mod raw_source;
+
 #[path = "skeleton.rs"]
 mod skeleton;
 
@@ -50,6 +53,8 @@ pub(crate) use add_account::link_bindings as account_link_bindings;
 mod settings_keys;
 pub(crate) use settings_keys::bindings as settings_key_bindings;
 
+#[path = "empty_space.rs"]
+mod empty_space;
 #[path = "settings_window.rs"]
 mod settings_window;
 use settings_window::SettingsWindow;
@@ -83,7 +88,7 @@ mod mailbox;
 
 #[path = "kept.rs"]
 mod kept;
-// Links to an email (`nimbra://message/…`): opening one from another app, and Copy link.
+// Links to an email (`nimbra://message/…`): opening one from another app, and Copy Nimbra link.
 #[path = "message_links.rs"]
 mod message_links;
 // The last account's mail, read at launch while the window is made.
@@ -137,13 +142,39 @@ use sidebar::*;
 mod list;
 use list::*;
 
+// Spaces: groups of accounts, and switching between them (`spaces.rs`).
+#[path = "space_menu.rs"]
+mod space_menu;
+#[path = "space_sheet.rs"]
+mod space_sheet;
+#[path = "space_swipe.rs"]
+mod space_swipe;
+#[path = "spaces.rs"]
+pub(crate) mod spaces;
+pub use spaces::GoSpace;
+// The sample mail with Spaces: each account's own inbox, and mail arriving over time.
+#[path = "sample_spaces.rs"]
+mod sample_spaces;
+
 // Two-finger swipes on the list's rows (`swipe.rs` decides, this draws and runs them).
+#[cfg(test)]
+#[path = "account_switch_tests.rs"]
+mod account_switch_tests;
 #[cfg(test)]
 #[path = "app_tests.rs"]
 mod app_tests;
 #[cfg(test)]
 #[path = "place_tests.rs"]
 mod place_tests;
+#[cfg(test)]
+#[path = "pull_tests.rs"]
+mod pull_tests;
+#[cfg(test)]
+#[path = "sample_spaces_tests.rs"]
+mod sample_spaces_tests;
+#[cfg(test)]
+#[path = "spaces_tests.rs"]
+mod spaces_tests;
 #[path = "swiping.rs"]
 mod swiping;
 
@@ -169,6 +200,8 @@ mod panes;
 
 #[path = "pictures.rs"]
 mod pictures;
+#[path = "row_people.rs"]
+mod row_people;
 
 #[path = "shortcuts_sheet.rs"]
 mod shortcuts_sheet;
@@ -270,6 +303,8 @@ actions!(
         MenuForwardMessage,
         /// Message › Forward as Attachment (no shortcut).
         MenuForwardAsAttachment,
+        /// Message › View Source (.eml) (no shortcut).
+        MenuViewSource,
         MenuMarkDone,
         MenuMarkUnread,
         MenuStar,
@@ -309,7 +344,11 @@ actions!(
         GoDrafts,
         GoAllMail,
         GoScheduled,
-        SendScheduledNow
+        SendScheduledNow,
+        /// The next Space in the switcher, round from the last to the first (`spaces.rs`).
+        NextSpace,
+        /// The Space before.
+        PrevSpace
     ]
 );
 
@@ -372,6 +411,8 @@ enum Ask {
     AllowAssistant(String, Answer<bool>),
     /// Send a draft an assistant wrote (`mcp`), shown whole: only this yes sends it.
     SendForAssistant(Arc<AssistantSend>),
+    /// Delete a Space, by id: its accounts move to the first Space left (`spaces.rs`).
+    DeleteSpace(String),
 }
 
 /// An assistant's name as people know it: MCP clients name themselves in lower case
@@ -835,6 +876,43 @@ pub struct Nimbra {
     restore_place: Option<crate::place::Place>,
     /// Where the window is, as last saved.
     place_saved: Option<crate::place::Place>,
+    /// Where each Space not shown was left, by Space id: where switching to it goes back to
+    /// (`spaces.rs`). Kept in `place.json` with the window's own place.
+    space_places: HashMap<String, crate::place::Place>,
+    /// Each Space's lists of every account's mailboxes while another is shown, by Space id.
+    space_lists: HashMap<String, spaces::SpaceLists>,
+    /// The sample mail shows Spaces (`NIMBRA_SPACES`, for screenshots of them).
+    sample_spaces: bool,
+    /// Where each sample Space not shown was left, by Space id (`spaces::SampleSpace`).
+    sample_spaces_left: HashMap<String, spaces::SampleSpace>,
+    /// The sample's mail arriving over time, with its Spaces only (`sample_spaces.rs`).
+    sample_arrivals: Option<sample_spaces::Arrivals>,
+    /// The rows on screen are the Space left's, after a switch, until a mailbox is entered:
+    /// an every-view is then never kept as this Space's (`remember_mailbox`).
+    space_rows_stale: bool,
+    /// The Space Settings › Spaces opens on (the switcher's menu, a new Space).
+    settings_space: Option<String>,
+    /// New Space or Edit Space, open over the window (`space_sheet.rs`).
+    space_sheet: Option<space_sheet::SpaceSheet>,
+    /// A Space's right-click menu, open over the window (`space_menu.rs`).
+    space_menu: Option<space_menu::SpaceMenu>,
+    /// Home's right-click menu, in the switcher before there are Spaces (`space_menu.rs`).
+    home_menu: Option<space_menu::HomeMenu>,
+    /// The Spaces' pages over the sidebar, swiped with two fingers (`space_swipe.rs`).
+    space_pager: crate::space_pager::Pager,
+    /// Where each Space not shown had its sidebar scrolled, by Space id.
+    space_scrolls: HashMap<String, gpui::ScrollHandle>,
+    /// The switcher's items, scrolled sideways when there are more than fit.
+    space_band_scroll: crate::side_scroll::SideScroll,
+    /// The sidebars of the Spaces beside the one shown, made when a swipe starts, by id.
+    space_pages: HashMap<String, space_swipe::PageScope>,
+    /// The sidebar being drawn is another Space's page (`space_swipe::swap_scope`).
+    sidebar_preview: bool,
+    /// The keyboard's cursor in the switcher, while the sidebar's is on it: a Space's
+    /// place, or the count of them for New Space.
+    space_cursor: usize,
+    /// Debug builds: how long switching and swiping take to draw.
+    swipe_perf: space_swipe::SwipePerf,
     /// The other accounts' sidebar counts by label id, as the last listing of every
     /// account's mailboxes found them (the account shown has `counts`).
     account_counts: HashMap<String, HashMap<String, (u32, u32)>>,
@@ -868,6 +946,8 @@ pub struct Nimbra {
     fills_drawn: Vec<(String, nimbra_core::mailstore::Progress)>,
     /// What the redraw tick watches of each fill, to say in the log what holds it up.
     fill_watch: HashMap<String, kept::FillWatch>,
+    /// A pretend fill's progress, shown as a real one's (`NIMBRA_SCREEN=downloading`).
+    sample_fill: Option<nimbra_core::mailstore::Progress>,
     /// Page loads in a row that failed (`page_failed`), tried again quietly at first.
     page_failures: u32,
     /// Background checks in a row the server asked to slow down (`check_failed`).
@@ -896,6 +976,12 @@ pub struct Nimbra {
     clock_hover: Option<crate::daylight::ClockHover>,
     /// Waits for the clock's next second.
     clock_tick: Option<gpui::Task<()>>,
+    /// Which of the sun and the moon Inbox Zero shows, and the one turning into the other
+    /// where it set.
+    body_shown: Option<crate::daylight::Body>,
+    turn: Option<crate::daylight::Turn>,
+    /// Wakes Inbox Zero at six, when the other takes over.
+    turn_timer: Option<gpui::Task<()>>,
     /// When today ends, by the wall clock, and the timer that wakes the list then.
     day_ends: Option<std::time::SystemTime>,
     day_timer: Option<gpui::Task<()>>,
@@ -1014,6 +1100,11 @@ pub struct Nimbra {
     from_choices: Vec<menus::FromChoice>,
     /// Connections to the signed-in accounts that are not the one shown (by account id).
     others: HashMap<String, Arc<mail::Client>>,
+    /// How each account not shown was left (`accounts::LeftView`), by account id: switching
+    /// back to it shows that at once.
+    left_views: HashMap<String, accounts::LeftView>,
+    /// When the account shown was switched to, until its list is drawn (logged).
+    switch_began: Option<std::time::Instant>,
     /// Unread inbox conversations per account (for All inboxes and the Accounts list).
     account_unread: HashMap<String, u32>,
     /// Unread conversations in each account's own folders and labels and not in its inbox
@@ -1248,6 +1339,8 @@ pub struct Nimbra {
     /// Sidebar sections folding or unfolding right now: when it started, and a number per
     /// fold (for its animation).
     folding: HashMap<&'static str, (std::time::Instant, usize)>,
+    /// The label rows the sidebar last drew, and those that came in since (`see_labels`).
+    labels_seen: std::cell::RefCell<sidebar::LabelsSeen>,
     /// The same for labels folding the labels under them away and back, by fold key
     /// (`keyboard::TreeLabel::fold_key`).
     label_folding: HashMap<String, (std::time::Instant, usize)>,
@@ -1351,6 +1444,8 @@ pub struct Nimbra {
     leaving: HashSet<ThreadKey>,
     /// A question waiting for a yes (delete forever, delete a label).
     confirm: Option<Ask>,
+    raw_source: Option<raw_source::RawSource>,
+    raw_source_seq: u64,
     /// Writing help's cards for the open conversation (`ai_ui`): one for the whole of it and
     /// one for each message asked about from its own ⋯, each until it is closed.
     ai_cards: Vec<ai_ui::AiCard>,
@@ -1500,6 +1595,14 @@ pub struct Nimbra {
         menus::Bounds4,
         gpui::AnyWindowHandle,
     )>,
+    /// The menu beside a row's menu drawn in the same window as it (`row_sub`): Move to
+    /// or Label, as `sub_window` is where menus are windows of their own.
+    sub_inline: Option<(
+        menus::Menu,
+        gpui::Entity<MenuPopup>,
+        menus::Bounds4,
+        gpui::AnyWindowHandle,
+    )>,
     /// Where the keyboard goes back to when that menu goes (its search took it).
     menu_focus_back: Option<FocusHandle>,
     /// The Aa button's popover (`text_size.rs`), while it is open, and the message whose
@@ -1577,6 +1680,9 @@ pub struct Nimbra {
     html_shown: Option<String>,
     /// The messages whose quoted history is shown ("•••"), by key (`message_key`).
     history_shown: HashSet<String>,
+    /// The messages shown light in the dark theme (a message's ⋯, "View in light mode"),
+    /// by key (`message_key`).
+    light_shown: HashSet<String>,
     /// The long plain-text messages shown whole ("Show the whole message"), by key
     /// (`message_key`); the others show their first `reading::SHOWN_CHARS`.
     whole_shown: HashSet<String>,
@@ -1755,6 +1861,9 @@ pub struct Nimbra {
     label_account_scroll: gpui::ScrollHandle,
     pull: f32,
     pull_armed: bool,
+    /// When a pull was let go: the momentum the trackpad sends after it is the pull's,
+    /// never a scroll of the list (until the next gesture, or `PULL_COAST` at most).
+    pull_coast: Option<std::time::Instant>,
     /// The indicator settling after release: (from height, to height). `pull_gen` restarts it.
     pull_anim: Option<(f32, f32, std::time::Instant)>,
     pull_gen: usize,
@@ -1829,9 +1938,54 @@ impl Nimbra {
         if !screen.is_empty() && settings.accounts.is_empty() && settings.signatures.is_empty() {
             sample_signatures(&mut settings);
         }
+        // NIMBRA_SPACES=1: the sample's accounts in Spaces, for screenshots of the switcher.
+        let sample_spaces = sample && std::env::var_os("NIMBRA_SPACES").is_some();
+        if sample_spaces {
+            spaces::sample_spaces(&mut settings);
+            // NIMBRA_SCREEN=space-many: nine Spaces more, for the switcher's scrolling row.
+            if screen == "space-many" {
+                let first = t!("spaces-first-name");
+                for n in 0..9 {
+                    let icon = spaces::ICONS[(n + 4) % spaces::ICONS.len()];
+                    let color = nimbra_core::label_colors::PALETTE[n % 10].1;
+                    settings.add_space(
+                        &first,
+                        &t!("spaces-new-name", n = n + 4),
+                        Some(icon.into()),
+                        Some(color.to_string()),
+                    );
+                }
+            }
+            // NIMBRA_SPACE=<n>: the sample's Space at place n shown (screenshots).
+            let shown = std::env::var("NIMBRA_SPACE").ok();
+            if let Some(id) = shown
+                .and_then(|n| n.parse::<usize>().ok())
+                .and_then(|n| settings.spaces.get(n.checked_sub(1)?))
+                .map(|s| s.id.clone())
+            {
+                settings.switch_space(&id);
+            }
+            // NIMBRA_SCREEN=space-empty: a fourth Space, with no account yet, shown.
+            if screen == "space-empty" {
+                let first = t!("spaces-first-name");
+                let n = settings.spaces.len() + 1;
+                let id = settings.add_space(
+                    &first,
+                    &t!("spaces-new-name", n = n),
+                    Some("heart".into()),
+                    Some(nimbra_core::label_colors::PALETTE[8].1.to_string()),
+                );
+                settings.switch_space(&id);
+            }
+        }
         // Only use sample data when explicitly requested or testing.
         let demo = sample || cfg!(test);
-        let mails = if demo { inbox() } else { Vec::new() };
+        // With its Spaces, each sample account has an inbox of its own.
+        let mails = match (demo, sample_spaces) {
+            (true, true) => crate::data::sample_accounts::inboxes(),
+            (true, false) => inbox(),
+            (false, _) => Vec::new(),
+        };
         // Sample data never asks the network or the real store for pictures.
         let picture_lookup: Arc<dyn pictures::Lookup> = if demo {
             Arc::new(pictures::Sample(
@@ -1927,6 +2081,7 @@ impl Nimbra {
             downloaded: None,
             fills_drawn: Vec::new(),
             fill_watch: HashMap::new(),
+            sample_fill: None,
             page_failures: 0,
             check_failures: 0,
             away_waiting: HashSet::new(),
@@ -1940,6 +2095,9 @@ impl Nimbra {
             rise: None,
             clock_hover: None,
             clock_tick: None,
+            body_shown: None,
+            turn: None,
+            turn_timer: None,
             zero_seen: None,
             files_asked: HashSet::new(),
             files_asking: HashSet::new(),
@@ -2067,6 +2225,7 @@ impl Nimbra {
             sidebar_foot: Default::default(),
             last_frame: None,
             folding: HashMap::new(),
+            labels_seen: Default::default(),
             label_folding: HashMap::new(),
             filter_gen: 0,
             filter_switched: None,
@@ -2106,6 +2265,8 @@ impl Nimbra {
             left_folder: HashMap::new(),
             leaving: HashSet::new(),
             confirm: None,
+            raw_source: None,
+            raw_source_seq: 0,
             ai_cards: Vec::new(),
             ai_choices: Vec::new(),
             ai_menu_window: None,
@@ -2136,6 +2297,8 @@ impl Nimbra {
             message_windows: Vec::new(),
             pending_notes: Vec::new(),
             others: HashMap::new(),
+            left_views: HashMap::new(),
+            switch_began: None,
             account_unread: HashMap::new(),
             unread_elsewhere: HashMap::new(),
             tallies_kept: HashMap::new(),
@@ -2145,6 +2308,23 @@ impl Nimbra {
             labels_listed: false,
             restore_place: crate::place::load(),
             place_saved: None,
+            space_places: HashMap::new(),
+            space_lists: HashMap::new(),
+            sample_spaces,
+            sample_spaces_left: HashMap::new(),
+            sample_arrivals: None,
+            space_rows_stale: false,
+            settings_space: None,
+            space_sheet: None,
+            space_menu: None,
+            home_menu: None,
+            space_pager: Default::default(),
+            space_scrolls: HashMap::new(),
+            space_band_scroll: Default::default(),
+            space_pages: HashMap::new(),
+            sidebar_preview: false,
+            space_cursor: 0,
+            swipe_perf: Default::default(),
             account_counts: HashMap::new(),
             compose_host: None,
             desk_at: None,
@@ -2234,6 +2414,7 @@ impl Nimbra {
             link_peek: None,
             menu_window: None,
             menu_inline: None,
+            sub_inline: None,
             menu_focus_back: None,
             text_size_window: None,
             text_size_for: None,
@@ -2280,6 +2461,7 @@ impl Nimbra {
             mail_views,
             html_shown: None,
             history_shown: HashSet::new(),
+            light_shown: HashSet::new(),
             whole_shown: HashSet::new(),
             print_view: None,
             compose: None,
@@ -2369,6 +2551,7 @@ impl Nimbra {
             label_account_scroll: gpui::ScrollHandle::new(),
             pull: 0.,
             pull_armed: false,
+            pull_coast: None,
             pull_anim: None,
             pull_gen: 0,
             pull_hold: false,
@@ -2640,6 +2823,11 @@ impl Nimbra {
         if screen == "update-download" {
             this.pretend_update_download(cx);
         }
+        // NIMBRA_SCREEN=downloading: the sidebar's download of older mail, from listing
+        // the conversations to their messages.
+        if screen == "downloading" {
+            this.pretend_fill(cx);
+        }
         // NIMBRA_SCREEN=about opens the About panel (screenshots).
         if screen == "about" {
             cx.defer(|_| crate::about::show());
@@ -2647,6 +2835,86 @@ impl Nimbra {
         // NIMBRA_SCREEN=settings (or settings-<section>, see `settings_window::SCREENS`)
         // opens the Settings window on that section (screenshots). settings-account opens
         // it on Add account, settings-remove asks to remove an account.
+        // The Space shown's item in the switcher in view, as it first draws.
+        if this.spaces_shown() {
+            this.space_band_scroll.reveal(this.space_index());
+        }
+        // NIMBRA_SCREEN=home-menu: Home's menu in the switcher with no Spaces, as a
+        // right-click on Home leaves it.
+        if screen == "home-menu" && this.home_band_shown() {
+            this.open_home_menu((24., 820.), cx);
+        }
+        // The sample's Spaces: each account's own rows, and its mail arriving.
+        if sample_spaces {
+            this.start_sample_spaces(cx);
+            // NIMBRA_SCREEN=settings-space: the page of the Space shown.
+            if screen == "settings-space" {
+                this.settings_space = Some(this.settings.active_space_id().to_string());
+            }
+            // NIMBRA_SCREEN=space-menu: the second Space's menu, its Icon submenu open, as a
+            // right-click on its switcher item leaves it.
+            if screen == "space-menu"
+                && let Some(id) = this.settings.spaces.get(1).map(|s| s.id.clone())
+            {
+                this.open_space_menu(id, (58., 818.), cx);
+                this.space_menu_icons(true, cx);
+            }
+            // NIMBRA_SCREEN=space-menu-color: the Space shown's menu, on Color, its swatches
+            // scrolled partway (both ends fade).
+            if screen == "space-menu-color" {
+                let id = this.settings.active_space_id().to_string();
+                this.open_space_menu(id, (58., 818.), cx);
+                if let Some(menu) = this.space_menu.as_mut() {
+                    menu.swatches
+                        .scroll
+                        .set_offset(gpui::point(px(-15.), px(0.)));
+                }
+            }
+            // NIMBRA_SCREEN=space-new: New Space open.
+            if screen == "space-new" {
+                this.open_space_sheet(None, cx);
+            }
+            // NIMBRA_SCREEN=space-swipe: the sidebar held 40% of the way from the Space shown
+            // to the next, as fingers resting mid-swipe leave it.
+            if screen == "space-swipe" {
+                let home = this.space_index();
+                this.warm_space_pages();
+                this.space_pager.hold(home as f32 + 0.4, home);
+            }
+            // NIMBRA_SCREEN=space-slide: a click's switch to the Space after the one shown
+            // (before it, from the last), held 40% of the way as its rows slide.
+            if screen == "space-slide" {
+                let from = this.space_index();
+                let to = if from + 1 < this.settings.spaces.len() {
+                    from + 1
+                } else {
+                    from.saturating_sub(1)
+                };
+                if let Some(id) = this.settings.spaces.get(to).map(|s| s.id.clone())
+                    && to != from
+                {
+                    this.switch_space(&id, cx);
+                    this.warm_space_pages();
+                    this.space_pager
+                        .hold_slide(from, to, 0.4, std::time::Instant::now());
+                }
+            }
+            // NIMBRA_SCREEN=space-keys: the sidebar's keyboard cursor in the switcher, on the
+            // Space after the one shown.
+            if screen == "space-keys" {
+                this.focus_sidebar(cx);
+                let rows = this.sidebar_now().rows();
+                if let Some(at) = rows.iter().position(|r| *r == SidebarRow::Spaces) {
+                    this.sidebar_cursor = at;
+                    this.space_cursor = this.space_index() + 1;
+                }
+            }
+            // NIMBRA_SCREEN=space-swipe-play (debug builds): swipes and switches played after
+            // launch, for their timings in the log (`space_swipe::SwipePerf`).
+            if cfg!(debug_assertions) && screen == "space-swipe-play" {
+                this.play_space_swipes(cx);
+            }
+        }
         if let Some(tab) = settings_window::screen_tab(&screen) {
             let form = screen == "settings-account";
             // settings-accounts-picture: the first account shows as having a picture of the
@@ -2769,6 +3037,14 @@ impl Nimbra {
         {
             this.account_id = id;
         }
+        // The Space shown is the shown account's; each other one opens where it was left.
+        this.follow_shown_account();
+        spaces::sync_space_keys(this.spaces_shown(), cx);
+        this.space_places = this
+            .restore_place
+            .as_ref()
+            .map(|place| place.spaces.clone().into_iter().collect())
+            .unwrap_or_default();
         if this.config.is_some() || (!this.is_demo() && this.own_servers()) {
             this.status = Status::Loading;
             this.inbox_saved_empty = crate::store::Store::saved_empty(
@@ -2821,7 +3097,9 @@ impl Nimbra {
         self.account_sheet_over_main()
             || self.confirm.is_some()
             || self.new_label.is_some()
+            || self.space_sheet_here()
             || self.news.is_some()
+            || self.raw_source_over_main()
     }
 
     /// Follows a sheet or dialog opening and closing over the main window (`modal_open`),
@@ -2978,6 +3256,29 @@ impl Nimbra {
                 t!("app-full-access-body"),
                 t!("app-full-access-continue"),
             ),
+            Some(Ask::DeleteSpace(id)) => {
+                let name_of = |id: &str| {
+                    self.settings
+                        .spaces
+                        .iter()
+                        .find(|s| s.id == id)
+                        .map(|s| s.name.clone())
+                        .unwrap_or_default()
+                };
+                // Where its accounts go: the first Space left.
+                let first = self
+                    .settings
+                    .spaces
+                    .iter()
+                    .find(|s| s.id != *id)
+                    .map(|s| s.name.clone())
+                    .unwrap_or_default();
+                (
+                    t!("spaces-delete-title", name = name_of(id)),
+                    t!("spaces-delete-detail", first = first),
+                    t!("spaces-delete-confirm"),
+                )
+            }
             Some(Ask::EmptyBin(bin, accounts)) => {
                 let bin = match bin {
                     mail::Bin::Spam => "spam",
@@ -3173,6 +3474,9 @@ impl Nimbra {
                                             }
                                             Some(Ask::GrantFullAccess(granted)) => {
                                                 this.grant_full_access(granted, cx)
+                                            }
+                                            Some(Ask::DeleteSpace(id)) => {
+                                                this.delete_space(&id, cx)
                                             }
                                             Some(Ask::EmptyBin(bin, accounts)) => {
                                                 this.empty_bin(bin, accounts, cx)
@@ -3459,7 +3763,9 @@ impl Nimbra {
         cx.notify();
     }
 
-    fn save_settings(&self, _cx: &mut Context<Self>) {
+    fn save_settings(&self, cx: &mut Context<Self>) {
+        // ⌃1 to ⌃9 bound only while there are Spaces.
+        spaces::sync_space_keys(self.spaces_shown(), cx);
         // Written on the settings thread, newest last; quitting waits for it.
         if crate::settings::save(&self.settings).is_err() {
             eprintln!("nimbra: could not save settings");
@@ -3637,7 +3943,9 @@ impl Nimbra {
         }
         if self.shown_signed_out(&error) {
             self.connection = None;
-            // The stored mail belongs to that sign-in: remove it, and its key.
+            // Closed, but kept on disk: signing in again (to the same address, which the
+            // sign-in checks) opens it where it was. Only signing out or removing the
+            // account deletes it.
             self.store = None;
             self.checks.forget();
             self.offline = false;
@@ -3655,10 +3963,6 @@ impl Nimbra {
             self.forget_checked();
             let account = self.account_id.clone();
             self.forget_db(&account);
-            std::thread::spawn(move || {
-                crate::store::wipe(&account);
-                forget_previews(&account);
-            });
             self.cache.clear();
             self.mails.clear();
             self.done.clear();
@@ -3708,6 +4012,10 @@ impl Nimbra {
         let mut rows: Vec<usize> = (0..self.mails.len())
             .filter(|&i| self.shows(i, &query))
             .collect();
+        // The sample's arrivals (kept after its other rows) on top, the newest first.
+        if self.sample_spaces {
+            rows.sort_by_key(|&i| std::cmp::Reverse(self.mails[i].timestamp_ms));
+        }
         // Starred first: in the list's order, a folded section's rows left out (the open
         // thread stays open), so the keys move from one section to the next.
         if self.in_sections() {
@@ -3774,7 +4082,17 @@ impl Nimbra {
         }
     }
 
+    /// A sample row its Inbox lists until it is cleared: neither a draft nor scheduled.
+    pub(super) fn in_sample_inbox(&self, i: usize) -> bool {
+        let mail = &self.mails[i];
+        !mail.is_sample_draft() && !mail.labels.iter().any(|l| l == SCHEDULED_LABEL)
+    }
+
     fn shows(&self, i: usize, demo_query: &str) -> bool {
+        // With its Spaces, each sample account's rows are its own.
+        if self.is_demo() && !self.sample_listed_here(i) {
+            return false;
+        }
         // The sample's scheduled messages are in Scheduled only.
         if self.is_demo() && self.mails[i].labels.iter().any(|l| l == SCHEDULED_LABEL) {
             return self.mailbox.base() == View::Scheduled && !self.done[i];
@@ -3804,8 +4122,16 @@ impl Nimbra {
         if self.palette {
             self.palette_step(delta, cx);
         } else if self.pane == Pane::Sidebar {
-            let len = self.sidebar_now().rows().len();
-            self.sidebar_cursor = keyboard::step(self.sidebar_cursor, delta, len);
+            let rows = self.sidebar_now().rows();
+            let was = rows.get(self.sidebar_cursor).cloned();
+            self.sidebar_cursor = keyboard::step(self.sidebar_cursor, delta, rows.len());
+            // Into the Space switcher: on the Space shown.
+            if rows.get(self.sidebar_cursor) == Some(&SidebarRow::Spaces)
+                && was != Some(SidebarRow::Spaces)
+            {
+                self.space_cursor = self.space_index();
+                self.space_band_scroll.reveal(self.space_cursor);
+            }
             self.reveal_cursor.set(true);
         } else if delta.abs() == 1 && self.aimless() {
             // No row lit (no split) or none open (beside the reader): the first J or K
@@ -3835,6 +4161,40 @@ impl Nimbra {
                 }
             }
         }
+        cx.notify();
+    }
+
+    /// The next unread conversation below the open one, in the list's visible order, from
+    /// any account under All inboxes. None at the end of the list: it does not wrap.
+    pub(super) fn next_unread_row(&self) -> Option<usize> {
+        let visible = self.visible();
+        let at = visible.iter().position(|i| *i == self.selected)?;
+        visible[at + 1..]
+            .iter()
+            .copied()
+            .find(|&i| self.mails[i].unread)
+    }
+
+    /// Opens `next_unread_row`, as J would open a row. Nothing when none is left, or when
+    /// several conversations are picked, since then "next" is not clear.
+    pub(super) fn open_next_unread(&mut self, cx: &mut Context<Self>) {
+        if self.picked.len() > 1 {
+            return;
+        }
+        let Some(row) = self.next_unread_row() else {
+            return;
+        };
+        self.picked.clear();
+        self.pick_end = None;
+        self.list_cursor = true;
+        self.open_when_listed = None;
+        self.open(row);
+        if self.list_fills() {
+            self.load_selected(cx);
+        } else {
+            self.open_selected(cx);
+        }
+        self.reveal_row.set(true);
         cx.notify();
     }
 
@@ -3997,6 +4357,31 @@ fn subject_line(size: f32) -> f32 {
 
 /// The room at either side of a big centred title on an empty pane, when it wraps.
 pub(crate) const EMPTY_SIDE: f32 = 48.;
+
+/// The room between an empty pane's big title and the line under it: little, so the two
+/// read as one block (the title's and the line's own leading add to it).
+pub(crate) const EMPTY_TITLE_GAP: f32 = 4.;
+
+/// An empty pane's big title and the one line under it, `EMPTY_TITLE_GAP` apart: an empty
+/// mailbox, the reader waiting for a conversation, the status screen.
+fn empty_heading(title: impl IntoElement, line: impl IntoElement) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(dp(EMPTY_TITLE_GAP))
+        .child(title)
+        .child(line)
+}
+
+/// The line under an empty pane's big title (`empty_heading`).
+fn empty_line(line: impl IntoElement, color: Hsla) -> Div {
+    div()
+        .text_size(dp(15.))
+        .line_height(dp(24.))
+        .text_color(color)
+        .child(line)
+}
 
 /// A big title: a page's, a sheet's or an empty pane's, in Geist semibold at `size`.
 fn title_text(text: &str, size: f32, color: Hsla) -> Div {
@@ -4322,17 +4707,15 @@ impl Nimbra {
             .text_center()
             .bg(t.surface)
             .children(icon)
-            .child(enter(1, title_text(&title, 34., t.text).into_any_element()))
-            .child(enter(
-                2,
-                div()
-                    .max_w(dp(560.))
-                    .text_center()
-                    .text_size(dp(15.))
-                    .line_height(dp(24.))
-                    .text_color(t.text2)
-                    .child(message)
-                    .into_any_element(),
+            .child(empty_heading(
+                enter(1, title_text(&title, 34., t.text).into_any_element()),
+                enter(
+                    2,
+                    empty_line(message, t.text2)
+                        .max_w(dp(560.))
+                        .text_center()
+                        .into_any_element(),
+                ),
             ))
             .children(action_row.map(|row| enter(3, row)))
             .children(
@@ -4413,6 +4796,15 @@ impl Render for Nimbra {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // How long frames take, with `NIMBRA_FRAMES=1` (`frames.rs`).
         crate::frames::begin();
+        // How long a switch of accounts took to draw the account's list (`switch_account`).
+        if self.status == Status::Ready
+            && let Some(began) = self.switch_began.take()
+        {
+            eprintln!(
+                "nimbra: account switch drawn in {:.1} ms",
+                began.elapsed().as_secs_f64() * 1000.0
+            );
+        }
         // A reader card left behind by another thread or a new message stops its request.
         self.ai_card_follow(cx);
         // Another conversation opens at its top, not where the last one was scrolled to.
@@ -4559,8 +4951,9 @@ impl Nimbra {
             self.apply_focus(&focus, window, cx);
         }
         // The keyboard never stays with nothing: an email clicked has it, and when another
-        // conversation opens its view goes, and with it what had the keyboard; the window
-        // would then take no key until clicked again. The app's own view takes it back.
+        // conversation opens its view goes or is hidden (letting go of its focus, `wpe`),
+        // and with it what had the keyboard; the window would then take no key until
+        // clicked again. The app's own view takes it back.
         if !composing_elsewhere && window.focused(cx).is_none() {
             let focus = self.focus.clone();
             self.apply_focus(&focus, window, cx);
@@ -4795,7 +5188,9 @@ impl Nimbra {
             window.request_animation_frame();
         }
         self.move_sky(zero_shown, window, cx);
-        self.move_daylight(zero_shown, window, cx);
+        // Only the sun and the moon move; Classic has neither.
+        let daylight = zero_shown && self.look.zero == crate::list_look::ZeroLook::Daylight;
+        self.move_daylight(daylight, window, cx);
         let list_shown =
             !empty && self.list_open && matches!(self.status, Status::Demo | Status::Ready);
 
@@ -4812,6 +5207,14 @@ impl Nimbra {
                 "Mail"
             })
             .track_focus(&self.focus)
+            // A Space's menu takes the arrows, Return and Esc before anything else does.
+            .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                if (this.space_menu.is_some() && this.space_menu_key(&event.keystroke, cx))
+                    || (this.home_menu.is_some() && this.home_menu_key(&event.keystroke, cx))
+                {
+                    cx.stop_propagation();
+                }
+            }))
             .on_action(
                 cx.listener(|this, _: &crate::input::Copy, _, cx| this.copy_reader_selection(cx)),
             )
@@ -4821,7 +5224,10 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &Last, _, cx| this.step_to_end(true, cx)))
             .on_action(cx.listener(|this, _: &FocusSidebar, _, cx| this.focus_sidebar(cx)))
             .on_action(cx.listener(|this, _: &OpenSidebarRow, _, cx| {
-                if this.pane == Pane::Sidebar && !this.palette {
+                if this.space_band_cursor().is_some() && !this.palette {
+                    // In the Space switcher: the next Space.
+                    this.step_band(1, cx)
+                } else if this.pane == Pane::Sidebar && !this.palette {
                     this.open_sidebar_row(cx)
                 }
             }))
@@ -4863,6 +5269,15 @@ impl Nimbra {
                 }
             }))
             .on_action(cx.listener(|this, go: &GoNumber, _, cx| this.go_number(go.0, cx)))
+            // Doing nothing (no Spaces, or none at that place), the key goes on: the
+            // Outlook preset's ⌃5 still stars.
+            .on_action(cx.listener(|this, go: &GoSpace, _, cx| {
+                if !this.go_space(go.0, cx) {
+                    cx.propagate();
+                }
+            }))
+            .on_action(cx.listener(|this, _: &NextSpace, _, cx| this.step_space(1, cx)))
+            .on_action(cx.listener(|this, _: &PrevSpace, _, cx| this.step_space(-1, cx)))
             // A click anywhere but the sidebar gives the keys back to the list.
             .on_mouse_down(
                 MouseButton::Left,
@@ -4986,6 +5401,11 @@ impl Nimbra {
                     this.print_selected(crate::print::Scope::Message, cx)
                 }))
             })
+            .when(enabled.source, |d| {
+                d.on_action(cx.listener(|this, _: &MenuViewSource, _, cx| {
+                    this.view_message_source(0, None, cx)
+                }))
+            })
             .when(enabled.answer, |d| {
                 d.on_action(cx.listener(|this, _: &MenuReply, _, cx| {
                     this.open_compose(ComposeKind::Reply, cx)
@@ -5057,9 +5477,17 @@ impl Nimbra {
                     this.close_finder(cx);
                 } else if this.confirm.take().is_some() {
                     cx.notify();
+                } else if this.raw_source_over_main() {
+                    this.close_raw_source(cx);
                 } else if this.compose.is_none() && this.close_reader_ai_card(cx) {
                 } else if this.new_label.is_some() {
                     this.close_new_label(cx);
+                } else if this.space_menu.is_some() {
+                    this.close_space_menu(cx);
+                } else if this.home_menu.is_some() {
+                    this.close_home_menu(cx);
+                } else if this.space_sheet_here() {
+                    this.close_space_sheet(cx);
                 } else if this.news.is_some() {
                     this.close_news(cx);
                 } else if this.account_sheet_over_main() {
@@ -5197,6 +5625,9 @@ impl Nimbra {
                     .when(afloat > 0., |d| d.bg(t.surface)),
             )
             .map(|d| match self.status {
+                _ if self.in_empty_space() => {
+                    d.child(self.empty_space(&t, viewport.0 - self.sidebar_width(0.), cx))
+                }
                 _ if zero_shown => d.child(self.zero(&t, self.zero_line.showing(), cx)),
                 Status::Ready if empty && (self.next_page_coming() || self.holding_unlisted()) => {
                     d.child(self.skeleton(&t))
@@ -5272,7 +5703,9 @@ impl Nimbra {
                         .h(dp(height))
                         .overflow_hidden()
                         .occlude()
-                        .when(floating, |d| d.rounded(dp(radius)).bg(t.sidebar))
+                        .when(floating, |d| {
+                            d.rounded(dp(radius)).bg(self.space_theme(t).sidebar)
+                        })
                         // Conversations dragged over it shrink, so its rows show past them.
                         .on_drag_move::<drag_threads::DraggedThreads>(cx.listener(
                             |this, event: &gpui::DragMoveEvent<_>, _, cx| {
@@ -5377,11 +5810,23 @@ impl Nimbra {
             .when(self.new_label.is_some(), |d| {
                 d.child(self.new_label_view(&t, cx))
             })
+            .when(self.space_sheet_here(), |d| {
+                d.child(self.space_sheet_view(&t, cx))
+            })
+            .when(self.space_menu.is_some(), |d| {
+                d.child(self.space_menu_view(&t, viewport, cx))
+            })
+            .when(self.home_menu.is_some(), |d| {
+                d.child(self.home_menu_view(&t, viewport, cx))
+            })
             .when(self.account_sheet_over_main(), |d| {
                 d.child(self.account_sheet_view(&t, cx))
             })
             .when(self.confirm.is_some(), |d| {
                 d.child(self.confirm_view(&t, cx))
+            })
+            .when(self.raw_source_over_main(), |d| {
+                d.child(self.raw_source_view(&t, viewport, cx))
             })
             .when(self.news.is_some(), |d| {
                 d.child(self.news_view(&t, viewport, cx))

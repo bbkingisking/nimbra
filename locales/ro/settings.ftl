@@ -201,6 +201,10 @@ settings-unread-stand-out = Evidențiază e-mailurile necitite
 settings-unread-stand-out-detail = E-mailurile necitite îngroșate, cele citite mai discrete.
 settings-account-colors = Culorile conturilor
 settings-account-colors-detail = Într-o listă cu mai multe conturi, precum Toate inboxurile, o bară subțire în stânga fiecărui e-mail arată culoarea contului său.
+settings-inbox-zero = Inbox zero
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Soare și lună
+settings-inbox-zero-classic = Clasic
 settings-row-buttons = Butoane pe o conversație, până la patru
 settings-row-button-done = Marchează ca terminat
 settings-row-button-snooze = Amână
@@ -267,6 +271,8 @@ settings-mark-read-after =
        *[other] După { $n } de secunde
     }
 settings-mark-read-manually = Manual
+settings-space-next-unread = Spațiul deschide următorul necitit
+settings-space-next-unread-detail = La sfârșitul unui mesaj, tasta spațiu trece la următoarea conversație necitită.
 settings-original = Afișează formatarea originală
 settings-original-detail = Apăsați ⇧V pentru a comuta un singur mesaj.
 settings-images = Încarcă imaginile externe
@@ -484,6 +490,12 @@ settings-mail-here = E-mailuri pe acest { -device }
 settings-keep-mail = Păstrează e-mailurile pe acest { -device } timp de
 settings-keep-mail-every = Pentru toate conturile. Un cont poate avea propria alegere pe pagina sa, în Conturi.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } săptămână
+        [few] { $n } săptămâni
+       *[other] { $n } de săptămâni
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } lună

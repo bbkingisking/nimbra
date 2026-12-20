@@ -86,6 +86,7 @@ reading-preview-failed = 無法預覽檔案：{ $error }
 reading-save-failed = 無法儲存附件：{ $error }
 reading-ask-save-failed = 無法詢問儲存位置：{ $error }
 reading-download-failed = 無法取得附件：{ $error }
+reading-open-not-what-it-says = 此附件的內容與其名稱不符，因此未開啟。
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = 找不到「{ $folder }」，因此已儲存至「下載項目」。
 
@@ -225,3 +226,18 @@ reading-smime-mismatch-detail = 簽章有效，但其憑證屬於另一個地址
 reading-smime-invalid-detail = 郵件在簽署後遭到變更，或簽章已損毀。
 reading-smime-encrypted-detail = 這封郵件是為你加密的，並已在這部{ -device }上解密。
 reading-smime-locked-detail = 這封郵件是為不在這部{ -device }上的憑證加密的。請在設定中輸入該憑證以閱讀郵件。
+
+reading-view-eml = 檢視原始檔
+reading-source-title = 郵件原始檔
+reading-source-tab-full = 完整郵件
+reading-source-tab-headers = 郵件標頭
+reading-source-copy-eml = 複製原始檔
+reading-source-copy-headers = 複製郵件標頭
+reading-source-save-eml = 儲存原始檔
+reading-source-loading = 正在載入原始檔…
+reading-source-unavailable = 此郵件沒有可用的原始檔。
+reading-source-failed = 無法載入原始檔：{ $error }
+reading-source-truncated = 為保持流暢，僅顯示前 256 KB。請使用「複製原始檔」或「儲存原始檔」取得完整郵件。
+reading-source-too-large = 此郵件大於 10 MB，未複製到剪貼簿。請改用「儲存原始檔」。
+reading-source-copied = 已複製原始檔
+reading-source-saved = 已儲存 { $name }

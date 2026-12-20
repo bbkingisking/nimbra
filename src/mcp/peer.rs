@@ -206,6 +206,7 @@ fn starter(pid: i32) -> Option<String> {
 
 #[cfg(target_os = "macos")]
 fn parent_of(pid: i32) -> Option<i32> {
+    // SAFETY: proc_bsdinfo is plain integers and byte arrays: all zeros is a valid value.
     let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
     let size = std::mem::size_of::<libc::proc_bsdinfo>() as i32;
     // SAFETY: the buffer is a proc_bsdinfo of the size given.

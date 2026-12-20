@@ -71,3 +71,8 @@ settings-backup-replace-missing =
 # Follows the sentences above. { $accounts } lists the accounts the file adds to this
 # device, signed out ("a, b and c"): passwords and sign-ins are never in the file.
 settings-backup-replace-added = Přidá také { $accounts }, bez přihlášení: po importu se přihlas.
+settings-backup-replace-spaces =
+    { $n ->
+        [few] Jeho { $n } prostory nahradí ty vaše.
+       *[other] Jeho { $n } prostorů nahradí ty vaše.
+    }

@@ -13,8 +13,8 @@ sidebar-offline = Hors ligne
 # The Offline pill when changes or mail wait to go out; $n is how many.
 sidebar-offline-waiting =
     { $n ->
-        [one] Hors ligne · { $n } modification en attente
-       *[other] Hors ligne · { $n } modifications en attente
+        [one] Hors ligne · { $n } action en attente
+       *[other] Hors ligne · { $n } actions en attente
     }
 sidebar-offline-detail = Les modifications sont conservées et envoyées au retour de la connexion
 
@@ -97,5 +97,12 @@ sidebar-accounts =
 sidebar-downloading = Téléchargement du courrier
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent } %
+# While the conversations are still being listed (no percent yet): how many are kept so far.
+# { $count } is the number, written for the language.
+sidebar-downloading-count =
+    { $n ->
+        [one] { $count } conversation
+       *[other] { $count } conversations
+    }
 sidebar-downloading-tip = Votre courrier est enregistré sur cet ordinateur pour s’ouvrir et se rechercher sans le serveur
 sidebar-downloaded = Courrier téléchargé

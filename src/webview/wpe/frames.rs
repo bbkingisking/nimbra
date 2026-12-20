@@ -126,7 +126,8 @@ impl Frame {
         clip: Option<Bounds<Pixels>>,
         window: &mut Window,
     ) {
-        let scale = window.scale_factor().max(0.5);
+        // The page is drawn at a whole scale (`page_scale`), and fitted to the window's.
+        let scale = super::page_scale(window.scale_factor());
         let width = self.width as f32 / scale;
         for (index, tile) in self.tiles.iter().enumerate() {
             let Some(tile) = tile else {

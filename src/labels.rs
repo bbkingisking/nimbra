@@ -599,7 +599,12 @@ impl Nimbra {
                     .cursor_pointer()
                     .when(i > 0, |d| d.border_t_1().border_color(t.border))
                     .hover(move |d| d.bg(hover))
-                    .child(menus::account_face(&email, self.photos.get(account), 24.))
+                    .child(menus::account_face(
+                        &crate::data::account_initials_of(&self.settings.accounts, &email),
+                        &email,
+                        self.photos.get(account),
+                        24.,
+                    ))
                     .child(
                         div()
                             .flex_1()
@@ -1472,11 +1477,16 @@ impl Nimbra {
             every_accounts_face(t),
             t!("labels-all-accounts"),
         )];
-        for (n, account) in self.settings.on_accounts().enumerate() {
+        for (n, account) in self.settings.space_accounts().enumerate() {
             pills.push(pill(
                 n + 1,
                 LabelAccounts::One(account.id.clone()),
-                account_face(&account.email, self.photos.get(&account.id), 18.),
+                account_face(
+                    &crate::data::account_initials(account),
+                    &account.email,
+                    self.photos.get(&account.id),
+                    18.,
+                ),
                 short(&account.email, 32),
             ));
         }
@@ -1505,9 +1515,10 @@ impl Nimbra {
         color: Option<String>,
         cx: &mut Context<Self>,
     ) {
+        // "All accounts" is the Space shown's.
         let asked: Vec<(String, String, Arc<mail::Client>)> = self
             .settings
-            .on_accounts()
+            .space_accounts()
             .filter(|a| nimbra_core::listing::label_named(self.labels_of(&a.id), &name).is_none())
             .filter_map(|a| Some((a.id.clone(), a.email.clone(), self.client_for(Some(&a.id))?)))
             .collect();
@@ -1616,9 +1627,11 @@ impl Nimbra {
                 .find(|l| &l.name == name)
                 .map(|l| l.ids.iter().map(|(account, _)| account.clone()).collect())
                 .unwrap_or_default(),
-            (_, Some(LabelAccounts::Every)) => {
-                self.settings.on_accounts().map(|a| a.id.clone()).collect()
-            }
+            (_, Some(LabelAccounts::Every)) => self
+                .settings
+                .space_accounts()
+                .map(|a| a.id.clone())
+                .collect(),
             (_, Some(LabelAccounts::One(account))) => vec![account.clone()],
             (LabelSheet::New { apply: true }, None) => self.targets_account().into_iter().collect(),
             _ => vec![self.account_id.clone()],

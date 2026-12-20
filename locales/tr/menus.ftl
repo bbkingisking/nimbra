@@ -122,3 +122,7 @@ palette-enter-run = Çalıştır
 palette-hint-navigate = Gezin
 palette-hint-commands = Komutlar
 palette-hint-close = Kapat
+
+menu-message-view-source = Kaynağı görüntüle
+palette-view-source = Kaynağı görüntüle
+palette-copy-source = Kaynağı kopyala

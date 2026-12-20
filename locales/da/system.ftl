@@ -95,7 +95,7 @@ system-mail-app-failed = Kunne ikke gøre Nimbra til standardmailprogram.
 system-taskbar-unread = { $n } ulæste
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.
-system-about-credits = © 2026 Luan Gjokaj. Nimbra er fri software under MIT-licensen, UDEN NOGEN FORM FOR GARANTI. Kildekoden findes via linket nedenfor. Den er bygget på GPUI og andre open source-biblioteker, hver under sin egen licens.
+system-about-credits = © 2026 Luan Gjokaj. Nimbra er fri software under GNU General Public License v3.0 eller nyere, UDEN NOGEN FORM FOR GARANTI. Kildekoden findes via linket nedenfor. Den er bygget på GPUI og andre open source-biblioteker, hver under sin egen licens.
 system-about-source-code = Kildekode
 system-about-license = Licens
 system-about-changelog = Ændringslog

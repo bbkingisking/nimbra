@@ -77,10 +77,10 @@ list-empty-unlisted-title = Ikke alt er her ennå
 list-empty-unlisted-line = Resten kunne ikke sjekkes. Last inn på nytt for å prøve igjen.
 # { $mailbox } is the mailbox's name, such as Snoozed.
 list-empty-title = Ingenting i { $mailbox }
-list-empty-snoozed-line = Trykk H på en tråd for å legge den bort til senere.
+list-empty-snoozed-line = Trykk H på en samtale for å legge den bort til senere.
 list-empty-scheduled-line = Meldinger du sender senere, venter her til de går.
 list-empty-reminders-line = Trykk H og velg «Påminn meg hvis ingen svar» for å få beskjed når ingen svarer.
-list-empty-line = Tråder vises her.
+list-empty-line = Samtaler vises her.
 
 ## Beside the list, before a conversation is opened
 
@@ -91,6 +91,7 @@ list-idle-unread =
         [one] { $count } ulest samtale.
        *[other] { $count } uleste samtaler.
     }
+list-idle-drafts-line = Meldinger du har begynt på, venter her til du sender dem.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Naviger
 # Beside the Return key: it opens the conversation.
@@ -98,6 +99,7 @@ list-idle-open = Åpne
 
 ## Inbox Zero
 
+list-inbox-zero = Tom innboks.
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = Trykk
 list-undo-after = for å angre
@@ -123,3 +125,5 @@ list-section-rest = ALT ANNET
 
 list-drag-other-account = De samtalene hører til en annen konto.
 list-drag-already-in-inbox = Allerede i innboksen.
+# The user, among the people a conversation names in the list ("Ana, Me").
+list-me = Meg

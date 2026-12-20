@@ -63,6 +63,8 @@ actions-menu-nowhere = Nowhere to move this to yet.
 actions-menu-copy = Copy
 actions-menu-open-link = Open link
 actions-menu-copy-link = Copy link
+# A message's ⋯ and a row's right-click menu: its nimbra:// link, which opens it in Nimbra.
+actions-menu-copy-nimbra-link = Copy Nimbra link
 # Said once the link to an email (`nimbra://message/…`) is copied.
 actions-link-copied = Link copied
 
@@ -219,3 +221,7 @@ actions-swipe-button-star-tip = Star
 actions-swipe-button-unstar = Unstar
 actions-swipe-button-unstar-tip = Remove star
 actions-message-deleted = Message moved to Trash
+
+actions-menu-view-source = View source
+# A message's ⋯ menu, in the dark theme: a switch between its email light and dark.
+actions-menu-appearance = Appearance

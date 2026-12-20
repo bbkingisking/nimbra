@@ -32,7 +32,7 @@
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux: Ubuntu 24.04 nebo novější" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-GPUI-8b7cff?style=flat" alt="GPUI" />
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-3da639?style=flat" alt="Licence MIT" /></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3da639?style=flat" alt="Licence GPL-3.0" /></a>
     <a href="https://nimbra.me/discord"><img src="https://img.shields.io/badge/chat-Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord" /></a>
   </p>
 
@@ -62,6 +62,7 @@
 - **Rychlá od základu.** Nativní Rust vykreslovaný na GPU, žádný Electron. Otevře se rovnou do tvé pošty.
 - **Jedna klávesa na všechno.** `E` hotovo, `H` odložit, `R` odpovědět, `/` hledat a `⌘K` najde jakoukoli akci.
 - **Všechny účty v jedné schránce.** Gmail, Microsoft, IMAP a JMAP, s jedním hledáním napříč všemi.
+- **Prostory.** Seskup účty do prostorů Práce, Osobní a dalších, každý s vlastní doručenou poštou, hledáním a nabídkou Od, a přepínej tahem nebo klávesou.
 - **Rozdělená pošta.** Primární, Aktualizace, Promo akce a Sociální sítě z Gmailu, každá s vlastním počtem.
 - **Odložení a připomenutí,** vrácení odeslání a odeslání později, u každého účtu.
 - **Tvoje pošta zůstává ve tvém počítači,** šifrovaná, a funguje i offline.
@@ -70,6 +71,88 @@
 - **Mluví tvým jazykem,** podle tvého systému.
 
 [Všechno, co umí](../../docs/guide.md#features)
+
+## Motivy
+
+Šest barevných sad, každá ve světlé i tmavé verzi, a seznam rozložený podle tebe: vedle panelu čtení nebo přes celé okno, ve třech hustotách. Vše najdeš v Nastavení › Vzhled. [Vyzkoušej je všechny na nimbra.me/themes](https://nimbra.me/themes).
+
+### Rozvržení
+
+<table>
+  <tr>
+    <th>Vpravo od seznamu</th>
+    <th>Bez rozdělení</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Seznam vedle panelu čtení, v hustotě Výchozí." width="100%" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="Seznam přes celé okno, jeden řádek na položku (Volná)." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+### Barvy
+
+<table>
+  <tr>
+    <th>Nimbra</th>
+    <th>Mono</th>
+    <th>One</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Nimbra v barvách Nimbra: postranní panel, seznam a otevřený newsletter." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/mono-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/mono-light.webp" alt="Nimbra v barvách Mono: postranní panel, seznam a otevřený newsletter." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/one-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/one-light.webp" alt="Nimbra v barvách One: postranní panel, seznam a otevřený newsletter." width="100%" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <th>Nord</th>
+    <th>JetBrains</th>
+    <th>Meridian</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nord-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nord-light.webp" alt="Nimbra v barvách Nord: postranní panel, seznam a otevřený newsletter." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/jetbrains-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/jetbrains-light.webp" alt="Nimbra v barvách JetBrains: postranní panel, seznam a otevřený newsletter." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/meridian-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/meridian-light.webp" alt="Nimbra v barvách Meridian: postranní panel, seznam a otevřený newsletter." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
 
 ## Účty
 
@@ -89,8 +172,12 @@ Nová pošta dorazí hned tam, kde to server podporuje (IMAP IDLE, JMAP push), a
 - **Mac** (macOS 12+): [`Nimbra.dmg`](https://nimbra.me/download) nebo `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows** (10 a 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Windows může varovat před neznámým vydavatelem: zvol **Další informace** a pak **Přesto spustit**.
 - **Linux** (Ubuntu 24.04+, Debian; x86_64 a arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
+- **Fedora 40+, openSUSE Tumbleweed:** `sudo dnf install ./nimbra-<version>-1.<arch>.rpm` (na openSUSE `zypper install`)
+- **Arch, Manjaro, EndeavourOS, Arch Linux ARM:** jednou přidej repozitář Nimbry, jak ukazuje [nimbra.me/downloads](https://nimbra.me/downloads), a pak `sudo pacman -Syu nimbra-bin`. Nebo si stáhni `PKGBUILD` z vydání a spusť `makepkg -si`.
+- **Jakákoli distribuce, nic k instalaci:** AppImage z vydání (`nimbra-<version>-linux-<arch>.AppImage`, s WPE WebKit uvnitř): nastav mu `chmod +x` a spusť ho. Potřebuje glibc 2.35 nebo novější (Ubuntu 22.04, Debian 12, Fedora 36 a novější).
+- **Nebo** tarball z vydání a pak `./install.sh` (do `~/.local`, bez roota).
 
-Nimbra se sama aktualizuje na všech třech systémech. Je ve verzi alfa: počítej s nedodělky. [Připojení pošty](../../docs/accounts.md) pokrývá Gmail, Microsoft, IMAP a JMAP, v [CHANGELOG.md](../../CHANGELOG.md) najdeš novinky a [Vývoj Nimbry](../../docs/development.md) popisuje, jak si ji sestavit.
+Nimbra se sama aktualizuje na Macu a ve Windows, na Linuxu s aktualizacemi systému: balíčky .deb a .rpm přidají repozitář Nimbry (apt, dnf, zypper), na Archu přináší nové verze `pacman -Syu` a Nimbra z AppImage i z tarballu se aktualizuje sama. Každý linuxový balíček i repozitář je podepsaný klíčem `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`. Je ve verzi alfa: počítej s nedodělky. [Připojení pošty](../../docs/accounts.md) pokrývá Gmail, Microsoft, IMAP a JMAP, v [CHANGELOG.md](../../CHANGELOG.md) najdeš novinky a [Vývoj Nimbry](../../docs/development.md) popisuje, jak si ji sestavit.
 
 <a id="keys"></a>
 
@@ -135,4 +222,4 @@ Opravy chyb jsou vítány; u čehokoli většího nejdřív založ diskusi. [CON
 
 ## Licence
 
-[MIT](../../LICENSE)
+Nimbra je svobodný software pod licencí GNU General Public License v3.0 nebo novější ([LICENSE](../../LICENSE)), s dodatečným svolením pro obchody s aplikacemi ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): kdokoli smí šířit Nimbru nebo její fork přes App Store, Google Play nebo Microsoft Store, pokud její zdrojový kód zůstane dostupný pod stejnou licencí. Verze vydané před touto změnou byly pod licencí MIT ([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).

@@ -81,20 +81,31 @@ pub(super) fn embed(pane: &Entity<PaneView>) -> impl IntoElement {
 
 fn sidebar(nimbra: &mut Nimbra, window: &mut Window, cx: &mut Context<Nimbra>) -> AnyElement {
     nimbra.scroll_sidebar_at_edge(window, cx);
-    let t = nimbra.theme();
+    let began = std::time::Instant::now();
+    // Tinted with the colour of the Space shown (blended while Spaces are switched).
+    let t = nimbra.space_theme(nimbra.theme());
     let floating = nimbra.sidebar_floats();
-    nimbra.sidebar(&t, floating, cx).into_any_element()
+    // While a swipe moves the Spaces' pages: the ones beside the Space shown.
+    let pager = nimbra.pager_frame(&t, cx);
+    let sidebar = nimbra.sidebar(&t, floating, pager, cx).into_any_element();
+    nimbra.space_frame(began.elapsed(), window, cx);
+    sidebar
 }
 
 fn list(nimbra: &mut Nimbra, window: &mut Window, cx: &mut Context<Nimbra>) -> AnyElement {
     let t = nimbra.theme();
+    if nimbra.in_empty_space() {
+        return nimbra.empty_space_pane(&t, true);
+    }
     nimbra.list(&t, window, cx).into_any_element()
 }
 
 /// Beside the list: what is picked, the open conversation, or the pane waiting for one.
 fn reader(nimbra: &mut Nimbra, _: &mut Window, cx: &mut Context<Nimbra>) -> AnyElement {
     let t = nimbra.theme();
-    if nimbra.picked.len() >= 2 {
+    if nimbra.in_empty_space() {
+        nimbra.empty_space_pane(&t, false)
+    } else if nimbra.picked.len() >= 2 {
         nimbra.bulk_pane(&t, cx).into_any_element()
     } else if nimbra.reader_waits() {
         nimbra.idle_pane(&t).into_any_element()

@@ -86,6 +86,7 @@ reading-preview-failed = Δεν ήταν δυνατή η προεπισκόπη�
 reading-save-failed = Δεν ήταν δυνατή η αποθήκευση του συνημμένου: { $error }
 reading-ask-save-failed = Δεν ήταν δυνατή η ερώτηση για τη θέση αποθήκευσης: { $error }
 reading-download-failed = Δεν ήταν δυνατή η λήψη του συνημμένου: { $error }
+reading-open-not-what-it-says = Αυτό το συνημμένο δεν είναι αυτό που λέει το όνομά του, γι’ αυτό δεν άνοιξε.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = Ο φάκελος «{ $folder }» δεν υπάρχει, οπότε αποθηκεύτηκε στις Λήψεις.
 
@@ -234,3 +235,18 @@ reading-smime-mismatch-detail = Η υπογραφή είναι έγκυρη, α�
 reading-smime-invalid-detail = Το μήνυμα άλλαξε αφού υπογράφηκε ή η υπογραφή είναι κατεστραμμένη.
 reading-smime-encrypted-detail = Αυτό το μήνυμα κρυπτογραφήθηκε για εσάς και αποκρυπτογραφήθηκε σε αυτόν τον { -device }.
 reading-smime-locked-detail = Αυτό το μήνυμα είναι κρυπτογραφημένο για πιστοποιητικό που δεν υπάρχει σε αυτόν τον { -device }. Εισαγάγετέ το στις Ρυθμίσεις για να το διαβάσετε.
+
+reading-view-eml = Προβολή πηγαίου κώδικα
+reading-source-title = Πηγαίος κώδικας μηνύματος
+reading-source-tab-full = Ολόκληρο το μήνυμα
+reading-source-tab-headers = Κεφαλίδες
+reading-source-copy-eml = Αντιγραφή πηγαίου κώδικα
+reading-source-copy-headers = Αντιγραφή κεφαλίδων
+reading-source-save-eml = Αποθήκευση πηγαίου κώδικα
+reading-source-loading = Φόρτωση πηγαίου κώδικα…
+reading-source-unavailable = Ο πηγαίος κώδικας δεν είναι διαθέσιμος για αυτό το μήνυμα.
+reading-source-failed = Αδυναμία φόρτωσης πηγαίου κώδικα: { $error }
+reading-source-truncated = Εμφανίζονται τα πρώτα 256 KB για ομαλή απόκριση. Χρησιμοποιήστε Αντιγραφή πηγαίου κώδικα ή Αποθήκευση πηγαίου κώδικα για ολόκληρο το μήνυμα.
+reading-source-too-large = Αυτό το μήνυμα είναι μεγαλύτερο από 10 MB, οπότε δεν αντιγράφηκε στο πρόχειρο. Χρησιμοποιήστε Αποθήκευση πηγαίου κώδικα.
+reading-source-copied = Ο πηγαίος κώδικας αντιγράφηκε
+reading-source-saved = Αποθηκεύτηκε: { $name }

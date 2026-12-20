@@ -98,7 +98,7 @@ system-taskbar-unread = { $n ->
     }
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.
-system-about-credits = © 2026 Luan Gjokaj. Nimbra est un logiciel libre sous licence MIT, fourni ABSOLUMENT SANS GARANTIE. Son code source se trouve au lien ci-dessous. Il repose sur GPUI et d’autres bibliothèques open source, chacune sous sa propre licence.
+system-about-credits = © 2026 Luan Gjokaj. Nimbra est un logiciel libre sous licence GNU General Public License v3.0 ou ultérieure, fourni ABSOLUMENT SANS GARANTIE. Son code source se trouve au lien ci-dessous. Il repose sur GPUI et d’autres bibliothèques open source, chacune sous sa propre licence.
 system-about-source-code = Code source
 system-about-license = Licence
 system-about-changelog = Notes de version

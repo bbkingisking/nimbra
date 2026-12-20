@@ -46,16 +46,21 @@ impl NSRect {
 // structs above match.
 unsafe impl Encode for NSPoint {
     fn encode() -> Encoding {
+        // SAFETY: a valid encoding string, CGPoint's.
         unsafe { Encoding::from_str("{CGPoint=dd}") }
     }
 }
+// SAFETY: CGSize's encoding on 64-bit macOS, which the `repr(C)` NSSize above matches.
 unsafe impl Encode for NSSize {
     fn encode() -> Encoding {
+        // SAFETY: a valid encoding string, CGSize's.
         unsafe { Encoding::from_str("{CGSize=dd}") }
     }
 }
+// SAFETY: CGRect's encoding on 64-bit macOS, which the `repr(C)` NSRect above matches.
 unsafe impl Encode for NSRect {
     fn encode() -> Encoding {
+        // SAFETY: a valid encoding string, CGRect's.
         unsafe { Encoding::from_str("{CGRect={CGPoint=dd}{CGSize=dd}}") }
     }
 }

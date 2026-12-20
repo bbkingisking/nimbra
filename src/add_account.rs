@@ -165,10 +165,17 @@ impl Nimbra {
     /// they are an Add account sheet's, kept while that screen is up. Called as the main
     /// window draws.
     pub(super) fn keep_welcome_choices(&mut self, cx: &mut Context<Self>) {
-        let welcome = self.status == Status::SignedOut && self.settings.accounts.is_empty();
+        // An empty Space shows them too: an account added there joins it.
+        let welcome = (self.status == Status::SignedOut && self.settings.accounts.is_empty())
+            || self.in_empty_space();
         match &self.account_sheet {
             None if welcome => {
+                // An empty Space's cards sit in the pane: the keyboard stays where it was.
+                let kept = self.in_empty_space().then(|| self.pending_focus.clone());
                 self.open_account_form(None, false, cx);
+                if let Some(kept) = kept {
+                    self.pending_focus = kept;
+                }
                 if let Some(sheet) = &mut self.account_sheet {
                     sheet.on_welcome = true;
                 }
@@ -964,6 +971,8 @@ impl Nimbra {
             None => {
                 self.settings.accounts.push(crate::settings::AccountRef {
                     shared_mailboxes: Vec::new(),
+                    // Added in the Space shown.
+                    space: self.shown_space(),
                     nickname: String::new(),
                     color: None,
                     id: id.clone(),
@@ -1123,6 +1132,8 @@ impl Nimbra {
             None => {
                 let account = AccountRef {
                     shared_mailboxes: Vec::new(),
+                    // Added in the Space shown.
+                    space: self.shown_space(),
                     nickname: String::new(),
                     color: None,
                     id: id.clone(),
@@ -2608,7 +2619,8 @@ fn provider_card(
                         .text_color(t.text)
                         .child(title.to_string()),
                 )
-                .child(meta(detail.to_string(), t.text3)),
+                // Two lines at most, then "…" (a narrow window).
+                .child(meta(detail.to_string(), t.text3).line_clamp(2)),
         )
         .child(
             div()
@@ -2936,7 +2948,12 @@ impl Nimbra {
 
     /// The cards, with what goes wrong or is waited for under them: the same over the
     /// main window and in Settings. `fill` is the cards' own background.
-    fn account_choice_cards(&self, t: &Theme, fill: Hsla, cx: &mut Context<Self>) -> Div {
+    pub(super) fn account_choice_cards(
+        &self,
+        t: &Theme,
+        fill: Hsla,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let Some(sheet) = &self.account_sheet else {
             return div();
         };
@@ -3838,6 +3855,7 @@ mod tests {
     fn an_address_already_here_is_refused_however_it_signs_in() {
         let account = |id: &str, email: &str, servers: Option<Servers>| AccountRef {
             shared_mailboxes: Vec::new(),
+            space: None,
             nickname: String::new(),
             color: None,
             id: id.into(),
@@ -4116,6 +4134,44 @@ mod live {
 mod window_tests {
     use super::*;
     use crate::app::app_tests::{launched_with, server_with};
+
+    #[test]
+    fn an_empty_spaces_cards_add_the_account_into_it() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx, _, _) = crate::app::spaces_tests::launched_in_spaces(&mut app);
+        let empty = nimbra.update(cx, |n, cx| {
+            let id = n.settings.add_space("Home", "Family", None, None);
+            n.switch_space(&id, cx);
+            id
+        });
+        cx.run_until_parked();
+        // Its pane shows Add account's cards, without taking the keyboard.
+        let focused = nimbra.update_in(cx, |n, window, _| {
+            let sheet = n.account_sheet.as_ref().expect("the cards' sheet");
+            assert!(sheet.on_welcome && sheet.choosing);
+            sheet.choices.iter().any(|c| c.is_focused(window))
+        });
+        assert!(!focused);
+        // An account added from them joins the Space shown, and the Space opens on it.
+        let id = mail::new_account_id().expect("an account id");
+        nimbra.update(cx, |n, cx| {
+            n.imap_account_kept(
+                id.clone(),
+                "new@family.example".to_string(),
+                Credential::Password("pw".into()),
+                None,
+                crate::microsoft::servers("new@family.example"),
+                cx,
+            )
+        });
+        cx.run_until_parked();
+        nimbra.read_with(cx, |n, _| {
+            assert_eq!(n.settings.space_of(&id), empty);
+            assert!(!n.in_empty_space());
+            // The cards went with the empty state.
+            assert!(n.account_sheet.is_none());
+        });
+    }
 
     /// Opens the sheet to add an account, picks the card for any other address (as a click
     /// on it does), types `email` and presses Return.
@@ -4414,6 +4470,7 @@ mod signing_in_again_tests {
         let id = mail::new_account_id().expect("an account id");
         let mut account = AccountRef {
             shared_mailboxes: Vec::new(),
+            space: None,
             nickname: String::new(),
             color: None,
             id: id.clone(),

@@ -34,7 +34,7 @@ list-select = 選択
 list-deselect = 選択を解除
 list-saving-to-drafts = 下書きに保存中
 list-scheduled-to-send = 送信予定
-list-remind-if-no-reply = 3日以内に返信がなければ通知
+list-remind-if-no-reply = 3日以内に返信がなければリマインド
 
 ## Pull to refresh
 
@@ -73,10 +73,10 @@ list-empty-unlisted-title = まだすべて揃っていません
 list-empty-unlisted-line = 残りを確認できませんでした。再読み込みしてもう一度お試しください。
 # { $mailbox } is the mailbox's name, such as Snoozed.
 list-empty-title = { $mailbox }には何もありません
-list-empty-snoozed-line = スレッドでHを押すと、あとまで片付けておけます。
+list-empty-snoozed-line = 会話でHを押すと、あとまで片付けておけます。
 list-empty-scheduled-line = 「あとで送信」にしたメッセージは、送信されるまでここで待機します。
-list-empty-reminders-line = Hを押して「返信がなければ通知」を選ぶと、誰も返信しないときに知らせます。
-list-empty-line = スレッドはここに表示されます。
+list-empty-reminders-line = Hを押して「返信がなければリマインド」を選ぶと、誰も返信しないときに知らせます。
+list-empty-line = 会話はここに表示されます。
 
 ## Beside the list, before a conversation is opened
 
@@ -86,6 +86,7 @@ list-idle-unread =
         [0] 未読はありません。
        *[other] 未読の会話 { $count }件
     }
+list-idle-drafts-line = 書きかけのメッセージは、送信するまでここで待機します。
 # Beside the J and K keys: they move through the list.
 list-idle-move = 移動
 # Beside the Return key: it opens the conversation.
@@ -93,6 +94,7 @@ list-idle-open = 開く
 
 ## Inbox Zero
 
+list-inbox-zero = インボックスゼロ。
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = 取り消すには
 list-undo-after = を押します
@@ -118,3 +120,5 @@ list-section-rest = その他すべて
 
 list-drag-other-account = それらの会話は別のアカウントのものです。
 list-drag-already-in-inbox = すでに受信ボックスにあります。
+# The user, among the people a conversation names in the list ("Ana, Me").
+list-me = 自分

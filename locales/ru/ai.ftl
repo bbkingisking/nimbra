@@ -103,7 +103,7 @@ ai-card-again = Повторить
 ai-card-close = Закрыть
 ai-card-open-settings = Открыть Настройки
 # { $provider }: a company ("Anthropic") or a service's address.
-ai-card-notice = Переписка будет отправлена в { $provider } на его условиях. Это спрашивается только один раз.
+ai-card-notice = Цепочка будет отправлена в { $provider } на его условиях. Это спрашивается только один раз.
 ai-card-continue = Продолжить
 ai-card-cancel = Отменить
 ai-menu-summarize = Пересказать
@@ -143,7 +143,7 @@ ai-chip-accept = Принять
 ai-chip-decline = Вежливо отказать
 ai-chip-more-time = Попросить больше времени
 # { $provider }: a company ("Anthropic") or a service's address.
-ai-review-notice = Ваш текст и переписка, на которую вы отвечаете, будут отправлены в { $provider } на его условиях. Это спрашивается только один раз.
+ai-review-notice = Ваш текст и цепочка, на которую вы отвечаете, будут отправлены в { $provider } на его условиях. Это спрашивается только один раз.
 ai-review-nothing = Сначала напишите что-нибудь или выделите текст, который нужно изменить.
 ai-review-replace = Заменить
 ai-review-insert = Вставить

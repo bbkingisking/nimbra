@@ -19,8 +19,8 @@ reading-back-to-list = Назад до списку
 reading-toggle-list = Показати або сховати список листів
 reading-edit-draft = Редагувати чернетку
 reading-edit-draft-tip = Відкрити цю чернетку в редакторі
-reading-previous-thread = Попередній ланцюжок
-reading-next-thread = Наступний ланцюжок
+reading-previous-thread = Попередня розмова
+reading-next-thread = Наступна розмова
 
 ## A message's header
 
@@ -86,6 +86,7 @@ reading-preview-failed = Не вдалося переглянути файл: { 
 reading-save-failed = Не вдалося зберегти вкладення: { $error }
 reading-ask-save-failed = Не вдалося запитати, куди зберегти: { $error }
 reading-download-failed = Не вдалося отримати вкладення: { $error }
+reading-open-not-what-it-says = Вміст вкладення не відповідає його назві, тому його не відкрито.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = Папки «{ $folder }» немає, тому файл збережено в «Завантаження».
 
@@ -252,3 +253,18 @@ reading-smime-mismatch-detail = Підпис дійсний, але його с�
 reading-smime-invalid-detail = Лист змінився після підписання, або підпис пошкоджено.
 reading-smime-encrypted-detail = Цей лист зашифровано для вас і розшифровано на цьому { -device }.
 reading-smime-locked-detail = Цей лист зашифровано для сертифіката, якого немає на цьому { -device }. Імпортуйте його в Параметрах, щоб прочитати лист.
+
+reading-view-eml = Показати вихідний код
+reading-source-title = Вихідний код листа
+reading-source-tab-full = Увесь лист
+reading-source-tab-headers = Заголовки
+reading-source-copy-eml = Копіювати вихідний код
+reading-source-copy-headers = Копіювати заголовки
+reading-source-save-eml = Зберегти вихідний код
+reading-source-loading = Завантаження вихідного коду…
+reading-source-unavailable = Вихідний код недоступний для цього листа.
+reading-source-failed = Не вдалося завантажити вихідний код: { $error }
+reading-source-truncated = Показано перші 256 КБ, щоб перегляд працював плавно. Використовуйте Копіювати вихідний код або Зберегти вихідний код для всього листа.
+reading-source-too-large = Цей лист більший за 10 МБ, тому його не скопійовано до буфера обміну. Використовуйте Зберегти вихідний код.
+reading-source-copied = Вихідний код скопійовано
+reading-source-saved = Збережено: { $name }

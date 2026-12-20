@@ -29,6 +29,8 @@ mod platform {
     /// # Safety
     /// Main thread, with a live view.
     pub unsafe fn mark_editor(view: *mut Object) {
+        // SAFETY: main thread and a live view, as the caller promises; the C string
+        // outlives the call.
         unsafe {
             let name = std::ffi::CString::new(EDITOR).unwrap();
             let name: *mut Object =
@@ -39,6 +41,8 @@ mod platform {
 
     /// An arrow, Home, End or Page key (or another of AppKit's function keys), without ⌃.
     unsafe fn navigation_key(event: *mut Object) -> bool {
+        // SAFETY: a live key-down event from `route`; the characters are checked for nil
+        // and length before one is read.
         unsafe {
             let flags: u64 = msg_send![event, modifierFlags];
             if flags & CONTROL != 0 {
@@ -84,6 +88,8 @@ mod platform {
 
     /// The event, to go on as usual, or nothing once a web view has had it.
     unsafe fn route(event: *mut Object) -> *mut Object {
+        // SAFETY: AppKit's monitor passes a live event on the main thread; its window and
+        // first responder are checked for nil.
         unsafe {
             if !navigation_key(event) {
                 return event;
@@ -103,6 +109,7 @@ mod platform {
 
     /// The responder is the editor's web view, or a view inside it.
     unsafe fn inside_editor(responder: *mut Object) -> bool {
+        // SAFETY: a live first responder of the event's window, from `route`, on the main thread.
         unsafe {
             let is_view: BOOL = msg_send![responder, isKindOfClass: class!(NSView)];
             if is_view == NO {

@@ -19,6 +19,15 @@ use super::tools::{Tools, attachment_out, blocking, within_limit};
 use super::{SendAsked, text};
 use crate::integration::{self, Event};
 
+/// Changes which drafts each assistant wrote, off the async threads. The mail has changed by
+/// then, so a failure is printed (in the log) rather than answered: the assistant would only
+/// do it again. Unrecorded, its own draft is refused to it, as one it didn't write.
+async fn record(edit: impl FnOnce(&mut access::Access) + Send + 'static) {
+    if let Err(error) = blocking(move || access::change(edit)).await {
+        eprintln!("nimbra: assistants' drafts: {error}");
+    }
+}
+
 /// Text files this size or under come back as text.
 const MOST_INLINE_TEXT: u64 = 256 * 1024;
 /// Pictures this size or under come back as pictures.
@@ -700,10 +709,7 @@ impl Tools {
             let saved = blocking(move || client.save_draft(None, &saving)).await?;
             let (client_name, account, id) =
                 (self.client.to_string(), linked.id.clone(), saved.id.clone());
-            let _ = tokio::task::spawn_blocking(move || {
-                access::change(|a| a.remember_draft(&client_name, &account, &id, None))
-            })
-            .await;
+            record(move |a| a.remember_draft(&client_name, &account, &id, None)).await;
             Ok(Json(draft_out(&linked.email, &saved, &out, &linked.email)))
         }
         .await;
@@ -769,10 +775,7 @@ impl Tools {
                 saved.id.clone(),
                 input.draft_id.clone(),
             );
-            let _ = tokio::task::spawn_blocking(move || {
-                access::change(|a| a.remember_draft(&client_name, &account, &id, Some(&was)))
-            })
-            .await;
+            record(move |a| a.remember_draft(&client_name, &account, &id, Some(&was))).await;
             Ok(Json(draft_out(&linked.email, &saved, &out, &linked.email)))
         }
         .await;
@@ -801,10 +804,7 @@ impl Tools {
             let id = input.draft_id.clone();
             blocking(move || client.delete_draft(&id)).await?;
             let (account, id) = (linked.id.clone(), input.draft_id.clone());
-            let _ = tokio::task::spawn_blocking(move || {
-                access::change(|a| a.forget_draft(&account, &id))
-            })
-            .await;
+            record(move |a| a.forget_draft(&account, &id)).await;
             Ok(Json(DeletedOut {
                 deleted: input.draft_id.clone(),
             }))
@@ -851,10 +851,7 @@ impl Tools {
             match tokio::time::timeout(super::SEND_WAIT, answered).await {
                 Ok(Ok(Ok(status))) => {
                     let (account, id) = (linked.id.clone(), input.draft_id.clone());
-                    let _ = tokio::task::spawn_blocking(move || {
-                        access::change(|a| a.forget_draft(&account, &id))
-                    })
-                    .await;
+                    record(move |a| a.forget_draft(&account, &id)).await;
                     Ok(Json(SentOut { status }))
                 }
                 Ok(Ok(Err(why))) => Err(why),

@@ -845,6 +845,20 @@ pub(super) fn waiting_rows(
         .collect()
 }
 
+/// The messages waiting to be sent, in one row: they go by themselves once online, so
+/// there is nothing to press.
+fn waiting_mail_row(messages: usize, whose: Option<&str>) -> Option<Row> {
+    (messages > 0).then(|| Row {
+        icon: "send",
+        alert: false,
+        title: t!("compose-send").to_string(),
+        count: t!("queue-count", done = 0, total = messages).to_string(),
+        line: whose.map_or(Line::None, |whose| Line::Note(whose.to_string())),
+        press: None,
+        job: None,
+    })
+}
+
 /// What a row's second line is.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Line {
@@ -1206,6 +1220,8 @@ impl Nimbra {
                 })
                 .flatten();
             let shown = Waiting::of(&self.outbox.changes);
+            // Messages first, as the Offline pill counts them.
+            waiting.extend(waiting_mail_row(self.waiting_mail().count(), whose));
             waiting.extend(self.waiting_rows_of(&self.account_id, &shown, whose));
         }
         for (account, email, queued) in away {
@@ -2617,6 +2633,17 @@ mod tests {
             true,
         );
         assert!(sending.iter().all(|row| row.press.is_none()));
+    }
+
+    #[test]
+    fn messages_waiting_to_be_sent_have_a_row() {
+        assert!(waiting_mail_row(0, None).is_none());
+        let row = waiting_mail_row(2, None).expect("a row");
+        assert_eq!((row.icon, row.line, row.press), ("send", Line::None, None));
+        assert_eq!(
+            row.count,
+            t!("queue-count", done = 0, total = 2).to_string()
+        );
     }
 
     #[test]

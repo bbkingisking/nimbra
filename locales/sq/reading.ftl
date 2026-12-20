@@ -86,6 +86,7 @@ reading-preview-failed = Skedari nuk u parapa dot: { $error }
 reading-save-failed = Bashkëngjitja nuk u ruajt dot: { $error }
 reading-ask-save-failed = Nuk u pyet dot ku të ruhet: { $error }
 reading-download-failed = Bashkëngjitja nuk u mor dot: { $error }
+reading-open-not-what-it-says = Kjo bashkëngjitje nuk është ajo që thotë emri i saj, ndaj nuk u hap.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder } nuk ekziston, ndaj u ruajt te { $os ->
         [macos] Downloads
@@ -237,3 +238,18 @@ reading-smime-mismatch-detail = Nënshkrimi është i vlefshëm, por certifikata
 reading-smime-invalid-detail = Mesazhi ndryshoi pasi u nënshkrua, ose nënshkrimi është i dëmtuar.
 reading-smime-encrypted-detail = Ky mesazh u enkriptua për ju dhe u deshifrua në këtë { -device }.
 reading-smime-locked-detail = Ky mesazh është enkriptuar për një certifikatë që nuk është në këtë { -device }. Importojeni te Preferencat për ta lexuar.
+
+reading-view-eml = Shfaq burimin
+reading-source-title = Burimi i mesazhit
+reading-source-tab-full = Mesazhi i plotë
+reading-source-tab-headers = Kryet
+reading-source-copy-eml = Kopjo burimin
+reading-source-copy-headers = Kopjo kryet
+reading-source-save-eml = Ruaj burimin
+reading-source-loading = Po ngarkohet burimi…
+reading-source-unavailable = Burimi nuk është i disponueshëm për këtë mesazh.
+reading-source-failed = Nuk u ngarkua dot burimi: { $error }
+reading-source-truncated = Po shfaqen 256 KB e para që pamja të mbetet e shpejtë. Përdor Kopjo burimin ose Ruaj burimin për mesazhin e plotë.
+reading-source-too-large = Ky mesazh është më i madh se 10 MB, ndaj nuk u kopjua në kujtesën e përkohshme. Përdor Ruaj burimin.
+reading-source-copied = Burimi u kopjua
+reading-source-saved = U ruajt: { $name }

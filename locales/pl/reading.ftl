@@ -86,6 +86,7 @@ reading-preview-failed = Nie udało się wyświetlić podglądu pliku: { $error 
 reading-save-failed = Nie udało się zapisać załącznika: { $error }
 reading-ask-save-failed = Nie udało się zapytać, gdzie zapisać: { $error }
 reading-download-failed = Nie udało się pobrać załącznika: { $error }
+reading-open-not-what-it-says = Ten załącznik nie jest tym, na co wskazuje jego nazwa, więc nie został otwarty.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = Folder { $folder } nie istnieje, więc zapisano w Pobranych.
 
@@ -252,3 +253,18 @@ reading-smime-mismatch-detail = Podpis jest prawidłowy, ale jego certyfikat dot
 reading-smime-invalid-detail = Wiadomość zmieniła się po podpisaniu albo podpis jest uszkodzony.
 reading-smime-encrypted-detail = Ta wiadomość została zaszyfrowana dla ciebie i odszyfrowana na tym { -device }.
 reading-smime-locked-detail = Ta wiadomość jest zaszyfrowana dla certyfikatu, którego nie ma na tym { -device }. Zaimportuj go w Ustawieniach, aby ją przeczytać.
+
+reading-view-eml = Pokaż źródło
+reading-source-title = Źródło wiadomości
+reading-source-tab-full = Cała wiadomość
+reading-source-tab-headers = Nagłówki
+reading-source-copy-eml = Kopiuj źródło
+reading-source-copy-headers = Kopiuj nagłówki
+reading-source-save-eml = Zapisz źródło
+reading-source-loading = Wczytywanie źródła…
+reading-source-unavailable = Źródło nie jest dostępne dla tej wiadomości.
+reading-source-failed = Nie udało się wczytać źródła: { $error }
+reading-source-truncated = Pokazano pierwsze 256 KB, aby zachować płynność. Użyj Kopiuj źródło lub Zapisz źródło, aby uzyskać pełną wiadomość.
+reading-source-too-large = Ta wiadomość ma więcej niż 10 MB, więc nie została skopiowana do schowka. Użyj Zapisz źródło.
+reading-source-copied = Skopiowano źródło
+reading-source-saved = Zapisano: { $name }

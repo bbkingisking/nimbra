@@ -73,10 +73,10 @@ list-empty-unlisted-title = 아직 모두 표시되지 않음
 list-empty-unlisted-line = 나머지를 확인할 수 없었습니다. 다시 시도하려면 새로 고치십시오.
 # { $mailbox } is the mailbox's name, such as Snoozed.
 list-empty-title = { $mailbox }에 항목 없음
-list-empty-snoozed-line = 스레드에서 H를 누르면 나중까지 치워 둘 수 있습니다.
+list-empty-snoozed-line = 대화에서 H를 누르면 나중까지 치워 둘 수 있습니다.
 list-empty-scheduled-line = 나중에 보내기로 한 메시지는 발송될 때까지 여기에서 대기합니다.
 list-empty-reminders-line = 아무도 답장하지 않을 때 알림을 받으려면 H를 누르고 ‘답장이 없으면 알림’을 선택하십시오.
-list-empty-line = 스레드가 여기에 표시됩니다.
+list-empty-line = 대화가 여기에 표시됩니다.
 
 ## Beside the list, before a conversation is opened
 
@@ -86,6 +86,7 @@ list-idle-unread =
         [0] 읽지 않은 대화가 없습니다.
        *[other] 읽지 않은 대화 { $count }개
     }
+list-idle-drafts-line = 작성 중인 메시지는 보낼 때까지 여기에서 대기합니다.
 # Beside the J and K keys: they move through the list.
 list-idle-move = 이동
 # Beside the Return key: it opens the conversation.
@@ -93,6 +94,7 @@ list-idle-open = 열기
 
 ## Inbox Zero
 
+list-inbox-zero = 받은 편지함을 모두 비웠습니다.
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = 실행 취소하려면
 list-undo-after = 키를 누르십시오
@@ -118,3 +120,5 @@ list-section-rest = 그 외 모두
 
 list-drag-other-account = 해당 대화는 다른 계정에 속합니다.
 list-drag-already-in-inbox = 이미 받은 편지함에 있습니다.
+# The user, among the people a conversation names in the list ("Ana, Me").
+list-me = 나

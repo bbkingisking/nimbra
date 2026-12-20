@@ -95,7 +95,7 @@ system-mail-app-failed = Nimbra nu a putut fi setată ca aplicație de e-mail im
 system-taskbar-unread = Necitite: { $n }
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.
-system-about-credits = © 2026 Luan Gjokaj. Nimbra este software liber sub licența MIT, FĂRĂ NICIO GARANȚIE. Codul sursă se află la linkul de mai jos. Este construită pe GPUI și alte biblioteci open-source, fiecare sub propria licență.
+system-about-credits = © 2026 Luan Gjokaj. Nimbra este software liber sub licența GNU General Public License v3.0 sau ulterioară, FĂRĂ NICIO GARANȚIE. Codul sursă se află la linkul de mai jos. Este construită pe GPUI și alte biblioteci open-source, fiecare sub propria licență.
 system-about-source-code = Cod sursă
 system-about-license = Licență
 system-about-changelog = Noutăți

@@ -184,9 +184,15 @@ pub fn display_options() -> DisplayOptions {
     }
 }
 
-/// Main thread.
+/// Main thread. Tests never read the machine's: they run with every option off, as the
+/// Mac or desktop running them may be set otherwise (a CI Mac reducing motion would stop
+/// every slide and flying card they check).
 pub fn read_display_options() {
-    let options = platform::display_options();
+    let options = if cfg!(test) {
+        DisplayOptions::default()
+    } else {
+        platform::display_options()
+    };
     REDUCE_MOTION.store(options.reduce_motion, Ordering::Relaxed);
     REDUCE_TRANSPARENCY.store(options.reduce_transparency, Ordering::Relaxed);
     INCREASE_CONTRAST.store(options.increase_contrast, Ordering::Relaxed);
@@ -417,6 +423,8 @@ mod platform {
             {
                 let mut mask = ONLINE_BIT;
                 for kind in 0..=4 {
+                    // SAFETY: as above, a live path; `kind` is one of nw_interface_type_t's
+                    // values (0 to 4).
                     if unsafe { nw_path_uses_interface_type(path, kind) } {
                         mask |= 1 << kind;
                     }

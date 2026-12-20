@@ -244,6 +244,8 @@ mod mac {
     unsafe fn live_frame(window: *mut Object) -> Option<Rect> {
         // kCGWindowListOptionIncludingWindow: only this window.
         const ONLY: u32 = 1 << 3;
+        // SAFETY: main thread and a live window, as the caller promises; the copied window
+        // list is released below.
         unsafe {
             let number: isize = msg_send![window, windowNumber];
             let list = CGWindowListCopyWindowInfo(ONLY, u32::try_from(number).ok()?);
@@ -282,6 +284,8 @@ mod mac {
     /// # Safety
     /// Main thread.
     unsafe fn place(wall: &Wall, window_frame: Rect) {
+        // SAFETY: main thread, as the caller promises; the wall's window lives as long as
+        // the app, its screen is checked for nil.
         unsafe {
             let screen: *mut Object = msg_send![wall.window, screen];
             if screen.is_null() {
@@ -405,6 +409,8 @@ mod mac {
     /// # Safety
     /// Inside an autorelease pool.
     unsafe fn make(path: &str) -> Option<*mut c_void> {
+        // SAFETY: inside an autorelease pool, as the caller promises; each object Core
+        // Image hands back is checked for nil.
         unsafe {
             let url: *mut Object = msg_send![class!(NSURL), fileURLWithPath: ns_string(path)];
             let image: *mut Object = msg_send![class!(CIImage), imageWithContentsOfURL: url];
@@ -476,6 +482,7 @@ mod mac {
     /// # Safety
     /// Inside an autorelease pool.
     unsafe fn filter(name: &str) -> *mut Object {
+        // SAFETY: inside an autorelease pool, as the caller promises.
         unsafe { msg_send![class!(CIFilter), filterWithName: ns_string(name)] }
     }
 
@@ -483,6 +490,8 @@ mod mac {
     /// Inside an autorelease pool (the string is autoreleased).
     unsafe fn ns_string(text: &str) -> *mut Object {
         let text = CString::new(text).unwrap_or_default();
+        // SAFETY: a NUL-terminated string that outlives the call; NSString copies it,
+        // autoreleased in the caller's pool.
         unsafe { msg_send![class!(NSString), stringWithUTF8String: text.as_ptr()] }
     }
 
@@ -492,6 +501,7 @@ mod mac {
         if string.is_null() {
             return None;
         }
+        // SAFETY: an NSString, as the caller promises; its UTF-8 bytes are copied before it can go.
         unsafe {
             let utf8: *const std::ffi::c_char = msg_send![string, UTF8String];
             (!utf8.is_null()).then(|| CStr::from_ptr(utf8).to_string_lossy().into_owned())

@@ -60,6 +60,7 @@ actions-menu-nowhere = Henüz taşınacak bir yer yok.
 actions-menu-copy = Kopyala
 actions-menu-open-link = Bağlantıyı aç
 actions-menu-copy-link = Bağlantıyı kopyala
+actions-menu-copy-nimbra-link = Nimbra bağlantısını kopyala
 actions-link-copied = Bağlantı kopyalandı
 
 # The composer's signature menu.
@@ -108,7 +109,7 @@ actions-menu-delete-message = Bu iletiyi sil
 actions-menu-restore-message = Bu iletiyi geri yükle
 actions-menu-mark-unread-from-here = Buradan itibaren okunmadı yap
 actions-menu-translate = Çevir
-actions-menu-remind-if-no-reply = Yanıt gelmezse hatırlat
+actions-menu-remind-if-no-reply = Yanıt gelmezse anımsat
 
 # Emptying Spam or Trash. { $name } is the bin's name (actions-bin-spam or actions-bin-trash).
 
@@ -159,8 +160,8 @@ actions-snooze-in-three-hours = Üç saat sonra
 actions-snooze-tomorrow-morning = Yarın sabah
 actions-snooze-this-weekend = Bu hafta sonu
 actions-snooze-next-week = Gelecek hafta
-actions-snooze-no-reply-three-days = 3 gün içinde yanıt gelmezse hatırlat
-actions-snooze-no-reply-week = Bir hafta içinde yanıt gelmezse hatırlat
+actions-snooze-no-reply-three-days = 3 gün içinde yanıt gelmezse anımsat
+actions-snooze-no-reply-week = Bir hafta içinde yanıt gelmezse anımsat
 
 # After snoozing. { $when } is the date and time it comes back ("Fri, Nov 21, 9:41 PM").
 actions-snoozed-reminder = Kimse yanıt vermezse şu tarihte geri getireceğim: { $when }
@@ -215,3 +216,6 @@ actions-swipe-button-unstar = Yıldızı kaldır
 actions-swipe-button-unstar-tip = Yıldızı kaldır
 actions-message-deleted = İleti çöp kutusuna taşındı
 actions-menu-send-now = Şimdi gönder
+
+actions-menu-view-source = Kaynağı görüntüle
+actions-menu-appearance = Görünüm

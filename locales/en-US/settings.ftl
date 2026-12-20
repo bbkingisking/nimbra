@@ -202,6 +202,10 @@ settings-unread-stand-out = Make unread mail stand out
 settings-unread-stand-out-detail = Unread mail in bold, read mail quieter.
 settings-account-colors = Account colors
 settings-account-colors-detail = In a list of several accounts, such as All inboxes, a thin bar in each account’s color runs down the left of its emails.
+settings-inbox-zero = Inbox Zero
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Sun and moon
+settings-inbox-zero-classic = Classic
 # Settings › Appearance: which buttons a conversation's row in the list shows under the pointer.
 settings-row-buttons = Buttons on a conversation, up to four
 settings-row-button-done = Mark done
@@ -268,6 +272,8 @@ settings-mark-read-after =
        *[other] After { $n } seconds
     }
 settings-mark-read-manually = Manually
+settings-space-next-unread = Space opens the next unread
+settings-space-next-unread-detail = At the end of a message, Space moves on to the next unread conversation.
 settings-original = Show original formatting
 settings-original-detail = Press ⇧V to switch one message.
 settings-images = Load remote images
@@ -493,6 +499,11 @@ settings-mail-here = Mail on this { -device }
 settings-keep-mail = Keep mail on this { -device } for
 settings-keep-mail-every = For every account. An account can have its own on its page in Accounts.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } week
+       *[other] { $n } weeks
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } month
@@ -705,11 +716,11 @@ settings-assistants-clear-armed = Click again to clear
 # { $name } is the assistant, such as "Claude".
 settings-assistants-did-accounts = { $name } looked at your accounts
 settings-assistants-did-mailboxes = { $name } listed mailboxes
-settings-assistants-did-list = { $name } listed threads
+settings-assistants-did-list = { $name } listed conversations
 settings-assistants-did-search = { $name } searched your mail
-settings-assistants-did-read = { $name } read a thread
+settings-assistants-did-read = { $name } read a conversation
 settings-assistants-did-attachments = { $name } looked at attachments
-settings-assistants-did-change = { $name } organised threads
+settings-assistants-did-change = { $name } organised conversations
 settings-assistants-did-draft = { $name } wrote a draft
 settings-assistants-did-edit-draft = { $name } edited a draft
 settings-assistants-did-delete-draft = { $name } deleted a draft

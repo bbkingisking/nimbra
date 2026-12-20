@@ -1,8 +1,9 @@
 //! The mail text size: the Aa button over each message opens a small window with a slider
 //! (a small A, the sizes, a big A), a window of its own like the toolbar menus so it lies
 //! over the email's web view. ⌘+, ⌘- and ⌘0 change the same size, and Settings ›
-//! Appearance shows the same slider. Only the emails' text changes: the list, the headers
-//! and the rest of the window keep their size (⌥⌘+ and ⌥⌘- zoom everything).
+//! Appearance shows the same slider. Only the emails' text changes, and the message being
+//! written (`Nimbra::sync_editor` zooms its page): the list, the headers and the rest of
+//! the window keep their size (⌥⌘+ and ⌥⌘- zoom everything).
 
 use super::*;
 use crate::settings::TextSize;

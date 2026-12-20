@@ -101,6 +101,7 @@ list-idle-unread =
         [many] { $count } nieprzeczytanych wątków.
        *[other] { $count } nieprzeczytanego wątku.
     }
+list-idle-drafts-line = Rozpoczęte wiadomości czekają tu, aż je wyślesz.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Przeglądaj
 # Beside the Return key: it opens the conversation.
@@ -108,6 +109,7 @@ list-idle-open = Otwórz
 
 ## Inbox Zero
 
+list-inbox-zero = Inbox Zero.
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = Naciśnij
 list-undo-after = aby cofnąć
@@ -133,3 +135,5 @@ list-section-rest = CAŁA RESZTA
 
 list-drag-other-account = Te wątki należą do innego konta.
 list-drag-already-in-inbox = Już w Odebranych.
+# The user, among the people a conversation names in the list ("Ana, Me").
+list-me = Ja

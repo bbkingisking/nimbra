@@ -400,6 +400,8 @@ mod mac {
     /// A formatter for `template` in Nimbra's language with the Mac's region (German on a
     /// Mac set to Austria: "de_AT"), clock and time zone.
     unsafe fn make(template: &str, language: crate::i18n::Language) -> Option<*mut Object> {
+        // SAFETY: Foundation objects made and used on this thread, inside the pool made
+        // here and drained before each return.
         unsafe {
             let pool: *mut Object = msg_send![class!(NSAutoreleasePool), new];
             let formatter: *mut Object = msg_send![class!(NSDateFormatter), new];
@@ -451,6 +453,8 @@ mod mac {
     }
 
     unsafe fn text(formatter: *mut Object, timestamp_ms: i64) -> String {
+        // SAFETY: a live formatter of this thread, from `make`; the pool made here is
+        // drained before returning.
         unsafe {
             let pool: *mut Object = msg_send![class!(NSAutoreleasePool), new];
             let seconds = timestamp_ms as f64 / 1000.;

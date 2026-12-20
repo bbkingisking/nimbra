@@ -13,8 +13,8 @@ sidebar-offline = Frakoblet
 # The Offline pill when changes or mail wait to go out; $n is how many.
 sidebar-offline-waiting =
     { $n ->
-        [one] Frakoblet · { $n } endring venter
-       *[other] Frakoblet · { $n } endringer venter
+        [one] Frakoblet · { $n } handling venter
+       *[other] Frakoblet · { $n } handlinger venter
     }
 sidebar-offline-detail = Endringer lagres og sendes når tilkoblingen er tilbake
 
@@ -93,5 +93,12 @@ sidebar-accounts =
 sidebar-downloading = Laster ned e-post
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent } %
+# While the conversations are still being listed (no percent yet): how many are kept so far.
+# { $count } is the number, written for the language.
+sidebar-downloading-count =
+    { $n ->
+        [one] { $count } samtale
+       *[other] { $count } samtaler
+    }
 sidebar-downloading-tip = E-posten lagres på denne datamaskinen, så den kan åpnes og søkes i uten serveren
 sidebar-downloaded = E-post lastet ned

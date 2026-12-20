@@ -32,7 +32,7 @@
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux: Ubuntu 24.04 ή νεότερο" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-GPUI-8b7cff?style=flat" alt="GPUI" />
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-3da639?style=flat" alt="Άδεια MIT" /></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3da639?style=flat" alt="Άδεια GPL-3.0" /></a>
     <a href="https://nimbra.me/discord"><img src="https://img.shields.io/badge/chat-Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord" /></a>
   </p>
 
@@ -62,6 +62,7 @@
 - **Γρήγορο από τη φύση του.** Εγγενές Rust που σχεδιάζεται στη GPU, χωρίς Electron. Ανοίγει κατευθείαν στην αλληλογραφία σας.
 - **Ένα πλήκτρο για όλα.** `E` ολοκλήρωση, `H` αναβολή, `R` απάντηση, `/` αναζήτηση, και το `⌘K` βρίσκει οποιαδήποτε ενέργεια.
 - **Όλοι οι λογαριασμοί σε ένα σημείο.** Gmail, Microsoft, IMAP και JMAP, με μία αναζήτηση σε όλους.
+- **Χώροι.** Ομαδοποιήστε τους λογαριασμούς σας σε Εργασία, Προσωπικά και άλλους χώρους, καθένας με τα δικά του εισερχόμενα, αναζήτηση και μενού Από, και αλλάξτε με ένα σάρωμα ή ένα πλήκτρο.
 - **Διαχωρισμένα εισερχόμενα.** Τα Κύρια, Ενημερώσεις, Προωθήσεις και Κοινωνικά του Gmail, το καθένα με τον δικό του μετρητή.
 - **Αναβολή και υπενθυμίσεις,** αναίρεση αποστολής και αποστολή αργότερα, σε κάθε λογαριασμό.
 - **Η αλληλογραφία σας μένει στον υπολογιστή σας,** κρυπτογραφημένη, και λειτουργεί εκτός σύνδεσης.
@@ -70,6 +71,88 @@
 - **Μιλά τη γλώσσα σας,** ακολουθώντας τη γλώσσα του συστήματός σας.
 
 [Όλα όσα κάνει](../../docs/guide.md#features)
+
+## Θέματα
+
+Έξι σετ χρωμάτων, το καθένα σε ανοιχτόχρωμη και σκουρόχρωμη εκδοχή, και η λίστα στη θέση που θέλετε: δίπλα στο πλαίσιο ανάγνωσης ή σε όλο το πλάτος του παραθύρου, σε τρεις πυκνότητες. Όλα στις Ρυθμίσεις › Εμφάνιση. [Δοκιμάστε τα όλα στο nimbra.me/themes](https://nimbra.me/themes).
+
+### Διατάξεις
+
+<table>
+  <tr>
+    <th>Δεξιά της λίστας</th>
+    <th>Χωρίς διαχωρισμό</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Η λίστα δίπλα στο πλαίσιο ανάγνωσης, με πυκνότητα Προεπιλογή." width="100%" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="Η λίστα σε όλο το πλάτος του παραθύρου, μία γραμμή ανά συζήτηση (Άνετη)." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+### Χρώματα
+
+<table>
+  <tr>
+    <th>Nimbra</th>
+    <th>Mono</th>
+    <th>One</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Το Nimbra με τα χρώματα Nimbra: η πλαϊνή στήλη, η λίστα και ένα ανοιχτό ενημερωτικό δελτίο." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/mono-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/mono-light.webp" alt="Το Nimbra με τα χρώματα Mono: η πλαϊνή στήλη, η λίστα και ένα ανοιχτό ενημερωτικό δελτίο." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/one-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/one-light.webp" alt="Το Nimbra με τα χρώματα One: η πλαϊνή στήλη, η λίστα και ένα ανοιχτό ενημερωτικό δελτίο." width="100%" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <th>Nord</th>
+    <th>JetBrains</th>
+    <th>Meridian</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nord-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nord-light.webp" alt="Το Nimbra με τα χρώματα Nord: η πλαϊνή στήλη, η λίστα και ένα ανοιχτό ενημερωτικό δελτίο." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/jetbrains-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/jetbrains-light.webp" alt="Το Nimbra με τα χρώματα JetBrains: η πλαϊνή στήλη, η λίστα και ένα ανοιχτό ενημερωτικό δελτίο." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/meridian-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/meridian-light.webp" alt="Το Nimbra με τα χρώματα Meridian: η πλαϊνή στήλη, η λίστα και ένα ανοιχτό ενημερωτικό δελτίο." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
 
 ## Λογαριασμοί
 
@@ -89,8 +172,12 @@
 - **Mac** (macOS 12+): [`Nimbra.dmg`](https://nimbra.me/download) ή `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows** (10 και 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Τα Windows μπορεί να προειδοποιήσουν για άγνωστο εκδότη: επιλέξτε **Περισσότερες πληροφορίες** και μετά **Εκτέλεση οπωσδήποτε**.
 - **Linux** (Ubuntu 24.04+, Debian· x86_64 και arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
+- **Fedora 40+, openSUSE Tumbleweed:** `sudo dnf install ./nimbra-<version>-1.<arch>.rpm` (`zypper install` στο openSUSE)
+- **Arch, Manjaro, EndeavourOS, Arch Linux ARM:** προσθέστε μία φορά το αποθετήριο του Nimbra, όπως δείχνει το [nimbra.me/downloads](https://nimbra.me/downloads), και μετά `sudo pacman -Syu nimbra-bin`. Ή κατεβάστε το `PKGBUILD` της έκδοσης και μετά `makepkg -si`.
+- **Οποιαδήποτε διανομή, χωρίς εγκατάσταση:** το AppImage της έκδοσης (`nimbra-<version>-linux-<arch>.AppImage`, με ενσωματωμένο το WPE WebKit): κάντε το εκτελέσιμο με `chmod +x` και ανοίξτε το. Χρειάζεται glibc 2.35 ή νεότερη (Ubuntu 22.04, Debian 12, Fedora 36 και νεότερα).
+- **Ή** το tarball της έκδοσης και μετά `./install.sh` (στο `~/.local`, χωρίς root).
 
-Το Nimbra ενημερώνεται μόνο του και στα τρία συστήματα. Είναι σε έκδοση alpha: περιμένετε κάποιες ατέλειες. Η [Σύνδεση της αλληλογραφίας σας](../../docs/accounts.md) καλύπτει Gmail, Microsoft, IMAP και JMAP, το [CHANGELOG.md](../../CHANGELOG.md) έχει τα νέα, και η [Ανάπτυξη του Nimbra](../../docs/development.md) εξηγεί πώς να το μεταγλωττίσετε μόνοι σας.
+Το Nimbra ενημερώνεται μόνο του σε Mac και Windows, και μαζί με τις ενημερώσεις του συστήματος στο Linux: τα πακέτα .deb και .rpm προσθέτουν το αποθετήριο του Nimbra (apt, dnf, zypper), στο Arch οι νέες εκδόσεις έρχονται με `pacman -Syu`, και το Nimbra από το AppImage και το tarball ενημερώνεται μόνο του. Κάθε πακέτο και αποθετήριο για Linux είναι υπογεγραμμένο με το κλειδί `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`. Είναι σε έκδοση alpha: περιμένετε κάποιες ατέλειες. Η [Σύνδεση της αλληλογραφίας σας](../../docs/accounts.md) καλύπτει Gmail, Microsoft, IMAP και JMAP, το [CHANGELOG.md](../../CHANGELOG.md) έχει τα νέα, και η [Ανάπτυξη του Nimbra](../../docs/development.md) εξηγεί πώς να το μεταγλωττίσετε μόνοι σας.
 
 <a id="keys"></a>
 
@@ -135,4 +222,4 @@
 
 ## Άδεια χρήσης
 
-[MIT](../../LICENSE)
+Το Nimbra είναι ελεύθερο λογισμικό με την άδεια GNU General Public License v3.0 ή νεότερη ([LICENSE](../../LICENSE)), με μια επιπλέον άδεια για τα καταστήματα εφαρμογών ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): οποιοσδήποτε μπορεί να διανείμει το Nimbra ή ένα fork του μέσω του App Store, του Google Play ή του Microsoft Store, αρκεί ο πηγαίος κώδικάς του να παραμένει διαθέσιμος με την ίδια άδεια. Οι εκδόσεις που κυκλοφόρησαν πριν από αυτή την αλλαγή είχαν την άδεια MIT ([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).

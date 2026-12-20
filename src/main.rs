@@ -65,9 +65,11 @@ mod scheduled_box;
 mod scrollbars;
 mod session;
 mod shortcuts;
+mod side_scroll;
 mod sidebar_prefs;
 mod signature_images;
 mod sky;
+mod space_pager;
 mod storage;
 mod swipe;
 mod system;
@@ -121,10 +123,10 @@ use app::{
     MenuCommandPalette, MenuCompose, MenuForwardAsAttachment, MenuForwardMessage, MenuMarkDone,
     MenuMarkUnread, MenuMoveTo, MenuReload, MenuReply, MenuReplyAll, MenuReportSpam, MenuSearch,
     MenuShortcuts, MenuSnooze, MenuStar, MenuToggleList, MenuToggleOriginal, MenuToggleSidebar,
-    MenuToggleTheme, MenuTrash, MenuUndo, Minimize, Nimbra, OpenSettings, OpenSidebarRow, Print,
-    PrintMessage, Quit, ReleaseNotes, Reload, ReportProblem, ShowAll, TextBigger, TextDefault,
-    TextSmaller, ToggleList, ToggleTheme, UseDarkAppearance, UseLightAppearance,
-    UseSystemAppearance, ZoomIn, ZoomOut,
+    MenuToggleTheme, MenuTrash, MenuUndo, MenuViewSource, Minimize, Nimbra, OpenSettings,
+    OpenSidebarRow, Print, PrintMessage, Quit, ReleaseNotes, Reload, ReportProblem, ShowAll,
+    TextBigger, TextDefault, TextSmaller, ToggleList, ToggleTheme, UseDarkAppearance,
+    UseLightAppearance, UseSystemAppearance, ZoomIn, ZoomOut,
 };
 
 /// Icons are compiled into the binary so the app has no runtime file dependencies.
@@ -139,6 +141,22 @@ macro_rules! icons {
 
 static ICONS: &[(&str, &[u8])] = icons![
     "wordmark",
+    // Spaces' own (`spaces::ICONS`) and the switcher's New Space.
+    "plus",
+    "briefcase",
+    "house",
+    "heart",
+    "code",
+    "layers",
+    "pencil",
+    "palette",
+    "bell-off",
+    "eye-off",
+    "smile",
+    "user",
+    "rocket",
+    "book-open",
+    "check",
     "inbox",
     "wifi-off",
     "text-size",
@@ -191,6 +209,7 @@ static ICONS: &[(&str, &[u8])] = icons![
     "link",
     "sun",
     "moon",
+    "sun-moon",
     "sidebar",
     "back",
     "next",
@@ -366,7 +385,7 @@ fn keep_frame(window: &mut gpui::Window, cx: &mut gpui::Context<Nimbra>) {
 /// The keys that stay as they are, whatever is changed in Settings › Shortcuts: Quit, copy,
 /// zoom, Escape, switching account. Every other key is in `shortcuts::TABLE`.
 pub fn fixed_bindings() -> Vec<KeyBinding> {
-    crate::shortcuts::unique(vec![
+    let bindings = vec![
         // Copies text selected in the reader.
         KeyBinding::new("cmd-c", input::Copy, Some("Mail")),
         KeyBinding::new("ctrl-c", input::Copy, Some("Mail")),
@@ -407,7 +426,8 @@ pub fn fixed_bindings() -> Vec<KeyBinding> {
         // Escape belongs to the message editor while it has the keyboard (it closes its
         // link box). Its formatting and the composer's keys come from the table.
         KeyBinding::new("escape", gpui::NoAction, Some("Editor")),
-    ])
+    ];
+    crate::shortcuts::unique(bindings)
 }
 
 /// The fixed keys a shortcut cannot take, each with what it does (the editor's own keys
@@ -455,6 +475,7 @@ fn fixed_name(action: &str) -> SharedString {
         "PrintMessage" => t!("shortcuts-fixed-print-message"),
         "OpenSidebarRow" => t!("shortcuts-fixed-open-sidebar-row"),
         "GoNumber" => t!("shortcuts-fixed-go-number"),
+        "GoSpace" => t!("shortcuts-fixed-go-space"),
         "HideWindow" => t!("shortcuts-fixed-hide-window"),
         _ => t!("shortcuts-fixed-other"),
     }
@@ -615,6 +636,7 @@ fn app_menus() -> Vec<gpui::Menu> {
                     t!("menu-message-forward-as-attachment"),
                     MenuForwardAsAttachment,
                 ),
+                MenuItem::action(t!("menu-message-view-source"), MenuViewSource),
                 MenuItem::separator(),
                 MenuItem::action(
                     with_key(t!("menu-message-mark-done"), "mark-done"),
@@ -672,6 +694,11 @@ pub fn apply_shortcuts(cx: &mut App) {
     cx.bind_keys(app::compose_pill_bindings());
     cx.bind_keys(app::account_link_bindings());
     cx.bind_keys(app::settings_key_bindings());
+    // ⌃1 to ⌃9 (Alt off a Mac), only while there are Spaces, and before the table: a key a
+    // preset or the user gave to something else stays theirs.
+    if app::spaces::space_keys_on() {
+        cx.bind_keys(app::spaces::space_bindings());
+    }
     cx.bind_keys(shortcuts::bindings(&shortcuts::current()));
     cx.bind_keys(fixed_bindings());
     cx.set_menus(app_menus());
@@ -707,6 +734,7 @@ fn virtio_gpu() -> bool {
 }
 
 fn main() {
+    memory::shape_heap();
     // Started by an assistant as its MCP helper (an AppImage's one program): relay, and
     // nothing of the app.
     if std::env::args().nth(1).as_deref() == Some("--mcp") {
@@ -791,8 +819,17 @@ fn main() {
                 Cow::Borrowed(include_bytes!("../assets/fonts/Geist-SemiBold.ttf").as_slice()),
                 Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-Regular.ttf").as_slice()),
                 Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-Medium.ttf").as_slice()),
+                // Only for Inbox zero's Classic headline and line of the day (`theme::serif`).
+                Cow::Borrowed(
+                    include_bytes!("../assets/fonts/InstrumentSerif-Regular.ttf").as_slice(),
+                ),
+                Cow::Borrowed(
+                    include_bytes!("../assets/fonts/InstrumentSerif-Italic.ttf").as_slice(),
+                ),
             ])
             .expect("bundled fonts should load");
+        // Where Geist's capitals sit in a line, so avatars centre their initials.
+        crate::ui::measure_capitals(cx);
 
         // Arrows and the like go to a web view that has the keyboard, not through GPUI.
         webkeys::install();

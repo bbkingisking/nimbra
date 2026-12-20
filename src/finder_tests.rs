@@ -199,6 +199,52 @@ fn a_search_of_every_account_keeps_what_this_mac_found_while_a_server_fails() {
 }
 
 #[test]
+fn a_search_of_every_account_never_finds_another_spaces_kept_mail() {
+    // From the last few seconds: inside the window of mail kept on this computer.
+    let now = chrono::Utc::now().timestamp_millis();
+    let (one, two, home) = (
+        Fake::new("me@work.example"),
+        Fake::new("team@work.example"),
+        Fake::new("me@home.example"),
+    );
+    one.add(Fake::thread("w1", &["INBOX"], now - 3_000));
+    two.add(Fake::thread("w2", &["INBOX"], now - 2_000));
+    home.add(Fake::thread("h1", &["INBOX"], now - 1_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) =
+        crate::app::app_tests::launched_after(&mut app, &[one, two, home.clone()], |ids| {
+            crate::app::app_tests::left_on_all_inboxes(&ids[0])
+        });
+    nimbra.read_with(cx, |n, _| {
+        let db = n.db_of(&ids[2]).expect("the home account's kept mail");
+        db.flush(std::time::Instant::now() + Duration::from_secs(3));
+    });
+    // Without Spaces, every account's: the home account's thread too.
+    search(cx, "Subject");
+    let mut found = hits(&nimbra, cx);
+    found.sort();
+    assert_eq!(found, ["h1", "w1", "w2"]);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    // The two work accounts in a Space of their own, shown; the home one in Home.
+    nimbra.update(cx, |n, cx| {
+        let work = n.settings.add_space("Home", "Work", None, None);
+        n.set_account_space(&ids[0], &work, cx);
+        n.set_account_space(&ids[1], &work, cx);
+        assert_eq!(n.settings.active_space_id(), work);
+        n.select_mailbox(View::ALL_INBOXES, cx);
+    });
+    wait(cx, Duration::from_secs(1));
+    // Only the kept mail could still find it: its server is out of reach.
+    home.offline
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    search(cx, "Subject");
+    let mut found = hits(&nimbra, cx);
+    found.sort();
+    assert_eq!(found, ["w1", "w2"], "never Home's thread");
+}
+
+#[test]
 fn with_conversations_off_the_panel_finds_kept_messages_older_than_the_list() {
     let now = chrono::Utc::now().timestamp_millis();
     let fake = Fake::new("me@work.example");

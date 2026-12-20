@@ -231,7 +231,7 @@ impl WpeView {
         }
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let scale = window.scale_factor();
+        let scale = super::page_scale(window.scale_factor());
         let mark = mark();
         let script = c_string(&dark_script(&mark));
         let made = run(move || {
@@ -424,8 +424,10 @@ impl WpeView {
         }
     }
 
-    /// The window's scale, which follows the monitor it is on: the page is drawn at it.
+    /// The window's scale, which follows the monitor it is on: the page is drawn at it,
+    /// rounded up to a whole one (`page_scale`).
     pub fn set_scale(&self, scale: f32) {
+        let scale = super::page_scale(scale);
         if scale <= 0. || self.shared.scale.replace(scale) == scale {
             return;
         }
@@ -444,6 +446,11 @@ impl WpeView {
     pub fn set_visible(&self, visible: bool) {
         if !visible {
             self.blur();
+            // A hidden email holds the window's keyboard no more: an email left is kept
+            // (`mail_views::KEEP_LEFT`), and with its handle alive the window would still
+            // send keys to it, so the app could not take them back (`Nimbra::render`).
+            // Its next paint makes another.
+            self.shared.focus.borrow_mut().take();
         }
         self.shared.shown.set(visible);
         self.update_visible();

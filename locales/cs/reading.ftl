@@ -19,8 +19,8 @@ reading-back-to-list = Zpět na seznam
 reading-toggle-list = Zobrazit nebo skrýt seznam zpráv
 reading-edit-draft = Upravit koncept
 reading-edit-draft-tip = Otevřít tento koncept v editoru
-reading-previous-thread = Předchozí vlákno
-reading-next-thread = Další vlákno
+reading-previous-thread = Předchozí konverzace
+reading-next-thread = Další konverzace
 
 ## A message's header
 
@@ -91,6 +91,7 @@ reading-preview-failed = Náhled souboru se nepodařil: { $error }
 reading-save-failed = Přílohu nešlo uložit: { $error }
 reading-ask-save-failed = Nešlo se zeptat, kam uložit: { $error }
 reading-download-failed = Přílohu nešlo získat: { $error }
+reading-open-not-what-it-says = Tato příloha není tím, za co ji vydává její název, a proto se neotevřela.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = Složka { $folder } neexistuje, takže se uložilo do Stažených souborů.
 
@@ -269,3 +270,18 @@ reading-smime-locked-detail = Tato zpráva je zašifrovaná pro certifikát, kte
         [windows] tomto PC
        *[linux] tomto počítači
     } není. Importuj ho v Nastavení a zprávu si přečteš.
+
+reading-view-eml = Zobrazit zdroj
+reading-source-title = Zdroj zprávy
+reading-source-tab-full = Celá zpráva
+reading-source-tab-headers = Hlavičky
+reading-source-copy-eml = Kopírovat zdroj
+reading-source-copy-headers = Kopírovat hlavičky
+reading-source-save-eml = Uložit zdroj
+reading-source-loading = Načítání zdroje…
+reading-source-unavailable = Zdroj této zprávy není k dispozici.
+reading-source-failed = Nepodařilo se načíst zdroj: { $error }
+reading-source-truncated = Zobrazuje se prvních 256 KB pro plynulé prohlížení. Pro celou zprávu použijte Kopírovat zdroj nebo Uložit zdroj.
+reading-source-too-large = Tato zpráva je větší než 10 MB, proto nebyla zkopírována do schránky. Použijte raději Uložit zdroj.
+reading-source-copied = Zdroj zkopírován
+reading-source-saved = Uloženo: { $name }

@@ -36,7 +36,7 @@ fn section(settings: WindowHandle<SettingsWindow>, cx: &mut VisualTestContext) -
 fn press(
     settings: WindowHandle<SettingsWindow>,
     cx: &mut VisualTestContext,
-    id: &'static str,
+    id: impl Into<gpui::ElementId>,
     key: &'static str,
 ) {
     settings
@@ -76,12 +76,20 @@ fn every_section_opens_in_turn() {
     } else {
         "ctrl-tab"
     };
-    for _ in 1..Tab::ALL.len() {
+    for _ in 1..Tab::DRAWN.len() {
         keys(settings, cx, next);
         seen.push(section(settings, cx));
     }
-    let all: Vec<SharedString> = Tab::ALL.iter().map(|tab| tab.label()).collect();
-    assert_eq!(seen, all);
+    // In the order they are drawn: Spaces after Accounts.
+    let drawn: Vec<SharedString> = Tab::DRAWN.iter().map(|tab| tab.label()).collect();
+    assert_eq!(seen, drawn);
+    // Every section drawn once, and ⌘1 to ⌘9 keep the sections they had (Spaces is 11th).
+    let mut sorted_drawn: Vec<_> = Tab::DRAWN.iter().map(|tab| tab.label()).collect();
+    let mut sorted_all: Vec<_> = Tab::ALL.iter().map(|tab| tab.label()).collect();
+    sorted_drawn.sort();
+    sorted_all.sort();
+    assert_eq!(sorted_drawn, sorted_all);
+    assert_eq!(Tab::ALL.iter().position(|t| *t == Tab::Spaces), Some(10));
 }
 
 #[test]
@@ -162,9 +170,10 @@ fn a_backup_exported_and_imported_brings_the_settings_back() {
             .to_string()
         )
     );
-    // A setting changed since.
+    // Settings changed since, the tray's among them (#890).
     press(settings, cx, "every", "right");
     assert_eq!(every(cx), 60);
+    crate::tray::set_kept_in_tray(false);
     // Import…, the file picked in the Open dialog, and Return in "Replace your settings?".
     press(settings, cx, "backup-import", "space");
     let picked = file.clone();
@@ -176,6 +185,7 @@ fn a_backup_exported_and_imported_brings_the_settings_back() {
     assert!(asked, "the import asks first");
     keys(settings, cx, "enter");
     assert_eq!((every(cx), saved().check_every), (30, 30));
+    assert!(crate::tray::kept_in_tray(), "the tray's setting comes back");
     assert!(
         backup_note(settings, cx).is_some(),
         "it says what was imported"
@@ -594,4 +604,690 @@ fn a_shared_mailbox_removed_is_saved_without_it() {
     cx.run_until_parked();
     let left = vec!["billing@work.example".to_string()];
     assert_eq!(shared(&nimbra, cx), (left.clone(), left));
+}
+
+/// Assistants turned on, what they may do kept in memory (`mcp::access` in tests), for
+/// one test at a time: the MCP tests share both. Turned off again however the test ends.
+struct AssistantsOn(#[allow(dead_code)] tokio::sync::MutexGuard<'static, ()>);
+
+impl AssistantsOn {
+    fn with(access: crate::mcp::access::Access) -> Self {
+        let serial = futures::executor::block_on(crate::mcp::tests_serial());
+        crate::mcp::access::set_loaded(access);
+        crate::mcp::access::TEST_ON.store(true, std::sync::atomic::Ordering::SeqCst);
+        AssistantsOn(serial)
+    }
+}
+
+impl Drop for AssistantsOn {
+    fn drop(&mut self) {
+        crate::mcp::access::TEST_ON.store(false, std::sync::atomic::Ordering::SeqCst);
+        crate::mcp::access::set_loaded(Default::default());
+    }
+}
+
+/// What assistants may do, as the MCP server reads it.
+fn access_now() -> crate::mcp::access::Access {
+    crate::mcp::access::loaded().expect("the record, set by the test")
+}
+
+#[test]
+fn an_accounts_level_for_assistants_is_what_they_are_allowed() {
+    use crate::mcp::access::Level;
+    let _on = AssistantsOn::with(Default::default());
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let id = nimbra.read_with(cx, |n, _| n.settings.accounts[0].id.clone());
+    let settings = open_settings(&nimbra, cx);
+    keys(settings, cx, "cmd-8");
+    assert_eq!(section(settings, cx), Tab::Assistants.label());
+    assert_eq!(access_now().level(&id), Level::Off);
+    // The account's level: from Off to Read, then Triage.
+    press(settings, cx, "mcp-level-0", "right");
+    assert_eq!(access_now().level(&id), Level::Read);
+    press(settings, cx, "mcp-level-0", "right");
+    assert_eq!(access_now().level(&id), Level::Triage);
+    // Back to Off: the account is gone from the record, not kept at Off.
+    press(settings, cx, "mcp-level-0", "left");
+    press(settings, cx, "mcp-level-0", "left");
+    assert!(
+        !access_now().levels.contains_key(&id),
+        "{:?}",
+        access_now().levels
+    );
+}
+
+#[test]
+fn files_for_assistants_are_none_a_folder_picked_or_any() {
+    use crate::mcp::local::Files;
+    let _on = AssistantsOn::with(Default::default());
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    keys(settings, cx, "cmd-8");
+    assert_eq!(access_now().files, Files::Off);
+    let folder = crate::folders::data().expect("the tests' folder");
+    let file = folder.join("not-a-folder.txt");
+    std::fs::write(&file, "x").expect("a file in the tests' folder");
+    // A folder: the picker cancelled keeps none, a file picked is no folder.
+    press(settings, cx, "mcp-files", "right");
+    cx.simulate_path_prompt_response(|_| None);
+    cx.run_until_parked();
+    assert_eq!(access_now().files, Files::Off);
+    press(settings, cx, "mcp-files", "right");
+    cx.simulate_path_prompt_response(move |_| Some(vec![file]));
+    cx.run_until_parked();
+    assert_eq!(access_now().files, Files::Off);
+    // The folder picked is the one assistants may attach from.
+    press(settings, cx, "mcp-files", "right");
+    let picked = folder.clone();
+    cx.simulate_path_prompt_response(move |_| Some(vec![picked]));
+    cx.run_until_parked();
+    assert_eq!(access_now().files, Files::Folder(folder.clone()));
+    // Any file; back to a folder, the picker cancelled keeps any file; then none.
+    press(settings, cx, "mcp-files", "right");
+    assert_eq!(access_now().files, Files::Any);
+    press(settings, cx, "mcp-files", "left");
+    cx.simulate_path_prompt_response(|_| None);
+    cx.run_until_parked();
+    assert_eq!(access_now().files, Files::Any);
+    press(settings, cx, "mcp-files", "left");
+    let picked = folder.clone();
+    cx.simulate_path_prompt_response(move |_| Some(vec![picked]));
+    cx.run_until_parked();
+    press(settings, cx, "mcp-files", "left");
+    assert_eq!(access_now().files, Files::Off);
+}
+
+#[test]
+fn an_assistant_answered_for_is_forgotten_from_the_keyboard() {
+    let mut access = crate::mcp::access::Access::default();
+    access.clients.push(crate::mcp::access::Client {
+        name: "Claude".into(),
+        allowed: true,
+        answered_ms: 1,
+        seen_ms: 0,
+    });
+    let _on = AssistantsOn::with(access);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    keys(settings, cx, "cmd-8");
+    // Its Forget, with Space: asked again the next time it connects.
+    press(settings, cx, ("mcp-forget", 0usize), "space");
+    assert!(
+        access_now().clients.is_empty(),
+        "{:?}",
+        access_now().clients
+    );
+}
+
+/// Settings › Spaces open on the app launched in Spaces (`spaces_tests`): Home (`h1`) then
+/// Work (`w1`, `w2`). The Settings window's own test context, for the pointer.
+fn spaces_page(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut VisualTestContext,
+) -> (WindowHandle<SettingsWindow>, VisualTestContext) {
+    let settings = open_settings(nimbra, cx);
+    settings
+        .update(cx, |s, _, cx| {
+            s.tab = Tab::Spaces;
+            cx.notify();
+        })
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    let scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    (settings, scx)
+}
+
+/// `n` frames of the Settings window, a little apart.
+fn settle(scx: &mut VisualTestContext, n: usize) {
+    for _ in 0..n {
+        std::thread::sleep(std::time::Duration::from_millis(4));
+        scx.update(|window, cx| window.simulate_next_frame(cx));
+        scx.run_until_parked();
+    }
+}
+
+fn bounds_of(scx: &mut VisualTestContext, what: String) -> gpui::Bounds<gpui::Pixels> {
+    let what: &'static str = Box::leak(what.into_boxed_str());
+    scx.debug_bounds(what)
+        .unwrap_or_else(|| panic!("{what} drawn"))
+}
+
+#[test]
+fn an_account_dragged_to_another_space_opens_its_place_there_and_settles_into_it() {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, _work, home) =
+        crate::app::spaces_tests::launched_in_spaces(&mut app);
+    let (settings, mut scx) = spaces_page(&nimbra, cx);
+    let none = Modifiers::none();
+    // Work's first account, onto Home's card.
+    let row = bounds_of(&mut scx, "space-account-1-0".into());
+    let target = bounds_of(&mut scx, "space-card-0".into());
+    let work_card = bounds_of(&mut scx, "space-card-1".into());
+    scx.simulate_mouse_down(row.center(), MouseButton::Left, none);
+    scx.simulate_mouse_move(
+        row.center() + point(px(0.), px(6.)),
+        MouseButton::Left,
+        none,
+    );
+    assert!(
+        scx.update(|_, cx| cx.has_active_drag()),
+        "the account drags"
+    );
+    let key = crate::glide::key_of(&ids[0]);
+    assert!(crate::glide::flying(key));
+    // Its card stands in for it at its own size, picked up where it was.
+    let from = crate::glide::picked_from().expect("a drag");
+    // (with the line above it, which it takes along)
+    assert_eq!(from, row.origin - point(px(0.), px(1.)));
+    let over = point(target.center().x, target.bottom() - px(4.));
+    scx.simulate_mouse_move(over, MouseButton::Left, none);
+    settle(&mut scx, 2);
+    // Past the slot's opening (animations run on the test's clock).
+    scx.executor()
+        .advance_clock(std::time::Duration::from_millis(250));
+    settle(&mut scx, 2);
+    let dropping = settings
+        .read_with(&scx, |s, _| s.space_drop.clone())
+        .expect("open");
+    assert_eq!(dropping, Some((home.clone(), ids[0].clone())));
+    // Home's card grew a place as tall as the row, and the row's own place closed.
+    let grown = bounds_of(&mut scx, "space-card-0".into());
+    let tall = f32::from(grown.size.height - target.size.height);
+    // (with the line between rows the account brings)
+    assert!(
+        (tall - f32::from(row.size.height) - 1.).abs() < 0.5,
+        "{tall} {row:?}"
+    );
+    let work = nimbra.read_with(cx, |n, _| n.settings.space_of(&ids[0]).to_string());
+    assert_eq!(
+        super::settings_spaces::part_height(&work, &format!("row/{}", ids[0])),
+        Some(0.),
+        "its place closes"
+    );
+    let source = bounds_of(&mut scx, "space-card-1".into());
+    let shrunk = f32::from(work_card.size.height - source.size.height);
+    // (its line going with it)
+    assert!(
+        (shrunk - f32::from(row.size.height) - 1.).abs() < 0.5,
+        "{shrunk} {source:?}"
+    );
+    // Dropped: it settles into that place (not where it was let go), in Home.
+    scx.simulate_mouse_up(over, MouseButton::Left, none);
+    scx.run_until_parked();
+    let landing = crate::glide::ghost_targets();
+    let (to, landed) = *landing.last().expect("its card settles");
+    assert!(landed);
+    assert_ne!(to, from);
+    assert!(grown.contains(&to), "{to:?} in {grown:?}");
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.space_of(&ids[0]), home));
+    settle(&mut scx, 80);
+    assert!(!crate::glide::flying(key));
+}
+
+#[test]
+fn esc_lets_go_of_a_dragged_account_and_it_flies_back() {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, work, _home) =
+        crate::app::spaces_tests::launched_in_spaces(&mut app);
+    let (_settings, mut scx) = spaces_page(&nimbra, cx);
+    let none = Modifiers::none();
+    let row = bounds_of(&mut scx, "space-account-1-1".into());
+    let target = bounds_of(&mut scx, "space-card-0".into());
+    scx.simulate_mouse_down(row.center(), MouseButton::Left, none);
+    scx.simulate_mouse_move(
+        row.center() + point(px(0.), px(6.)),
+        MouseButton::Left,
+        none,
+    );
+    scx.simulate_mouse_move(target.center(), MouseButton::Left, none);
+    settle(&mut scx, 4);
+    let from = crate::glide::picked_from().expect("a drag");
+    scx.simulate_keystrokes("escape");
+    scx.run_until_parked();
+    assert!(!scx.update(|_, cx| cx.has_active_drag()), "let go");
+    let (to, landed) = *crate::glide::ghost_targets().last().expect("its card");
+    assert!(!landed);
+    assert_eq!(to, from, "back where it was");
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.space_of(&ids[1]), work));
+    // The button coming up later drops nothing.
+    scx.simulate_mouse_up(target.center(), MouseButton::Left, none);
+    settle(&mut scx, 80);
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.space_of(&ids[1]), work));
+}
+
+#[test]
+fn a_space_card_lifts_whole_and_lands_in_the_place_it_opened() {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx, work, _home) =
+        crate::app::spaces_tests::launched_in_spaces(&mut app);
+    let (_settings, mut scx) = spaces_page(&nimbra, cx);
+    let none = Modifiers::none();
+    let (first, second) = (
+        bounds_of(&mut scx, "space-card-0".into()),
+        bounds_of(&mut scx, "space-card-1".into()),
+    );
+    // Picked up by its header, Work's card lifts whole: its size, picked up where it was.
+    let grab = point(second.center().x, second.top() + px(20.));
+    scx.simulate_mouse_down(grab, MouseButton::Left, none);
+    scx.simulate_mouse_move(grab + point(px(0.), px(6.)), MouseButton::Left, none);
+    assert!(scx.update(|_, cx| cx.has_active_drag()), "the card drags");
+    let key = crate::glide::key_of(&work);
+    let size = crate::glide::size_of(super::settings_spaces::CARDS, key).expect("measured");
+    assert_eq!(size, second.size);
+    assert_eq!(crate::glide::picked_from(), Some(second.origin));
+    // Over Home's: Home slides down by Work's place, and Work lands where Home was.
+    let over = point(first.center().x, first.top() + px(10.));
+    scx.simulate_mouse_move(over, MouseButton::Left, none);
+    settle(&mut scx, 60);
+    let slid = bounds_of(&mut scx, "space-card-0".into());
+    let _ = slid;
+    scx.simulate_mouse_up(over, MouseButton::Left, none);
+    scx.run_until_parked();
+    let (to, landed) = *crate::glide::ghost_targets().last().expect("its card");
+    assert!(landed);
+    assert_eq!(to, first.origin);
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.spaces[0].id, work));
+}
+
+/// One frame of the Settings window `ms` later on the test's clock (the cards' heights ease
+/// on it).
+fn frame(scx: &mut VisualTestContext, ms: u64) {
+    scx.executor()
+        .advance_clock(std::time::Duration::from_millis(ms));
+    scx.update(|window, cx| window.simulate_next_frame(cx));
+    scx.run_until_parked();
+}
+
+fn height(b: gpui::Bounds<gpui::Pixels>) -> f32 {
+    f32::from(b.size.height)
+}
+
+/// Spaces Work (`w1`, `w2`), Empty (no accounts) and Home (`h1`), in that order, on
+/// Settings › Spaces: the empty Space's id.
+fn with_an_empty_space(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, home: &str) -> String {
+    let empty = nimbra.update(cx, |n, cx| {
+        let id = n.settings.add_space("Home", "Empty", None, None);
+        n.settings.move_space(home, 2);
+        cx.notify();
+        id
+    });
+    cx.run_until_parked();
+    empty
+}
+
+#[test]
+fn an_account_reorders_within_its_space_and_leaves_the_others_in_place() {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, work, home) =
+        crate::app::spaces_tests::launched_in_spaces(&mut app);
+    // Home's account between Work's two, among them all.
+    nimbra.update(cx, |n, _| {
+        n.settings.move_account(&ids[2], 1);
+    });
+    let (_settings, mut scx) = spaces_page(&nimbra, cx);
+    let none = Modifiers::none();
+    // Work's second account dragged onto its first: the first slides down to open the gap.
+    let (first, second) = (
+        bounds_of(&mut scx, "space-account-1-0".into()),
+        bounds_of(&mut scx, "space-account-1-1".into()),
+    );
+    scx.simulate_mouse_down(second.center(), MouseButton::Left, none);
+    scx.simulate_mouse_move(
+        second.center() - point(px(0.), px(6.)),
+        MouseButton::Left,
+        none,
+    );
+    assert!(
+        scx.update(|_, cx| cx.has_active_drag()),
+        "the account drags"
+    );
+    let over = point(first.center().x, first.top() + px(6.));
+    scx.simulate_mouse_move(over, MouseButton::Left, none);
+    settle(&mut scx, 60);
+    let slid = bounds_of(&mut scx, "space-account-1-0".into());
+    assert!(
+        (f32::from(slid.top() - first.top()) - f32::from(second.top() - first.top())).abs() < 0.5,
+        "the first slid down by a place: {slid:?} {first:?}"
+    );
+    scx.simulate_mouse_up(over, MouseButton::Left, none);
+    scx.run_until_parked();
+    // It lands in the gap, where the first was.
+    let (to, landed) = *crate::glide::ghost_targets().last().expect("its card");
+    assert!(landed);
+    assert_eq!(to, first.origin - point(px(0.), px(1.)));
+    settle(&mut scx, 80);
+    let order = |n: &Nimbra, space: &str| -> Vec<String> {
+        n.settings
+            .accounts_in_space(space)
+            .map(|a| a.id.clone())
+            .collect()
+    };
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(order(n, &work), [ids[1].clone(), ids[0].clone()]);
+        assert_eq!(order(n, &home), [ids[2].clone()]);
+        // Work is shown: the sidebar's and All inboxes' order is the new one.
+        let shown: Vec<String> = n.settings.space_accounts().map(|a| a.id.clone()).collect();
+        assert_eq!(shown, [ids[1].clone(), ids[0].clone()]);
+        // Home's account is still after Work's first one.
+        let at = |id: &str| n.settings.accounts.iter().position(|a| a.id == id);
+        assert!(at(&ids[1]) < at(&ids[2]), "{:?}", n.settings.accounts);
+    });
+    crate::settings::flush();
+    let saved: Vec<String> = crate::settings::load()
+        .accounts
+        .iter()
+        .map(|a| a.id.clone())
+        .collect();
+    let kept: Vec<String> = nimbra.read_with(cx, |n, _| {
+        n.settings.accounts.iter().map(|a| a.id.clone()).collect()
+    });
+    assert_eq!(saved, kept, "kept");
+}
+
+#[test]
+fn dropped_on_its_own_place_an_account_keeps_its_order() {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, work, _home) =
+        crate::app::spaces_tests::launched_in_spaces(&mut app);
+    let (_settings, mut scx) = spaces_page(&nimbra, cx);
+    let none = Modifiers::none();
+    let row = bounds_of(&mut scx, "space-account-1-0".into());
+    scx.simulate_mouse_down(row.center(), MouseButton::Left, none);
+    scx.simulate_mouse_move(
+        row.center() + point(px(0.), px(6.)),
+        MouseButton::Left,
+        none,
+    );
+    settle(&mut scx, 10);
+    scx.simulate_mouse_up(row.center(), MouseButton::Left, none);
+    scx.run_until_parked();
+    settle(&mut scx, 80);
+    nimbra.read_with(cx, |n, _| {
+        let order: Vec<&str> = n
+            .settings
+            .accounts_in_space(&work)
+            .map(|a| a.id.as_str())
+            .collect();
+        assert_eq!(order, [ids[0].as_str(), ids[1].as_str()]);
+    });
+}
+
+/// Drags `row` onto the middle of the card `card`, a frame at a time: the heights of the
+/// cards `watch` at each frame (`ms` apart, `frames` of them).
+fn heights_while(
+    scx: &mut VisualTestContext,
+    watch: &[&str],
+    frames: usize,
+    ms: u64,
+) -> Vec<Vec<gpui::Bounds<gpui::Pixels>>> {
+    (0..frames)
+        .map(|_| {
+            frame(scx, ms);
+            watch
+                .iter()
+                .map(|w| bounds_of(scx, (*w).to_string()))
+                .collect()
+        })
+        .collect()
+}
+
+fn monotonic(values: &[f32], up: bool) -> bool {
+    values.windows(2).all(|w| {
+        if up {
+            w[1] >= w[0] - 0.01
+        } else {
+            w[1] <= w[0] + 0.01
+        }
+    })
+}
+
+#[test]
+fn an_empty_space_turns_its_line_into_the_slot_in_one_height_and_the_drop_settles_in_it() {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, _work, home) =
+        crate::app::spaces_tests::launched_in_spaces(&mut app);
+    let empty = with_an_empty_space(&nimbra, cx, &home);
+    let (_settings, mut scx) = spaces_page(&nimbra, cx);
+    let none = Modifiers::none();
+    // Work, Empty, Home: Home's only account into Empty, above it.
+    let (target, next, row) = (
+        bounds_of(&mut scx, "space-card-1".into()),
+        bounds_of(&mut scx, "space-card-2".into()),
+        bounds_of(&mut scx, "space-account-2-0".into()),
+    );
+    let line = bounds_of(&mut scx, "space-place-1".into());
+    scx.simulate_mouse_down(row.center(), MouseButton::Left, none);
+    scx.simulate_mouse_move(
+        row.center() - point(px(0.), px(6.)),
+        MouseButton::Left,
+        none,
+    );
+    scx.simulate_mouse_move(target.center(), MouseButton::Left, none);
+    let seen = heights_while(&mut scx, &["space-card-1", "space-card-2"], 16, 16);
+    let grown: Vec<f32> = seen.iter().map(|b| height(b[0])).collect();
+    // The empty card grows in one go, never past its end: its line's place becomes the
+    // row's (no line and slot one under the other).
+    let growth = f32::from(row.size.height) + 1. - height(line);
+    assert!(monotonic(&grown, true), "{grown:?}");
+    let end = *grown.last().expect("frames");
+    assert!(
+        (end - height(target) - growth).abs() < 0.5,
+        "{end} {target:?} {growth}"
+    );
+    assert!(
+        grown.windows(2).all(|w| w[1] - w[0] < growth * 0.5),
+        "no jump: {grown:?}"
+    );
+    // The card under it moves by what it grew and no more (its own account's place,
+    // below, closes after it: it doesn't take the card up).
+    for b in &seen {
+        let moved = f32::from(b[1].top() - next.top());
+        let grew = height(b[0]) - height(target);
+        assert!((moved - grew).abs() < 0.5, "{moved} {grew}");
+        // Never over it.
+        assert!(b[1].top() >= b[0].bottom(), "{b:?}");
+    }
+    // The card it left turned into the empty state: shorter by its row, taller by the line.
+    let source: Vec<f32> = seen.iter().map(|b| height(b[1])).collect();
+    assert!(monotonic(&source, false), "{source:?}");
+    assert!(
+        (height(next) - source.last().copied().unwrap_or_default() - growth).abs() < 0.5,
+        "{next:?} {source:?}"
+    );
+    let place = bounds_of(&mut scx, "space-place-1".into());
+    assert!((height(place) - f32::from(row.size.height) - 1.).abs() < 0.5);
+    // Dropped: its card settles into the slot, and the card keeps its height throughout.
+    let before = bounds_of(&mut scx, "space-card-1".into());
+    scx.simulate_mouse_up(target.center(), MouseButton::Left, none);
+    scx.run_until_parked();
+    let (to, landed) = *crate::glide::ghost_targets().last().expect("its card");
+    assert!(landed);
+    assert!(place.contains(&to), "{to:?} in {place:?}");
+    assert_eq!(to.y, place.top());
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.space_of(&ids[2]), empty));
+    for _ in 0..40 {
+        frame(&mut scx, 16);
+        let now = bounds_of(&mut scx, "space-card-1".into());
+        assert!(
+            (height(now) - height(before)).abs() < 0.5,
+            "{now:?} {before:?}"
+        );
+    }
+    // The line and slot are gone: the card is its header and the account.
+    assert!(scx.debug_bounds("space-place-1").is_none(), "no place left");
+    let landed = bounds_of(&mut scx, "space-account-1-0".into());
+    assert_eq!(landed.origin, to + point(px(0.), px(1.)));
+    // Home is the empty one now: its line, at the line's height.
+    let home_place = bounds_of(&mut scx, "space-place-2".into());
+    assert!((height(home_place) - height(line)).abs() < 0.5);
+}
+
+#[test]
+fn off_the_empty_space_the_slot_turns_back_into_its_line() {
+    use gpui::{Modifiers, MouseButton, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, work, home) =
+        crate::app::spaces_tests::launched_in_spaces(&mut app);
+    let _empty = with_an_empty_space(&nimbra, cx, &home);
+    let (_settings, mut scx) = spaces_page(&nimbra, cx);
+    let none = Modifiers::none();
+    // Work's first account over Empty (below it), halfway, then off every card.
+    let (target, row) = (
+        bounds_of(&mut scx, "space-card-1".into()),
+        bounds_of(&mut scx, "space-account-0-0".into()),
+    );
+    scx.simulate_mouse_down(row.center(), MouseButton::Left, none);
+    scx.simulate_mouse_move(
+        row.center() + point(px(0.), px(6.)),
+        MouseButton::Left,
+        none,
+    );
+    scx.simulate_mouse_move(target.center(), MouseButton::Left, none);
+    let opening = heights_while(&mut scx, &["space-card-1"], 6, 16);
+    let half = height(opening.last().expect("frames")[0]);
+    assert!(half > height(target) + 0.5, "it began to open: {half}");
+    let away = point(target.left() - px(200.), target.center().y);
+    scx.simulate_mouse_move(away, MouseButton::Left, none);
+    let closing = heights_while(&mut scx, &["space-card-1"], 20, 16);
+    let heights: Vec<f32> = closing.iter().map(|b| height(b[0])).collect();
+    // From where it was, back down, with no jump up first.
+    assert!(heights[0] <= half + 0.01, "{half} {heights:?}");
+    assert!(monotonic(&heights, false), "{heights:?}");
+    let end = *heights.last().expect("frames");
+    assert!((end - height(target)).abs() < 0.5, "{end} {target:?}");
+    // Its line is there again, whole.
+    assert_eq!(
+        super::settings_spaces::part_height(&_empty, "empty"),
+        Some(1.)
+    );
+    scx.simulate_mouse_up(away, MouseButton::Left, none);
+    settle(&mut scx, 80);
+    nimbra.read_with(cx, |n, _| assert_eq!(n.settings.space_of(&ids[0]), work));
+}
+
+/// Settings › Spaces with no Spaces (two accounts), `width` wide.
+fn no_spaces_page(
+    app: &mut gpui::TestAppContext,
+) -> (
+    crate::app::app_tests::OneApp,
+    Entity<Nimbra>,
+    WindowHandle<SettingsWindow>,
+    VisualTestContext,
+) {
+    let servers = [
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    ];
+    let (one, _, nimbra, cx) = launched_with(app, &servers);
+    let (settings, scx) = spaces_page(&nimbra, cx);
+    (one, nimbra, settings, scx)
+}
+
+#[test]
+fn spaces_page_without_spaces_draws_the_illustration_points_button_and_switch() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, settings, mut scx) = no_spaces_page(&mut app);
+    settle(&mut scx, 2);
+    for what in [
+        "spaces-illustration",
+        "spaces-points",
+        "spaces-actions",
+        "settings-space-new",
+        "spaces-switcher-setting",
+    ] {
+        assert!(scx.debug_bounds(what).is_some(), "{what}");
+    }
+    assert!(scx.debug_bounds("spaces-intro-switcher").is_none());
+    // Top to bottom: illustration, points, New Space, the setting.
+    let order = [
+        "spaces-illustration",
+        "spaces-points",
+        "spaces-actions",
+        "spaces-switcher-setting",
+    ]
+    .map(|w| bounds_of(&mut scx, w.into()));
+    for pair in order.windows(2) {
+        assert!(pair[0].bottom() <= pair[1].top(), "{pair:?}");
+    }
+    // The switch flips the setting, and the main window's band follows.
+    press(settings, &mut scx, "space-switcher-shown", "space");
+    nimbra.read_with(&scx, |n, _| {
+        assert!(!n.sidebar_prefs.show_space_switcher && !n.band_shown())
+    });
+    press(settings, &mut scx, "space-switcher-shown", "space");
+    nimbra.read_with(&scx, |n, _| assert!(n.band_shown()));
+}
+
+#[test]
+fn spaces_page_with_spaces_has_the_compact_intro_and_the_switch() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx, work, home) =
+        crate::app::spaces_tests::launched_in_spaces(&mut app);
+    let (_settings, mut scx) = spaces_page(&nimbra, cx);
+    settle(&mut scx, 2);
+    assert!(scx.debug_bounds("spaces-intro-switcher").is_some());
+    assert!(scx.debug_bounds("spaces-illustration").is_none());
+    assert!(scx.debug_bounds("spaces-points").is_none());
+    assert!(scx.debug_bounds("space-card-0").is_some());
+    let card = bounds_of(&mut scx, "space-card-1".into());
+    let setting = bounds_of(&mut scx, "spaces-switcher-setting".into());
+    assert!(card.bottom() <= setting.top());
+    // A click on Home's item in the capsule switches to it.
+    let capsule = bounds_of(&mut scx, "spaces-intro-switcher".into());
+    let _ = work;
+    scx.simulate_click(
+        gpui::point(capsule.left() + gpui::px(18.), capsule.center().y),
+        gpui::Modifiers::none(),
+    );
+    scx.run_until_parked();
+    nimbra.read_with(&scx, |n, _| assert_eq!(n.settings.active_space_id(), home));
+}
+
+#[test]
+fn spaces_page_without_spaces_fits_down_to_the_narrowest_window() {
+    use gpui::px;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _nimbra, _settings, mut scx) = no_spaces_page(&mut app);
+    for width in [860., 640., 560., 480., 420.] {
+        scx.simulate_resize(gpui::size(crate::ui::to_screen(width), px(900.)));
+        settle(&mut scx, 2);
+        let window = crate::ui::to_screen(width);
+        let stage = bounds_of(&mut scx, "spaces-illustration".into());
+        let points = bounds_of(&mut scx, "spaces-points".into());
+        let actions = bounds_of(&mut scx, "spaces-actions".into());
+        let setting = bounds_of(&mut scx, "spaces-switcher-setting".into());
+        for (what, b) in [
+            ("stage", stage),
+            ("points", points),
+            ("actions", actions),
+            ("setting", setting),
+        ] {
+            assert!(
+                b.right() <= window + px(0.5) && b.left() >= px(-0.5),
+                "{width}: {what} {b:?}"
+            );
+            assert!(
+                b.right() <= stage.right() + px(0.5),
+                "{width}: {what} {b:?} past {stage:?}"
+            );
+        }
+        let content = crate::ui::from_screen(stage.size.width);
+        let layout = super::settings_spaces_intro::IntroLayout::at(content);
+        // Narrow, the points stack: taller than one column of three.
+        let tall = crate::ui::from_screen(points.size.height);
+        if layout.wide {
+            assert!(tall < 140., "{width}: {tall}");
+        } else {
+            assert!(tall > 120., "{width}: {tall}");
+        }
+    }
 }

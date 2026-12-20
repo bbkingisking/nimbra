@@ -1,4 +1,4 @@
-# Reading an email: the thread view, its toolbar and headers, attachments, the message
+# Reading an email: the conversation view, its toolbar and headers, attachments, the message
 # window and printing.
 
 ## The reading toolbar (tooltips and button words)
@@ -19,8 +19,8 @@ reading-back-to-list = Back to list
 reading-toggle-list = Show or hide message list
 reading-edit-draft = Edit draft
 reading-edit-draft-tip = Open this draft in the editor
-reading-previous-thread = Previous thread
-reading-next-thread = Next thread
+reading-previous-thread = Previous conversation
+reading-next-thread = Next conversation
 
 ## A message's header
 
@@ -29,7 +29,7 @@ reading-reply-all-to-message = Reply all to this message
 reading-forward-message = Forward this message
 reading-text-size = Text size
 reading-message-actions = More actions for this message
-# A snoozed thread's chip; { $when } is a date and time.
+# A snoozed conversation's chip; { $when } is a date and time.
 reading-snoozed-until = Until { $when }
 # Who a message went to, under the sender. { $names } is a list of names, joined by commas.
 reading-to = to { $names }
@@ -91,10 +91,11 @@ reading-preview-failed = Could not preview the file: { $error }
 reading-save-failed = Could not save the attachment: { $error }
 reading-ask-save-failed = Could not ask where to save: { $error }
 reading-download-failed = Could not get the attachment: { $error }
+reading-open-not-what-it-says = This attachment isn't what its name says it is, so it wasn't opened.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder } isn't there, so it was saved to Downloads.
 
-## The thread
+## The conversation
 
 reading-remove-label = Remove label
 reading-in-trash-own-server = In Trash. Your mail server may delete it after a while.
@@ -114,7 +115,7 @@ reading-collapse-all = Collapse all
 # The button on a reply's quoted history.
 reading-quoted-show = Show trimmed content
 reading-quoted-hide = Hide expanded content
-# Messages of a thread set aside where it is listed, with a Show button.
+# Messages of a conversation set aside where it is listed, with a Show button.
 reading-aside-not-in-trash =
     { $n ->
         [one] { $n } message not in Trash
@@ -188,7 +189,7 @@ reading-no-content = No content
 reading-load-failed = This message could not be loaded.
 reading-show-failed = This message could not be shown.
 reading-try-again = Try again
-# The AI summary over a thread, and how many messages it sums up.
+# The AI summary over a conversation, and how many messages it sums up.
 reading-brief = Brief
 reading-brief-from =
     { $n ->
@@ -212,7 +213,7 @@ reading-print-conversation =
         [one] Conversation · { $n } message
        *[other] Conversation · { $n } messages
     }
-# One message of a thread: its place, oldest first, of how many.
+# One message of a conversation: its place, oldest first, of how many.
 reading-print-message-of = Message { $place } of { $n }
 reading-print-message = Message
 reading-print-no-subject = (no subject)
@@ -250,3 +251,18 @@ reading-smime-mismatch-detail = The signature is valid, but its certificate is f
 reading-smime-invalid-detail = The message changed after it was signed, or the signature is damaged.
 reading-smime-encrypted-detail = This message was encrypted for you, and decrypted on this { -device }.
 reading-smime-locked-detail = This message is encrypted for a certificate that isn’t on this { -device }. Import it in Settings to read it.
+
+reading-view-eml = View source
+reading-source-title = Message source
+reading-source-tab-full = Whole message
+reading-source-tab-headers = Headers
+reading-source-copy-eml = Copy source
+reading-source-copy-headers = Copy headers
+reading-source-save-eml = Save source
+reading-source-loading = Loading the source…
+reading-source-unavailable = The source isn’t available for this message.
+reading-source-failed = Couldn’t load the source: { $error }
+reading-source-truncated = Showing the first 256 KB to keep the viewer responsive. Use Copy source or Save source for the whole message.
+reading-source-too-large = This message is larger than 10 MB, so it wasn’t copied to the clipboard. Use Save source instead.
+reading-source-copied = Source copied
+reading-source-saved = Saved { $name }

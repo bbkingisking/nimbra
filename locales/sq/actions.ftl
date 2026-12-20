@@ -60,6 +60,7 @@ actions-menu-nowhere = Ende s’ka ku të zhvendoset.
 actions-menu-copy = Kopjo
 actions-menu-open-link = Hap lidhjen
 actions-menu-copy-link = Kopjo lidhjen
+actions-menu-copy-nimbra-link = Kopjo lidhjen e Nimbra
 actions-link-copied = Lidhja u kopjua
 
 # The composer's signature menu.
@@ -215,3 +216,6 @@ actions-swipe-button-unstar = Pa yll
 actions-swipe-button-unstar-tip = Hiq yllin
 actions-message-deleted = Mesazhi u zhvendos në kosh
 actions-menu-send-now = Dërgo tani
+
+actions-menu-view-source = Shfaq burimin
+actions-menu-appearance = Pamja

@@ -122,3 +122,7 @@ palette-enter-run = Kör
 palette-hint-navigate = Navigera
 palette-hint-commands = Kommandon
 palette-hint-close = Stäng
+
+menu-message-view-source = Visa källkod
+palette-view-source = Visa källkod
+palette-copy-source = Kopiera källkod

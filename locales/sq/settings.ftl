@@ -204,6 +204,10 @@ settings-unread-stand-out = Bëji të dallohen mesazhet e palexuara
 settings-unread-stand-out-detail = Mesazhet e palexuara me shkronja të trasha, të lexuarat më të qeta.
 settings-account-colors = Ngjyrat e llogarive
 settings-account-colors-detail = Në një listë me disa llogari, si Të gjitha kutitë hyrëse, një shirit i hollë në të majtë të çdo mesazhi tregon ngjyrën e llogarisë së tij.
+settings-inbox-zero = Inbox Zero
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Dielli dhe hëna
+settings-inbox-zero-classic = Klasik
 settings-row-buttons = Butonat te një bisedë, deri në katër
 settings-row-button-done = Shëno si të kryer
 settings-row-button-snooze = Shtyje
@@ -269,6 +273,8 @@ settings-mark-read-after =
        *[other] Pas { $n } sekondash
     }
 settings-mark-read-manually = Me dorë
+settings-space-next-unread = Hapësira hap të palexuarin tjetër
+settings-space-next-unread-detail = Në fund të një mesazhi, hapësira kalon te biseda e palexuar tjetër.
 settings-original = Shfaq formatimin origjinal
 settings-original-detail = Shtypni ⇧V për ta ndërruar në një mesazh.
 settings-images = Ngarko imazhet në distancë
@@ -482,6 +488,11 @@ settings-mail-here = Posta në këtë { -device }
 settings-keep-mail = Mbaj postën në këtë { -device } për
 settings-keep-mail-every = Për çdo llogari. Një llogari mund të ketë zgjedhjen e vet në faqen e saj, te Llogaritë.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } javë
+       *[other] { $n } javë
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } muaj

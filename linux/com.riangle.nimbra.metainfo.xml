@@ -4,7 +4,7 @@
 <component type="desktop-application">
   <id>com.riangle.nimbra</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>MIT</project_license>
+  <project_license>GPL-3.0-or-later</project_license>
   <name>Nimbra</name>
   <summary>A calm, fast email client</summary>
   <developer id="me.nimbra">
@@ -70,6 +70,18 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.78" date="2026-12-20">
+      <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/v0.1.78</url>
+    </release>
+    <release version="0.1.77" date="2026-12-20">
+      <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/v0.1.77</url>
+    </release>
+    <release version="0.1.76" date="2026-12-20">
+      <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/v0.1.76</url>
+    </release>
+    <release version="0.1.75" date="2026-12-19">
+      <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/v0.1.75</url>
+    </release>
     <release version="0.1.74" date="2026-12-19">
       <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/v0.1.74</url>
     </release>

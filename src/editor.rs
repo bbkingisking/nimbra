@@ -313,6 +313,17 @@ fn script(function: &str, args: &[serde_json::Value]) -> String {
     )
 }
 
+/// A place in the view (its own points) as a place in the page (CSS pixels) at `zoom`,
+/// and back: the page is zoomed with the mail text size (`set_zoom`).
+fn to_page((x, y): (f32, f32), zoom: f32) -> (f32, f32) {
+    let zoom = zoom.max(0.1);
+    (x / zoom, y / zoom)
+}
+
+fn to_view((x, y): (f32, f32), zoom: f32) -> (f32, f32) {
+    (x * zoom, y * zoom)
+}
+
 /// The editor page with a fresh nonce, the bundled fonts and its words in the language
 /// shown.
 fn page(nonce: &str) -> String {
@@ -394,7 +405,7 @@ pub use nimbra_core::composing::{
 
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod platform {
-    use super::{EditorEvent, UnboundedSender, nonce, page, parse, script};
+    use super::{EditorEvent, UnboundedSender, nonce, page, parse, script, to_page, to_view};
     use wry::dpi::{LogicalPosition, LogicalSize};
     use wry::{DragDropEvent, NewWindowResponse, Rect, WebView, WebViewBuilder};
 
@@ -403,6 +414,8 @@ mod platform {
         /// The window's scale (`set_scale`): Windows gives a drop's place in pixels.
         #[cfg(target_os = "windows")]
         scale: std::cell::Cell<f32>,
+        /// The page's zoom (`set_zoom`).
+        zoom: std::cell::Cell<f32>,
     }
 
     impl NativeEditor {
@@ -472,6 +485,7 @@ mod platform {
                 view,
                 #[cfg(target_os = "windows")]
                 scale: std::cell::Cell::new(1.),
+                zoom: std::cell::Cell::new(1.),
             })
         }
 
@@ -609,6 +623,7 @@ mod platform {
             at: Option<(f32, f32)>,
             name: Option<&str>,
         ) {
+            let at = at.map(|at| to_page(at, self.zoom.get()));
             let (x, y) = at.map_or((None, None), |(x, y)| (Some(x), Some(y)));
             let args = [id.into(), data_uri.into(), x.into(), y.into(), name.into()];
             self.call("insertImage", &args);
@@ -644,6 +659,21 @@ mod platform {
         /// Gives the keyboard back to the app's own view.
         pub fn blur(&self) {
             let _ = self.view.focus_parent();
+        }
+
+        /// Sizes what is written up or down with the mail text size (1 at Default), as the
+        /// reader's emails are (`webview::zoom_for`). Only the view changes: the message
+        /// sent is the same at any zoom.
+        pub fn set_zoom(&self, zoom: f32) {
+            if zoom > 0. && self.zoom.replace(zoom) != zoom {
+                // Unsupported before macOS 11; the page then stays at its own size.
+                let _ = self.view.zoom(f64::from(zoom));
+            }
+        }
+
+        /// A place the page gave (`EditorEvent::SignatureMenu`) in the view's own points.
+        pub fn view_point(&self, at: (f32, f32)) -> (f32, f32) {
+            to_view(at, self.zoom.get())
         }
 
         /// The system scales the view with its window; Windows' drops are in pixels
@@ -733,6 +763,10 @@ mod platform {
         pub fn page_point(&self, at: (f32, f32)) -> (f32, f32) {
             at
         }
+        pub fn view_point(&self, at: (f32, f32)) -> (f32, f32) {
+            at
+        }
+        pub fn set_zoom(&self, _: f32) {}
         pub fn paste_fallback(&self) {}
         pub fn theme(&self, _: serde_json::Value) {}
         pub fn tab_leaves(&self) {}
@@ -767,11 +801,13 @@ pub use drawn::DrawnEditor as EditorView;
 /// events as the native one, and the same rules (the module's header).
 #[cfg(target_os = "linux")]
 mod drawn {
-    use super::{EditorEvent, UnboundedSender, nonce, page, parse, script};
+    use super::{EditorEvent, UnboundedSender, nonce, page, parse, script, to_page, to_view};
     use crate::webview::wpe::WpeEditor;
 
     pub struct DrawnEditor {
         view: WpeEditor,
+        /// The page's zoom (`set_zoom`).
+        zoom: std::cell::Cell<f32>,
     }
 
     impl DrawnEditor {
@@ -789,7 +825,10 @@ mod drawn {
                     let _ = events.unbounded_send(event);
                 }
             })?;
-            Some(Self { view })
+            Some(Self {
+                view,
+                zoom: std::cell::Cell::new(1.),
+            })
         }
 
         fn call(&self, function: &str, args: &[serde_json::Value]) {
@@ -869,6 +908,7 @@ mod drawn {
             at: Option<(f32, f32)>,
             name: Option<&str>,
         ) {
+            let at = at.map(|at| to_page(at, self.zoom.get()));
             let (x, y) = at.map_or((None, None), |(x, y)| (Some(x), Some(y)));
             let args = [id.into(), data_uri.into(), x.into(), y.into(), name.into()];
             self.call("insertImage", &args);
@@ -913,6 +953,17 @@ mod drawn {
             self.view.set_scale(scale);
         }
 
+        /// Sizes what is written with the mail text size (`NativeEditor::set_zoom`).
+        pub fn set_zoom(&self, zoom: f32) {
+            if zoom > 0. && self.zoom.replace(zoom) != zoom {
+                self.view.set_zoom(zoom);
+            }
+        }
+
+        pub fn view_point(&self, at: (f32, f32)) -> (f32, f32) {
+            to_view(at, self.zoom.get())
+        }
+
         pub fn set_bounds(&self, x: f32, y: f32, width: f32, height: f32) {
             self.view.set_bounds(x, y, width, height);
         }
@@ -947,6 +998,18 @@ mod drawn {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn places_cross_between_view_and_zoomed_page() {
+        // At the largest text size (1.6), a drop 160 points in lands 100 CSS pixels in,
+        // and the signature handle's place comes back to where it is drawn.
+        let zoom = crate::webview::zoom_for(crate::settings::TextSize::Largest);
+        assert_eq!(to_page((160., 32.), zoom), (100., 20.));
+        assert_eq!(to_view((100., 20.), zoom), (160., 32.));
+        assert_eq!(to_page((40., 8.), 1.), (40., 8.));
+        // A zoom never reached still gives a place, not infinity.
+        assert!(to_page((10., 10.), 0.).0.is_finite());
+    }
 
     #[test]
     fn the_page_only_runs_its_own_script() {

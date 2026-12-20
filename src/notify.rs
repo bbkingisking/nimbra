@@ -27,7 +27,10 @@ static PERMISSION: std::sync::Mutex<access::Snapshot> =
 
 #[cfg(target_os = "macos")]
 pub fn access() -> Access {
-    PERMISSION.lock().unwrap().access
+    PERMISSION
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .access
 }
 
 use crate::integration::NoteAction;
@@ -238,11 +241,16 @@ pub fn query_settings(log: bool) -> futures::channel::oneshot::Receiver<Access> 
     use objc::{msg_send, sel, sel_impl};
     use std::sync::atomic::Ordering::Relaxed;
 
-    let revision = PERMISSION.lock().unwrap().begin();
+    let revision = PERMISSION
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .begin();
     let (done, answer) = futures::channel::oneshot::channel();
     let done = std::cell::Cell::new(Some(done));
     let finish = move |access: Access, badge: Option<bool>| {
-        let mut state = PERMISSION.lock().unwrap();
+        let mut state = PERMISSION
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let previous = state.access;
         if state.accept(revision, access) {
             let changed = badge.is_some_and(|value| BADGES.swap(value, Relaxed) != value);
@@ -337,8 +345,8 @@ pub fn show_while_active() {
         if handler.is_null() {
             return;
         }
-        // SAFETY: the framework passes a live completion block taking the options.
         let handler = handler as *mut block2::Block<dyn Fn(usize)>;
+        // SAFETY: the framework passes a live completion block taking the options.
         unsafe { (*handler).call((PRESENT,)) };
     }
 

@@ -32,7 +32,7 @@
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux: Ubuntu 24.04 이상" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-GPUI-8b7cff?style=flat" alt="GPUI" />
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-3da639?style=flat" alt="MIT 라이선스" /></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3da639?style=flat" alt="GPL-3.0 라이선스" /></a>
     <a href="https://nimbra.me/discord"><img src="https://img.shields.io/badge/chat-Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord" /></a>
   </p>
 
@@ -62,6 +62,7 @@
 - **본래부터 빠릅니다.** GPU에서 그려지는 네이티브 Rust이며, Electron은 쓰지 않습니다. 열면 바로 메일이 보입니다.
 - **모든 것을 키 하나로.** `E` 완료, `H` 다시 알림, `R` 답장, `/` 검색, 그리고 `⌘K`로 어떤 동작이든 찾을 수 있습니다.
 - **모든 계정을 하나의 받은 편지함에.** Gmail, Microsoft, IMAP, JMAP을 한 번의 검색으로 모두 찾습니다.
+- **스페이스.** 계정을 업무, 개인 등으로 묶고, 스페이스마다 자체 받은 편지함, 검색, 보낸 사람 메뉴를 둡니다. 스와이프나 키 하나로 전환합니다.
 - **분할 받은 편지함.** Gmail의 기본, 업데이트, 프로모션, 소셜을 각각의 개수와 함께 보여 줍니다.
 - **다시 알림과 리마인더,** 보내기 취소와 나중에 보내기를 모든 계정에서.
 - **메일은 내 컴퓨터에 머물고,** 암호화되며, 오프라인에서도 작동합니다.
@@ -70,6 +71,88 @@
 - **내 언어로 말합니다,** 시스템 언어를 따라갑니다.
 
 [모든 기능 보기](../../docs/guide.md#features)
+
+## 테마
+
+밝은 모드와 어두운 모드를 모두 갖춘 여섯 가지 색 조합, 그리고 원하는 대로 배치하는 목록: 읽기 패널 옆에 두거나 창 전체에 펼칠 수 있고, 밀도는 세 가지입니다. 모두 설정 › 화면 모드에 있습니다. [nimbra.me/themes에서 모두 써 보세요](https://nimbra.me/themes).
+
+### 레이아웃
+
+<table>
+  <tr>
+    <th>목록 오른쪽</th>
+    <th>분할 안 함</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="읽기 패널 옆의 목록, 기본 밀도." width="100%" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="창 전체에 펼친 목록, 한 줄에 대화 하나(여유 있게)." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+### 색상
+
+<table>
+  <tr>
+    <th>Nimbra</th>
+    <th>Mono</th>
+    <th>One</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Nimbra 색상의 Nimbra: 사이드바, 목록, 열어 둔 뉴스레터." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/mono-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/mono-light.webp" alt="Mono 색상의 Nimbra: 사이드바, 목록, 열어 둔 뉴스레터." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/one-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/one-light.webp" alt="One 색상의 Nimbra: 사이드바, 목록, 열어 둔 뉴스레터." width="100%" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <th>Nord</th>
+    <th>JetBrains</th>
+    <th>Meridian</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nord-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nord-light.webp" alt="Nord 색상의 Nimbra: 사이드바, 목록, 열어 둔 뉴스레터." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/jetbrains-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/jetbrains-light.webp" alt="JetBrains 색상의 Nimbra: 사이드바, 목록, 열어 둔 뉴스레터." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/meridian-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/meridian-light.webp" alt="Meridian 색상의 Nimbra: 사이드바, 목록, 열어 둔 뉴스레터." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
 
 ## 계정
 
@@ -89,8 +172,12 @@
 - **Mac**(macOS 12 이상): [`Nimbra.dmg`](https://nimbra.me/download) 또는 `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows**(10 및 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Windows가 알 수 없는 게시자에 대해 경고할 수 있습니다. **추가 정보**를 누른 다음 **실행**을 누르세요.
 - **Linux**(Ubuntu 24.04 이상, Debian, x86_64 및 arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
+- **Fedora 40 이상, openSUSE Tumbleweed:** `sudo dnf install ./nimbra-<version>-1.<arch>.rpm`(openSUSE에서는 `zypper install`)
+- **Arch, Manjaro, EndeavourOS, Arch Linux ARM:** [nimbra.me/downloads](https://nimbra.me/downloads)에 나온 대로 Nimbra 저장소를 한 번 추가한 다음 `sudo pacman -Syu nimbra-bin`을 실행하세요. 또는 릴리스의 `PKGBUILD`를 내려받아 `makepkg -si`를 실행하세요.
+- **어떤 배포판이든, 설치 없이:** 릴리스의 AppImage(`nimbra-<version>-linux-<arch>.AppImage`, WPE WebKit 내장): `chmod +x`로 실행 권한을 준 다음 실행하세요. glibc 2.35 이상이 필요합니다(Ubuntu 22.04, Debian 12, Fedora 36 이상).
+- **또는** 릴리스의 tarball을 받은 다음 `./install.sh`(`~/.local`에 설치, root 불필요).
 
-Nimbra는 세 플랫폼 모두에서 스스로 업데이트됩니다. 알파 단계이므로 다듬어지지 않은 부분이 있을 수 있습니다. Gmail, Microsoft, IMAP, JMAP 연결은 [메일 연결하기](../../docs/accounts.md)에서, 새로운 내용은 [CHANGELOG.md](../../CHANGELOG.md)에서, 직접 빌드하는 방법은 [Nimbra 개발하기](../../docs/development.md)에서 확인하세요.
+Nimbra는 Mac과 Windows에서는 스스로 업데이트되고, Linux에서는 시스템 업데이트로 업데이트됩니다. .deb와 .rpm은 Nimbra 저장소를 추가하고(apt, dnf, zypper), Arch에서는 `pacman -Syu`로 새 버전을 받으며, AppImage와 tarball로 설치한 Nimbra는 스스로 업데이트됩니다. 모든 Linux 패키지와 저장소는 `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5` 키로 서명됩니다. 알파 단계이므로 다듬어지지 않은 부분이 있을 수 있습니다. Gmail, Microsoft, IMAP, JMAP 연결은 [메일 연결하기](../../docs/accounts.md)에서, 새로운 내용은 [CHANGELOG.md](../../CHANGELOG.md)에서, 직접 빌드하는 방법은 [Nimbra 개발하기](../../docs/development.md)에서 확인하세요.
 
 <a id="keys"></a>
 
@@ -135,4 +222,4 @@ Nimbra는 세 플랫폼 모두에서 스스로 업데이트됩니다. 알파 단
 
 ## 라이선스
 
-[MIT](../../LICENSE)
+Nimbra는 GNU General Public License v3.0 이상([LICENSE](../../LICENSE))에 따른 자유 소프트웨어이며, 앱 스토어를 위한 추가 허가([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md))가 있습니다. 소스 코드가 같은 라이선스로 계속 공개되는 한, 누구나 App Store, Google Play 또는 Microsoft Store를 통해 Nimbra나 그 포크를 배포할 수 있습니다. 이 변경 이전에 출시된 버전은 MIT 라이선스였습니다([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).

@@ -201,6 +201,10 @@ settings-unread-stand-out = Få ulæste mails til at skille sig ud
 settings-unread-stand-out-detail = Ulæste mails med fed, læste mere afdæmpede.
 settings-account-colors = Kontofarver
 settings-account-colors-detail = I en liste med flere konti, som Alle indbakker, viser en smal bjælke til venstre for hver mail kontoens farve.
+settings-inbox-zero = Tom indbakke
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Sol og måne
+settings-inbox-zero-classic = Klassisk
 settings-row-buttons = Knapper på en samtale, op til fire
 settings-row-button-done = Markér som færdig
 settings-row-button-snooze = Udsæt
@@ -266,6 +270,8 @@ settings-mark-read-after =
        *[other] Efter { $n } sekunder
     }
 settings-mark-read-manually = Manuelt
+settings-space-next-unread = Mellemrum åbner den næste ulæste
+settings-space-next-unread-detail = I slutningen af en besked går mellemrum videre til den næste ulæste samtale.
 settings-original = Vis original formatering
 settings-original-detail = Tryk på ⇧V for at skifte for én besked.
 settings-images = Indlæs eksterne billeder
@@ -479,6 +485,11 @@ settings-mail-here = Mail på denne { -device }
 settings-keep-mail = Gem mail på denne { -device } i
 settings-keep-mail-every = For alle konti. En konto kan have sit eget valg på sin side under Konti.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } uge
+       *[other] { $n } uger
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } måned

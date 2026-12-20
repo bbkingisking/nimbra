@@ -95,7 +95,7 @@ system-mail-app-failed = Impossibile impostare Nimbra come app di posta predefin
 system-taskbar-unread = { $n } da leggere
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.
-system-about-credits = © 2026 Luan Gjokaj. Nimbra è software libero con licenza MIT, SENZA ALCUNA GARANZIA. Il codice sorgente è al link qui sotto. È costruito su GPUI e altre librerie open source, ciascuna con la propria licenza.
+system-about-credits = © 2026 Luan Gjokaj. Nimbra è software libero con licenza GNU General Public License v3.0 o successiva, SENZA ALCUNA GARANZIA. Il codice sorgente è al link qui sotto. È costruito su GPUI e altre librerie open source, ciascuna con la propria licenza.
 system-about-source-code = Codice sorgente
 system-about-license = Licenza
 system-about-changelog = Novità

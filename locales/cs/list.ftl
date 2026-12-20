@@ -85,10 +85,10 @@ list-empty-unlisted-title = Ještě tu není vše
 list-empty-unlisted-line = Zbytek nešlo zkontrolovat. Načti znovu a zkus to ještě jednou.
 # { $mailbox } is the mailbox's name, such as Snoozed.
 list-empty-title = Ve schránce { $mailbox } nic není
-list-empty-snoozed-line = Stiskni H na vláknu a odlož ho na později.
+list-empty-snoozed-line = Stiskni H na konverzaci a odlož ji na později.
 list-empty-scheduled-line = Zprávy odeslané později tu čekají, než odejdou.
 list-empty-reminders-line = Stiskni H a vyber „Připomenout, když nikdo neodpoví“ a dostaneš upozornění, když se nikdo neozve.
-list-empty-line = Vlákna se zobrazí tady.
+list-empty-line = Konverzace se zobrazí tady.
 
 ## Beside the list, before a conversation is opened
 
@@ -101,6 +101,7 @@ list-idle-unread =
         [many] { $count } nepřečtené konverzace.
        *[other] { $count } nepřečtených konverzací.
     }
+list-idle-drafts-line = Rozepsané zprávy tu čekají, dokud je neodešleš.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Procházet
 # Beside the Return key: it opens the conversation.
@@ -108,6 +109,7 @@ list-idle-open = Otevřít
 
 ## Inbox Zero
 
+list-inbox-zero = Inbox Zero.
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = Stiskni
 list-undo-after = pro vrácení
@@ -133,3 +135,5 @@ list-section-rest = VŠE OSTATNÍ
 
 list-drag-other-account = Tyto konverzace patří k jinému účtu.
 list-drag-already-in-inbox = Už je v doručené poště.
+# The user, among the people a conversation names in the list ("Ana, Me").
+list-me = Já

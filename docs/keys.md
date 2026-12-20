@@ -21,7 +21,7 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `X` | Pick or unpick the open thread |
 | `⇧↑` / `⇧↓` (or `⇧K` / `⇧J`) | Pick more threads from the open one |
 | `O` | Open the thread in its own window |
-| `Space` / `⇧Space` | Page down / up through the message |
+| `Space` / `⇧Space` | Page down / up through the message. With **Space opens the next unread** on (Settings › Reading), `Space` at the bottom of the message opens the next unread conversation below it |
 | `G` then `I` `S` `B` `T` `D` `A` | Go to Inbox, Starred, Snoozed, Sent, Drafts, All Mail |
 | `G` then `L` | Go to Scheduled (while something is scheduled to send) |
 | `⌘1` … `⌘9` | All inboxes, then each account (with one account, `⌘1` is the Inbox) |
@@ -46,6 +46,7 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `⇧V` | Switch between the reader view and the email's original formatting |
 | `⌘J` | Summarize the open thread with writing help (once it is set up in **Settings › AI**); again closes the summary |
 | No key | **Translate message** puts the newest message in the language you last chose (or the app's); **Translate message to…** picks the language first. Both are in `⌘K` and can be given a key, and each message's ⋯ menu has **Translate** for that message. Several translations can be open side by side; each stays until you close it, and `esc` closes the newest |
+| No key | **View source** shows the open message as it arrived, headers and body, to copy or save as an `.eml` file; **Copy source** copies it straight away. Both are in `⌘K`, View Source is in the Message menu, and each message's ⋯ menu has **View source** for that message |
 | Right-click a thread | More actions: mark read or unread, star, mark done, **Move to** and **Add a label** (point at one, or press `→` or `↵`, to pick a place; `←` goes back), find mail from the sender, open in Gmail, copy a link, report spam, trash |
 | `→` / `←` in Labels or Move to | Show or fold away the labels inside the lit one |
 
@@ -93,6 +94,7 @@ or `Space`, and `esc`.
 | `⌥⌘+` (or `⌥⌘=`) / `⌥⌘-` / `⌥⌘0` | Zoom the whole interface in / out / actual size |
 | `↵` | Read the open thread in full view |
 | `esc` | Back to the list |
+| `⌃⇥` / `⌃⇧⇥` | Next Space / Space before |
 | `⌘,` | Settings |
 | `⌘W` | Close the window; Nimbra keeps running and checking mail (`⌘Q` quits) |
 | `⌘M` | Minimise |
@@ -111,6 +113,7 @@ These keys can't be changed, and no shortcut can take them.
 | `⌥⌘+` (or `⌥⌘=`) / `⌥⌘-` / `⌥⌘0` | Zoom the whole interface in / out / actual size |
 | `esc` | Close a menu or sheet, or go back |
 | `⌘1` … `⌘9` | Switch account |
+| `⌃1` … `⌃9` | Go to the Space at that place in the switcher (`Alt+1` … `Alt+9` on Windows and Linux) |
 | `→` | In the sidebar: open the row the keys are on |
 | `⌥⌘H` | Hide others |
 | `⌥⇧⌘I` | Report a problem |

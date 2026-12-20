@@ -103,7 +103,7 @@ ai-card-again = Спробувати ще раз
 ai-card-close = Закрити
 ai-card-open-settings = Відкрити Параметри
 # { $provider }: a company ("Anthropic") or a service's address.
-ai-card-notice = Листування буде надіслано до { $provider } на його умовах. Це питається лише один раз.
+ai-card-notice = Розмову буде надіслано до { $provider } на його умовах. Це питається лише один раз.
 ai-card-continue = Продовжити
 ai-card-cancel = Скасувати
 ai-menu-summarize = Підсумувати
@@ -143,7 +143,7 @@ ai-chip-accept = Прийняти
 ai-chip-decline = Чемно відмовити
 ai-chip-more-time = Попросити більше часу
 # { $provider }: a company ("Anthropic") or a service's address.
-ai-review-notice = Ваш текст і листування, на яке ви відповідаєте, буде надіслано до { $provider } на його умовах. Це питається лише один раз.
+ai-review-notice = Ваш текст і розмову, на яку ви відповідаєте, буде надіслано до { $provider } на його умовах. Це питається лише один раз.
 ai-review-nothing = Спершу напишіть щось або виділіть текст, який треба змінити.
 ai-review-replace = Замінити
 ai-review-insert = Вставити

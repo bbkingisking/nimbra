@@ -122,3 +122,7 @@ palette-enter-run = Ekzekuto
 palette-hint-navigate = Lëviz
 palette-hint-commands = Komandat
 palette-hint-close = Mbyll
+
+menu-message-view-source = Shfaq burimin
+palette-view-source = Shfaq burimin
+palette-copy-source = Kopjo burimin

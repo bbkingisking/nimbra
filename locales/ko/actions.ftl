@@ -59,6 +59,7 @@ actions-menu-nowhere = 아직 이동할 곳이 없습니다.
 actions-menu-copy = 복사
 actions-menu-open-link = 링크 열기
 actions-menu-copy-link = 링크 복사
+actions-menu-copy-nimbra-link = Nimbra 링크 복사
 actions-link-copied = 링크를 복사했습니다
 
 # The composer's signature menu.
@@ -211,3 +212,6 @@ actions-swipe-button-unstar = 별표 해제
 actions-swipe-button-unstar-tip = 별표 제거
 actions-message-deleted = 메시지를 휴지통으로 이동함
 actions-menu-send-now = 지금 보내기
+
+actions-menu-view-source = 원본 보기
+actions-menu-appearance = 화면 모드

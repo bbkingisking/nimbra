@@ -86,6 +86,7 @@ list-idle-unread =
         [0] 没有未读对话。
        *[other] { $count } 个未读对话
     }
+list-idle-drafts-line = 你开始写的邮件会在这里等你发送。
 # Beside the J and K keys: they move through the list.
 list-idle-move = 移动
 # Beside the Return key: it opens the conversation.
@@ -93,6 +94,7 @@ list-idle-open = 打开
 
 ## Inbox Zero
 
+list-inbox-zero = 收件箱已清空。
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = 按
 list-undo-after = 撤销
@@ -118,3 +120,5 @@ list-section-rest = 其他所有
 
 list-drag-other-account = 这些对话属于另一个账户。
 list-drag-already-in-inbox = 已在收件箱中。
+# The user, among the people a conversation names in the list ("Ana, Me").
+list-me = 我

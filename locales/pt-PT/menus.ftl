@@ -122,3 +122,7 @@ palette-enter-run = Executar
 palette-hint-navigate = Navegar
 palette-hint-commands = Comandos
 palette-hint-close = Fechar
+
+menu-message-view-source = Ver código-fonte
+palette-view-source = Ver código-fonte
+palette-copy-source = Copiar código-fonte

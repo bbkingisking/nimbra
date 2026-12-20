@@ -201,6 +201,10 @@ settings-unread-stand-out = Destacar e-mails não lidos
 settings-unread-stand-out-detail = E-mails não lidos em negrito, lidos mais discretos.
 settings-account-colors = Cores das contas
 settings-account-colors-detail = Em uma lista de várias contas, como Todas as caixas, uma barra fina à esquerda de cada e-mail mostra a cor da sua conta.
+settings-inbox-zero = Inbox Zero
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Sol e lua
+settings-inbox-zero-classic = Clássico
 settings-row-buttons = Botões em uma conversa, até quatro
 settings-row-button-done = Marcar como concluído
 settings-row-button-snooze = Adiar
@@ -270,6 +274,8 @@ settings-mark-read-after =
        *[other] Após { $n } segundos
     }
 settings-mark-read-manually = Manualmente
+settings-space-next-unread = Espaço abre a próxima não lida
+settings-space-next-unread-detail = No fim de uma mensagem, a barra de espaço passa para a próxima conversa não lida.
 settings-original = Mostrar formatação original
 settings-original-detail = Pressione ⇧V para alternar em uma mensagem.
 settings-images = Carregar imagens remotas
@@ -483,6 +489,11 @@ settings-mail-here = E-mails neste { -device }
 settings-keep-mail = Manter e-mails neste { -device } por
 settings-keep-mail-every = Para todas as contas. Uma conta pode ter sua própria escolha na página dela, em Contas.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } semana
+       *[other] { $n } semanas
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } mês

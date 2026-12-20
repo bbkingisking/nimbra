@@ -32,7 +32,7 @@
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux: Ubuntu 24.04 або новіша" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-GPUI-8b7cff?style=flat" alt="GPUI" />
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-3da639?style=flat" alt="Ліцензія MIT" /></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3da639?style=flat" alt="Ліцензія GPL-3.0" /></a>
     <a href="https://nimbra.me/discord"><img src="https://img.shields.io/badge/chat-Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord" /></a>
   </p>
 
@@ -62,6 +62,7 @@
 - **Швидкий за природою.** Нативний Rust із малюванням на GPU, без Electron. Відкривається одразу на вашій пошті.
 - **Одна клавіша на все.** `E` позначити як готове, `H` відкласти, `R` відповісти, `/` пошук, а `⌘K` знайде будь-яку дію.
 - **Усі облікові записи в одних вхідних.** Gmail, Microsoft, IMAP і JMAP, і один пошук по всіх одразу.
+- **Простори.** Згрупуйте облікові записи в простори «Робота», «Особисте» та інші, кожен із власними вхідними, пошуком і меню «Від», і перемикайтеся жестом або клавішею.
 - **Розділені вхідні.** Категорії Gmail «Основні», «Оновлення», «Промоакції» та «Соцмережі», кожна зі своїм лічильником.
 - **Відкладені листи й нагадування,** скасування надсилання та надсилання пізніше, у кожному обліковому записі.
 - **Пошта залишається на вашому комп’ютері,** зашифрована, і працює без мережі.
@@ -70,6 +71,88 @@
 - **Говорить вашою мовою,** слідом за системою.
 
 [Усе, що він уміє](../../docs/guide.md#features)
+
+## Теми
+
+Шість наборів кольорів, кожен у світлому й темному варіанті, і список, розташований так, як вам зручно: поруч із панеллю читання або на все вікно, з трьома варіантами щільності. Усе це в Параметри › Оформлення. [Спробуйте всі на nimbra.me/themes](https://nimbra.me/themes).
+
+### Розташування
+
+<table>
+  <tr>
+    <th>Праворуч від списку</th>
+    <th>Без поділу</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Список поруч із панеллю читання, щільність Стандартна." width="100%" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="Список на все вікно, кожен лист в один рядок (Простора)." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+### Кольори
+
+<table>
+  <tr>
+    <th>Nimbra</th>
+    <th>Mono</th>
+    <th>One</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Nimbra в кольорах Nimbra: бічна панель, список і відкрита розсилка." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/mono-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/mono-light.webp" alt="Nimbra в кольорах Mono: бічна панель, список і відкрита розсилка." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/one-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/one-light.webp" alt="Nimbra в кольорах One: бічна панель, список і відкрита розсилка." width="100%" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <th>Nord</th>
+    <th>JetBrains</th>
+    <th>Meridian</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nord-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nord-light.webp" alt="Nimbra в кольорах Nord: бічна панель, список і відкрита розсилка." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/jetbrains-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/jetbrains-light.webp" alt="Nimbra в кольорах JetBrains: бічна панель, список і відкрита розсилка." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/meridian-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/meridian-light.webp" alt="Nimbra в кольорах Meridian: бічна панель, список і відкрита розсилка." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
 
 ## Облікові записи
 
@@ -89,8 +172,12 @@
 - **Mac** (macOS 12+): [`Nimbra.dmg`](https://nimbra.me/download) або `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows** (10 і 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Windows може попередити про невідомого видавця: виберіть **Докладніше**, потім **Усе одно запустити**.
 - **Linux** (Ubuntu 24.04+, Debian; x86_64 і arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
+- **Fedora 40+, openSUSE Tumbleweed:** `sudo dnf install ./nimbra-<version>-1.<arch>.rpm` (`zypper install` в openSUSE)
+- **Arch, Manjaro, EndeavourOS, Arch Linux ARM:** один раз додайте репозиторій Nimbra, як показано на [nimbra.me/downloads](https://nimbra.me/downloads), потім `sudo pacman -Syu nimbra-bin`. Або завантажте `PKGBUILD` із релізу, потім `makepkg -si`.
+- **Будь-який дистрибутив, нічого не встановлюючи:** AppImage із релізу (`nimbra-<version>-linux-<arch>.AppImage`, з WPE WebKit усередині): зробіть його виконуваним через `chmod +x` і запустіть. Потрібна glibc 2.35 або новіша (Ubuntu 22.04, Debian 12, Fedora 36 і новіші).
+- **Або** tar-архів із релізу, потім `./install.sh` (у `~/.local`, без root).
 
-Nimbra оновлюється сама на всіх трьох системах. Це альфа-версія: можливі шорсткості. У розділі [Підключення пошти](../../docs/accounts.md) описано Gmail, Microsoft, IMAP і JMAP, у [CHANGELOG.md](../../CHANGELOG.md) зібрано новинки, а в [Розробці Nimbra](../../docs/development.md) розповідається, як зібрати її самостійно.
+Nimbra оновлюється сама на Mac і Windows, а на Linux разом з оновленнями системи: пакети .deb і .rpm додають репозиторій Nimbra (apt, dnf, zypper), на Arch нові версії приходять через `pacman -Syu`, а AppImage і Nimbra з tar-архіву оновлюються самі. Усі пакети й репозиторії для Linux підписано ключем `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`. Це альфа-версія: можливі шорсткості. У розділі [Підключення пошти](../../docs/accounts.md) описано Gmail, Microsoft, IMAP і JMAP, у [CHANGELOG.md](../../CHANGELOG.md) зібрано новинки, а в [Розробці Nimbra](../../docs/development.md) розповідається, як зібрати її самостійно.
 
 <a id="keys"></a>
 
@@ -135,4 +222,4 @@ Nimbra оновлюється сама на всіх трьох системах
 
 ## Ліцензія
 
-[MIT](../../LICENSE)
+Nimbra є вільним програмним забезпеченням за ліцензією GNU General Public License v3.0 або новішою ([LICENSE](../../LICENSE)), з додатковим дозволом для магазинів застосунків ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): будь-хто може поширювати Nimbra або її форк через App Store, Google Play чи Microsoft Store, якщо її вихідний код залишається доступним за тією самою ліцензією. Версії, випущені до цієї зміни, мали ліцензію MIT ([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).

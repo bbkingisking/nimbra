@@ -13,8 +13,8 @@ sidebar-offline = Offline
 # The Offline pill when changes or mail wait to go out; $n is how many.
 sidebar-offline-waiting =
     { $n ->
-        [one] Offline · { $n } ändring väntar
-       *[other] Offline · { $n } ändringar väntar
+        [one] Offline · { $n } åtgärd väntar
+       *[other] Offline · { $n } åtgärder väntar
     }
 sidebar-offline-detail = Ändringar sparas och skickas när anslutningen är tillbaka
 
@@ -93,5 +93,12 @@ sidebar-accounts =
 sidebar-downloading = Hämtar e-post
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent } %
+# While the conversations are still being listed (no percent yet): how many are kept so far.
+# { $count } is the number, written for the language.
+sidebar-downloading-count =
+    { $n ->
+        [one] { $count } konversation
+       *[other] { $count } konversationer
+    }
 sidebar-downloading-tip = E-posten sparas på den här datorn så att den kan öppnas och sökas i utan servern
 sidebar-downloaded = E-post hämtad

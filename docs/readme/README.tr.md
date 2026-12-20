@@ -32,7 +32,7 @@
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux: Ubuntu 24.04 veya üstü" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-GPUI-8b7cff?style=flat" alt="GPUI" />
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-3da639?style=flat" alt="MIT lisansı" /></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3da639?style=flat" alt="GPL-3.0 lisansı" /></a>
     <a href="https://nimbra.me/discord"><img src="https://img.shields.io/badge/chat-Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord" /></a>
   </p>
 
@@ -62,6 +62,7 @@
 - **Doğası gereği hızlı.** GPU üzerinde çizilen yerel Rust, Electron yok. Doğrudan postalarınızla açılır.
 - **Her şey için tek tuş.** `E` bitti, `H` ertele, `R` yanıtla, `/` ara ve `⌘K` her işlemi bulur.
 - **Tüm hesaplar tek gelen kutusunda.** Gmail, Microsoft, IMAP ve JMAP, hepsinde tek bir aramayla.
+- **Alanlar.** Hesaplarınızı İş, Kişisel ve daha fazlası olarak gruplayın; her birinin kendi gelen kutusu, araması ve Kimden menüsü olur. Bir kaydırmayla ya da bir tuşla geçiş yapın.
 - **Bölünmüş gelen kutusu.** Gmail’in Birincil, Güncellemeler, Promosyonlar ve Sosyal sekmeleri, her biri kendi sayacıyla.
 - **Erteleme ve anımsatıcılar,** göndermeyi geri alma ve daha sonra gönderme, her hesapta.
 - **Postalarınız bilgisayarınızda kalır,** şifrelenmiş olarak, ve çevrimdışı da çalışır.
@@ -70,6 +71,88 @@
 - **Sizin dilinizi konuşur,** sisteminizin dilini izleyerek.
 
 [Yapabildiği her şey](../../docs/guide.md#features)
+
+## Temalar
+
+Her biri açık ve koyu altı renk takımı ve istediğiniz gibi yerleşen bir liste: okuma bölmesinin yanında ya da pencere boyunca, üç farklı yoğunlukta. Hepsi Ayarlar › Görünüm bölümünde. [Tümünü nimbra.me/themes adresinde deneyin](https://nimbra.me/themes).
+
+### Yerleşimler
+
+<table>
+  <tr>
+    <th>Listenin sağında</th>
+    <th>Bölme yok</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Okuma bölmesinin yanında liste, Varsayılan yoğunlukta." width="100%" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="Tüm pencere boyunca liste, her satırda tek görüşme (Rahat)." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+### Renkler
+
+<table>
+  <tr>
+    <th>Nimbra</th>
+    <th>Mono</th>
+    <th>One</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Nimbra renkleriyle Nimbra: kenar çubuğu, liste ve açık bir bülten." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/mono-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/mono-light.webp" alt="Mono renkleriyle Nimbra: kenar çubuğu, liste ve açık bir bülten." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/one-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/one-light.webp" alt="One renkleriyle Nimbra: kenar çubuğu, liste ve açık bir bülten." width="100%" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <th>Nord</th>
+    <th>JetBrains</th>
+    <th>Meridian</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nord-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nord-light.webp" alt="Nord renkleriyle Nimbra: kenar çubuğu, liste ve açık bir bülten." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/jetbrains-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/jetbrains-light.webp" alt="JetBrains renkleriyle Nimbra: kenar çubuğu, liste ve açık bir bülten." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/meridian-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/meridian-light.webp" alt="Meridian renkleriyle Nimbra: kenar çubuğu, liste ve açık bir bülten." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
 
 ## Hesaplar
 
@@ -89,8 +172,12 @@ Sunucu desteklediğinde yeni postalar anında gelir (IMAP IDLE, JMAP push) ve ya
 - **Mac** (macOS 12+): [`Nimbra.dmg`](https://nimbra.me/download) veya `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows** (10 ve 11): [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Windows bilinmeyen bir yayımcı konusunda uyarabilir: önce **Ek bilgi**, ardından **Yine de çalıştır** seçeneğini seçin.
 - **Linux** (Ubuntu 24.04+, Debian; x86_64 ve arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
+- **Fedora 40+, openSUSE Tumbleweed:** `sudo dnf install ./nimbra-<version>-1.<arch>.rpm` (openSUSE’de `zypper install`)
+- **Arch, Manjaro, EndeavourOS, Arch Linux ARM:** Nimbra’nın deposunu [nimbra.me/downloads](https://nimbra.me/downloads) sayfasında gösterildiği gibi bir kez ekleyin, ardından `sudo pacman -Syu nimbra-bin`. Ya da sürümün `PKGBUILD` dosyasını indirip `makepkg -si` çalıştırın.
+- **Herhangi bir dağıtım, kurulum gerekmeden:** sürümün AppImage dosyası (`nimbra-<version>-linux-<arch>.AppImage`, içinde WPE WebKit ile): `chmod +x` ile çalıştırılabilir yapıp açın. glibc 2.35 veya üstü gerekir (Ubuntu 22.04, Debian 12, Fedora 36 ve sonrası).
+- **Ya da** sürümün tar arşivi, ardından `./install.sh` (`~/.local` içine kurar, root gerekmez).
 
-Nimbra üç sistemde de kendini günceller. Alfa aşamasındadır: pürüzler bekleyin. [Postanızı bağlama](../../docs/accounts.md) Gmail, Microsoft, IMAP ve JMAP’i anlatır, [CHANGELOG.md](../../CHANGELOG.md) yenilikleri içerir, [Nimbra’yı geliştirme](../../docs/development.md) ise uygulamayı kendiniz nasıl derleyeceğinizi gösterir.
+Nimbra, Mac ve Windows’ta kendini günceller, Linux’ta ise sistem güncellemeleriyle güncellenir: .deb ve .rpm paketleri Nimbra’nın deposunu ekler (apt, dnf, zypper), Arch’ta yeni sürümler `pacman -Syu` ile gelir, AppImage ve tar arşivinden kurulan Nimbra ise kendini günceller. Tüm Linux paketleri ve depoları `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5` anahtarıyla imzalanır. Nimbra alfa aşamasındadır: pürüzler bekleyin. [Postanızı bağlama](../../docs/accounts.md) Gmail, Microsoft, IMAP ve JMAP’i anlatır, [CHANGELOG.md](../../CHANGELOG.md) yenilikleri içerir, [Nimbra’yı geliştirme](../../docs/development.md) ise uygulamayı kendiniz nasıl derleyeceğinizi gösterir.
 
 <a id="keys"></a>
 
@@ -135,4 +222,4 @@ Hata düzeltmeleri memnuniyetle karşılanır; daha büyük şeyler için önce 
 
 ## Lisans
 
-[MIT](../../LICENSE)
+Nimbra, GNU General Public License v3.0 veya sonrası ([LICENSE](../../LICENSE)) altında lisanslanan özgür bir yazılımdır ve uygulama mağazaları için ek bir izin içerir ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)): kaynak kodu aynı lisansla erişilebilir kaldığı sürece herkes Nimbra'yı veya bir çatalını App Store, Google Play ya da Microsoft Store üzerinden dağıtabilir. Bu değişiklikten önce yayımlanan sürümler MIT lisanslıydı ([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).

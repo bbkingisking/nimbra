@@ -31,7 +31,7 @@
     <img src="https://img.shields.io/badge/Linux-Ubuntu%2024.04%2B-e95420?style=flat&logo=linux&logoColor=white" alt="Linux : Ubuntu 24.04 ou plus récent" />
     <img src="https://img.shields.io/badge/Rust-2024-b7410e?style=flat&logo=rust" alt="Rust" />
     <img src="https://img.shields.io/badge/UI-GPUI-8b7cff?style=flat" alt="GPUI" />
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-3da639?style=flat" alt="Licence MIT" /></a>
+    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-3da639?style=flat" alt="Licence GPL-3.0" /></a>
     <a href="https://nimbra.me/discord"><img src="https://img.shields.io/badge/chat-Discord-5865F2?style=flat&logo=discord&logoColor=white" alt="Discord" /></a>
   </p>
 
@@ -61,6 +61,7 @@
 - **Rapide par nature.** Du Rust natif dessiné sur le GPU, sans Electron. Il s’ouvre directement sur vos e-mails.
 - **Une touche pour tout.** `E` terminé, `H` reporter, `R` répondre, `/` rechercher, et `⌘K` trouve n’importe quelle action.
 - **Tous les comptes dans une seule boîte.** Gmail, Microsoft, IMAP et JMAP, avec une seule recherche pour tous.
+- **Espaces.** Regroupez vos comptes en Travail, Personnel et plus, chacun avec sa boîte de réception, sa recherche et son menu De, et passez de l’un à l’autre d’un glissement ou d’une touche.
 - **Boîte de réception répartie.** Principale, Notifications, Promotions et Réseaux sociaux de Gmail, chacune avec son propre compteur.
 - **Reporter et rappels,** annuler l’envoi et envoyer plus tard, sur tous les comptes.
 - **Vos e-mails restent sur votre ordinateur,** chiffrés, et fonctionnent hors ligne.
@@ -69,6 +70,88 @@
 - **Parle votre langue,** celle de votre système.
 
 [Tout ce qu’il fait](../../docs/guide.md#features)
+
+## Thèmes
+
+Six jeux de couleurs, chacun en clair et en sombre, et la liste disposée à votre façon : à côté du volet de lecture ou sur toute la largeur de la fenêtre, en trois densités. Le tout dans Réglages › Apparence. [Essayez-les tous sur nimbra.me/themes](https://nimbra.me/themes).
+
+### Dispositions
+
+<table>
+  <tr>
+    <th>À droite de la liste</th>
+    <th>Sans partage</th>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="La liste à côté du volet de lecture, en densité Par défaut." width="100%" />
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/layout-no-split-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/layout-no-split-light.webp" alt="La liste sur toute la fenêtre, une ligne par conversation (Confortable)." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+### Couleurs
+
+<table>
+  <tr>
+    <th>Nimbra</th>
+    <th>Mono</th>
+    <th>One</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nimbra-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nimbra-light.webp" alt="Nimbra avec les couleurs Nimbra : la barre latérale, la liste et une newsletter ouverte." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/mono-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/mono-light.webp" alt="Nimbra avec les couleurs Mono : la barre latérale, la liste et une newsletter ouverte." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/one-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/one-light.webp" alt="Nimbra avec les couleurs One : la barre latérale, la liste et une newsletter ouverte." width="100%" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <th>Nord</th>
+    <th>JetBrains</th>
+    <th>Meridian</th>
+  </tr>
+  <tr>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/nord-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/nord-light.webp" alt="Nimbra avec les couleurs Nord : la barre latérale, la liste et une newsletter ouverte." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/jetbrains-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/jetbrains-light.webp" alt="Nimbra avec les couleurs JetBrains : la barre latérale, la liste et une newsletter ouverte." width="100%" />
+      </picture>
+    </td>
+    <td width="33%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://nimbra.me/readme/themes/meridian-dark.webp" />
+        <img src="https://nimbra.me/readme/themes/meridian-light.webp" alt="Nimbra avec les couleurs Meridian : la barre latérale, la liste et une newsletter ouverte." width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
 
 ## Comptes
 
@@ -88,8 +171,12 @@ Les nouveaux e-mails arrivent aussitôt quand le serveur le permet (IMAP IDLE, J
 - **Mac** (macOS 12+) : [`Nimbra.dmg`](https://nimbra.me/download), ou `brew install --cask nimbra-mail/tap/nimbra`
 - **Windows** (10 et 11) : [`Nimbra-Setup.exe`](https://github.com/nimbra-mail/desktop/releases/latest). Windows peut signaler un éditeur inconnu : choisissez **Informations complémentaires**, puis **Exécuter quand même**.
 - **Linux** (Ubuntu 24.04+, Debian ; x86_64 et arm64) : `sudo apt install ./nimbra_<version>_<arch>.deb`
+- **Fedora 40+, openSUSE Tumbleweed :** `sudo dnf install ./nimbra-<version>-1.<arch>.rpm` (`zypper install` sous openSUSE)
+- **Arch, Manjaro, EndeavourOS, Arch Linux ARM :** ajoutez une fois le dépôt de Nimbra, comme l’indique [nimbra.me/downloads](https://nimbra.me/downloads), puis `sudo pacman -Syu nimbra-bin`. Ou téléchargez le `PKGBUILD` de la version, puis `makepkg -si`.
+- **N’importe quelle distribution, rien à installer :** l’AppImage de la version (`nimbra-<version>-linux-<arch>.AppImage`, avec WPE WebKit intégré) : rendez-la exécutable avec `chmod +x` et lancez-la. Nécessite glibc 2.35 ou plus récent (Ubuntu 22.04, Debian 12, Fedora 36 et suivants).
+- **Ou** l’archive tar de la version, puis `./install.sh` (dans `~/.local`, sans root).
 
-Nimbra se met à jour tout seul sur les trois. Il est en version alpha : attendez-vous à quelques imperfections. [Connecter votre messagerie](../../docs/accounts.md) couvre Gmail, Microsoft, IMAP et JMAP, [CHANGELOG.md](../../CHANGELOG.md) présente les nouveautés, et [Développer Nimbra](../../docs/development.md) explique comment le compiler vous-même.
+Nimbra se met à jour tout seul sur Mac et Windows, et avec les mises à jour du système sous Linux : le .deb et le .rpm ajoutent le dépôt de Nimbra (apt, dnf, zypper), sous Arch `pacman -Syu` apporte les nouvelles versions, et l’AppImage et le Nimbra de l’archive tar se mettent à jour tout seuls. Chaque paquet et dépôt Linux est signé avec la clé `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`. Nimbra est en version alpha : attendez-vous à quelques imperfections. [Connecter votre messagerie](../../docs/accounts.md) couvre Gmail, Microsoft, IMAP et JMAP, [CHANGELOG.md](../../CHANGELOG.md) présente les nouveautés, et [Développer Nimbra](../../docs/development.md) explique comment le compiler vous-même.
 
 <a id="keys"></a>
 
@@ -134,4 +221,4 @@ Les corrections de bugs sont les bienvenues ; pour tout ce qui est plus importa
 
 ## Licence
 
-[MIT](../../LICENSE)
+Nimbra est un logiciel libre, sous licence GNU General Public License v3.0 ou ultérieure ([LICENSE](../../LICENSE)), avec une permission supplémentaire pour les boutiques d’applications ([APP_STORE_EXCEPTION.md](../../APP_STORE_EXCEPTION.md)) : chacun peut distribuer Nimbra ou un fork via l’App Store, Google Play ou le Microsoft Store, à condition que son code source reste disponible sous la même licence. Les versions publiées avant ce changement étaient sous licence MIT ([../license-history/MIT-LICENSE.txt](../license-history/MIT-LICENSE.txt)).

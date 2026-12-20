@@ -91,6 +91,7 @@ list-idle-unread =
         [one] { $count } μη αναγνωσμένη συζήτηση.
        *[other] { $count } μη αναγνωσμένες συζητήσεις.
     }
+list-idle-drafts-line = Τα μηνύματα που ξεκινήσατε περιμένουν εδώ μέχρι να τα στείλετε.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Πλοήγηση
 # Beside the Return key: it opens the conversation.
@@ -98,6 +99,7 @@ list-idle-open = Άνοιγμα
 
 ## Inbox Zero
 
+list-inbox-zero = Inbox Zero.
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = Πατήστε
 list-undo-after = για αναίρεση
@@ -123,3 +125,5 @@ list-section-rest = ΟΛΑ ΤΑ ΥΠΟΛΟΙΠΑ
 
 list-drag-other-account = Αυτές οι συζητήσεις ανήκουν σε άλλον λογαριασμό.
 list-drag-already-in-inbox = Βρίσκεται ήδη στα Εισερχόμενα.
+# The user, among the people a conversation names in the list ("Ana, Me").
+list-me = Εγώ

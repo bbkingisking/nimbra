@@ -201,10 +201,14 @@ settings-unread-stand-out = Okunmamış postaları öne çıkar
 settings-unread-stand-out-detail = Okunmamış postalar kalın, okunanlar daha sakin.
 settings-account-colors = Hesap renkleri
 settings-account-colors-detail = Tüm gelen kutuları gibi birden çok hesabın listesinde, her e-postanın solundaki ince bir çubuk hesabının rengini gösterir.
-settings-row-buttons = Bir konuşmadaki düğmeler, en fazla dört
+settings-inbox-zero = Gelen kutusu sıfır
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Güneş ve ay
+settings-inbox-zero-classic = Klasik
+settings-row-buttons = Bir görüşmedeki düğmeler, en fazla dört
 settings-row-button-done = Bitti olarak işaretle
 settings-row-button-snooze = Ertele
-settings-row-button-remind = Yanıt gelmezse hatırlat
+settings-row-button-remind = Yanıt gelmezse anımsat
 settings-row-button-read = Okundu veya okunmadı olarak işaretle
 settings-row-button-star = Yıldızla
 settings-row-button-trash = Çöp kutusuna taşı
@@ -266,6 +270,8 @@ settings-mark-read-after =
        *[other] { $n } saniye sonra
     }
 settings-mark-read-manually = Elle
+settings-space-next-unread = Boşluk tuşu sonraki okunmamışı açar
+settings-space-next-unread-detail = Bir iletinin sonunda boşluk tuşu sonraki okunmamış konuşmaya geçer.
 settings-original = Özgün biçimi göster
 settings-original-detail = Tek bir iletide geçiş yapmak için ⇧V tuşuna basın.
 settings-images = Uzak resimleri yükle
@@ -479,6 +485,11 @@ settings-mail-here = Bu { -device } üzerindeki postalar
 settings-keep-mail = Bu { -device } üzerinde tutma süresi
 settings-keep-mail-every = Tüm hesaplar için. Bir hesabın, Hesaplar’daki kendi sayfasında kendi seçimi olabilir.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } hafta
+       *[other] { $n } hafta
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } ay
@@ -609,7 +620,7 @@ settings-account-sign-in = Oturum açma
 settings-account-change-servers = Sunucuları değiştir
 # { $incoming } and { $outgoing } are the account's IMAP and SMTP server names.
 settings-account-servers-detail = Gelen { $incoming }, giden { $outgoing }. Bunları veya parolayı değiştirin: Nimbra kaydetmeden önce denetler.
-settings-account-token-detail = Fastmail'den bir API belirteciyle oturum açar. Eskisi çalışmayı bıraktıysa yenisini oluşturun.
+settings-account-token-detail = Fastmail’den bir API belirteciyle oturum açar. Eskisi çalışmayı bıraktıysa yenisini oluşturun.
 settings-account-password-detail = Parolası veya bir API anahtarıyla oturum açar.
 settings-account-sign-in-microsoft = Tarayıcınızda Microsoft ile oturum açar.
 settings-account-sign-in-google = Tarayıcınızda Google ile oturum açar.
@@ -741,5 +752,5 @@ settings-smime-not-for-mail = Bu sertifika postaları imzalamak veya şifrelemek
 settings-smime-not-for-address = Bu sertifika bu hesabın değil, başka bir adresin.
 settings-smime-expired = Bu sertifikanın süresi doldu.
 settings-smime-keychain = Sertifika { -secrets } içine kaydedilemedi.
-settings-attachment-reminder = Ek hatırlatıcısı
+settings-attachment-reminder = Ek anımsatıcısı
 settings-attachment-reminder-detail = Göndermeden önce, ileti bir ekten bahsedip ek içermediğinde sorar.

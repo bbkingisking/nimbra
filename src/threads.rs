@@ -764,6 +764,11 @@ impl Nimbra {
             .iter()
             .chain(&self.snoozed_elsewhere)
             .filter(|s| s.no_reply == reminders)
+            // With Spaces, the Space shown's accounts' only.
+            .filter(|s| {
+                !self.settings.spaces_on()
+                    || self.settings.space_of(owner_of(s, shown)) == self.settings.active_space_id()
+            })
             .filter(|s| seen.insert((owner_of(s, shown).to_string(), s.thread_id.clone())))
             .map(|s| {
                 let mut mail = Mail::from(s.mail.clone());
@@ -1014,6 +1019,24 @@ impl Nimbra {
             0 => Some(mail.header.clone()),
             k => mail.earlier.get(k - 1).map(|e| e.header.clone()),
         }
+    }
+
+    /// That message's key among the web views (`mail_views::message_key`).
+    pub(super) fn message_key_at(&self, at: usize) -> String {
+        let (Some(mail), Some(header)) =
+            (self.mails.get(self.selected), self.message_header_at(at))
+        else {
+            return String::new();
+        };
+        crate::mail_views::message_key(&self.original_thread(mail), &header.message_id, at)
+    }
+
+    /// Whether that message has HTML: an email of its own design.
+    pub(super) fn message_html_at(&self, at: usize) -> bool {
+        self.mails.get(self.selected).is_some_and(|mail| match at {
+            0 => mail.html.is_some(),
+            k => mail.earlier.get(k - 1).is_some_and(|e| e.html.is_some()),
+        })
     }
 
     /// The id a change to that one message goes by (`mail::message_row_id`), in its
@@ -1890,12 +1913,18 @@ impl Nimbra {
         if let Some(key) = &key
             && let Some(label) = self.moved.remove(key)
         {
-            let thread = key.0.clone();
+            let (thread, account) = key.clone();
             self.undo_block(index, &label, cx);
             self.mails[index].labels.retain(|id| *id != label);
+            // Out of the label's mailbox again too, where the move put it (`label_row`).
+            if account == self.account_id
+                && let Some(position) = self.labels.iter().position(|l| l.id == label)
+            {
+                self.pending
+                    .remove(View::Label(position), &account, &thread);
+            }
             // The thread's own account: in All inboxes it may be another than the one shown.
             if let Some(client) = self.client_at(index) {
-                let account = self.account_of(&self.mails[index]).to_string();
                 self.unlabel(client, account, thread, label, cx);
             }
         }

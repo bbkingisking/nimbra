@@ -97,7 +97,7 @@ system-mail-app-failed = Could not make Nimbra the default mail app.
 system-taskbar-unread = { $n } unread
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.
-system-about-credits = © 2026 Luan Gjokaj. Nimbra is free software under the MIT License, with ABSOLUTELY NO WARRANTY. Its source is at the link below. It's built on GPUI and other open-source libraries, each under its own license.
+system-about-credits = © 2026 Luan Gjokaj. Nimbra is free software under the GNU General Public License v3.0 or later, with ABSOLUTELY NO WARRANTY. Its source is at the link below. It's built on GPUI and other open-source libraries, each under its own license.
 system-about-source-code = Source code
 system-about-license = License
 system-about-changelog = Changelog

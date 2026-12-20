@@ -55,7 +55,11 @@ const LEGACY_DOWNLOADS: &str = "https://github.com/luangjokaj/nimbra/releases/do
 #[cfg(not(any(target_os = "windows", target_os = "linux")))]
 const REQUIREMENT: &str = "anchor apple generic and certificate leaf[subject.OU] = \"62TSR9B3L6\"";
 /// A download (disk image, installer or tarball) bigger than this is not Nimbra.
+#[cfg(not(test))]
 const MAX_DOWNLOAD: u64 = 300 * 1024 * 1024;
+/// Tests go over it without holding 300 MB.
+#[cfg(test)]
+const MAX_DOWNLOAD: u64 = 1024 * 1024;
 
 /// The Intel Macs' own feed, among the newest release's files: the main feed's disk image
 /// is for Apple silicon only, and the Intel build is its own (`Nimbra-Intel-<version>.dmg`).
@@ -965,5 +969,71 @@ mod tests {
         }
         assert!(checked(manifest("0.1.1-beta", &good, SHA), false).is_err());
         assert!(checked(manifest("0.1.1", &good, "abc"), false).is_err());
+    }
+
+    /// Serves `body` once over plain HTTP on this machine, at the address returned.
+    fn served(body: Vec<u8>) -> String {
+        use std::io::{BufRead as _, BufReader, Write as _};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream);
+            // The request's head, up to its blank line.
+            let mut line = String::new();
+            while reader.read_line(&mut line).is_ok_and(|n| n > 2) {
+                line.clear();
+            }
+            let mut stream = reader.into_inner();
+            let head = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            let _ = stream.write_all(head.as_bytes());
+            let _ = stream.write_all(&body);
+        });
+        format!("http://{address}/Nimbra.dmg")
+    }
+
+    fn sha_of(bytes: &[u8]) -> String {
+        Sha256::digest(bytes)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect()
+    }
+
+    /// `download` with the app's own agent, of `body` served here, against `sha`; and what
+    /// it said last.
+    fn downloaded(body: Vec<u8>, sha: &str) -> (Result<Vec<u8>>, Option<Progress>) {
+        let agent = crate::http::agent(crate::http::settings().build());
+        let reporter = Reporter::default();
+        let got = download(&agent, &manifest("0.1.1", &served(body), sha), &reporter);
+        let last = reporter.lock().unwrap().clone();
+        (got, last)
+    }
+
+    #[test]
+    fn a_download_is_kept_when_its_checksum_matches() {
+        let body = b"the disk image".to_vec();
+        // The manifest's checksum in capitals is the same checksum.
+        let (got, last) = downloaded(body.clone(), &sha_of(&body).to_ascii_uppercase());
+        assert_eq!(got.unwrap(), body);
+        assert!(matches!(last.map(|p| p.stage), Some(Stage::Verifying)));
+    }
+
+    #[test]
+    fn a_download_whose_checksum_differs_is_refused() {
+        let (got, _) = downloaded(b"the disk image".to_vec(), &sha_of(b"another one"));
+        let error = got.unwrap_err().to_string();
+        assert_eq!(error, t!("system-update-error-damaged").to_string());
+    }
+
+    #[test]
+    fn a_download_bigger_than_nimbra_can_be_is_refused() {
+        // Its checksum matches: the size alone refuses it.
+        let body = vec![7u8; MAX_DOWNLOAD as usize + 1];
+        let (got, _) = downloaded(body.clone(), &sha_of(&body));
+        let error = got.unwrap_err().to_string();
+        assert_eq!(error, t!("system-update-error-too-large").to_string());
     }
 }

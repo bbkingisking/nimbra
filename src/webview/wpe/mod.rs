@@ -288,6 +288,15 @@ static HOST: loader::Host = loader::Host {
     guesses: on_guesses,
 };
 
+/// The scale WebKit draws a page at in a window at `scale`: a whole number of device pixels
+/// a point, the window's rounded up. At a fractional one (1.6, a 4K screen at 160%) WebKit
+/// leaves rows where its own tiles meet unpainted, such as the bottom border of a box with
+/// rounded corners. The page is drawn at the whole scale and the GPU fits it to the window
+/// (`Frame::paint`).
+pub(super) fn page_scale(scale: f32) -> f32 {
+    scale.max(1.).ceil()
+}
+
 /// How tall each piece of a frame is, in device pixels: only the pieces a frame changed are
 /// copied and handed to the GPU again.
 const TILE: i32 = 256;

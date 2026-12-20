@@ -201,6 +201,10 @@ settings-unread-stand-out = Ανάδειξη μη αναγνωσμένων email
 settings-unread-stand-out-detail = Τα μη αναγνωσμένα με έντονα, τα αναγνωσμένα πιο διακριτικά.
 settings-account-colors = Χρώματα λογαριασμών
 settings-account-colors-detail = Σε λίστα πολλών λογαριασμών, όπως Όλα τα εισερχόμενα, μια λεπτή μπάρα στα αριστερά κάθε email δείχνει το χρώμα του λογαριασμού του.
+settings-inbox-zero = Inbox Zero
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Ήλιος και φεγγάρι
+settings-inbox-zero-classic = Κλασικό
 settings-row-buttons = Κουμπιά σε μια συζήτηση, έως τέσσερα
 settings-row-button-done = Σήμανση ως ολοκληρωμένο
 settings-row-button-snooze = Αναβολή
@@ -266,6 +270,8 @@ settings-mark-read-after =
        *[other] Μετά από { $n } δευτερόλεπτα
     }
 settings-mark-read-manually = Χειροκίνητα
+settings-space-next-unread = Το διάστημα ανοίγει το επόμενο μη αναγνωσμένο
+settings-space-next-unread-detail = Στο τέλος ενός μηνύματος, το πλήκτρο διαστήματος μεταβαίνει στην επόμενη μη αναγνωσμένη συνομιλία.
 settings-original = Εμφάνιση αρχικής μορφοποίησης
 settings-original-detail = Πατήστε ⇧V για εναλλαγή σε ένα μήνυμα.
 settings-images = Φόρτωση απομακρυσμένων εικόνων
@@ -479,6 +485,11 @@ settings-mail-here = Μηνύματα σε αυτόν τον { -device }
 settings-keep-mail = Διατήρηση μηνυμάτων σε αυτόν τον { -device } για
 settings-keep-mail-every = Για όλους τους λογαριασμούς. Ένας λογαριασμός μπορεί να έχει τη δική του επιλογή στη σελίδα του, στους Λογαριασμούς.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } εβδομάδα
+       *[other] { $n } εβδομάδες
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } μήνα

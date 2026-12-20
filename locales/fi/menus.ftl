@@ -122,3 +122,7 @@ palette-enter-run = Suorita
 palette-hint-navigate = Liiku
 palette-hint-commands = Komennot
 palette-hint-close = Sulje
+
+menu-message-view-source = Näytä lähdekoodi
+palette-view-source = Näytä lähdekoodi
+palette-copy-source = Kopioi lähdekoodi

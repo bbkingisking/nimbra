@@ -12,8 +12,8 @@
 //! its alpha over what is left, as every GPUI pipeline does.
 
 use gpui::{
-    Bounds, Hsla, IntoElement, PathBuilder, Pixels, ScrollHandle, Styled, UnderlineStyle, canvas,
-    fill, point, prelude::FluentBuilder as _, px, size,
+    Bounds, Hsla, IntoElement, PathBuilder, Pixels, Point, ScrollHandle, Styled, UnderlineStyle,
+    canvas, fill, point, prelude::FluentBuilder as _, px, size,
 };
 
 /// Has to run before the first window opens, as each builds its pipelines then.
@@ -42,6 +42,17 @@ pub enum Edge {
     Top,
     /// What is still to come, below.
     Bottom,
+    /// What scrolled left, out of view (a row that scrolls sideways).
+    Left,
+    /// What is still to come, to the right.
+    Right,
+}
+
+impl Edge {
+    /// Whether it runs along the top or the bottom (else down a side).
+    fn across(self) -> bool {
+        matches!(self, Edge::Top | Edge::Bottom)
+    }
 }
 
 /// Fades what scrolls up to the top edge of the element it is in into `material`, which is
@@ -52,8 +63,35 @@ pub fn fade(height: f32, clear: f32, material: Hsla, scroll: ScrollHandle) -> im
     fade_at(Edge::Top, height, clear, material, scroll)
 }
 
-/// `fade` at either edge: at the bottom, what is still below fades out there, until the end
-/// is within `clear` of it. On an opaque material it is a plain, eased gradient.
+/// How far what a scrolled element hides runs past its `edge`, scrolled to `offset` of at
+/// most `max`: nothing there fades when none does.
+pub fn past(edge: Edge, offset: Point<Pixels>, max: Point<Pixels>) -> Pixels {
+    let past = match edge {
+        Edge::Top => -offset.y,
+        Edge::Bottom => max.y + offset.y,
+        Edge::Left => -offset.x,
+        Edge::Right => max.x + offset.x,
+    };
+    past.max(px(0.))
+}
+
+/// How strongly the fade at `edge` of an element scrolled to `offset` of at most `max` shows
+/// (0 to 1): growing with what runs past the edge (`past`), whole once that is `clear`
+/// (design points) or more. With no `clear` it is whole as soon as anything is past.
+pub fn strength(edge: Edge, offset: Point<Pixels>, max: Point<Pixels>, clear: f32) -> f32 {
+    let past = crate::ui::from_screen(past(edge, offset, max));
+    if past <= 0. {
+        0.
+    } else if clear <= 0. {
+        1.
+    } else {
+        (past / clear).min(1.)
+    }
+}
+
+/// `fade` at any edge: at the bottom, what is still below fades out there, until the end
+/// is within `clear` of it; at the sides, the same for a row that scrolls sideways
+/// (`height` is then its width). On an opaque material it is a plain, eased gradient.
 pub fn fade_at(
     edge: Edge,
     height: f32,
@@ -64,35 +102,40 @@ pub fn fade_at(
     canvas(
         |_, _, _| {},
         move |bounds, _, window, _| {
-            // How far what it hides runs past the edge.
-            let past = match edge {
-                Edge::Top => -scroll.offset().y,
-                Edge::Bottom => scroll.max_offset().y + scroll.offset().y,
-            };
-            let strength = (crate::ui::from_screen(past) / clear).clamp(0., 1.);
+            let strength = strength(edge, scroll.offset(), scroll.max_offset(), clear);
             if strength == 0. {
                 return;
             }
             // Whole device pixels, or the lines' soft edges add up to stripes.
             let scale = window.scale_factor();
             let pixel = |at: Pixels| (f32::from(at) * scale).round();
-            let (left, top, right) = (
+            let (left, top, right, bottom) = (
                 pixel(bounds.left()),
                 pixel(bounds.top()),
                 pixel(bounds.right()),
+                pixel(bounds.bottom()),
             );
             let lines = (height * scale).round() as usize;
+            // A line of pixels along the edge: a row, or a column at the sides.
             let line = |row: usize| {
-                Bounds::new(
-                    point(px(left / scale), px((top + row as f32) / scale)),
-                    size(px((right - left) / scale), px(1. / scale)),
-                )
+                let row = row as f32;
+                if edge.across() {
+                    Bounds::new(
+                        point(px(left / scale), px((top + row) / scale)),
+                        size(px((right - left) / scale), px(1. / scale)),
+                    )
+                } else {
+                    Bounds::new(
+                        point(px((left + row) / scale), px(top / scale)),
+                        size(px(1. / scale), px((bottom - top) / scale)),
+                    )
+                }
             };
             // Covered most at the edge itself.
             let covered = |row: usize| {
                 let from_edge = match edge {
-                    Edge::Top => row,
-                    Edge::Bottom => lines.saturating_sub(row + 1),
+                    Edge::Top | Edge::Left => row,
+                    Edge::Bottom | Edge::Right => lines.saturating_sub(row + 1),
                 };
                 strength * covered(from_edge as f32 / lines as f32)
             };
@@ -130,11 +173,12 @@ pub fn fade_at(
         },
     )
     .absolute()
-    .when(edge == Edge::Top, |d| d.top_0())
-    .when(edge == Edge::Bottom, |d| d.bottom_0())
-    .left_0()
-    .right_0()
-    .h(px(height))
+    .map(|d| match edge {
+        Edge::Top => d.top_0().left_0().right_0().h(px(height)),
+        Edge::Bottom => d.bottom_0().left_0().right_0().h(px(height)),
+        Edge::Left => d.left_0().top_0().bottom_0().w(px(height)),
+        Edge::Right => d.right_0().top_0().bottom_0().w(px(height)),
+    })
 }
 
 /// A rounded pane on `material` that is more see-through than it, in the colour `tint`:

@@ -13,8 +13,8 @@ sidebar-offline = Jashtë linje
 # The Offline pill when changes or mail wait to go out; $n is how many.
 sidebar-offline-waiting =
     { $n ->
-        [one] Jashtë linje · { $n } ndryshim në pritje
-       *[other] Jashtë linje · { $n } ndryshime në pritje
+        [one] Jashtë linje · { $n } veprim në pritje
+       *[other] Jashtë linje · { $n } veprime në pritje
     }
 sidebar-offline-detail = Ndryshimet ruhen dhe dërgohen kur të kthehet lidhja
 
@@ -93,5 +93,12 @@ sidebar-accounts =
 sidebar-downloading = Po shkarkohet posta
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent }%
+# While the conversations are still being listed (no percent yet): how many are kept so far.
+# { $count } is the number, written for the language.
+sidebar-downloading-count =
+    { $n ->
+        [one] { $count } bisedë
+       *[other] { $count } biseda
+    }
 sidebar-downloading-tip = Posta po ruhet në këtë kompjuter, që të hapet dhe të kërkohet pa serverin
 sidebar-downloaded = Posta u shkarkua

@@ -201,6 +201,10 @@ settings-unread-stand-out = 읽지 않은 메일 강조
 settings-unread-stand-out-detail = 읽지 않은 메일은 굵게, 읽은 메일은 차분하게 표시합니다.
 settings-account-colors = 계정 색상
 settings-account-colors-detail = 모든 받은 편지함처럼 여러 계정의 목록에서 각 이메일 왼쪽에 가는 막대로 계정 색상을 표시합니다.
+settings-inbox-zero = 받은 편지함 비움
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = 해와 달
+settings-inbox-zero-classic = 클래식
 settings-row-buttons = 대화의 버튼, 최대 4개
 settings-row-button-done = 완료로 표시
 settings-row-button-snooze = 다시 알림
@@ -265,6 +269,8 @@ settings-mark-read-after =
        *[other] { $n }초 후
     }
 settings-mark-read-manually = 수동으로
+settings-space-next-unread = 스페이스바로 다음 읽지 않은 항목 열기
+settings-space-next-unread-detail = 메시지 끝에서 스페이스바를 누르면 다음 읽지 않은 대화로 이동합니다.
 settings-original = 원본 서식 보기
 settings-original-detail = 메시지 하나만 전환하려면 ⇧V를 누르십시오.
 settings-images = 원격 이미지 불러오기
@@ -474,6 +480,10 @@ settings-mail-here = 이 { -device }의 메일
 settings-keep-mail = 이 { -device }에 메일 보관 기간
 settings-keep-mail-every = 모든 계정에 적용됩니다. 계정마다 계정 탭의 해당 페이지에서 따로 정할 수 있습니다.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+       *[other] { $n }주
+    }
 settings-keep-months =
     { $n ->
        *[other] { $n }개월
@@ -682,11 +692,11 @@ settings-assistants-clear-armed = 지우려면 다시 클릭
 # { $name } is the assistant, such as "Claude".
 settings-assistants-did-accounts = { $name }에서 계정을 확인했습니다
 settings-assistants-did-mailboxes = { $name }에서 편지함 목록을 확인했습니다
-settings-assistants-did-list = { $name }에서 스레드 목록을 확인했습니다
+settings-assistants-did-list = { $name }에서 대화 목록을 확인했습니다
 settings-assistants-did-search = { $name }에서 메일을 검색했습니다
-settings-assistants-did-read = { $name }에서 스레드를 읽었습니다
+settings-assistants-did-read = { $name }에서 대화를 읽었습니다
 settings-assistants-did-attachments = { $name }에서 첨부 파일을 확인했습니다
-settings-assistants-did-change = { $name }에서 스레드를 정리했습니다
+settings-assistants-did-change = { $name }에서 대화를 정리했습니다
 settings-assistants-did-draft = { $name }에서 임시 저장 메일을 작성했습니다
 settings-assistants-did-edit-draft = { $name }에서 임시 저장 메일을 편집했습니다
 settings-assistants-did-delete-draft = { $name }에서 임시 저장 메일을 삭제했습니다

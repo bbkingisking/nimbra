@@ -1,5 +1,5 @@
 //! Links to an email (`nimbra://message/<Message-ID>`, `nimbra_core::links`; core's
-//! `docs/links.md`): opening one that another app hands over, and Copy link in the list's
+//! `docs/links.md`): opening one that another app hands over, and Copy Nimbra link in the list's
 //! and each message's menus.
 //!
 //! A link only ever opens its email, never acts on it: whoever made it can at most show

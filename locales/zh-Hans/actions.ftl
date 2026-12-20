@@ -59,6 +59,7 @@ actions-menu-nowhere = 暂时没有可移到的位置。
 actions-menu-copy = 拷贝
 actions-menu-open-link = 打开链接
 actions-menu-copy-link = 拷贝链接
+actions-menu-copy-nimbra-link = 拷贝 Nimbra 链接
 actions-link-copied = 已拷贝链接
 
 # The composer's signature menu.
@@ -211,3 +212,6 @@ actions-swipe-button-unstar = 取消星标
 actions-swipe-button-unstar-tip = 移除星标
 actions-message-deleted = 邮件已移到废纸篓
 actions-menu-send-now = 立即发送
+
+actions-menu-view-source = 查看源文件
+actions-menu-appearance = 外观

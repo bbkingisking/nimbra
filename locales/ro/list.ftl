@@ -96,6 +96,7 @@ list-idle-unread =
         [few] { $count } conversații necitite.
        *[other] { $count } de conversații necitite.
     }
+list-idle-drafts-line = Mesajele începute așteaptă aici până le trimiteți.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Navighează
 # Beside the Return key: it opens the conversation.
@@ -103,6 +104,7 @@ list-idle-open = Deschide
 
 ## Inbox Zero
 
+list-inbox-zero = Inbox zero.
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = Apăsați
 list-undo-after = pentru a anula
@@ -128,3 +130,5 @@ list-section-rest = TOATE CELELALTE
 
 list-drag-other-account = Acele conversații aparțin altui cont.
 list-drag-already-in-inbox = Deja în Inbox.
+# The user, among the people a conversation names in the list ("Ana, Me").
+list-me = Eu

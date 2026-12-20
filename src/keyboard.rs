@@ -18,6 +18,8 @@ pub enum Row {
     /// An account's own row (several accounts), by its id.
     Account(String),
     Mailbox(View),
+    /// The Space switcher, between the rows and Settings: ← and → move along its Spaces.
+    Spaces,
     Settings,
 }
 
@@ -61,6 +63,8 @@ pub struct Sidebar<'a> {
     /// those are listed under Shared (`shared_groups`), never among the labels. Empty
     /// under All inboxes, whose labels are every account's own.
     pub label_shared: Vec<Option<Shared>>,
+    /// Two Spaces or more: their switcher is a stop of its own, before Settings.
+    pub spaces: bool,
 }
 
 /// A label as the sidebar's tree has it (`Sidebar::label_tree`): nested labels ("Finance",
@@ -758,6 +762,9 @@ impl Sidebar<'_> {
                 }
             }
         }
+        if self.spaces {
+            rows.push(Row::Spaces);
+        }
         rows.push(Row::Settings);
         rows
     }
@@ -1037,6 +1044,7 @@ mod tests {
             scheduled: false,
             proton: false,
             label_shared: Vec::new(),
+            spaces: false,
         }
     }
 

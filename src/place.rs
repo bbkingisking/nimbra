@@ -1,6 +1,8 @@
 //! Where the main window was: the account shown and its mailbox, kept across launches next
-//! to the window's frame, so Nimbra opens where it was left. Saved off the main thread.
+//! to the window's frame, so Nimbra opens where it was left. With Spaces, where each other
+//! Space was left too, so switching to one goes back there. Saved off the main thread.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use nimbra_core::mail::View;
@@ -17,10 +19,13 @@ pub struct Place {
     pub view: Option<usize>,
     pub label: Option<String>,
     pub every_label: Option<String>,
+    /// Where each Space other than the one shown was left, by Space id (`Settings::spaces`).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub spaces: BTreeMap<String, Place>,
 }
 
 /// The mailboxes kept by number: each one, and each one of every account's.
-const PLAIN: [View; 16] = [
+pub(crate) const PLAIN: [View; 16] = [
     View::Inbox,
     View::Primary,
     View::Updates,
@@ -120,6 +125,23 @@ mod tests {
     fn a_search_is_not_kept() {
         assert_eq!(Place::of("a1", View::Search, None), None);
         assert_eq!(Place::of("a1", View::every(View::Search), None), None);
+    }
+
+    #[test]
+    fn each_spaces_place_is_kept_and_read_back() {
+        let mut place = Place::of("a1", View::Sent, None).unwrap();
+        let work = Place::of("b2", View::every(View::Inbox), None).unwrap();
+        place.spaces.insert("work".into(), work.clone());
+        let json = serde_json::to_vec(&place).unwrap();
+        let read: Place = serde_json::from_slice(&json).unwrap();
+        assert_eq!(read, place);
+        assert_eq!(read.spaces["work"].plain_view(), Some(View::ALL_INBOXES));
+        // A file from before Spaces reads as no Space's place.
+        let old: Place = serde_json::from_str(r#"{"account":"a1","view":3}"#).unwrap();
+        assert!(old.spaces.is_empty());
+        // And without Spaces nothing more is written.
+        let plain = serde_json::to_string(&Place::of("a1", View::Sent, None).unwrap()).unwrap();
+        assert!(!plain.contains("spaces"), "{plain}");
     }
 
     #[test]

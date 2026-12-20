@@ -201,7 +201,11 @@ settings-unread-stand-out = Wyróżniaj nieprzeczytane wiadomości
 settings-unread-stand-out-detail = Nieprzeczytane pogrubione, przeczytane stonowane.
 settings-account-colors = Kolory kont
 settings-account-colors-detail = Na liście kilku kont, takiej jak Wszystkie odebrane, wąski pasek po lewej stronie każdej wiadomości pokazuje kolor jej konta.
-settings-row-buttons = Przyciski przy rozmowie, do czterech
+settings-inbox-zero = Inbox Zero
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Słońce i księżyc
+settings-inbox-zero-classic = Klasyczny
+settings-row-buttons = Przyciski przy wątku, do czterech
 settings-row-button-done = Oznacz jako gotowe
 settings-row-button-snooze = Odłóż
 settings-row-button-remind = Przypomnij, jeśli nie będzie odpowiedzi
@@ -268,6 +272,8 @@ settings-mark-read-after =
        *[other] Po { $n } sekundy
     }
 settings-mark-read-manually = Ręcznie
+settings-space-next-unread = Spacja otwiera następną nieprzeczytaną
+settings-space-next-unread-detail = Na końcu wiadomości spacja przechodzi do następnej nieprzeczytanej konwersacji.
 settings-original = Pokazuj oryginalne formatowanie
 settings-original-detail = Naciśnij ⇧V, aby przełączyć jedną wiadomość.
 settings-images = Wczytuj zdalne obrazy
@@ -494,6 +500,13 @@ settings-mail-here = Poczta na tym { -device }
 settings-keep-mail = Przechowuj pocztę na tym { -device } przez
 settings-keep-mail-every = Dla wszystkich kont. Konto może mieć własne ustawienie na swojej stronie w sekcji Konta.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } tydzień
+        [few] { $n } tygodnie
+        [many] { $n } tygodni
+       *[other] { $n } tygodnia
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } miesiąc

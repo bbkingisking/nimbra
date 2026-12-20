@@ -86,6 +86,7 @@ reading-preview-failed = Impossibile mostrare l’anteprima del file: { $error }
 reading-save-failed = Impossibile salvare l’allegato: { $error }
 reading-ask-save-failed = Impossibile chiedere dove salvare: { $error }
 reading-download-failed = Impossibile scaricare l’allegato: { $error }
+reading-open-not-what-it-says = Questo allegato non è ciò che dice il suo nome, quindi non è stato aperto.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder } non c’è, quindi è stato salvato in Download.
 
@@ -234,3 +235,18 @@ reading-smime-mismatch-detail = La firma è valida, ma il suo certificato è per
 reading-smime-invalid-detail = Il messaggio è cambiato dopo la firma, oppure la firma è danneggiata.
 reading-smime-encrypted-detail = Questo messaggio è stato cifrato per te e decifrato su questo { -device }.
 reading-smime-locked-detail = Questo messaggio è cifrato per un certificato che non è su questo { -device }. Importalo in Impostazioni per leggerlo.
+
+reading-view-eml = Visualizza sorgente
+reading-source-title = Sorgente del messaggio
+reading-source-tab-full = Messaggio completo
+reading-source-tab-headers = Intestazioni
+reading-source-copy-eml = Copia sorgente
+reading-source-copy-headers = Copia intestazioni
+reading-source-save-eml = Salva sorgente
+reading-source-loading = Caricamento sorgente…
+reading-source-unavailable = Il sorgente non è disponibile per questo messaggio.
+reading-source-failed = Impossibile caricare il sorgente: { $error }
+reading-source-truncated = Mostro i primi 256 KB per mantenere la vista reattiva. Usa Copia sorgente o Salva sorgente per il messaggio completo.
+reading-source-too-large = Questo messaggio supera i 10 MB, quindi non è stato copiato negli appunti. Usa Salva sorgente.
+reading-source-copied = Sorgente copiato
+reading-source-saved = Salvato: { $name }

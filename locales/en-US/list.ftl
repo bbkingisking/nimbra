@@ -1,10 +1,10 @@
 # The message list: its header, rows, selection and empty states.
 
-## Threads picked: the toolbar that takes the list header's place
+## Conversations picked: the toolbar that takes the list header's place
 
-# Every thread of the list is picked; { $n } is how many.
+# Every conversation of the list is picked; { $n } is how many.
 list-all-selected = All { $n } selected
-# Some threads are picked; { $n } is how many.
+# Some conversations are picked; { $n } is how many.
 list-selected = { $n } selected
 list-select-all = Select all
 list-clear-selection = Clear selection
@@ -14,14 +14,14 @@ list-selected-first =
         [one] Selected the first { $count } conversation.
        *[other] Selected the first { $count } conversations.
     }
-# The heading beside the list when several threads are picked.
+# The heading beside the list when several conversations are picked.
 list-bulk-selected =
     { $n ->
         [one] { $n } conversation, selected
        *[other] { $n } conversations, selected
     }
 
-## Actions on picked threads, and on a row's hover buttons
+## Actions on picked conversations, and on a row's hover buttons
 
 list-mark-done = Mark done
 list-move-to-inbox = Move to inbox
@@ -48,9 +48,9 @@ list-pull-done = Done
 
 ## The list's header
 
-# Filter: every thread.
+# Filter: every conversation.
 list-filter-all = All
-# Filter: unread threads only.
+# Filter: unread conversations only.
 list-filter-unread = Unread
 list-filter-needs-reply = Needs reply
 list-compose = Compose
@@ -81,10 +81,10 @@ list-empty-unlisted-title = Not all here yet
 list-empty-unlisted-line = The rest could not be checked. Reload to try again.
 # { $mailbox } is the mailbox's name, such as Snoozed.
 list-empty-title = Nothing in { $mailbox }
-list-empty-snoozed-line = Press H on a thread to put it away until later.
+list-empty-snoozed-line = Press H on a conversation to put it away until later.
 list-empty-scheduled-line = Messages you Send later wait here until they go.
 list-empty-reminders-line = Press H and pick “Remind me if no reply” to be told when nobody answers.
-list-empty-line = Threads will show up here.
+list-empty-line = Conversations will show up here.
 
 ## Beside the list, before a conversation is opened
 
@@ -95,6 +95,8 @@ list-idle-unread =
         [one] One unread conversation.
        *[other] { $count } unread conversations.
     }
+# In Drafts, instead of how many are unread.
+list-idle-drafts-line = Messages you started wait here until you send them.
 # Beside the J and K keys: they move through the list.
 list-idle-move = Move
 # Beside the Return key: it opens the conversation.
@@ -102,6 +104,7 @@ list-idle-open = Open
 
 ## Inbox Zero
 
+list-inbox-zero = Inbox zero.
 # "Press ⌘Z to undo": the words before and after the key.
 list-undo-press = Press
 list-undo-after = to undo
@@ -123,7 +126,9 @@ list-mailbox-done = Done
 list-section-starred = STARRED
 list-section-rest = EVERYTHING ELSE
 
-## Dragging threads
+## Dragging conversations
 
 list-drag-other-account = Those conversations belong to another account.
 list-drag-already-in-inbox = Already in the inbox.
+# The user, among the people a conversation names in the list ("Ana, Me").
+list-me = Me

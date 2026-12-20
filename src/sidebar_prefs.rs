@@ -10,11 +10,18 @@ pub struct SidebarPrefs {
     /// show them for now. Off, they come back from Settings › Appearance › Sidebar, or a
     /// right-click on the row while it is there.
     pub hidden_row: bool,
+    /// The Space switcher at the bottom of the sidebar while there are fewer than two
+    /// Spaces: Home (every account) and +, to make one. With two Spaces or more it always
+    /// shows. Off, the sidebar is as it was before Spaces; back on from Settings › Spaces.
+    pub show_space_switcher: bool,
 }
 
 impl Default for SidebarPrefs {
     fn default() -> Self {
-        SidebarPrefs { hidden_row: true }
+        SidebarPrefs {
+            hidden_row: true,
+            show_space_switcher: true,
+        }
     }
 }
 
@@ -62,5 +69,13 @@ mod tests {
         assert!(parse(b"{}").hidden_row);
         assert!(!parse(br#"{"hidden_row":false}"#).hidden_row);
         assert!(parse(b"not json").hidden_row);
+    }
+
+    #[test]
+    fn the_space_switcher_shows_unless_turned_off() {
+        assert!(SidebarPrefs::default().show_space_switcher);
+        // Saved before there was the setting: on.
+        assert!(parse(br#"{"hidden_row":false}"#).show_space_switcher);
+        assert!(!parse(br#"{"show_space_switcher":false}"#).show_space_switcher);
     }
 }

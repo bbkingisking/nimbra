@@ -33,7 +33,7 @@ pkgrel=1
 pkgdesc="A calm, fast email client"
 arch=('x86_64' 'aarch64')
 url="https://nimbra.me"
-license=('MIT')
+license=('GPL-3.0-or-later')
 # The libraries the binary links (OpenSSL 3's libcrypto: Arch's openssl is 4), and Vulkan
 # and fontconfig, which it opens at run time. WPE WebKit comes inside (/usr/lib/nimbra), with
 # what it takes from the system: its sandbox (bubblewrap, xdg-dbus-proxy), TLS
@@ -68,6 +68,6 @@ package() {
   for icon in share/icons/hicolor/*/apps/com.riangle.nimbra.png; do
     install -Dm644 "\$icon" "\$pkgdir/usr/\$icon"
   done
-  install -Dm644 LICENSE -t "\$pkgdir/usr/share/licenses/\$pkgname"
+  install -Dm644 LICENSE APP_STORE_EXCEPTION.md -t "\$pkgdir/usr/share/licenses/\$pkgname"
 }
 EOF

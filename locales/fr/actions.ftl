@@ -60,6 +60,7 @@ actions-menu-nowhere = Aucun endroit où déplacer ceci pour l’instant.
 actions-menu-copy = Copier
 actions-menu-open-link = Ouvrir le lien
 actions-menu-copy-link = Copier le lien
+actions-menu-copy-nimbra-link = Copier le lien Nimbra
 actions-link-copied = Lien copié
 
 # The composer's signature menu.
@@ -215,3 +216,6 @@ actions-swipe-button-unstar = Ne plus suivre
 actions-swipe-button-unstar-tip = Ne plus suivre
 actions-message-deleted = Message placé dans la corbeille
 actions-menu-send-now = Envoyer maintenant
+
+actions-menu-view-source = Afficher la source
+actions-menu-appearance = Apparence

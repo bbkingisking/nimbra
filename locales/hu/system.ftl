@@ -95,7 +95,7 @@ system-mail-app-failed = Nem sikerült a Nimbrát alapértelmezett levelezőalka
 system-taskbar-unread = { $n } olvasatlan
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.
-system-about-credits = © 2026 Luan Gjokaj. A Nimbra szabad szoftver az MIT-licenc alatt, SEMMIFÉLE GARANCIA NÉLKÜL. A forráskódja az alábbi hivatkozáson érhető el. A GPUI és más nyílt forráskódú könyvtárak alapján készült, amelyek mindegyike saját licenc alá tartozik.
+system-about-credits = © 2026 Luan Gjokaj. A Nimbra szabad szoftver a GNU General Public License v3.0 vagy újabb licenc alatt, SEMMIFÉLE GARANCIA NÉLKÜL. A forráskódja az alábbi hivatkozáson érhető el. A GPUI és más nyílt forráskódú könyvtárak alapján készült, amelyek mindegyike saját licenc alá tartozik.
 system-about-source-code = Forráskód
 system-about-license = Licenc
 system-about-changelog = Változásnapló

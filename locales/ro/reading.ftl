@@ -86,6 +86,7 @@ reading-preview-failed = Fișierul nu a putut fi previzualizat: { $error }
 reading-save-failed = Atașamentul nu a putut fi salvat: { $error }
 reading-ask-save-failed = Nu s-a putut întreba unde se salvează: { $error }
 reading-download-failed = Atașamentul nu a putut fi obținut: { $error }
+reading-open-not-what-it-says = Acest atașament nu este ceea ce spune numele său, așa că nu a fost deschis.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder } nu există, așa că s-a salvat în Descărcări.
 
@@ -243,3 +244,18 @@ reading-smime-mismatch-detail = Semnătura este validă, dar certificatul ei est
 reading-smime-invalid-detail = Mesajul s-a schimbat după ce a fost semnat sau semnătura este deteriorată.
 reading-smime-encrypted-detail = Acest mesaj a fost criptat pentru dvs. și decriptat pe acest { -device }.
 reading-smime-locked-detail = Acest mesaj este criptat pentru un certificat care nu se află pe acest { -device }. Importați-l în Setări pentru a-l citi.
+
+reading-view-eml = Vezi sursa
+reading-source-title = Sursa mesajului
+reading-source-tab-full = Mesajul complet
+reading-source-tab-headers = Antete
+reading-source-copy-eml = Copiază sursa
+reading-source-copy-headers = Copiază antetele
+reading-source-save-eml = Salvează sursa
+reading-source-loading = Se încarcă sursa…
+reading-source-unavailable = Sursa nu este disponibilă pentru acest mesaj.
+reading-source-failed = Nu s-a putut încărca sursa: { $error }
+reading-source-truncated = Se afișează primii 256 KB pentru a păstra vizualizarea rapidă. Folosește Copiază sursa sau Salvează sursa pentru mesajul complet.
+reading-source-too-large = Acest mesaj depășește 10 MB, așa că nu a fost copiat în clipboard. Folosește Salvează sursa.
+reading-source-copied = Sursa a fost copiată
+reading-source-saved = Salvat: { $name }

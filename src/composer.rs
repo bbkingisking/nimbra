@@ -122,7 +122,8 @@ pub(super) struct Composer {
     /// The thread its last save put it in, as Gmail answered (`SavedDraft`): what Drafts
     /// lists it under from then on.
     pub(super) saved_thread: Option<String>,
-    /// The messages its saves made, by the provider's id (`SavedDraft::message_id`): its
+    /// The messages its saves made, by the provider's id (`SavedDraft::message_id`: Gmail's
+    /// message id, an IMAP server's Message-ID header): its
     /// conversation leaves them out while it is open, waits to be sent or is on its way, so
     /// a copy saved before the last edits never shows as if it were the message
     /// (`Nimbra::leave_out_own_drafts`).
@@ -244,7 +245,66 @@ const BODY_MIN: f32 = 64.;
 /// What the editor's page was last styled for: dark, full page, the colours (custom ones
 /// change without the set changing), and docked, the column it keeps to (width, side
 /// padding).
-pub(super) type EditorLook = (bool, bool, [Hsla; 6], Option<(f32, f32)>);
+pub(super) type EditorLook = (bool, bool, [Hsla; 6], Option<(f32, f32)>, f32);
+
+/// A recipient's pill dragged from one of To, Cc and Bcc (`from`, its slot) to another.
+#[derive(Clone)]
+pub(super) struct DraggedRecipient {
+    from: usize,
+    address: String,
+    /// Its pill, which its card is.
+    look: crate::glide::Look,
+    dark: bool,
+}
+
+impl crate::glide::Card for DraggedRecipient {
+    fn card(
+        &self,
+        pose: crate::glide::Pose,
+        _: gpui::Point<gpui::Pixels>,
+        _: Option<gpui::Size<gpui::Pixels>>,
+    ) -> AnyElement {
+        let t = Theme::of(self.dark);
+        crate::glide::lifted((self.look)(), None, 12., pose.lift, &t)
+    }
+}
+
+/// A recipient's pill: their picture and address (the field adds its ×).
+fn recipient_pill(t: &Theme, face: AnyElement, address: &str) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(dp(4.))
+        .pl(dp(2.))
+        .pr(dp(3.))
+        .py(dp(1.))
+        .rounded_full()
+        .bg(t.hover)
+        .border_1()
+        .border_color(t.border_strong)
+        .text_size(dp(13.))
+        .child(div().mr(dp(1.)).child(face))
+        .child(short(address, 34))
+}
+
+/// Moves `address` from recipient slot `from` to `to` (0 To, 1 Cc, 2 Bcc), at the end,
+/// unless it is there already. False when it is no longer in `from`.
+fn move_chip(chips: &mut [Vec<String>; 3], from: usize, address: &str, to: usize) -> bool {
+    if from == to || from > 2 || to > 2 {
+        return false;
+    }
+    let Some(at) = chips[from]
+        .iter()
+        .position(|c| c.eq_ignore_ascii_case(address))
+    else {
+        return false;
+    };
+    let chip = chips[from].remove(at);
+    if !chips[to].iter().any(|c| c.eq_ignore_ascii_case(&chip)) {
+        chips[to].push(chip);
+    }
+    true
+}
 
 /// How tall a docked composer is in a window this tall: at least its fields, a few lines
 /// and its footer, and never so tall that the conversation above it has no room.
@@ -1087,6 +1147,9 @@ impl Nimbra {
             .as_ref()
             .filter(|_| self.compose_docked())
             .and_then(|c| c.dock_column.get());
+        // What is written shows at the mail text size, as emails read do (⌘+ and ⌘- change
+        // it here too); only the view is zoomed, the message sent is the same.
+        let zoom = crate::webview::zoom_for(self.settings.reader_text);
         let look = (
             self.dark,
             full,
@@ -1099,6 +1162,7 @@ impl Nimbra {
                 t.shadow,
             ],
             column,
+            zoom,
         );
         if self.editor_theme != Some(look) {
             let css = |color: Hsla| {
@@ -1111,6 +1175,10 @@ impl Nimbra {
                     c.a
                 )
             };
+            // The page's margins and column are CSS pixels, which the zoom enlarges: they
+            // are given at 1/zoom so they stay in line with the fields above.
+            let px = |points: f32| format!("{}px", points / zoom);
+            editor.set_zoom(zoom);
             editor.theme(serde_json::json!({
                 "--bg": css(t.raised),
                 "--text": css(t.text),
@@ -1120,12 +1188,12 @@ impl Nimbra {
                 "--line": css(t.border_strong),
                 "--shadow": css(t.shadow),
                 "--max": match column {
-                    _ if full => "860px".to_string(),
-                    Some((width, _)) => format!("{width}px"),
+                    _ if full => px(860.),
+                    Some((width, _)) => px(width),
                     None => "none".to_string(),
                 },
-                "--pad": if full { "24px" } else { "14px" },
-                "--side": format!("{}px", column.map_or(20., |(_, side)| side)),
+                "--pad": px(if full { 24. } else { 14. }),
+                "--side": px(column.map_or(20., |(_, side)| side)),
             }));
             self.editor_theme = Some(look);
         }
@@ -1375,6 +1443,35 @@ impl Nimbra {
         self.account_ref(account)?.default_from()
     }
 
+    /// A recipient's face in their pill: typed here by the user, so their own address
+    /// wears their picture. Drawn again for the pill's card while it is dragged.
+    fn recipient_face(&self, person: &str) -> impl Fn() -> AnyElement + 'static {
+        let held = nimbra_core::accounts::Held::OwnCopy;
+        let initials = crate::data::initials(person);
+        let (tone, initials) = self
+            .own_look(person, held, &initials)
+            .unwrap_or((crate::data::tone_for(person), initials));
+        let shown = self.picture_held(person, held);
+        move || super::pictures::face_of(shown.clone(), tone, &initials, 16.)
+    }
+
+    /// A recipient dragged from one of To, Cc and Bcc dropped on another (slot `to`): it
+    /// moves there, and Cc and Bcc show if it went to one of them.
+    fn move_recipient(&mut self, dragged: &DraggedRecipient, to: usize, cx: &mut Context<Self>) {
+        let Some(composer) = &mut self.compose else {
+            return;
+        };
+        if !move_chip(&mut composer.chips, dragged.from, &dragged.address, to) {
+            return;
+        }
+        if to > 0 {
+            composer.show_cc = true;
+        }
+        composer.sync_placeholder(Field::To, cx);
+        self.composer_changed(cx);
+        cx.notify();
+    }
+
     /// The menu of the From account's signatures, under the handle above the signature
     /// (`at`, in the editor). It is a window of its own, opened once this update is over.
     fn open_signature_menu(&mut self, at: (f32, f32), cx: &mut Context<Self>) {
@@ -1386,6 +1483,10 @@ impl Nimbra {
         // size but 100% the menu fell further right and down the further the card was
         // from the window's top left.
         let origin = self.editor_origin.get();
+        let at = self
+            .editor
+            .as_ref()
+            .map_or(at, |editor| editor.view_point(at));
         let zoom = crate::ui::zoom();
         self.menu_at = ((origin.0 + at.0) / zoom, (origin.1 + at.1) / zoom + 4.);
         cx.spawn(async move |this, cx| {
@@ -1571,6 +1672,26 @@ impl Nimbra {
             self.apply_focus(&focus, window, cx);
         }
         self.sync_editor(window, cx);
+        // Nothing to suggest any more (one was picked, the text cleared): the suggestions'
+        // window goes, as the main window's composer's does (`Nimbra::render`). That one
+        // only closes it while the main window has the keyboard, so a composer in a window
+        // of its own closes its own.
+        let here = window.window_handle();
+        if self.suggest_window.is_some()
+            && self.desk_focus == Some(here)
+            && !self
+                .compose
+                .as_ref()
+                .is_some_and(|c| c.suggest.as_ref().is_some_and(|s| !s.people.is_empty()))
+        {
+            cx.spawn(async move |this, cx| {
+                this.update(cx, |this, cx| {
+                    this.on_desk(Some(here), cx, |this, cx| this.sync_suggestions(cx))
+                })
+                .ok();
+            })
+            .detach();
+        }
         let t = self.theme();
         // Docked, it is laid out under the conversation (`MessageWindow::render`), across
         // the window, its rows as far in as the emails' as in the main window's pane.
@@ -2243,7 +2364,11 @@ impl Nimbra {
             .chain(self.parked.iter().map(|(_, c)| c))
             .flat_map(|c| c.saved_messages.iter().map(String::as_str))
             .collect();
-        let own = |m: &mail::Message| m.own_copy && saved.contains(m.key.as_str());
+        // By its key where the provider names the message by it (Gmail), else by its
+        // Message-ID (IMAP: the key is the folder's place for it, which a save does not say).
+        let own = |m: &mail::Message| {
+            m.own_copy && (saved.contains(m.key.as_str()) || saved.contains(m.message_id.as_str()))
+        };
         if messages.iter().any(|m| !own(m)) {
             messages.retain(|m| !own(m));
         }
@@ -2856,7 +2981,10 @@ impl Nimbra {
                         &outgoing,
                     );
                     if let Ok(saved) = &saved {
-                        *saved_as.lock().unwrap() = Some((saved.id.clone(), edits));
+                        *saved_as
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                            Some((saved.id.clone(), edits));
                     }
                     saved
                 })
@@ -4086,8 +4214,10 @@ impl Nimbra {
     /// The composer's From can change: with more than one account, or an account with
     /// other addresses (aliases). A reply too: it goes from its thread's account unless
     /// changed (see `Composer::reply_home`).
-    fn can_change_from(&self) -> bool {
-        let on: Vec<crate::settings::AccountRef> = self.settings.on_accounts().cloned().collect();
+    pub(super) fn can_change_from(&self) -> bool {
+        // From offers the Space shown's accounts.
+        let on: Vec<crate::settings::AccountRef> =
+            self.settings.space_accounts().cloned().collect();
         !self.is_demo() && self.compose.is_some() && several_addresses(&on)
     }
 
@@ -4357,13 +4487,14 @@ impl Nimbra {
     }
 
     /// Who a new message is from: the account on screen, or in a view of every account
-    /// (All inboxes and the like) the default account.
-    fn new_message_account(&self) -> Option<String> {
-        if self.is_demo() || self.settings.on_accounts().count() < 2 {
+    /// (All inboxes and the like) the default account, or with Spaces the Space's own
+    /// (`Settings::space_default_account`).
+    pub(super) fn new_message_account(&self) -> Option<String> {
+        if self.is_demo() || self.settings.space_accounts().count() < 2 {
             return None;
         }
         let id = if matches!(self.mailbox, View::Every(_)) {
-            self.settings.default_account()?.to_string()
+            self.settings.space_default_account()?.id.clone()
         } else {
             self.account_id.clone()
         };
@@ -4483,6 +4614,21 @@ impl Nimbra {
                         .children(below),
                 )
         };
+        // To, Cc and Bcc each take a recipient dragged from another of them, tinted while
+        // one is over it.
+        let takes = |row: Div, to: usize, cx: &mut Context<Self>| {
+            let tint = t.hover;
+            row.can_drop(move |value, _, _| {
+                value
+                    .downcast_ref::<DraggedRecipient>()
+                    .is_none_or(|d| d.from != to)
+            })
+            .drag_over::<DraggedRecipient>(move |s, _, _, _| s.bg(tint))
+            .on_drop(cx.listener(move |this, dragged: &DraggedRecipient, _, cx| {
+                crate::glide::landed();
+                this.move_recipient(dragged, to, cx);
+            }))
+        };
         // Each finished address is a pill with a button to take it off.
         let pills = |field: Field, cx: &mut Context<Self>| -> Vec<AnyElement> {
             let Some(slot) = Composer::slot(field) else {
@@ -4493,28 +4639,29 @@ impl Nimbra {
                 .enumerate()
                 .map(|(i, address)| {
                     let hover = t.hover;
-                    let person = mail::address_of(address);
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(dp(4.))
-                        .pl(dp(2.))
-                        .pr(dp(3.))
-                        .py(dp(1.))
-                        .rounded_full()
-                        .bg(t.hover)
-                        .border_1()
-                        .border_color(t.border_strong)
-                        .text_size(dp(13.))
-                        // Typed here by the user: their own address wears their picture.
-                        .child(div().mr(dp(1.)).child(self.face_held(
-                            &person,
-                            nimbra_core::accounts::Held::OwnCopy,
-                            crate::data::tone_for(&person),
-                            &crate::data::initials(&person),
-                            16.,
-                        )))
-                        .child(short(address, 34))
+                    let face = self.recipient_face(&mail::address_of(address));
+                    let dragged = DraggedRecipient {
+                        from: slot,
+                        address: address.clone(),
+                        look: {
+                            let (t, address) = (*t, address.clone());
+                            std::rc::Rc::new(move || {
+                                recipient_pill(&t, face(), &address)
+                                    .pr(dp(8.))
+                                    .into_any_element()
+                            })
+                        },
+                        dark: t.dark,
+                    };
+                    let face = self.recipient_face(&mail::address_of(address));
+                    // Dragged onto another of To, Cc and Bcc, it moves there
+                    // (`move_recipient`). A click on its × still takes it off: a drag
+                    // starts as it moves.
+                    recipient_pill(t, face(), address)
+                        .id(("recipient", slot * 1000 + i))
+                        .on_drag(dragged, |dragged, grab, window, cx| {
+                            crate::glide::start(dragged, grab, window, cx)
+                        })
                         .child(
                             div()
                                 .id(("remove-recipient", slot * 1000 + i))
@@ -4573,6 +4720,14 @@ impl Nimbra {
                     this.step_stop(Stop::ShowCc, -1, true, cx)
                 }))
                 .on_click(cx.listener(|this, _, _, cx| this.open_cc(cx)))
+                // A recipient dropped on it opens Cc and Bcc and goes in Cc.
+                .drag_over::<DraggedRecipient>(move |s, _, _, _| {
+                    s.border_color(accent).text_color(bright)
+                })
+                .on_drop(cx.listener(|this, dragged: &DraggedRecipient, _, cx| {
+                    crate::glide::landed();
+                    this.move_recipient(dragged, 1, cx);
+                }))
                 .into_any_element()
         });
         // An arrow on the line between Cc and Bcc folds the two away again; only while both
@@ -5050,7 +5205,12 @@ impl Nimbra {
                                             })
                                             .map_or_else(|| email.clone(), |(_, email)| email);
                                         // As big as the recipients' pictures in their chips below.
+                                        let initials = crate::data::account_initials_of(
+                                            &self.settings.accounts,
+                                            &account_email,
+                                        );
                                         let face = menus::account_face(
+                                            &initials,
                                             &account_email,
                                             photo.as_ref(),
                                             16.,
@@ -5200,31 +5360,43 @@ impl Nimbra {
                                     })),
                             ),
                     )
-                    .child(field(
-                        &t!("compose-to"),
-                        &composer.to,
-                        pills(Field::To, cx),
-                        cc_toggle,
-                        None,
+                    .child(takes(
+                        field(
+                            &t!("compose-to"),
+                            &composer.to,
+                            pills(Field::To, cx),
+                            cc_toggle,
+                            None,
+                        ),
+                        0,
+                        cx,
                     ))
                     .children(drop_for(Field::To))
                     .when(composer.show_cc, |d| {
-                        d.child(field(
-                            &t!("compose-cc"),
-                            &composer.cc,
-                            pills(Field::Cc, cx),
-                            None,
-                            None,
+                        d.child(takes(
+                            field(
+                                &t!("compose-cc"),
+                                &composer.cc,
+                                pills(Field::Cc, cx),
+                                None,
+                                None,
+                            ),
+                            1,
+                            cx,
                         ))
                         .children(drop_for(Field::Cc))
                         // The arrow is the Bcc row's, drawn over the line above it, so it is on
                         // top of both rows.
-                        .child(field(
-                            &t!("compose-bcc"),
-                            &composer.bcc,
-                            pills(Field::Bcc, cx),
-                            cc_fold,
-                            None,
+                        .child(takes(
+                            field(
+                                &t!("compose-bcc"),
+                                &composer.bcc,
+                                pills(Field::Bcc, cx),
+                                cc_fold,
+                                None,
+                            ),
+                            2,
+                            cx,
                         ))
                         .children(drop_for(Field::Bcc))
                     })
@@ -6320,6 +6492,8 @@ impl Render for ComposeWindow {
             // On Linux the composer's menus (Signature, From) are drawn in this window, over
             // everything else; the editor leaves a hole for them (`notches`).
             .children(owner.update(cx, |n, cx| n.inline_menu_view(window.window_handle(), cx)))
+            // A recipient's pill being dragged between To, Cc and Bcc (`glide`).
+            .child(crate::glide::layer(window))
             // Its own frame where the desktop draws none (`csd`).
             .children(crate::csd::frame(window, &t, false, |window, cx| {
                 window.dispatch_action(Box::new(HideWindow), cx)
@@ -6568,6 +6742,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_dragged_recipient_moves_to_the_field_it_is_dropped_on() {
+        let chip = |a: &str| a.to_string();
+        let mut chips = [
+            vec![chip("ana@example.com"), chip("ben@example.com")],
+            vec![chip("Cy@example.com")],
+            Vec::new(),
+        ];
+        // To → Bcc: gone from To, last in Bcc.
+        assert!(move_chip(&mut chips, 0, "ben@example.com", 2));
+        assert_eq!(chips[0], ["ana@example.com"]);
+        assert_eq!(chips[2], ["ben@example.com"]);
+        // Already in the field it goes to: it is there once, and leaves where it was.
+        chips[1].push(chip("ana@example.com"));
+        assert!(move_chip(&mut chips, 0, "ANA@example.com", 1));
+        assert!(chips[0].is_empty());
+        assert_eq!(chips[1], ["Cy@example.com", "ana@example.com"]);
+        // Dropped where it is, gone meanwhile, or nowhere: nothing changes.
+        assert!(!move_chip(&mut chips, 1, "cy@example.com", 1));
+        assert!(!move_chip(&mut chips, 0, "cy@example.com", 1));
+        assert!(!move_chip(&mut chips, 1, "cy@example.com", 3));
+        assert_eq!(chips[1].len(), 2);
+    }
+
+    #[test]
     fn no_subject_and_gmails_no_subject_are_the_same_subject() {
         assert!(same_subject("", "(no subject)"));
         assert!(same_subject("  (No Subject) ", ""));
@@ -6726,6 +6924,7 @@ mod tests {
     fn account_with(email: &str, aliases: &[(&str, &str)]) -> crate::settings::AccountRef {
         let mut account = crate::settings::AccountRef {
             shared_mailboxes: Vec::new(),
+            space: None,
             nickname: String::new(),
             color: None,
             id: email.into(),

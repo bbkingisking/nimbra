@@ -201,6 +201,10 @@ settings-unread-stand-out = La uleste e-poster skille seg ut
 settings-unread-stand-out-detail = Uleste e-poster i fet skrift, leste mer dempet.
 settings-account-colors = Kontofarger
 settings-account-colors-detail = I en liste med flere kontoer, som Alle innbokser, viser en smal stolpe til venstre for hver e-post kontoens farge.
+settings-inbox-zero = Tom innboks
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Sol og måne
+settings-inbox-zero-classic = Klassisk
 settings-row-buttons = Knapper på en samtale, opptil fire
 settings-row-button-done = Merk som ferdig
 settings-row-button-snooze = Utsett
@@ -266,6 +270,8 @@ settings-mark-read-after =
        *[other] Etter { $n } sekunder
     }
 settings-mark-read-manually = Manuelt
+settings-space-next-unread = Mellomrom åpner neste uleste
+settings-space-next-unread-detail = På slutten av en melding går mellomrom videre til neste uleste samtale.
 settings-original = Vis original formatering
 settings-original-detail = Trykk ⇧V for å bytte for én melding.
 settings-images = Last inn eksterne bilder
@@ -479,6 +485,11 @@ settings-mail-here = E-post på denne { -device }
 settings-keep-mail = Behold e-post på denne { -device } i
 settings-keep-mail-every = For alle kontoer. En konto kan ha sitt eget valg på siden sin under Kontoer.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } uke
+       *[other] { $n } uker
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } måned

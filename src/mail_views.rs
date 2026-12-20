@@ -107,6 +107,8 @@ pub struct Wanted<'a> {
     /// Its remote images load although the look holds them back: its sender is one whose
     /// images always load (`reading::sender_trusted`).
     pub images: bool,
+    /// Shown as in the light theme whatever the app's (`Nimbra::light_shown`).
+    pub light: bool,
 }
 
 pub enum Event {
@@ -682,13 +684,15 @@ impl MailViews {
             account: own,
             history,
             images,
+            light,
         } in wanted
         {
             // This message's own look: the thread's, with its images let in when its sender
-            // is trusted.
+            // is trusted, and light when asked to be.
             let look = Look {
                 images: look.images || images,
-                ..look
+                dark: look.dark && !light,
+                darkened: look.darkened && !light,
             };
             let slot = match self.slots.get(&key) {
                 Some(slot) => slot.clone(),
@@ -1214,6 +1218,7 @@ pub fn wanted<'a>(
     thread: &str,
     all: bool,
     history: &std::collections::HashSet<String>,
+    light: &std::collections::HashSet<String>,
     trusted: impl Fn(&crate::data::Header) -> bool,
 ) -> Vec<Wanted<'a>> {
     let latest = mail
@@ -1232,6 +1237,7 @@ pub fn wanted<'a>(
         .flat_map(|(index, header, html, open)| {
             let key = message_key(thread, &header.message_id, index);
             let images = trusted(header);
+            let light = light.contains(&key);
             let old = history.contains(&key).then(|| (history_key(&key), true));
             std::iter::once((key, false))
                 .chain(old)
@@ -1244,6 +1250,7 @@ pub fn wanted<'a>(
                     latest: index == 0 || all,
                     account: None,
                     images,
+                    light,
                 })
         })
         .collect()
@@ -1449,17 +1456,31 @@ mod tests {
     fn the_open_messages_with_html_are_shown_as_emails() {
         let mut m = crate::data::inbox().remove(0);
         let keys = |m: &crate::data::Mail, all: bool| -> Vec<String> {
-            wanted(m, "t", all, &Default::default(), |_| false)
-                .into_iter()
-                .map(|w| w.key)
-                .collect()
+            wanted(
+                m,
+                "t",
+                all,
+                &Default::default(),
+                &Default::default(),
+                |_| false,
+            )
+            .into_iter()
+            .map(|w| w.key)
+            .collect()
         };
         let open = |m: &crate::data::Mail, all: bool| -> Vec<String> {
-            wanted(m, "t", all, &Default::default(), |_| false)
-                .into_iter()
-                .filter(|w| w.open)
-                .map(|w| w.key)
-                .collect()
+            wanted(
+                m,
+                "t",
+                all,
+                &Default::default(),
+                &Default::default(),
+                |_| false,
+            )
+            .into_iter()
+            .filter(|w| w.open)
+            .map(|w| w.key)
+            .collect()
         };
         // The latest is always open; the earlier ones once opened, and loaded ahead till then.
         assert_eq!(keys(&m, false), ["t#0", "t#1", "t#2"]);
@@ -1472,9 +1493,16 @@ mod tests {
         m.earlier[0].html = None;
         assert_eq!(keys(&m, true), ["t#0", "t#2"]);
         assert!(
-            wanted(&m, "t", false, &Default::default(), |_| false)[1]
-                .html
-                .contains("first pass")
+            wanted(
+                &m,
+                "t",
+                false,
+                &Default::default(),
+                &Default::default(),
+                |_| false
+            )[1]
+            .html
+            .contains("first pass")
         );
     }
 
@@ -1482,12 +1510,37 @@ mod tests {
     fn each_message_says_whether_its_own_images_load() {
         let mut m = crate::data::inbox().remove(0);
         m.earlier[0].header.from.address = "news@shop.com".into();
-        let images: Vec<bool> = wanted(&m, "t", true, &Default::default(), |h| {
-            h.from.address == "news@shop.com"
-        })
+        let images: Vec<bool> = wanted(
+            &m,
+            "t",
+            true,
+            &Default::default(),
+            &Default::default(),
+            |h| h.from.address == "news@shop.com",
+        )
         .into_iter()
         .map(|w| w.images)
         .collect();
         assert_eq!(images, [false, true, false]);
+    }
+
+    #[test]
+    fn a_message_asked_to_be_light_is_light_with_its_history() {
+        let m = crate::data::inbox().remove(0);
+        let light = std::collections::HashSet::from(["t#1".to_string()]);
+        let history = std::collections::HashSet::from(["t#1".to_string()]);
+        let shown: Vec<(String, bool)> = wanted(&m, "t", true, &history, &light, |_| false)
+            .into_iter()
+            .map(|w| (w.key, w.light))
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                ("t#0".into(), false),
+                ("t#1".into(), true),
+                (history_key("t#1"), true),
+                ("t#2".into(), false),
+            ]
+        );
     }
 }

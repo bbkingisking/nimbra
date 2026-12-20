@@ -83,6 +83,18 @@ Things review checks on every UI change:
 A bug that happens sometimes usually means two pieces of code disagree about who owns the state. Prefer the change
 that removes code. A large change to save a little isn't worth it.
 
+### Every setting is in the backup
+
+Settings › General › Backup exports and imports everything someone set up, so a new computer can pick up where
+the old one left off. A new setting goes in that file in the same change:
+
+- In nimbra-core's `Settings`, it's carried already.
+- Kept by the desktop app in its own file (`list.json`, `tray.json` and the like), add it to `AppPart` in
+  `src/settings_backup.rs`, apply it on import through the setting's own setter, and extend its tests.
+- Left out on purpose, say why in `settings_backup.rs`'s module comment. Today that's what assistants may do (a file
+  must never grant access to mail), Apple Contacts (each Mac's own permission), AI's local CLI paths and accepted
+  notices (each computer's own), and state that isn't a setting, such as where windows sit.
+
 ### It's fast
 
 Nimbra opens into your mail from its local store and refreshes in the background. Don't add work to launch, to the
@@ -121,31 +133,31 @@ folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) f
 <!-- i18n:start -->
 | Language | Translated | Coverage |
 | --- | --- | --- |
-| English (`en-US`) | 2395 of 2395 | 100% |
-| Deutsch (`de`) | 2395 of 2395 | 100% |
-| Français (`fr`) | 2395 of 2395 | 100% |
-| Español (`es`) | 2395 of 2395 | 100% |
-| Italiano (`it`) | 2395 of 2395 | 100% |
-| Português (Brasil) (`pt-BR`) | 2395 of 2395 | 100% |
-| Português (Portugal) (`pt-PT`) | 2395 of 2395 | 100% |
-| Shqip (`sq`) | 2395 of 2395 | 100% |
-| Nederlands (`nl`) | 2395 of 2395 | 100% |
-| Dansk (`da`) | 2395 of 2395 | 100% |
-| Svenska (`sv`) | 2395 of 2395 | 100% |
-| Norsk bokmål (`nb`) | 2395 of 2395 | 100% |
-| Polski (`pl`) | 2395 of 2395 | 100% |
-| Čeština (`cs`) | 2395 of 2395 | 100% |
-| Türkçe (`tr`) | 2395 of 2395 | 100% |
-| Русский (`ru`) | 2395 of 2395 | 100% |
-| Українська (`uk`) | 2395 of 2395 | 100% |
-| 日本語 (`ja`) | 2395 of 2395 | 100% |
-| 한국어 (`ko`) | 2395 of 2395 | 100% |
-| 简体中文 (`zh-Hans`) | 2395 of 2395 | 100% |
-| 繁體中文 (`zh-Hant`) | 2395 of 2395 | 100% |
-| Suomi (`fi`) | 2395 of 2395 | 100% |
-| Magyar (`hu`) | 2395 of 2395 | 100% |
-| Română (`ro`) | 2395 of 2395 | 100% |
-| Ελληνικά (`el`) | 2395 of 2395 | 100% |
+| English (`en-US`) | 2516 of 2516 | 100% |
+| Deutsch (`de`) | 2516 of 2516 | 100% |
+| Français (`fr`) | 2516 of 2516 | 100% |
+| Español (`es`) | 2516 of 2516 | 100% |
+| Italiano (`it`) | 2516 of 2516 | 100% |
+| Português (Brasil) (`pt-BR`) | 2516 of 2516 | 100% |
+| Português (Portugal) (`pt-PT`) | 2516 of 2516 | 100% |
+| Shqip (`sq`) | 2516 of 2516 | 100% |
+| Nederlands (`nl`) | 2516 of 2516 | 100% |
+| Dansk (`da`) | 2516 of 2516 | 100% |
+| Svenska (`sv`) | 2516 of 2516 | 100% |
+| Norsk bokmål (`nb`) | 2516 of 2516 | 100% |
+| Polski (`pl`) | 2516 of 2516 | 100% |
+| Čeština (`cs`) | 2516 of 2516 | 100% |
+| Türkçe (`tr`) | 2516 of 2516 | 100% |
+| Русский (`ru`) | 2516 of 2516 | 100% |
+| Українська (`uk`) | 2516 of 2516 | 100% |
+| 日本語 (`ja`) | 2516 of 2516 | 100% |
+| 한국어 (`ko`) | 2516 of 2516 | 100% |
+| 简体中文 (`zh-Hans`) | 2516 of 2516 | 100% |
+| 繁體中文 (`zh-Hant`) | 2516 of 2516 | 100% |
+| Suomi (`fi`) | 2516 of 2516 | 100% |
+| Magyar (`hu`) | 2516 of 2516 | 100% |
+| Română (`ro`) | 2516 of 2516 | 100% |
+| Ελληνικά (`el`) | 2516 of 2516 | 100% |
 <!-- i18n:end -->
 
 - **Changing copy?** Change the English message in `locales/en-US/` in the same pull request. A new message gets a
@@ -222,10 +234,13 @@ Use the bug report form; blank issues are off, and feature ideas go to
 recording. Include:
 
 - the commit or version (Settings › About shows the version),
-- your macOS version,
-- the account type (Gmail, IMAP with the provider, Microsoft) and whether you use All inboxes,
+- your system (macOS, Windows or Linux) and its version; on Linux also the distribution, the desktop, Wayland or X11,
+  and how you installed Nimbra,
+- the account type (Gmail, Microsoft, IMAP with the provider, JMAP) and whether you use All inboxes,
 - the steps, and how often it happens if it's only sometimes,
-- the crash report from `~/Library/Logs/DiagnosticReports`, if it crashed.
+- the diagnostics report (Settings › Diagnostics › Copy), which holds a crash too. If Nimbra won't open, its log file
+  `nimbra.log` instead: in `~/Library/Logs/Nimbra` on a Mac, `%LOCALAPPDATA%\Nimbra\Cache` on Windows, or
+  `~/.cache/nimbra` on Linux.
 
 Leave out real addresses, subjects and message text. Redact screenshots.
 
@@ -274,7 +289,9 @@ mailbox or your Keychain while it tests.
 Commits and pull requests are yours, not the agent's. Leave out the trailers and links agents add: no
 `Co-Authored-By:` for the agent, no session links, no "Generated with" line. The author of each commit is you.
 
-## License
+## Licensing of contributions
 
-Nimbra is [MIT licensed](LICENSE). By sending a pull request you agree that your contribution is licensed under the
-same terms, with no further conditions.
+By submitting a contribution, you agree that it is licensed under the same terms as the project: the GNU General
+Public License v3.0 or later ([LICENSE](LICENSE)), with the app store permission in
+[APP_STORE_EXCEPTION.md](APP_STORE_EXCEPTION.md). You keep your copyright. There is no contributor license agreement
+to sign.

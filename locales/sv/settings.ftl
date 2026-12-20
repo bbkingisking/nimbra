@@ -201,6 +201,10 @@ settings-unread-stand-out = Låt olästa mejl synas
 settings-unread-stand-out-detail = Olästa mejl i fetstil, lästa mer dämpade.
 settings-account-colors = Kontofärger
 settings-account-colors-detail = I en lista med flera konton, som Alla inkorgar, visar en smal stapel till vänster om varje mejl kontots färg.
+settings-inbox-zero = Inbox zero
+# What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
+settings-inbox-zero-daylight = Sol och måne
+settings-inbox-zero-classic = Klassisk
 settings-row-buttons = Knappar på en konversation, upp till fyra
 settings-row-button-done = Markera som klar
 settings-row-button-snooze = Snooza
@@ -266,6 +270,8 @@ settings-mark-read-after =
        *[other] Efter { $n } sekunder
     }
 settings-mark-read-manually = Manuellt
+settings-space-next-unread = Mellanslag öppnar nästa olästa
+settings-space-next-unread-detail = I slutet av ett meddelande går mellanslag vidare till nästa olästa konversation.
 settings-original = Visa originalformat
 settings-original-detail = Tryck på ⇧V för att växla för ett meddelande.
 settings-images = Läs in fjärrbilder
@@ -479,6 +485,11 @@ settings-mail-here = E-post på din { -device }
 settings-keep-mail = Spara e-post på din { -device } i
 settings-keep-mail-every = För alla konton. Ett konto kan ha ett eget val på sin sida under Konton.
 # How far back mail is kept.
+settings-keep-weeks =
+    { $n ->
+        [one] { $n } vecka
+       *[other] { $n } veckor
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } månad

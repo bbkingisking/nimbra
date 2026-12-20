@@ -1,7 +1,10 @@
 //! The sun or the moon over Inbox Zero, where the clock puts it: the sun from six in the
 //! morning to six in the evening, the moon through the night, each rising from the
 //! horizon, highest halfway through, and setting on it again. Fixed hours, so no place is
-//! needed to work it out. Each time Inbox Zero comes up, it rises into its place.
+//! needed to work it out. Each time Inbox Zero comes up, it rises into its place. When
+//! one sets on the horizon and the other takes over, it turns into the other there: a
+//! shadow slides across the sun and leaves the crescent, or slides off the moon to show
+//! the sun, while its light changes with it.
 
 use std::f32::consts::PI;
 use std::time::{Duration, Instant};
@@ -15,6 +18,11 @@ const SUNSET: f32 = 18.;
 const RISE: f32 = 1.8;
 /// How long the clock takes to fade in or out under the pointer, in seconds.
 const CLOCK_FADE: f32 = 0.2;
+/// How long the sun takes to turn into the moon, or the moon into the sun, in seconds.
+const TURN: f32 = 2.4;
+/// Where the shadow that cuts the crescent sits, from the moon's centre, in its radii:
+/// up and to the right, as the crescent icon is drawn.
+pub const SHADOW: (f32, f32) = (0.5, -0.227);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Body {
@@ -40,6 +48,95 @@ pub fn stars(body: Body, height: f32) -> f32 {
         Body::Moon => 1.,
         Body::Sun => 1. - height,
     }
+}
+
+/// How long until the sun or the moon next takes over from the other, at `time`.
+pub fn to_next_turn(time: NaiveTime) -> Duration {
+    let seconds = time.num_seconds_from_midnight() as f32 + time.nanosecond() as f32 / 1e9;
+    let day = 24. * 3600.;
+    let left = [SUNRISE, SUNSET, SUNRISE + 24.]
+        .into_iter()
+        .map(|hour| hour * 3600. - seconds)
+        .find(|left| *left > 0.)
+        .unwrap_or(day);
+    // A hair past the hour, so the clock has turned when it wakes.
+    Duration::from_secs_f32(left + 0.05)
+}
+
+/// The sun turning into the moon, or the moon into the sun, where it set.
+#[derive(Clone, Copy, Debug)]
+pub struct Turn {
+    /// The one it turns into.
+    pub to: Body,
+    start: Instant,
+}
+
+impl Turn {
+    pub fn into(to: Body) -> Self {
+        Self {
+            to,
+            start: Instant::now(),
+        }
+    }
+
+    fn progress(self) -> f32 {
+        (self.start.elapsed().as_secs_f32() / TURN).clamp(0., 1.)
+    }
+
+    pub fn turning(self) -> bool {
+        self.progress() < 1.
+    }
+
+    /// How far it is from the sun (0) to the moon (1): eased in and out, so it starts and
+    /// settles gently.
+    pub fn moon(self) -> f32 {
+        let p = self.progress();
+        let eased = p * p * p * (p * (6. * p - 15.) + 10.);
+        match self.to {
+            Body::Moon => eased,
+            Body::Sun => 1. - eased,
+        }
+    }
+}
+
+/// How far the shadow is from the disc's centre, in its radii, `moon` of the way from the
+/// sun (just clear of the disc) to the moon (cutting the crescent).
+pub fn shadow_reach(moon: f32) -> f32 {
+    let crescent = (SHADOW.0 * SHADOW.0 + SHADOW.1 * SHADOW.1).sqrt();
+    2. + (crescent - 2.) * moon.clamp(0., 1.)
+}
+
+/// The outline of a disc of radius 1 at the origin with the shadow `reach` radii away (in
+/// the crescent's direction) taken out of it: `steps` points round the lit part, the full
+/// disc when the shadow is clear of it.
+pub fn lit_outline(reach: f32, steps: usize) -> Vec<(f32, f32)> {
+    use std::f32::consts::TAU;
+    let steps = steps.max(8);
+    if reach >= 2. {
+        return (0..steps)
+            .map(|i| {
+                let a = TAU * i as f32 / steps as f32;
+                (a.cos(), a.sin())
+            })
+            .collect();
+    }
+    let toward = SHADOW.1.atan2(SHADOW.0);
+    let (sx, sy) = (reach * toward.cos(), reach * toward.sin());
+    // Where the two circles cross, as an angle either side of the shadow's direction.
+    let cross = (reach / 2.).acos();
+    let outer = steps * 2 / 3;
+    let inner = steps - outer;
+    // Round the disc the long way, away from the shadow...
+    let disc = (0..=outer).map(|i| {
+        let a = toward + cross + (TAU - 2. * cross) * i as f32 / outer as f32;
+        (a.cos(), a.sin())
+    });
+    // ...then back along the shadow's edge, inside the disc.
+    let edge = (1..inner).map(|i| {
+        let a = toward + PI + cross - 2. * cross * i as f32 / inner as f32;
+        (sx + a.cos(), sy + a.sin())
+    });
+    disc.chain(edge).collect()
 }
 
 /// The sun or the moon rising into its place, from just under the horizon.
@@ -164,6 +261,49 @@ mod tests {
         assert_eq!(stars(Body::Moon, 0.3), 1.);
         assert_eq!(stars(Body::Sun, 1.), 0.);
         assert!(stars(Body::Sun, 0.2) > 0.7);
+    }
+
+    #[test]
+    fn the_next_turn_is_at_six() {
+        let wait = |h, m| to_next_turn(NaiveTime::from_hms_opt(h, m, 0).unwrap()).as_secs();
+        assert_eq!(wait(17, 0), 3600);
+        assert_eq!(wait(5, 59), 60);
+        assert_eq!(wait(18, 0), 12 * 3600);
+        assert_eq!(wait(23, 0), 7 * 3600);
+    }
+
+    #[test]
+    fn a_turn_goes_all_the_way() {
+        let turn = Turn {
+            to: Body::Moon,
+            start: Instant::now() - Duration::from_secs(10),
+        };
+        assert!(!turn.turning());
+        assert_eq!(turn.moon(), 1.);
+        let back = Turn {
+            to: Body::Sun,
+            ..turn
+        };
+        assert_eq!(back.moon(), 0.);
+        let fresh = Turn::into(Body::Moon);
+        assert!(fresh.turning() && fresh.moon() < 0.01);
+    }
+
+    #[test]
+    fn the_shadow_cuts_nothing_from_the_sun_and_the_crescent_from_the_moon() {
+        assert_eq!(shadow_reach(0.), 2.);
+        let full = lit_outline(shadow_reach(0.), 64);
+        assert!(
+            full.iter()
+                .all(|(x, y)| ((x * x + y * y).sqrt() - 1.).abs() < 1e-4)
+        );
+        let crescent = lit_outline(shadow_reach(1.), 96);
+        // Every point is on the disc or on the shadow's edge, never inside the shadow.
+        let (sx, sy) = SHADOW;
+        for (x, y) in crescent {
+            assert!((x * x + y * y).sqrt() < 1. + 1e-4);
+            assert!(((x - sx).powi(2) + (y - sy).powi(2)).sqrt() > 1. - 1e-4);
+        }
     }
 
     #[test]

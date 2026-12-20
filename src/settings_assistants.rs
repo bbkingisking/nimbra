@@ -552,6 +552,7 @@ impl SettingsWindow {
                         None,
                     )
                     .id(("mcp-forget", i))
+                    .stop(self.stops.get(("mcp-forget", i), cx), t)
                     .press_soft()
                     .on_click(cx.listener(move |_, _, _, cx| {
                         let client = client.clone();

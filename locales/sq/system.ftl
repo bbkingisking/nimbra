@@ -95,7 +95,7 @@ system-mail-app-failed = Nimbra nuk u bë dot aplikacioni i parazgjedhur i post�
 system-taskbar-unread = { $n } të palexuara
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.
-system-about-credits = © 2026 Luan Gjokaj. Nimbra është softuer i lirë me licencën MIT, PA ASNJË GARANCI. Kodi burimor gjendet te lidhja më poshtë. Është ndërtuar mbi GPUI dhe biblioteka të tjera me burim të hapur, secila me licencën e vet.
+system-about-credits = © 2026 Luan Gjokaj. Nimbra është softuer i lirë me licencën GNU General Public License v3.0 ose më të re, PA ASNJË GARANCI. Kodi burimor gjendet te lidhja më poshtë. Është ndërtuar mbi GPUI dhe biblioteka të tjera me burim të hapur, secila me licencën e vet.
 system-about-source-code = Kodi burimor
 system-about-license = Licenca
 system-about-changelog = Lista e ndryshimeve
