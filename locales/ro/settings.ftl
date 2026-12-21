@@ -20,11 +20,15 @@ settings-tab-diagnostics = Diagnosticare
 settings-cancel = Anulează
 
 # Placeholders of Settings' fields: a new signature's name, the name mail goes out with
-# (a sample person's name), an added address's name, and the shortcuts' search.
+# (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Fără titlu
 settings-address-name-placeholder = Ion Popescu
 settings-alias-name-placeholder = Nume
+settings-search = Caută setări
 settings-shortcuts-search = Caută scurtături
+
+# Settings search results.
+settings-search-empty = Nicio setare găsită
 
 # Settings › Diagnostics
 
@@ -441,6 +445,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = Notifică-mă despre mesajele noi
 settings-mute-new-mail = Dezactivează notificările pentru mesaje noi
+settings-mute-spaces = Spații fără sunet
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Dezactivat pentru Nimbra în { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -483,6 +488,7 @@ settings-notification-pictures = Afișează pozele expeditorilor
 settings-notification-buttons = Butoanele notificărilor
 settings-badge = Insignă pe pictograma aplicației
 settings-badge-counts = Numărul din insignă
+settings-badge-spaces = Spații în insignă
 
 # Settings › Privacy & Security
 
@@ -625,6 +631,25 @@ settings-account-nickname = Nume
 settings-account-nickname-detail = Apare în bara laterală în locul adresei. Nu este trimis niciodată.
 settings-account-color = Culoare
 settings-account-color-detail = Colorează selecția din bara laterală cât timp este afișat acest cont.
+settings-account-avatar-color = Culoarea avatarului
+settings-account-avatar-color-detail = În spatele inițialelor tale oriunde nu există o fotografie, inclusiv în e-mailurile tale.
+settings-mailbox-behaviors = Comportamentul căsuțelor
+settings-mailbox-behavior = Comportamentul căsuței
+settings-mailbox-archive = Arhivă
+settings-mailbox-trash = Coș de gunoi
+settings-mailbox-spam = Spam
+settings-mailbox-sent = Trimise
+settings-mailbox-drafts = Ciorne
+settings-mailbox-server = Implicit al serverului
+settings-mailbox-default = { $name } (implicit)
+settings-mailbox-all-mail = Toate mesajele
+settings-mailbox-gmail-detail = Arhivarea poate adăuga și o etichetă. Gmail își păstrează propriile Coș, Spam, Trimise și Ciorne.
+settings-mailbox-missing = Dosarul ales nu mai este pe server, așa că se folosește cel implicit.
+settings-mailbox-emptied = Golirea șterge definitiv tot ce este în acest dosar.
+settings-mailbox-trash-title = Folosiți „{ $folder }” ca Coș de gunoi?
+settings-mailbox-spam-title = Folosiți „{ $folder }” ca Spam?
+settings-mailbox-use-trash = Folosiți ca Coș de gunoi
+settings-mailbox-use-spam = Folosiți ca Spam
 # The group title above signing in again.
 settings-account-sign-in = Conectare
 settings-account-change-servers = Schimbați serverele
@@ -666,7 +691,7 @@ settings-assistants-drafts = Ciorne
 settings-assistants-send = Trimitere
 settings-assistants-off-detail = Asistenții nu pot vedea acest cont.
 settings-assistants-read-detail = Asistenții pot căuta și citi e-mailurile și atașamentele lui.
-settings-assistants-triage-detail = În plus, pot arhiva, muta la coș, marca cu stea și marca e-mailuri ca citite sau necitite.
+settings-assistants-triage-detail = În plus, pot arhiva, muta la coș, marca cu stea sau etichetă și marca e-mailuri ca citite sau necitite.
 settings-assistants-drafts-detail = În plus, pot scrie ciorne. Acestea sunt doar salvate în Ciorne.
 settings-assistants-send-detail = În plus, pot cere trimiterea unei ciorne. Nimbra vă arată fiecare mesaj, care pleacă doar dacă spuneți da.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

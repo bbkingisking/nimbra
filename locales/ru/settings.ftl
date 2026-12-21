@@ -20,11 +20,15 @@ settings-tab-diagnostics = Диагностика
 settings-cancel = Отменить
 
 # Placeholders of Settings' fields: a new signature's name, the name mail goes out with
-# (a sample person's name), an added address's name, and the shortcuts' search.
+# (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Без названия
 settings-address-name-placeholder = Иван Иванов
 settings-alias-name-placeholder = Имя
+settings-search = Поиск настроек
 settings-shortcuts-search = Поиск сочетаний клавиш
+
+# Settings search results.
+settings-search-empty = Нет подходящих настроек
 
 # Settings › Diagnostics
 
@@ -447,6 +451,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = Уведомлять о новой почте
 settings-mute-new-mail = Отключить уведомления о новых письмах
+settings-mute-spaces = Пространства без звука
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Отключено для Nimbra { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -489,6 +494,7 @@ settings-notification-pictures = Показывать фото отправит�
 settings-notification-buttons = Кнопки уведомлений
 settings-badge = Наклейка на значке приложения
 settings-badge-counts = Число на наклейке
+settings-badge-spaces = Пространства на наклейке
 
 # Settings › Privacy & Security
 
@@ -636,6 +642,25 @@ settings-account-nickname = Название
 settings-account-nickname-detail = Показывается на боковой панели вместо адреса. Никогда не отправляется.
 settings-account-color = Цвет
 settings-account-color-detail = Окрашивает выделение на боковой панели, пока показан этот аккаунт.
+settings-account-avatar-color = Цвет аватара
+settings-account-avatar-color-detail = Фон ваших инициалов везде, где нет фото, и в ваших письмах тоже.
+settings-mailbox-behaviors = Поведение ящиков
+settings-mailbox-behavior = Поведение ящика
+settings-mailbox-archive = Архив
+settings-mailbox-trash = Корзина
+settings-mailbox-spam = Спам
+settings-mailbox-sent = Отправленные
+settings-mailbox-drafts = Черновики
+settings-mailbox-server = По умолчанию сервера
+settings-mailbox-default = { $name } (по умолчанию)
+settings-mailbox-all-mail = Вся почта
+settings-mailbox-gmail-detail = При архивации можно также добавлять ярлык. Корзина, Спам, Отправленные и Черновики остаются от Gmail.
+settings-mailbox-missing = Выбранной папки больше нет на сервере, поэтому используется папка по умолчанию.
+settings-mailbox-emptied = Очистка навсегда удаляет всё в этой папке.
+settings-mailbox-trash-title = Использовать «{ $folder }» как Корзину?
+settings-mailbox-spam-title = Использовать «{ $folder }» как Спам?
+settings-mailbox-use-trash = Использовать как Корзину
+settings-mailbox-use-spam = Использовать как Спам
 # The group title above signing in again.
 settings-account-sign-in = Вход
 settings-account-change-servers = Изменить серверы
@@ -677,7 +702,7 @@ settings-assistants-drafts = Черновики
 settings-assistants-send = Отправка
 settings-assistants-off-detail = Ассистенты не видят этот аккаунт.
 settings-assistants-read-detail = Ассистенты могут искать и читать его почту и вложения.
-settings-assistants-triage-detail = А также архивировать, удалять в корзину, помечать и отмечать письма как прочитанные или непрочитанные.
+settings-assistants-triage-detail = А также архивировать, удалять в корзину, помечать, добавлять ярлыки и отмечать письма как прочитанные или непрочитанные.
 settings-assistants-drafts-detail = А также писать черновики. Они только сохраняются в «Черновиках».
 settings-assistants-send-detail = А также просить отправить черновик. Nimbra покажет вам каждое письмо и отправит его, только если вы скажете «да».
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

@@ -91,6 +91,19 @@ pub struct MessagesChangeIn {
     pub change: String,
 }
 
+#[derive(Deserialize, JsonSchema)]
+pub struct LabelIn {
+    /// The account's email address.
+    pub account: String,
+    /// The threads to change (at most 50).
+    pub thread_ids: Vec<String>,
+    /// One of the account's own labels or folders, by its id from list_mailboxes (never
+    /// inbox, trash or another standard mailbox).
+    pub label_id: String,
+    /// add or remove.
+    pub change: String,
+}
+
 #[derive(Serialize, JsonSchema)]
 pub struct ChangeOut {
     pub changed: Vec<String>,
@@ -272,6 +285,49 @@ fn change_of(name: &str) -> Result<Change, String> {
             ));
         }
     })
+}
+
+/// Whether `label_threads` adds the label (`true`) or removes it.
+fn adding_of(name: &str) -> Result<bool, String> {
+    match name.trim().to_ascii_lowercase().as_str() {
+        "add" | "apply" => Ok(true),
+        "remove" | "take_off" => Ok(false),
+        other => Err(format!("unknown change {other}: add or remove")),
+    }
+}
+
+/// The engine's own labels (Gmail's, and `ARCHIVE`), which are mailboxes or states rather
+/// than the user's labels: never added or removed as a label (`change_threads` archives,
+/// trashes, stars and marks read).
+const SYSTEM_LABELS: [&str; 10] = [
+    "INBOX",
+    "ARCHIVE",
+    "TRASH",
+    "SPAM",
+    "SENT",
+    "DRAFT",
+    "STARRED",
+    "UNREAD",
+    "IMPORTANT",
+    "CHAT",
+];
+
+/// The label asked for, if it is one the account already has (`labels`, as list_mailboxes
+/// names them): the account's own, never a standard mailbox, a category or a shared
+/// mailbox's folder. Nothing is ever made.
+fn own_label<'a>(label_id: &str, labels: &'a [mail::Label]) -> Result<&'a mail::Label, String> {
+    let standard = SYSTEM_LABELS.contains(&label_id) || label_id.starts_with("CATEGORY_");
+    labels
+        .iter()
+        .find(|l| l.id == label_id && l.shared.is_none())
+        .filter(|_| !standard)
+        .ok_or_else(|| {
+            format!(
+                "no label {label_id} in this account: give a label or folder id of its own \
+                from list_mailboxes (standard mailboxes such as inbox or trash are \
+                change_threads'; labels are never made here)"
+            )
+        })
 }
 
 fn is_text(mime: &str) -> bool {
@@ -579,6 +635,52 @@ impl Tools {
         }
         .await;
         self.logged("change_threads", &input.account, detail, result)
+    }
+
+    #[tool(
+        description = "Adds one of the account's existing labels to threads, or removes it (label_id from list_mailboxes; never a standard mailbox such as inbox or trash). Never creates, renames or deletes a label. On Gmail a thread carries any number of labels, beside the inbox. On other accounts (Microsoft, iCloud and other IMAP servers) a label is a folder: adding it copies the conversation into that folder, and removing it takes it out of that folder (to Archive if it was in no other). On IMAP accounts that keep tags, a tag (kind tag in list_mailboxes) is added or removed without moving the conversation. Where the server keeps each message in one folder (Zoho, Proton Mail Bridge's folders and some others), adding is a move: the conversation leaves the inbox and its other folders, and removing the label moves it back to the inbox. Each can be undone with its opposite. Needs the account's triage level.",
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
+    async fn label_threads(
+        &self,
+        Parameters(input): Parameters<LabelIn>,
+    ) -> Result<Json<ChangeOut>, String> {
+        let detail = format!(
+            "{} {} {}",
+            input.change,
+            input.label_id,
+            input.thread_ids.join(" ")
+        );
+        let result = async {
+            let adding = adding_of(&input.change)?;
+            let linked = self.account(&input.account, Level::Triage).await?;
+            if input.thread_ids.is_empty() || input.thread_ids.len() > MOST_CHANGED {
+                return Err(format!("give 1 to {MOST_CHANGED} thread_ids"));
+            }
+            within_limit(&linked.email, "change", 30)?;
+            let client = linked.client.clone();
+            let (ids, label_id) = (input.thread_ids.clone(), input.label_id.clone());
+            let out = blocking(move || {
+                // Only a label the account has now: an old or made-up id is refused.
+                let labels = client.labels()?;
+                let label = own_label(&label_id, &labels).map_err(anyhow::Error::msg)?;
+                let label = [label.id.as_str()];
+                let (add, remove): (&[&str], &[&str]) =
+                    if adding { (&label, &[]) } else { (&[], &label) };
+                Ok(change_each(&ids, |ids| {
+                    client.relabel_many(ids, add, remove)
+                }))
+            })
+            .await?;
+            Ok(Json(out))
+        }
+        .await;
+        self.logged("label_threads", &input.account, detail, result)
     }
 
     #[tool(
@@ -919,6 +1021,37 @@ mod tests {
         assert_eq!(out.changed, ["t1", "t3"]);
         assert_eq!(out.errors, ["t2: the server refused the change"]);
         assert!(!mail.labels_of("t3").contains(&"INBOX".to_string()));
+    }
+
+    #[test]
+    fn only_the_accounts_own_labels_are_added_or_removed() {
+        assert!(adding_of("Add").unwrap());
+        assert!(!adding_of("remove").unwrap());
+        assert!(adding_of("create").is_err());
+        let mut shared = mail::Label::new("Shared/Team", "Team");
+        shared.shared = Some(mail::Shared {
+            group: "team".into(),
+            name: "Team".into(),
+            role: None,
+        });
+        let labels = vec![
+            mail::Label::new("Label_1", "Receipts"),
+            mail::Label::new("INBOX", "Inbox"),
+            mail::Label::new("CATEGORY_SOCIAL", "Social"),
+            shared,
+        ];
+        assert_eq!(own_label("Label_1", &labels).unwrap().name, "Receipts");
+        for refused in [
+            "label_1",
+            "Label_2",
+            "INBOX",
+            "inbox",
+            "CATEGORY_SOCIAL",
+            "Shared/Team",
+            "",
+        ] {
+            assert!(own_label(refused, &labels).is_err(), "{refused}");
+        }
     }
 
     #[test]

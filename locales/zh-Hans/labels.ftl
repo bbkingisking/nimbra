@@ -3,6 +3,7 @@
 # Notices after deleting a label (or, on a server of its own, a folder).
 labels-folder-deleted = 文件夹已删除。
 labels-label-deleted = 标签已删除。
+labels-tag-deleted = 标记已删除。
 
 # Deleting a label every account has: under each account, what deleting it there does.
 labels-delete-folder-detail = 这是文件夹：其中的邮件也会被删除。
@@ -17,11 +18,14 @@ labels-leaving-offline = 从这里移到收件箱需要网络连接。
 # Placeholders of its name field.
 labels-folder-name = 文件夹名称
 labels-label-name = 标签名称
+labels-tag-name = 标记名称
 # Its titles.
 labels-edit-folder = 编辑文件夹
 labels-edit-label = 编辑标签
 labels-new-folder = 新建文件夹
 labels-new-label = 新建标签
+labels-edit-tag = 编辑标记
+labels-new-tag = 新建标记
 # The line under the sheet's fields, saying where the label or folder is made or changed.
 labels-sheet-rename-every = 在所有拥有它的账户中重命名，包括其邮件服务器。其中的标签会随之移动。
 labels-sheet-new-every = 在所有尚未拥有它的账户中创建：包括其邮件服务器和 Gmail。
@@ -32,6 +36,8 @@ labels-sheet-new-server = 也会在你的邮件服务器上创建。
 labels-sheet-rename-gmail = 也会在 Gmail 中更改。其中的标签会随之移动。
 labels-sheet-new-gmail-apply = 它会被添加到此对话和 Gmail 的标签列表中。
 labels-sheet-new-gmail = 它会被添加到 Gmail 的标签列表中。
+# A tag of an IMAP account: a keyword on each message, which never moves it.
+labels-sheet-tag = 它保存在你的邮件服务器上，记在每封加了它的邮件上。邮件仍留在原来的文件夹中。
 labels-cancel = 取消
 labels-save = 存储
 labels-create = 创建

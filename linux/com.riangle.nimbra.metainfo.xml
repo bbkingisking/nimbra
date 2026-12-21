@@ -70,6 +70,12 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.80" date="2026-12-21">
+      <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/v0.1.80</url>
+    </release>
+    <release version="0.1.79" date="2026-12-20">
+      <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/v0.1.79</url>
+    </release>
     <release version="0.1.78" date="2026-12-20">
       <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/v0.1.78</url>
     </release>

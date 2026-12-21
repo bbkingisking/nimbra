@@ -59,6 +59,10 @@ system-mailto-busy = Finish or close the message you are writing, then open the 
 # email, or the link is not one this version reads.
 system-link-not-found = Nimbra couldn't find that email in your accounts.
 system-link-not-understood = Nimbra can't open that link.
+# An .eml file opened from the file manager, or a message attached to another, that
+# can't be shown. { $name } is the file's name.
+system-eml-unreadable = Nimbra can't open { $name }: it isn't an email Nimbra can read.
+system-eml-too-big = { $name } is too big to open as an email.
 
 # The buttons of a new mail's notification, and what is said when one could not be done.
 system-notification-open = Open

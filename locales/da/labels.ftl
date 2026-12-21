@@ -3,6 +3,7 @@
 # Notices after deleting a label (or, on a server of its own, a folder).
 labels-folder-deleted = Mappen er slettet.
 labels-label-deleted = Etiketten er slettet.
+labels-tag-deleted = Tagget er slettet.
 
 # Deleting a label every account has: under each account, what deleting it there does.
 labels-delete-folder-detail = En mappe: mailen i den slettes også.
@@ -17,11 +18,14 @@ labels-leaving-offline = Det kræver forbindelse at flytte til indbakken herfra.
 # Placeholders of its name field.
 labels-folder-name = Mappenavn
 labels-label-name = Etiketnavn
+labels-tag-name = Tagnavn
 # Its titles.
 labels-edit-folder = Rediger mappe
 labels-edit-label = Rediger etiket
 labels-new-folder = Ny mappe
 labels-new-label = Ny etiket
+labels-edit-tag = Rediger tag
+labels-new-tag = Nyt tag
 # The line under the sheet's fields, saying where the label or folder is made or changed.
 labels-sheet-rename-every = Omdøbes i alle konti, der har den, også på deres mailservere. Etiketterne i den flytter med.
 labels-sheet-new-every = Oprettes i alle konti, der ikke har den endnu: på deres mailservere og i Gmail.
@@ -32,6 +36,8 @@ labels-sheet-new-server = Den oprettes også på din mailserver.
 labels-sheet-rename-gmail = Ændres også i Gmail. Etiketterne i den flytter med.
 labels-sheet-new-gmail-apply = Den føjes til denne samtale og til Gmails liste over etiketter.
 labels-sheet-new-gmail = Den føjes til Gmails liste over etiketter.
+# A tag of an IMAP account: a keyword on each message, which never moves it.
+labels-sheet-tag = Det gemmes på din mailserver, på hver mail, det sættes på. Mailen bliver i sin mappe.
 labels-cancel = Annuller
 labels-save = Gem
 labels-create = Opret

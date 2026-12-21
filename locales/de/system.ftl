@@ -57,6 +57,8 @@ system-mailto-invalid = Dieser E-Mail-Link ist ungültig.
 system-mailto-busy = Schließ zuerst die Nachricht ab, die du gerade schreibst, und öffne den Link dann erneut.
 system-link-not-found = Nimbra hat diese E-Mail in deinen Konten nicht gefunden.
 system-link-not-understood = Nimbra kann diesen Link nicht öffnen.
+system-eml-unreadable = Nimbra kann { $name } nicht öffnen: Es ist keine E-Mail, die Nimbra lesen kann.
+system-eml-too-big = { $name } ist zu groß, um als E-Mail geöffnet zu werden.
 
 # The buttons of a new mail's notification, and what is said when one could not be done.
 system-notification-open = Öffnen

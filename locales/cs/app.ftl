@@ -135,8 +135,11 @@ app-delete-folder-body = Je to složka na serveru tohoto účtu: smaže se i s p
 app-delete-label-body = Štítek se z Gmailu odstraní. Pošta, která ho měla, zůstane, kde je.
 app-delete-proton-label-body = Štítek se z Proton Mailu odstraní. Pošta, která ho měla, zůstane, kde je.
 app-delete-proton-folder-body = Složka se z Proton Mailu odstraní. Pošta, která v ní je, zůstane ve složce „Všechny zprávy“.
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = Značka se odstraní z pošty na tvém poštovním serveru. Pošta zůstane, kde je.
 app-delete-folder = Smazat složku
 app-delete-label = Smazat štítek
+app-delete-tag = Smazat značku
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Odstraní se z tohoto účtu:
@@ -244,10 +247,10 @@ app-contacts-count = { $n ->
 app-kept-through = Uloženo až do: { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
-        [one] Doplňování: zatím { $count } konverzace
-        [few] Doplňování: zatím { $count } konverzace
-        [many] Doplňování: zatím { $count } konverzace
-       *[other] Doplňování: zatím { $count } konverzací
+        [one] Počítání pošty: zatím { $count } konverzace
+        [few] Počítání pošty: zatím { $count } konverzace
+        [many] Počítání pošty: zatím { $count } konverzace
+       *[other] Počítání pošty: zatím { $count } konverzací
     }
 # With conversations off, after the conversations: their messages one by one, listed
 # before they download. { $n } is the count, for the plural; { $count } is the same
@@ -261,11 +264,18 @@ app-kept-listing-messages = { $n ->
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->
-        [one] Stahování zpráv: zbývá { $count } konverzace
-        [few] Stahování zpráv: zbývají { $count } konverzace
-        [many] Stahování zpráv: zbývá { $count } konverzace
-       *[other] Stahování zpráv: zbývá { $count } konverzací
+        [one] Stahování pošty: zbývá { $count } konverzace
+        [few] Stahování pošty: zbývají { $count } konverzace
+        [many] Stahování pošty: zbývá { $count } konverzace
+       *[other] Stahování pošty: zbývá { $count } konverzací
     }
+app-kept-paused-offline = Jsi offline
+app-kept-paused-signed-out = Odhlášeno. Pro pokračování se znovu přihlas
+app-kept-paused-slow-down = Server požádal o zpomalení
+app-kept-paused-no-answer = Server neodpovídá
+app-kept-paused-daily-limit = Dosažen denní limit stahování
+app-kept-paused-retry = { $why }. Další pokus v { $time }
+app-kept-paused-retry-day = { $why }. Další pokus { $when }
 
 ## Where saved attachments go.
 

@@ -3,6 +3,7 @@
 # Notices after deleting a label (or, on a server of its own, a folder).
 labels-folder-deleted = Klasör silindi.
 labels-label-deleted = Etiket silindi.
+labels-tag-deleted = İşaret silindi.
 
 # Deleting a label every account has: under each account, what deleting it there does.
 labels-delete-folder-detail = Bir klasör: içindeki postalar da silinir.
@@ -17,11 +18,14 @@ labels-leaving-offline = Buradan gelen kutusuna taşımak için bağlantı gerek
 # Placeholders of its name field.
 labels-folder-name = Klasör adı
 labels-label-name = Etiket adı
+labels-tag-name = İşaret adı
 # Its titles.
 labels-edit-folder = Klasörü düzenle
 labels-edit-label = Etiketi düzenle
 labels-new-folder = Yeni klasör
 labels-new-label = Yeni etiket
+labels-edit-tag = İşareti düzenle
+labels-new-tag = Yeni işaret
 # The line under the sheet's fields, saying where the label or folder is made or changed.
 labels-sheet-rename-every = Bulunduğu her hesapta, posta sunucularında da yeniden adlandırılır. İçindeki etiketler de onunla taşınır.
 labels-sheet-new-every = Henüz bulunmadığı her hesapta oluşturulur: posta sunucularında ve Gmail’de.
@@ -32,6 +36,8 @@ labels-sheet-new-server = Posta sunucunuzda da oluşturulur.
 labels-sheet-rename-gmail = Gmail’de de değiştirilir. İçindeki etiketler de onunla taşınır.
 labels-sheet-new-gmail-apply = Bu görüşmeye ve Gmail’in etiket listesine eklenir.
 labels-sheet-new-gmail = Gmail’in etiket listesine eklenir.
+# A tag of an IMAP account: a keyword on each message, which never moves it.
+labels-sheet-tag = Posta sunucunuzda, eklendiği her iletide saklanır. Posta kendi klasöründe kalır.
 labels-cancel = Vazgeç
 labels-save = Kaydet
 labels-create = Oluştur

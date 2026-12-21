@@ -3,6 +3,7 @@
 # Notices after deleting a label (or, on a server of its own, a folder).
 labels-folder-deleted = Map verwijderd.
 labels-label-deleted = Label verwijderd.
+labels-tag-deleted = Tag verwijderd.
 
 # Deleting a label every account has: under each account, what deleting it there does.
 labels-delete-folder-detail = Een map: de e-mail erin wordt ook verwijderd.
@@ -17,11 +18,14 @@ labels-leaving-offline = Vanaf hier naar de inbox verplaatsen vraagt om een verb
 # Placeholders of its name field.
 labels-folder-name = Mapnaam
 labels-label-name = Labelnaam
+labels-tag-name = Tagnaam
 # Its titles.
 labels-edit-folder = Wijzig map
 labels-edit-label = Wijzig label
 labels-new-folder = Nieuwe map
 labels-new-label = Nieuw label
+labels-edit-tag = Wijzig tag
+labels-new-tag = Nieuwe tag
 # The line under the sheet's fields, saying where the label or folder is made or changed.
 labels-sheet-rename-every = Hernoemd in elk account dat het heeft, ook op hun mailservers. De labels erin gaan mee.
 labels-sheet-new-every = Aangemaakt in elk account dat het nog niet heeft: op hun mailservers en in Gmail.
@@ -32,6 +36,8 @@ labels-sheet-new-server = Het wordt ook op je mailserver aangemaakt.
 labels-sheet-rename-gmail = Ook gewijzigd in Gmail. De labels erin gaan mee.
 labels-sheet-new-gmail-apply = Het wordt aan dit gesprek en aan de labellijst van Gmail toegevoegd.
 labels-sheet-new-gmail = Het wordt aan de labellijst van Gmail toegevoegd.
+# A tag of an IMAP account: a keyword on each message, which never moves it.
+labels-sheet-tag = Hij wordt op je mailserver bewaard, op elk bericht waar je hem op zet. De e-mail blijft in zijn map.
 labels-cancel = Annuleer
 labels-save = Bewaar
 labels-create = Maak aan

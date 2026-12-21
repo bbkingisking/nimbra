@@ -20,11 +20,15 @@ settings-tab-diagnostics = Diagnose
 settings-cancel = Annuleer
 
 # Placeholders of Settings' fields: a new signature's name, the name mail goes out with
-# (a sample person's name), an added address's name, and the shortcuts' search.
+# (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Naamloos
 settings-address-name-placeholder = Jan Jansen
 settings-alias-name-placeholder = Naam
+settings-search = Zoek instellingen
 settings-shortcuts-search = Zoek sneltoetsen
+
+# Settings search results.
+settings-search-empty = Geen overeenkomende instellingen
 
 # Settings › Diagnostics
 
@@ -436,6 +440,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = Meld nieuwe e-mail
 settings-mute-new-mail = Meldingen voor nieuwe e-mail dempen
+settings-mute-spaces = Ruimtes dempen
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Uitgeschakeld voor Nimbra in { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -478,6 +483,7 @@ settings-notification-pictures = Toon foto’s van afzenders
 settings-notification-buttons = Knoppen in meldingen
 settings-badge = Badge op appsymbool
 settings-badge-counts = Aantal in badge
+settings-badge-spaces = Ruimtes in de badge
 
 # Settings › Privacy & Security
 
@@ -615,6 +621,25 @@ settings-account-nickname = Naam
 settings-account-nickname-detail = Staat in de zijbalk in plaats van het adres. Wordt nooit verstuurd.
 settings-account-color = Kleur
 settings-account-color-detail = Kleurt de selectie in de zijbalk zolang dit account getoond wordt.
+settings-account-avatar-color = Avatarkleur
+settings-account-avatar-color-detail = Achter je initialen overal waar geen foto is, ook bij je eigen e-mail.
+settings-mailbox-behaviors = Gedrag van mailboxen
+settings-mailbox-behavior = Gedrag van mailbox
+settings-mailbox-archive = Archief
+settings-mailbox-trash = Prullenmand
+settings-mailbox-spam = Spam
+settings-mailbox-sent = Verstuurd
+settings-mailbox-drafts = Concepten
+settings-mailbox-server = Standaard van server
+settings-mailbox-default = { $name } (standaard)
+settings-mailbox-all-mail = Alle e-mail
+settings-mailbox-gmail-detail = Archiveren kan ook een label toevoegen. Gmail houdt zijn eigen Prullenbak, Spam, Verzonden en Concepten.
+settings-mailbox-missing = De gekozen map staat niet meer op de server, dus de standaard wordt gebruikt.
+settings-mailbox-emptied = Legen verwijdert alles in deze map voorgoed.
+settings-mailbox-trash-title = “{ $folder }” als Prullenmand gebruiken?
+settings-mailbox-spam-title = “{ $folder }” als Spam gebruiken?
+settings-mailbox-use-trash = Gebruik als Prullenmand
+settings-mailbox-use-spam = Gebruik als Spam
 # The group title above signing in again.
 settings-account-sign-in = Inloggen
 settings-account-change-servers = Servers wijzigen
@@ -656,7 +681,7 @@ settings-assistants-drafts = Concepten
 settings-assistants-send = Versturen
 settings-assistants-off-detail = Assistenten kunnen dit account niet zien.
 settings-assistants-read-detail = Assistenten kunnen de e-mail en bijlagen ervan doorzoeken en lezen.
-settings-assistants-triage-detail = Ook archiveren, naar de prullenmand verplaatsen, een ster geven en e-mail als gelezen of ongelezen markeren.
+settings-assistants-triage-detail = Ook archiveren, naar de prullenmand verplaatsen, een ster of label geven en e-mail als gelezen of ongelezen markeren.
 settings-assistants-drafts-detail = Ook concepten schrijven. Die worden alleen in Concepten bewaard.
 settings-assistants-send-detail = Ook vragen om een concept te versturen. Nimbra laat je elk bericht zien, en alleen jouw ja verstuurt het.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

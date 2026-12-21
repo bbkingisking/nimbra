@@ -57,6 +57,8 @@ system-mailto-invalid = Эта ссылка на адрес электронно
 system-mailto-busy = Допишите или закройте письмо, которое сейчас пишете, затем снова откройте ссылку.
 system-link-not-found = Nimbra не нашла это письмо в ваших аккаунтах.
 system-link-not-understood = Nimbra не может открыть эту ссылку.
+system-eml-unreadable = Nimbra не может открыть { $name }: это не письмо, которое Nimbra умеет читать.
+system-eml-too-big = { $name } слишком большой, чтобы открыть его как письмо.
 
 # The buttons of a new mail's notification, and what is said when one could not be done.
 system-notification-open = Открыть

@@ -3,6 +3,7 @@
 # Notices after deleting a label (or, on a server of its own, a folder).
 labels-folder-deleted = Dosar șters.
 labels-label-deleted = Etichetă ștearsă.
+labels-tag-deleted = Marcaj șters.
 
 # Deleting a label every account has: under each account, what deleting it there does.
 labels-delete-folder-detail = Un dosar: se șterg și mesajele din el.
@@ -17,11 +18,14 @@ labels-leaving-offline = Mutarea în Inbox de aici necesită o conexiune.
 # Placeholders of its name field.
 labels-folder-name = Numele dosarului
 labels-label-name = Numele etichetei
+labels-tag-name = Numele marcajului
 # Its titles.
 labels-edit-folder = Editează dosarul
 labels-edit-label = Editează eticheta
 labels-new-folder = Dosar nou
 labels-new-label = Etichetă nouă
+labels-edit-tag = Editează marcajul
+labels-new-tag = Marcaj nou
 # The line under the sheet's fields, saying where the label or folder is made or changed.
 labels-sheet-rename-every = Redenumită în fiecare cont care o are, inclusiv pe serverele lor de e-mail. Etichetele din interior se mută odată cu ea.
 labels-sheet-new-every = Creată în fiecare cont care nu o are încă: pe serverele lor de e-mail și în Gmail.
@@ -32,6 +36,8 @@ labels-sheet-new-server = Este creată și pe serverul de e-mail.
 labels-sheet-rename-gmail = Modificată și în Gmail. Etichetele din interior se mută odată cu ea.
 labels-sheet-new-gmail-apply = Se adaugă la această conversație și la lista de etichete din Gmail.
 labels-sheet-new-gmail = Se adaugă la lista de etichete din Gmail.
+# A tag of an IMAP account: a keyword on each message, which never moves it.
+labels-sheet-tag = Este păstrat pe serverul de e-mail, pe fiecare mesaj care îl primește. Mesajul rămâne în dosarul său.
 labels-cancel = Anulează
 labels-save = Salvează
 labels-create = Creează

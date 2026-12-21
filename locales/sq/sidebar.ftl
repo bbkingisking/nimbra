@@ -31,6 +31,8 @@ sidebar-section-mailbox = KUTIA POSTARE
 sidebar-section-labels = ETIKETAT
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = DOSJET
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = SHENJAT
 sidebar-section-shared = TË PËRBASHKËTA
 
 ## Rows
@@ -41,6 +43,7 @@ sidebar-hidden = { $n } të fshehura
 sidebar-hide-again = Fshihi përsëri
 sidebar-new-label = Etiketë e re
 sidebar-new-folder = Dosje e re
+sidebar-new-tag = Shenjë e re
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Shfaq etiketat brenda
 sidebar-show-folders-inside = Shfaq dosjet brenda
@@ -91,14 +94,8 @@ sidebar-accounts =
 ## opens the account's page in Settings › Accounts (Privacy & Security for several).
 
 sidebar-downloading = Po shkarkohet posta
+sidebar-counting = Po numërohet posta
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent }%
-# While the conversations are still being listed (no percent yet): how many are kept so far.
-# { $count } is the number, written for the language.
-sidebar-downloading-count =
-    { $n ->
-        [one] { $count } bisedë
-       *[other] { $count } biseda
-    }
 sidebar-downloading-tip = Posta po ruhet në këtë kompjuter, që të hapet dhe të kërkohet pa serverin
 sidebar-downloaded = Posta u shkarkua

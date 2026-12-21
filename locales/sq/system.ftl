@@ -57,6 +57,8 @@ system-mailto-invalid = Kjo lidhje emaili nuk është e vlefshme.
 system-mailto-busy = Përfundoni ose mbyllni mesazhin që po shkruani, pastaj hapeni lidhjen përsëri.
 system-link-not-found = Nimbra nuk e gjeti këtë email në llogaritë tuaja.
 system-link-not-understood = Nimbra nuk mund ta hapë këtë lidhje.
+system-eml-unreadable = Nimbra nuk mund ta hapë { $name }: nuk është email që Nimbra mund ta lexojë.
+system-eml-too-big = { $name } është shumë i madh për t’u hapur si email.
 
 # The buttons of a new mail's notification, and what is said when one could not be done.
 system-notification-open = Hap

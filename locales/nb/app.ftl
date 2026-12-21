@@ -121,8 +121,11 @@ app-delete-folder-body = Det er en mappe på tjeneren til denne kontoen: den sle
 app-delete-label-body = Etiketten fjernes fra Gmail. E-posten den var på, blir der den er.
 app-delete-proton-label-body = Etiketten fjernes fra Proton Mail. E-posten den var på, blir der den er.
 app-delete-proton-folder-body = Mappen fjernes fra Proton Mail. E-posten i den blir liggende i «All e-post».
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = Stikkordet fjernes fra e-posten på e-posttjeneren din. E-posten blir der den er.
 app-delete-folder = Slett mappe
 app-delete-label = Slett etikett
+app-delete-tag = Slett stikkord
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Den fjernes fra denne kontoen:
@@ -214,8 +217,8 @@ app-contacts-count = { $n ->
 app-kept-through = Lagret til og med { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
-        [one] Fyller på: { $count } samtale så langt
-       *[other] Fyller på: { $count } samtaler så langt
+        [one] Teller e-post: { $count } samtale så langt
+       *[other] Teller e-post: { $count } samtaler så langt
     }
 # With conversations off, after the conversations: their messages one by one, listed
 # before they download. { $n } is the count, for the plural; { $count } is the same
@@ -227,9 +230,16 @@ app-kept-listing-messages = { $n ->
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->
-        [one] Laster ned meldinger: { $count } samtale igjen
-       *[other] Laster ned meldinger: { $count } samtaler igjen
+        [one] Laster ned e-post: { $count } samtale igjen
+       *[other] Laster ned e-post: { $count } samtaler igjen
     }
+app-kept-paused-offline = Du er frakoblet
+app-kept-paused-signed-out = Logget ut. Logg inn igjen for å fortsette
+app-kept-paused-slow-down = Serveren ba om å sette ned farten
+app-kept-paused-no-answer = Serveren svarer ikke
+app-kept-paused-daily-limit = Daglig nedlastingsgrense nådd
+app-kept-paused-retry = { $why }. Prøver igjen kl. { $time }
+app-kept-paused-retry-day = { $why }. Prøver igjen { $when }
 
 ## Where saved attachments go.
 

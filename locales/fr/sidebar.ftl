@@ -31,6 +31,8 @@ sidebar-section-mailbox = BOÎTE AUX LETTRES
 sidebar-section-labels = LIBELLÉS
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = DOSSIERS
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = ÉTIQUETTES
 sidebar-section-shared = PARTAGÉS
 
 ## Rows
@@ -45,6 +47,7 @@ sidebar-hidden =
 sidebar-hide-again = Les masquer à nouveau
 sidebar-new-label = Nouveau libellé
 sidebar-new-folder = Nouveau dossier
+sidebar-new-tag = Nouvelle étiquette
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Afficher les libellés imbriqués
 sidebar-show-folders-inside = Afficher les sous-dossiers
@@ -95,14 +98,8 @@ sidebar-accounts =
 ## opens the account's page in Settings › Accounts (Privacy & Security for several).
 
 sidebar-downloading = Téléchargement du courrier
+sidebar-counting = Décompte du courrier
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent } %
-# While the conversations are still being listed (no percent yet): how many are kept so far.
-# { $count } is the number, written for the language.
-sidebar-downloading-count =
-    { $n ->
-        [one] { $count } conversation
-       *[other] { $count } conversations
-    }
 sidebar-downloading-tip = Votre courrier est enregistré sur cet ordinateur pour s’ouvrir et se rechercher sans le serveur
 sidebar-downloaded = Courrier téléchargé

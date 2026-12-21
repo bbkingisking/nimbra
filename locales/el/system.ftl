@@ -57,6 +57,8 @@ system-mailto-invalid = Αυτός ο σύνδεσμος email δεν είναι
 system-mailto-busy = Ολοκληρώστε ή κλείστε το μήνυμα που γράφετε και ανοίξτε ξανά τον σύνδεσμο.
 system-link-not-found = Το Nimbra δεν βρήκε αυτό το email στους λογαριασμούς σας.
 system-link-not-understood = Το Nimbra δεν μπορεί να ανοίξει αυτόν τον σύνδεσμο.
+system-eml-unreadable = Το Nimbra δεν μπορεί να ανοίξει το { $name }: δεν είναι email που μπορεί να διαβάσει.
+system-eml-too-big = Το { $name } είναι πολύ μεγάλο για να ανοίξει ως email.
 
 # The buttons of a new mail's notification, and what is said when one could not be done.
 system-notification-open = Άνοιγμα

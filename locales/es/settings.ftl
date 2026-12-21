@@ -20,11 +20,15 @@ settings-tab-diagnostics = Diagnóstico
 settings-cancel = Cancelar
 
 # Placeholders of Settings' fields: a new signature's name, the name mail goes out with
-# (a sample person's name), an added address's name, and the shortcuts' search.
+# (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Sin título
 settings-address-name-placeholder = Juan Pérez
 settings-alias-name-placeholder = Nombre
+settings-search = Buscar ajustes
 settings-shortcuts-search = Buscar atajos
+
+# Settings search results.
+settings-search-empty = No hay ajustes que coincidan
 
 # Settings › Diagnostics
 
@@ -436,6 +440,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = Avisarme del correo nuevo
 settings-mute-new-mail = Silenciar las notificaciones de correo nuevo
+settings-mute-spaces = Silenciar espacios
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Desactivadas para Nimbra en { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -478,6 +483,7 @@ settings-notification-pictures = Mostrar fotos de los remitentes
 settings-notification-buttons = Botones de las notificaciones
 settings-badge = Globo en el icono de la app
 settings-badge-counts = Contar en el globo
+settings-badge-spaces = Espacios en el globo
 
 # Settings › Privacy & Security
 
@@ -615,6 +621,25 @@ settings-account-nickname = Nombre
 settings-account-nickname-detail = Se muestra en la barra lateral en lugar de la dirección. Nunca se envía.
 settings-account-color = Color
 settings-account-color-detail = Tiñe lo seleccionado en la barra lateral mientras se muestra esta cuenta.
+settings-account-avatar-color = Color del avatar
+settings-account-avatar-color-detail = Detrás de tus iniciales donde no haya foto, también en tu correo.
+settings-mailbox-behaviors = Comportamiento de los buzones
+settings-mailbox-behavior = Comportamiento del buzón
+settings-mailbox-archive = Archivo
+settings-mailbox-trash = Papelera
+settings-mailbox-spam = Spam
+settings-mailbox-sent = Enviados
+settings-mailbox-drafts = Borradores
+settings-mailbox-server = Predeterminado del servidor
+settings-mailbox-default = { $name } (predeterminado)
+settings-mailbox-all-mail = Todos
+settings-mailbox-gmail-detail = Al archivar también se puede añadir una etiqueta. Gmail mantiene su propia Papelera, Spam, Enviados y Borradores.
+settings-mailbox-missing = La carpeta elegida ya no está en el servidor, así que se usa la predeterminada.
+settings-mailbox-emptied = Vaciarla elimina para siempre todo lo que hay en esta carpeta.
+settings-mailbox-trash-title = ¿Usar «{ $folder }» como Papelera?
+settings-mailbox-spam-title = ¿Usar «{ $folder }» como Spam?
+settings-mailbox-use-trash = Usar como Papelera
+settings-mailbox-use-spam = Usar como Spam
 # The group title above signing in again.
 settings-account-sign-in = Inicio de sesión
 settings-account-change-servers = Cambiar servidores
@@ -656,7 +681,7 @@ settings-assistants-drafts = Borradores
 settings-assistants-send = Enviar
 settings-assistants-off-detail = Los asistentes no pueden ver esta cuenta.
 settings-assistants-read-detail = Los asistentes pueden buscar y leer su correo y sus adjuntos.
-settings-assistants-triage-detail = Además, archivar, mover a la papelera, destacar y marcar correo como leído o no leído.
+settings-assistants-triage-detail = Además, archivar, mover a la papelera, destacar, etiquetar y marcar correo como leído o no leído.
 settings-assistants-drafts-detail = Además, escribir borradores. Solo se guardan en Borradores.
 settings-assistants-send-detail = Además, pedir que se envíe un borrador. Nimbra te muestra cada mensaje, y solo tu sí lo envía.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

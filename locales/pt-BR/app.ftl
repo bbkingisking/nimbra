@@ -121,8 +121,11 @@ app-delete-folder-body = É uma pasta no servidor desta conta: ela é excluída 
 app-delete-label-body = O marcador é removido do Gmail. Os e-mails que o tinham ficam onde estão.
 app-delete-proton-label-body = O marcador é removido do Proton Mail. Os e-mails que o tinham ficam onde estão.
 app-delete-proton-folder-body = A pasta é removida do Proton Mail. Os e-mails nela ficam em “Todos os e-mails”.
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = A etiqueta é removida dos e-mails no seu servidor de e-mail. Os e-mails ficam onde estão.
 app-delete-folder = Excluir pasta
 app-delete-label = Excluir marcador
+app-delete-tag = Excluir etiqueta
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Ele é removido desta conta:
@@ -214,8 +217,8 @@ app-contacts-count = { $n ->
 app-kept-through = Guardados até { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
-        [one] Completando: { $count } conversa até agora
-       *[other] Completando: { $count } conversas até agora
+        [one] Contando e-mails: { $count } conversa até agora
+       *[other] Contando e-mails: { $count } conversas até agora
     }
 # With conversations off, after the conversations: their messages one by one, listed
 # before they download. { $n } is the count, for the plural; { $count } is the same
@@ -227,9 +230,16 @@ app-kept-listing-messages = { $n ->
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->
-        [one] Baixando mensagens: falta { $count } conversa
-       *[other] Baixando mensagens: faltam { $count } conversas
+        [one] Baixando e-mails: falta { $count } conversa
+       *[other] Baixando e-mails: faltam { $count } conversas
     }
+app-kept-paused-offline = Você está offline
+app-kept-paused-signed-out = Sessão encerrada. Entre novamente para continuar
+app-kept-paused-slow-down = O servidor pediu para ir mais devagar
+app-kept-paused-no-answer = O servidor não está respondendo
+app-kept-paused-daily-limit = Limite diário de download atingido
+app-kept-paused-retry = { $why }. Nova tentativa às { $time }
+app-kept-paused-retry-day = { $why }. Nova tentativa { $when }
 
 ## Where saved attachments go.
 

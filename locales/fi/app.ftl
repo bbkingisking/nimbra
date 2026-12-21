@@ -121,8 +121,11 @@ app-delete-folder-body = Se on kansio tämän tilin palvelimella: se poistetaan 
 app-delete-label-body = Tunniste poistetaan Gmailista. Viestit, joissa se oli, pysyvät paikallaan.
 app-delete-proton-label-body = Tunniste poistetaan Proton Mailista. Viestit, joissa se oli, pysyvät paikallaan.
 app-delete-proton-folder-body = Kansio poistetaan Proton Mailista. Sen viestit jäävät kansioon ”Kaikki viestit”.
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = Avainsana poistetaan viesteistä sähköpostipalvelimellasi. Viestit pysyvät paikallaan.
 app-delete-folder = Poista kansio
 app-delete-label = Poista tunniste
+app-delete-tag = Poista avainsana
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Se poistetaan tältä tililtä:
@@ -214,8 +217,8 @@ app-contacts-count = { $n ->
 app-kept-through = Tallessa alkaen: { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
-        [one] Täydennetään: { $count } keskustelu tähän mennessä
-       *[other] Täydennetään: { $count } keskustelua tähän mennessä
+        [one] Lasketaan postia: { $count } keskustelu tähän mennessä
+       *[other] Lasketaan postia: { $count } keskustelua tähän mennessä
     }
 # With conversations off, after the conversations: their messages one by one, listed
 # before they download. { $n } is the count, for the plural; { $count } is the same
@@ -227,9 +230,16 @@ app-kept-listing-messages = { $n ->
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->
-        [one] Ladataan viestejä: { $count } keskustelu jäljellä
-       *[other] Ladataan viestejä: { $count } keskustelua jäljellä
+        [one] Ladataan postia: { $count } keskustelu jäljellä
+       *[other] Ladataan postia: { $count } keskustelua jäljellä
     }
+app-kept-paused-offline = Ei yhteyttä
+app-kept-paused-signed-out = Kirjauduttu ulos. Jatka kirjautumalla uudelleen
+app-kept-paused-slow-down = Palvelin pyysi hidastamaan
+app-kept-paused-no-answer = Palvelin ei vastaa
+app-kept-paused-daily-limit = Päivittäinen latausraja täynnä
+app-kept-paused-retry = { $why }. Uusi yritys klo { $time }
+app-kept-paused-retry-day = { $why }. Uusi yritys { $when }
 
 ## Where saved attachments go.
 

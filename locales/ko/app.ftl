@@ -121,8 +121,11 @@ app-delete-folder-body = 이 계정 서버의 폴더이므로 안에 있는 메�
 app-delete-label-body = 라벨이 Gmail에서 제거됩니다. 라벨이 붙은 메일은 그대로 남습니다.
 app-delete-proton-label-body = 라벨이 Proton Mail에서 제거됩니다. 라벨이 붙은 메일은 그대로 남습니다.
 app-delete-proton-folder-body = 폴더가 Proton Mail에서 제거됩니다. 안에 있던 메일은 “전체 메일”에 남습니다.
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = 메일 서버의 메일에서 태그가 제거됩니다. 메일은 그대로 남습니다.
 app-delete-folder = 폴더 삭제
 app-delete-label = 라벨 삭제
+app-delete-tag = 태그 삭제
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [1] 이 계정에서 제거됩니다:
@@ -211,7 +214,7 @@ app-contacts-count = { $n ->
 app-kept-through = { $date }까지 보관됨
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
-       *[other] 채우는 중: 지금까지 대화 { $count }개
+       *[other] 메일 세는 중: 지금까지 대화 { $count }개
     }
 # With conversations off, after the conversations: their messages one by one, listed
 # before they download. { $n } is the count, for the plural; { $count } is the same
@@ -222,8 +225,15 @@ app-kept-listing-messages = { $n ->
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->
-       *[other] 메시지 다운로드 중: 대화 { $count }개 남음
+       *[other] 메일 다운로드 중: 대화 { $count }개 남음
     }
+app-kept-paused-offline = 오프라인 상태입니다
+app-kept-paused-signed-out = 로그아웃됨. 계속하려면 다시 로그인하세요
+app-kept-paused-slow-down = 서버가 속도를 줄이라고 요청함
+app-kept-paused-no-answer = 서버가 응답하지 않음
+app-kept-paused-daily-limit = 일일 다운로드 한도에 도달함
+app-kept-paused-retry = { $why }. { $time }에 다시 시도
+app-kept-paused-retry-day = { $why }. { $when }에 다시 시도
 
 ## Where saved attachments go.
 

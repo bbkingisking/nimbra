@@ -473,6 +473,10 @@ impl Nimbra {
             };
             this.update(cx, |this, cx| match result {
                 Ok(()) => {
+                    let tag = this
+                        .labels_of(&account)
+                        .iter()
+                        .any(|l| l.id == id && l.is_tag());
                     if account == this.account_id {
                         let was_open = matches!(this.mailbox, View::Label(i) if this.labels.get(i).is_some_and(|l| l.id == id));
                         this.change_labels(|labels| labels.retain(|l| l.id != id), cx);
@@ -502,7 +506,9 @@ impl Nimbra {
                         }
                     }
                     this.merge_every_labels();
-                    let deleted = if this.has_folders(&account) {
+                    let deleted = if tag {
+                        t!("labels-tag-deleted")
+                    } else if this.has_folders(&account) {
                         t!("labels-folder-deleted")
                     } else {
                         t!("labels-label-deleted")
@@ -575,8 +581,12 @@ impl Nimbra {
             .rounded(dp(12.))
             .border_1()
             .border_color(t.border)
-            .children(accounts.iter().enumerate().map(|(i, (account, _, on))| {
+            .children(accounts.iter().enumerate().map(|(i, (account, id, on))| {
                 let on = *on;
+                let tag = self
+                    .labels_of(account)
+                    .iter()
+                    .any(|l| l.id == *id && l.is_tag());
                 let email = self
                     .settings
                     .accounts
@@ -584,7 +594,7 @@ impl Nimbra {
                     .find(|a| a.id == *account)
                     .map(|a| a.email.clone())
                     .unwrap_or_else(|| account.clone());
-                let detail = if self.folders_hold_mail(account) {
+                let detail = if self.folders_hold_mail(account) && !tag {
                     t!("labels-delete-folder-detail")
                 } else {
                     t!("labels-delete-label-detail")
@@ -747,9 +757,21 @@ impl Nimbra {
     }
 
     /// `account` keeps folders and no labels. Not Proton Mail Bridge's
-    /// (`keyboard::on_bridge`), which has labels beside its folders.
+    /// (`keyboard::on_bridge`), which has labels beside its folders, nor an IMAP account
+    /// that keeps tags (`keeps_tags`).
     pub(super) fn only_folders(&self, account: &str) -> bool {
-        self.has_folders(account) && !keyboard::on_bridge(self.labels_of(account))
+        self.has_folders(account)
+            && !keyboard::on_bridge(self.labels_of(account))
+            && !self.keeps_tags(account)
+    }
+
+    /// `account` keeps tags beside its folders, as IMAP keywords (`Provider::keeps_tags`):
+    /// its connection says so, or it has some already (its connection not made yet).
+    pub(super) fn keeps_tags(&self, account: &str) -> bool {
+        self.labels_of(account).iter().any(mail::Label::is_tag)
+            || self
+                .client_for(Some(account))
+                .is_some_and(|client| client.keeps_tags())
     }
 
     /// The first of them, which a row shows as its tag: not the label whose mailbox is
@@ -781,15 +803,14 @@ impl Nimbra {
         keyboard::shown_label(name, keyboard::Holders::of(self.labels_of(account)))
     }
 
-    /// The shown account's label `view` is one of Proton Mail Bridge's labels ("Labels/Todo",
-    /// `keyboard::Sidebar::proton`): a label, where the account's others are folders.
-    pub(super) fn proton_tag(&self, view: View) -> bool {
+    /// The shown account's label `view` is a tag (`keyboard::is_tag`): one of Proton Mail
+    /// Bridge's labels ("Labels/Todo", `keyboard::Sidebar::proton`) or an IMAP keyword. A
+    /// label, where the account's others are folders: the mail in it stays in its folders.
+    pub(super) fn is_tag_view(&self, view: View) -> bool {
         let View::Label(index) = view else {
             return false;
         };
-        self.labels
-            .get(index)
-            .is_some_and(|label| label.proton == Some(keyboard::Proton::Labels))
+        self.labels.get(index).is_some_and(keyboard::is_tag)
     }
 
     /// What the shown account's label `view` is for in its shared mailbox, when it is a
@@ -1089,6 +1110,17 @@ impl Nimbra {
         self.open_label_sheet_in(sheet, None, cx);
     }
 
+    /// Opens the New tag sheet from the sidebar's Tags section (`sheet_tag`).
+    pub(super) fn open_new_tag(&mut self, cx: &mut Context<Self>) {
+        self.open_label_sheet(LabelSheet::New { apply: false }, cx);
+        self.label_tag = true;
+        self.label_parent = None;
+        if let Some(input) = &self.new_label {
+            let name = t!("labels-tag-name");
+            input.update(cx, |input, cx| input.set_placeholder(&name, cx));
+        }
+    }
+
     /// Opens the label sheet with the label nested under `parent` picked. A new one on
     /// Proton Mail Bridge goes in its Folders or Labels, which Bridge keeps each one in: in
     /// Labels when it is to go on the open thread, else in Folders.
@@ -1105,6 +1137,12 @@ impl Nimbra {
             && self.several_accounts())
         .then_some(LabelAccounts::Every);
         self.label_sheet = sheet;
+        // From Label (not Move to) on an account that keeps tags, a tag (`sheet_tag`).
+        self.label_tag = matches!(self.label_sheet, LabelSheet::New { apply: true })
+            && !self.label_moves
+            && self
+                .targets_account()
+                .is_some_and(|account| self.keeps_tags(&account));
         self.label_parent = parent.or_else(|| {
             let place = match self.label_sheet {
                 LabelSheet::New { apply: true } if !self.label_moves => keyboard::Proton::Labels,
@@ -1121,7 +1159,9 @@ impl Nimbra {
             return;
         }
         let t = self.theme();
-        let name = if self.sheet_folders() {
+        let name = if self.sheet_tag() {
+            t!("labels-tag-name")
+        } else if self.sheet_folders() {
             t!("labels-folder-name")
         } else {
             t!("labels-label-name")
@@ -1228,8 +1268,16 @@ impl Nimbra {
         let Some(client) = self.client_for(Some(&account)) else {
             return;
         };
-        if let Some(existing) = nimbra_core::listing::label_named(self.labels_of(&account), &name)
-            .map(|found| found.id.clone())
+        let tag = self.sheet_tag();
+        // A tag and a folder of the same name are two: only one of its kind is the same.
+        let known: Vec<mail::Label> = self
+            .labels_of(&account)
+            .iter()
+            .filter(|l| l.is_tag() == tag)
+            .cloned()
+            .collect();
+        if let Some(existing) =
+            nimbra_core::listing::label_named(&known, &name).map(|found| found.id.clone())
         {
             self.close_new_label(cx);
             let meant = self.label_for.clone();
@@ -1247,7 +1295,11 @@ impl Nimbra {
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
-                    client.create_label(&name)
+                    if tag {
+                        client.create_tag(&name)
+                    } else {
+                        client.create_label(&name)
+                    }
                 })
                 .await;
             this.update(cx, |this, cx| match result {
@@ -1310,9 +1362,24 @@ impl Nimbra {
         in_proton(self.label_parent.as_deref()?).map(|(place, _)| place)
     }
 
+    /// The sheet makes or edits one account's tag (an IMAP keyword): made from the Tags
+    /// section or from Label on an account that keeps tags (`label_tag`), from All inboxes'
+    /// sidebar for one such account, or editing one. Tags do not nest.
+    pub(super) fn sheet_tag(&self) -> bool {
+        match (&self.label_account, &self.label_sheet) {
+            (_, LabelSheet::Edit(id)) => self.labels.iter().any(|l| l.id == *id && l.is_tag()),
+            (_, LabelSheet::EditEvery(_)) | (Some(LabelAccounts::Every), _) => false,
+            (Some(LabelAccounts::One(account)), _) => self.keeps_tags(account),
+            (None, LabelSheet::New { .. }) => self.label_tag,
+        }
+    }
+
     /// The sheet makes or edits one account's folder, not a label or every account's. On
     /// Proton Mail Bridge, one in Bridge's Folders.
     fn sheet_folders(&self) -> bool {
+        if self.sheet_tag() {
+            return false;
+        }
         if let Some(place) = self.sheet_proton() {
             return place == keyboard::Proton::Folders;
         }
@@ -1335,6 +1402,7 @@ impl Nimbra {
         };
         let everywhere = self.label_account == Some(LabelAccounts::Every);
         let folders = self.sheet_folders();
+        let tag = self.sheet_tag();
         div()
             .id("new-label-scrim")
             .absolute()
@@ -1369,6 +1437,8 @@ impl Nimbra {
                     .own_press()
                     .child(title_text(
                         &match (self.label_sheet.edits(), folders) {
+                            _ if tag && self.label_sheet.edits() => t!("labels-edit-tag"),
+                            _ if tag => t!("labels-new-tag"),
                             (true, true) => t!("labels-edit-folder"),
                             (true, false) => t!("labels-edit-label"),
                             (false, true) => t!("labels-new-folder"),
@@ -1391,10 +1461,11 @@ impl Nimbra {
                     .when_some(self.label_account.clone(), |d, chosen| {
                         d.child(self.account_choice(t, &chosen, cx))
                     })
-                    .child(self.nest_under(t, cx))
+                    .when(!tag, |d| d.child(self.nest_under(t, cx)))
                     .child(self.color_choice(t, cx))
                     .child(meta(
                         match self.label_sheet {
+                            _ if tag => t!("labels-sheet-tag"),
                             LabelSheet::EditEvery(_) => t!("labels-sheet-rename-every"),
                             LabelSheet::New { .. } if everywhere => t!("labels-sheet-new-every"),
                             LabelSheet::Edit(_) if folders => t!("labels-sheet-rename-folder"),
@@ -1538,7 +1609,12 @@ impl Nimbra {
                     asked
                         .into_iter()
                         .map(|(account, email, client)| {
-                            let made = client.create_label(&made_name);
+                            // Where All inboxes lists tags beside Gmail's labels, a tag.
+                            let made = if client.keeps_tags() {
+                                client.create_tag(&made_name)
+                            } else {
+                                client.create_label(&made_name)
+                            };
                             (account, email, made)
                         })
                         .collect::<Vec<_>>()
@@ -2579,9 +2655,10 @@ impl Nimbra {
 
 /// The folders of `labels` that a thread with labels `on` leaves as it goes into `target`,
 /// on a server that keeps each message in one folder (`Provider::folders_only`). None into
-/// a Proton Mail Bridge label, which sits beside the message's folder.
+/// a Proton Mail Bridge label or an IMAP tag, which sit beside the message's folder
+/// (`keyboard::is_tag`), nor out of one.
 fn folders_left(labels: &[mail::Label], on: &[String], target: &str) -> Vec<String> {
-    let folder = |l: &mail::Label| l.proton != Some(keyboard::Proton::Labels);
+    let folder = |l: &mail::Label| !keyboard::is_tag(l);
     if !labels.iter().any(|l| l.id == target && folder(l)) {
         return Vec::new();
     }

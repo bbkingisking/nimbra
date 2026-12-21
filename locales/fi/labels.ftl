@@ -3,6 +3,7 @@
 # Notices after deleting a label (or, on a server of its own, a folder).
 labels-folder-deleted = Kansio poistettu.
 labels-label-deleted = Tunniste poistettu.
+labels-tag-deleted = Avainsana poistettu.
 
 # Deleting a label every account has: under each account, what deleting it there does.
 labels-delete-folder-detail = Kansio: myös sen viestit poistetaan.
@@ -17,11 +18,14 @@ labels-leaving-offline = Saapuneisiin siirtäminen täältä vaatii yhteyden.
 # Placeholders of its name field.
 labels-folder-name = Kansion nimi
 labels-label-name = Tunnisteen nimi
+labels-tag-name = Avainsanan nimi
 # Its titles.
 labels-edit-folder = Muokkaa kansiota
 labels-edit-label = Muokkaa tunnistetta
 labels-new-folder = Uusi kansio
 labels-new-label = Uusi tunniste
+labels-edit-tag = Muokkaa avainsanaa
+labels-new-tag = Uusi avainsana
 # The line under the sheet's fields, saying where the label or folder is made or changed.
 labels-sheet-rename-every = Nimetään uudelleen jokaisella tilillä, jolla se on, myös niiden sähköpostipalvelimilla. Sen sisällä olevat tunnisteet siirtyvät mukana.
 labels-sheet-new-every = Luodaan jokaiselle tilille, jolla sitä ei vielä ole: niiden sähköpostipalvelimille ja Gmailiin.
@@ -32,6 +36,8 @@ labels-sheet-new-server = Se luodaan myös sähköpostipalvelimellesi.
 labels-sheet-rename-gmail = Muutetaan myös Gmailissa. Sen sisällä olevat tunnisteet siirtyvät mukana.
 labels-sheet-new-gmail-apply = Se lisätään tähän keskusteluun ja Gmailin tunnistelistaan.
 labels-sheet-new-gmail = Se lisätään Gmailin tunnistelistaan.
+# A tag of an IMAP account: a keyword on each message, which never moves it.
+labels-sheet-tag = Se tallennetaan sähköpostipalvelimellesi jokaiseen viestiin, johon se lisätään. Viesti pysyy kansiossaan.
 labels-cancel = Peruuta
 labels-save = Tallenna
 labels-create = Luo

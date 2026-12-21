@@ -124,8 +124,11 @@ app-delete-label-body = The label is removed from Gmail. The mail it was on stay
 app-delete-proton-label-body = The label is removed from Proton Mail. The mail it was on stays where it is.
 # A folder of Proton Mail, through Proton Mail Bridge: its mail stays in Proton's All Mail.
 app-delete-proton-folder-body = The folder is removed from Proton Mail. The mail in it stays in All Mail.
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = The tag is removed from the mail on your mail server. The mail stays where it is.
 app-delete-folder = Delete folder
 app-delete-label = Delete label
+app-delete-tag = Delete tag
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] It is removed from this account:
@@ -217,8 +220,8 @@ app-contacts-count = { $n ->
 app-kept-through = Kept through { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
-        [one] Filling in: { $count } conversation so far
-       *[other] Filling in: { $count } conversations so far
+        [one] Counting mail: { $count } conversation so far
+       *[other] Counting mail: { $count } conversations so far
     }
 # With conversations off, after the conversations: their messages one by one, listed
 # before they download. { $n } is the count, for the plural; { $count } is the same
@@ -230,9 +233,22 @@ app-kept-listing-messages = { $n ->
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->
-        [one] Downloading messages: { $count } conversation left
-       *[other] Downloading messages: { $count } conversations left
+        [one] Downloading mail: { $count } conversation left
+       *[other] Downloading mail: { $count } conversations left
     }
+# Under the bar while the download waits: why. Also above Settings in the sidebar.
+app-kept-paused-offline = You’re offline
+app-kept-paused-signed-out = Signed out. Sign in again to continue
+app-kept-paused-slow-down = The server asked to slow down
+app-kept-paused-no-answer = The server isn’t responding
+# Gmail limits how much an account downloads a day: Nimbra waits for room again.
+app-kept-paused-daily-limit = Daily download limit reached
+# One of those, and when it tries again today. { $why } is one of them; { $time } is a
+# time of day ("12:10 PM").
+app-kept-paused-retry = { $why }. Retrying at { $time }
+# The same when it tries again on another day. { $when } is a day and time, like
+# "tomorrow at 12:10 PM" or "Tue 12:10 PM".
+app-kept-paused-retry-day = { $why }. Retrying { $when }
 
 ## Where saved attachments go.
 

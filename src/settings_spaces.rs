@@ -274,14 +274,17 @@ fn account_face(
             .flex()
             .items_center()
             .gap(dp(12.))
-            .pl(dp(12.))
+            // The grip's dots start at the Space chip's left edge: the header's grip
+            // (12 + 16) and gap (12), less where the dots start in the 16 glyph (7 of 24).
+            .pl(dp(40. - 16. * 7. / 24.))
             .pr(dp(18.))
             .py(dp(10.))
             .child(grip(&t))
-            .child(div().w(dp(8.)))
             .child(match &photo {
                 Some(photo) => me_avatar(Some(photo), &initial, 24.),
-                None => avatar(crate::data::tone_for(&email), &initial, 24.).into_any_element(),
+                None => {
+                    avatar(crate::data::tone_of(&email, &email), &initial, 24.).into_any_element()
+                }
             })
             .child(
                 div()
@@ -358,11 +361,22 @@ impl SettingsWindow {
         } else {
             ButtonKind::Primary
         };
-        let new_space = button(t, kind, &t!("spaces-new"), None)
-            .id("space-new")
-            .debug_selector(|| "settings-space-new".into())
-            .stop(self.stops.get("space-new", cx), t)
-            .on_click(cx.listener(|this, _, _, cx| this.open_space_sheet_here(None, cx)));
+        let new_space = button(
+            t,
+            kind,
+            &setting!(
+                Spaces,
+                "space-new",
+                "spaces-new",
+                keywords = ["create", "add", "manage", "reorder"]
+            )
+            .label(),
+            None,
+        )
+        .id("space-new")
+        .debug_selector(|| "settings-space-new".into())
+        .stop(self.stops.get("space-new", cx), t)
+        .on_click(cx.listener(|this, _, _, cx| this.open_space_sheet_here(None, cx)));
         out.push(if with_spaces {
             div().flex().child(new_space).into_any_element()
         } else {
@@ -384,10 +398,16 @@ impl SettingsWindow {
         });
         let shown = self.owner.read(cx).sidebar_prefs.show_space_switcher;
         // With Spaces the switcher always shows: the setting is for when there are none.
+        let switcher = setting!(
+            Spaces,
+            "space-switcher-shown",
+            "settings-spaces-switcher",
+            "settings-spaces-switcher-detail"
+        );
         let detail = if with_spaces {
             t!("settings-spaces-switcher-detail-on")
         } else {
-            t!("settings-spaces-switcher-detail")
+            switcher.detail()
         };
         out.push(
             div()
@@ -395,20 +415,17 @@ impl SettingsWindow {
                 .child(group(
                     t,
                     None,
-                    vec![self.toggle(
+                    vec![row(
                         t,
-                        "space-switcher-shown",
-                        &t!("settings-spaces-switcher"),
+                        &switcher.label(),
                         &detail,
-                        shown,
-                        cx,
-                        |n| {
+                        self.toggle_control(t, switcher.id, shown, cx, |n| {
                             let on = !n.sidebar_prefs.show_space_switcher;
                             let mut prefs = n.sidebar_prefs;
                             prefs.show_space_switcher = on;
                             n.sidebar_prefs = prefs;
                             crate::sidebar_prefs::save(prefs);
-                        },
+                        }),
                     )],
                 ))
                 .into_any_element(),
@@ -478,6 +495,9 @@ impl SettingsWindow {
         let mut detail = t!("settings-spaces-count", n = accounts.len()).to_string();
         if muted {
             detail = format!("{detail} · {}", t!("settings-spaces-muted"));
+        } else if n.settings.unbadged_spaces.contains(&space.id) {
+            // Muted says it already: a muted Space is off the badge too.
+            detail = format!("{detail} · {}", t!("settings-spaces-off-badge"));
         }
         let header_look = {
             let (space, detail, dark) = (space.clone(), detail.clone(), t.dark);
@@ -528,7 +548,17 @@ impl SettingsWindow {
                 .id(stop)
                 .stop(self.stops.get(stop, cx), t)
                 .role(gpui::Role::Button)
-                .aria_label(t!("spaces-edit-title"))
+                .aria_label(
+                    setting!(
+                        Spaces,
+                        "space-edit",
+                        "spaces-edit-title",
+                        keywords = ["rename", "color", "mute", "move", "reorder"],
+                        target_id = |_| ("space-edit", 0usize).into(),
+                        available = |n| n.settings.spaces_on()
+                    )
+                    .label(),
+                )
                 .tooltip(tip(t.dark, t!("spaces-edit-title"), ""))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.open_space_sheet_here(Some(id.clone()), cx)
@@ -541,7 +571,16 @@ impl SettingsWindow {
                 .id(stop)
                 .stop(self.stops.get(stop, cx), t)
                 .role(gpui::Role::Button)
-                .aria_label(t!("spaces-menu-delete"))
+                .aria_label(
+                    setting!(
+                        Spaces,
+                        "space-delete",
+                        "spaces-menu-delete",
+                        target_id = |_| ("space-delete", 0usize).into(),
+                        available = |n| n.settings.spaces_on()
+                    )
+                    .label(),
+                )
                 .tooltip(tip(t.dark, t!("spaces-menu-delete"), ""))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.confirm_space_delete = Some(id.clone());
@@ -1219,7 +1258,16 @@ impl SettingsWindow {
             }));
         Some(row(
             t,
-            &t!("settings-account-space"),
+            &setting!(
+                Accounts,
+                "account-space",
+                "settings-account-space",
+                "settings-account-space-detail",
+                keywords = ["move", "assign"],
+                target_id = edit_account_target,
+                available = |n| n.settings.spaces_on() && has_account(n)
+            )
+            .label(),
             &t!("settings-account-space-detail"),
             field,
         ))

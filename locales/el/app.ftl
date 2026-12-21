@@ -121,8 +121,11 @@ app-delete-folder-body = Είναι φάκελος στον διακομιστή
 app-delete-label-body = Η ετικέτα αφαιρείται από το Gmail. Τα μηνύματα που την είχαν μένουν εκεί που είναι.
 app-delete-proton-label-body = Η ετικέτα αφαιρείται από το Proton Mail. Τα μηνύματα που την είχαν μένουν εκεί που είναι.
 app-delete-proton-folder-body = Ο φάκελος αφαιρείται από το Proton Mail. Τα μηνύματα που περιέχει μένουν στα «Όλα τα μηνύματα».
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = Η σήμανση αφαιρείται από τα μηνύματα στον διακομιστή αλληλογραφίας σας. Τα μηνύματα μένουν εκεί που είναι.
 app-delete-folder = Διαγραφή φακέλου
 app-delete-label = Διαγραφή ετικέτας
+app-delete-tag = Διαγραφή σήμανσης
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Αφαιρείται από αυτόν τον λογαριασμό:
@@ -214,8 +217,8 @@ app-contacts-count = { $n ->
 app-kept-through = Φυλάσσονται έως: { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
-        [one] Συμπλήρωση: { $count } συζήτηση μέχρι στιγμής
-       *[other] Συμπλήρωση: { $count } συζητήσεις μέχρι στιγμής
+        [one] Καταμέτρηση αλληλογραφίας: { $count } συζήτηση μέχρι στιγμής
+       *[other] Καταμέτρηση αλληλογραφίας: { $count } συζητήσεις μέχρι στιγμής
     }
 # With conversations off, after the conversations: their messages one by one, listed
 # before they download. { $n } is the count, for the plural; { $count } is the same
@@ -227,9 +230,16 @@ app-kept-listing-messages = { $n ->
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->
-        [one] Λήψη μηνυμάτων: απομένει { $count } συζήτηση
-       *[other] Λήψη μηνυμάτων: απομένουν { $count } συζητήσεις
+        [one] Λήψη αλληλογραφίας: απομένει { $count } συζήτηση
+       *[other] Λήψη αλληλογραφίας: απομένουν { $count } συζητήσεις
     }
+app-kept-paused-offline = Είστε εκτός σύνδεσης
+app-kept-paused-signed-out = Έγινε αποσύνδεση. Συνδεθείτε ξανά για να συνεχίσετε
+app-kept-paused-slow-down = Ο διακομιστής ζήτησε επιβράδυνση
+app-kept-paused-no-answer = Ο διακομιστής δεν απαντά
+app-kept-paused-daily-limit = Συμπληρώθηκε το ημερήσιο όριο λήψης
+app-kept-paused-retry = { $why }. Νέα προσπάθεια στις { $time }
+app-kept-paused-retry-day = { $why }. Νέα προσπάθεια { $when }
 
 ## Where saved attachments go.
 

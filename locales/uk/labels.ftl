@@ -3,6 +3,7 @@
 # Notices after deleting a label (or, on a server of its own, a folder).
 labels-folder-deleted = Папку видалено.
 labels-label-deleted = Мітку видалено.
+labels-tag-deleted = Тег видалено.
 
 # Deleting a label every account has: under each account, what deleting it there does.
 labels-delete-folder-detail = Це папка: пошту в ній теж буде видалено.
@@ -17,11 +18,14 @@ labels-leaving-offline = Щоб перемістити звідси у «Вхі�
 # Placeholders of its name field.
 labels-folder-name = Назва папки
 labels-label-name = Назва мітки
+labels-tag-name = Назва тегу
 # Its titles.
 labels-edit-folder = Змінити папку
 labels-edit-label = Змінити мітку
 labels-new-folder = Нова папка
 labels-new-label = Нова мітка
+labels-edit-tag = Змінити тег
+labels-new-tag = Новий тег
 # The line under the sheet's fields, saying where the label or folder is made or changed.
 labels-sheet-rename-every = Перейменовується в кожному обліковому записі, де вона є, і на їхніх поштових серверах. Вкладені мітки переміщуються разом із нею.
 labels-sheet-new-every = Створюється в кожному обліковому записі, де її ще немає: на їхніх поштових серверах і в Gmail.
@@ -32,6 +36,8 @@ labels-sheet-new-server = Її буде створено й на вашому п
 labels-sheet-rename-gmail = Змінюється і в Gmail. Вкладені мітки переміщуються разом із нею.
 labels-sheet-new-gmail-apply = Її буде додано до цієї розмови й до списку міток Gmail.
 labels-sheet-new-gmail = Її буде додано до списку міток Gmail.
+# A tag of an IMAP account: a keyword on each message, which never moves it.
+labels-sheet-tag = Він зберігається на вашому поштовому сервері, у кожного листа, якому його додано. Лист залишається у своїй папці.
 labels-cancel = Скасувати
 labels-save = Зберегти
 labels-create = Створити

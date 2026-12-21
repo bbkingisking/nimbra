@@ -3,6 +3,7 @@
 # Notices after deleting a label (or, on a server of its own, a folder).
 labels-folder-deleted = Dossier supprimé.
 labels-label-deleted = Libellé supprimé.
+labels-tag-deleted = Étiquette supprimée.
 
 # Deleting a label every account has: under each account, what deleting it there does.
 labels-delete-folder-detail = Un dossier : le courrier qu’il contient est aussi supprimé.
@@ -17,11 +18,14 @@ labels-leaving-offline = Le déplacement vers la boîte de réception depuis ici
 # Placeholders of its name field.
 labels-folder-name = Nom du dossier
 labels-label-name = Nom du libellé
+labels-tag-name = Nom de l’étiquette
 # Its titles.
 labels-edit-folder = Modifier le dossier
 labels-edit-label = Modifier le libellé
 labels-new-folder = Nouveau dossier
 labels-new-label = Nouveau libellé
+labels-edit-tag = Modifier l’étiquette
+labels-new-tag = Nouvelle étiquette
 # The line under the sheet's fields, saying where the label or folder is made or changed.
 labels-sheet-rename-every = Renommé dans chaque compte qui l’a, sur leurs serveurs de messagerie aussi. Les libellés qu’il contient le suivent.
 labels-sheet-new-every = Créé dans chaque compte qui ne l’a pas encore : sur leurs serveurs de messagerie et dans Gmail.
@@ -32,6 +36,8 @@ labels-sheet-new-server = Il est aussi créé sur votre serveur de messagerie.
 labels-sheet-rename-gmail = Modifié dans Gmail aussi. Les libellés qu’il contient le suivent.
 labels-sheet-new-gmail-apply = Il est ajouté à cette conversation et à la liste des libellés de Gmail.
 labels-sheet-new-gmail = Il est ajouté à la liste des libellés de Gmail.
+# A tag of an IMAP account: a keyword on each message, which never moves it.
+labels-sheet-tag = Elle est enregistrée sur votre serveur de messagerie, sur chaque message qui la porte. Le message reste dans son dossier.
 labels-cancel = Annuler
 labels-save = Enregistrer
 labels-create = Créer

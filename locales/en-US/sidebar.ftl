@@ -31,6 +31,8 @@ sidebar-section-mailbox = MAILBOX
 sidebar-section-labels = LABELS
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = FOLDERS
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = TAGS
 # The mailboxes an account can open beside its own, such as a team's or another person's.
 sidebar-section-shared = SHARED
 
@@ -42,6 +44,7 @@ sidebar-hidden = { $n } hidden
 sidebar-hide-again = Hide them again
 sidebar-new-label = New label
 sidebar-new-folder = New folder
+sidebar-new-tag = New tag
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Show labels inside
 sidebar-show-folders-inside = Show folders inside
@@ -93,14 +96,9 @@ sidebar-accounts =
 ## opens the account's page in Settings › Accounts (Privacy & Security for several).
 
 sidebar-downloading = Downloading mail
+# Before that, while its conversations are found and counted (no percent yet).
+sidebar-counting = Counting mail
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent }%
-# While the conversations are still being listed (no percent yet): how many are kept so far.
-# { $count } is the number, written for the language.
-sidebar-downloading-count =
-    { $n ->
-        [one] { $count } conversation
-       *[other] { $count } conversations
-    }
 sidebar-downloading-tip = Saving your mail on this computer so it opens and searches without the server
 sidebar-downloaded = Mail downloaded

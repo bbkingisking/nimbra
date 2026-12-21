@@ -178,14 +178,14 @@ impl Nimbra {
         }
     }
 
-    /// The "+" after a labels section's title, which makes one there: in `inside`, for
-    /// Proton Mail Bridge's Labels, else where the label sheet starts it.
+    /// The "+" after a labels section's title, which makes one there: `open` opens the sheet
+    /// for it (in Proton Mail Bridge's Labels, a tag, or where the label sheet starts it).
     fn new_label_button(
         &self,
         t: &Theme,
         id: &'static str,
         tooltip: SharedString,
-        inside: Option<keyboard::Proton>,
+        open: fn(&mut Self, &mut Context<Self>),
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let hover = t.hover;
@@ -203,10 +203,7 @@ impl Nimbra {
             .hover(move |s| s.bg(hover))
             .tooltip(tip(t.dark, tooltip, ""))
             .child("+")
-            .on_click(cx.listener(move |this, _, _, cx| {
-                let parent = inside.map(|place| place.holder().to_string());
-                this.open_label_sheet_in(LabelSheet::New { apply: false }, parent, cx)
-            }))
+            .on_click(cx.listener(move |this, _, _, cx| open(this, cx)))
     }
 
     /// A sidebar section title that folds its section away and back (remembered).
@@ -383,6 +380,12 @@ impl Nimbra {
                 self.every_labels.iter().map(|l| l.name.clone()).collect()
             } else {
                 self.labels.iter().map(|l| l.name.clone()).collect()
+            },
+            // Under All inboxes, Gmail's labels and the IMAP tags are listed together.
+            label_tags: if every {
+                Vec::new()
+            } else {
+                self.labels.iter().map(mail::Label::is_tag).collect()
             },
             collapsed: &self.settings.collapsed,
             order: &self.settings.sidebar_order,
@@ -800,12 +803,23 @@ impl Nimbra {
             }
             cx.notify();
         }
-        // Nothing can happen while inactive except becoming active: look less often.
-        Some(if window.is_window_active() {
-            Duration::from_secs_f32(self.peek.next_look(pointer) / 1000.)
-        } else {
-            Duration::from_millis(250)
-        })
+        if window.is_window_active() {
+            return Some(Duration::from_secs_f32(
+                self.peek.next_look(pointer) / 1000.,
+            ));
+        }
+        // Inactive, nothing can happen but becoming active, which draws the window again and
+        // so starts the looks again (`watch_edge`, from `render_main`): none until then. On
+        // Linux the pointer resting over the window is followed until it leaves, so that a
+        // desktop giving the focus as it comes back counts it from outside (`Peek::outside`,
+        // marked above) and one where it never left does not.
+        let over = cfg!(target_os = "linux") && window.is_window_hovered();
+        if self.peek.away() && !over {
+            self.watching_edge = false;
+            return None;
+        }
+        // Still out (a menu took the focus), or over the window on Linux: less often.
+        Some(Duration::from_millis(250))
     }
 
     /// Sidebar toggle, back and forward, sitting beside the traffic lights on a Mac and at
@@ -1304,27 +1318,20 @@ impl Nimbra {
         cursor: Option<&SidebarRow>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        div()
-            .flex()
-            .items_center()
-            .gap(dp(8.))
-            .pl(dp(10.))
-            .pr(dp(6.))
-            .py(dp(6.))
-            .rounded(dp(9.))
-            .bg(t.hover)
-            .border_1()
-            .border_color(t.border)
+        // As Settings' search: violet while the keyboard's cursor is on it (as on every other
+        // row: `cursor_on`), mint while a search is on and you are elsewhere. Neither while
+        // the finder is open over it: that shows where you are.
+        let shown = !self.finder_open;
+        let on = shown && self.mailbox.base() == View::Search;
+        let focused = shown && cursor == Some(&SidebarRow::Search);
+        crate::ui::search_frame(t, on, focused)
             .cursor_pointer()
             .id("jump")
             .debug_selector(|| "sidebar-search".into())
             .cursor(gpui::CursorStyle::IBeam)
             .on_click(cx.listener(|this, _, _, cx| this.focus_search(cx)))
-            .when(self.mailbox.base() == View::Search, |d| {
-                d.border_color(t.mint)
-            })
             .when(cursor == Some(&SidebarRow::Search), |d| {
-                d.border_color(t.mint).relative().child(reveal(
+                d.relative().child(reveal(
                     self.sidebar_scroll.clone(),
                     self.reveal_cursor.clone(),
                     SIDEBAR_CLEAR,
@@ -1355,19 +1362,9 @@ impl Nimbra {
                     .when(!key.is_empty(), |d| d.child(kbd(t, &key)))
                     .into_any_element()
             } else {
-                let hover = t.hover;
-                div()
+                crate::ui::search_end(t)
                     .id("search-clear")
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_center()
-                    .size(dp(20.))
-                    .rounded(dp(5.))
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(hover))
                     .tooltip(tip(t.dark, t!("sidebar-clear-search"), "Esc"))
-                    .child(icon("x", 13., t.text3))
                     .own_press()
                     .on_click(cx.listener(|this, _, _, cx| {
                         cx.stop_propagation();
@@ -1629,13 +1626,21 @@ impl Nimbra {
         };
         // A nested label dropped on the title goes back to the top.
         let labels_toggle = labels_toggle.when(!demo, |d| self.unnest_on(d, "labels", t.hover, cx));
-        // Proton Mail Bridge's labels, in a Labels section of their own under its folders.
+        // Proton Mail Bridge's labels, in a Labels section of their own under its folders;
+        // an IMAP account's tags (its keywords), in a Tags section.
         let proton = !demo && bar.proton();
         let (label_lines, tag_lines): (Vec<LabelLine>, Vec<LabelLine>) = label_lines
             .into_iter()
             .partition(|(row, ..)| !row.label.tag);
-        let tags_toggle =
-            proton.then(|| self.section_toggle(t, "tags", t!("sidebar-section-labels"), cx));
+        // An IMAP account that keeps tags has the section with none yet, to make the first.
+        let imap_tags = !demo
+            && !proton
+            && (bar.has_tags() || (!bar.every && self.keeps_tags(&self.account_id)));
+        let tags_toggle = if proton {
+            Some(self.section_toggle(t, "tags", t!("sidebar-section-labels"), cx))
+        } else {
+            imap_tags.then(|| self.section_toggle(t, "tags", t!("sidebar-section-tags"), cx))
+        };
         // The shared mailboxes the account can open, in a Shared section of their own after
         // its labels: each under a row of its own that folds its folders away.
         let shared = if demo {
@@ -1999,7 +2004,7 @@ impl Nimbra {
                             } else {
                                 t!("sidebar-new-label")
                             },
-                            None,
+                            |this, cx| this.open_label_sheet(LabelSheet::New { apply: false }, cx),
                             cx,
                         ))
                     }),
@@ -2089,13 +2094,30 @@ impl Nimbra {
                 d.child(div().flex().items_center().child(toggle.flex_1()).when(
                     self.connection.is_some(),
                     |d| {
-                        d.child(self.new_label_button(
-                            t,
-                            "new-proton-label-sidebar",
-                            t!("sidebar-new-label"),
-                            Some(keyboard::Proton::Labels),
-                            cx,
-                        ))
+                        d.child(if proton {
+                            self.new_label_button(
+                                t,
+                                "new-proton-label-sidebar",
+                                t!("sidebar-new-label"),
+                                |this, cx| {
+                                    let labels = keyboard::Proton::Labels.holder().to_string();
+                                    this.open_label_sheet_in(
+                                        LabelSheet::New { apply: false },
+                                        Some(labels),
+                                        cx,
+                                    )
+                                },
+                                cx,
+                            )
+                        } else {
+                            self.new_label_button(
+                                t,
+                                "new-tag-sidebar",
+                                t!("sidebar-new-tag"),
+                                Self::open_new_tag,
+                                cx,
+                            )
+                        })
                     },
                 ))
                 .children(
@@ -2314,13 +2336,18 @@ impl Nimbra {
         .filter(|_| self.first_sync.is_none())
         .map(|(bar, only, done, conversations)| {
             let hover = t.hover;
+            // Why it waits, and when it goes on, under the bar.
+            let paused = self.fills_paused().filter(|_| !done);
             let note = div()
                 .id("downloading-mail")
                 .flex()
                 .flex_col()
                 .justify_center()
                 .gap(dp(5.))
-                .h(dp(DOWNLOADING_H))
+                .map(|d| match paused {
+                    Some(_) => d.py(dp(8.)),
+                    None => d.h(dp(DOWNLOADING_H)),
+                })
                 .px(dp(10.))
                 .rounded(dp(10.))
                 .cursor_pointer()
@@ -2337,42 +2364,53 @@ impl Nimbra {
                         .items_center()
                         .justify_between()
                         .gap(dp(8.))
-                        .child(div().flex_1().min_w(dp(0.)).child(one_line(meta(
-                            if done {
-                                t!("sidebar-downloaded")
-                            } else {
-                                t!("sidebar-downloading")
-                            },
-                            t.text2,
-                        ))))
-                        .child(if done {
-                            icon("circle-check", 13., t.violet).into_any_element()
-                        } else {
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(dp(0.))
+                                .flex()
+                                .items_center()
+                                .gap(dp(6.))
+                                .child(download_icon(t, done, paused.is_some(), 13.))
+                                .child(one_line(meta(
+                                    if done {
+                                        t!("sidebar-downloaded")
+                                    } else if bar.is_none() {
+                                        // Its conversations still being listed: no total yet.
+                                        t!("sidebar-counting")
+                                    } else {
+                                        t!("sidebar-downloading")
+                                    },
+                                    t.text2,
+                                ))),
+                        )
+                        .when(!done, |d| {
                             // How far, once there is a total; before, while the
                             // conversations are still being listed (which can take long
-                            // under a rate limit), how many are kept so far, so it moves.
+                            // under a rate limit), how many are kept so far, so it moves: the
+                            // number alone, which fits beside the title.
                             let said = match bar {
-                                Some((_, to)) => Some(t!(
-                                    "sidebar-downloading-percent",
-                                    percent = (to * 100.) as u32
-                                )),
-                                None if conversations > 0 => Some(t!(
-                                    "sidebar-downloading-count",
-                                    n = conversations,
-                                    count = crate::i18n::number(conversations)
-                                )),
+                                Some((_, to)) => Some(
+                                    t!("sidebar-downloading-percent", percent = (to * 100.) as u32)
+                                        .to_string(),
+                                ),
+                                None if conversations > 0 => {
+                                    Some(crate::i18n::number(conversations).to_string())
+                                }
                                 None => None,
                             };
-                            div()
-                                .flex_none()
-                                .children(said.map(|said| one_line(meta(said, t.text3))))
-                                .into_any_element()
+                            d.child(
+                                div()
+                                    .flex_none()
+                                    .children(said.map(|said| one_line(meta(said, t.text3)))),
+                            )
                         }),
                 )
                 .child(match bar {
                     Some(bar) => crate::ui::progress_bar(t, "downloading-bar", bar, 3.),
                     None => div().w_full().h(dp(3.)).rounded_full().bg(t.hover),
-                });
+                })
+                .children(paused.map(|paused| meta(paused, t.text3)));
             let shown = div().pb(dp(6.)).child(note).into_any_element();
             match self.downloaded {
                 Some(true) if done => {
@@ -2951,6 +2989,22 @@ pub(super) fn fold_chevron(
 
 /// The download note's height above the footer (`downloading`).
 const DOWNLOADING_H: f32 = 40.;
+
+/// The download's icon, in the sidebar and in Settings: turning while it downloads, paused
+/// while it waits (`fills_paused`), a check once done.
+pub(super) fn download_icon(t: &Theme, done: bool, paused: bool, size: f32) -> AnyElement {
+    if done {
+        icon("circle-check", size, t.violet).into_any_element()
+    } else if paused {
+        icon("circle-pause", size, t.text3).into_any_element()
+    } else {
+        crate::ui::spinning(
+            icon("loader-circle", size, t.violet),
+            Duration::from_millis(900),
+        )
+        .into_any_element()
+    }
+}
 
 /// How far in a nested label's row starts, for each label it is under.
 pub(super) const LABEL_INDENT: f32 = 16.;

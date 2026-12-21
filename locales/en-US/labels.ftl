@@ -3,6 +3,7 @@
 # Notices after deleting a label (or, on a server of its own, a folder).
 labels-folder-deleted = Folder deleted.
 labels-label-deleted = Label deleted.
+labels-tag-deleted = Tag deleted.
 
 # Deleting a label every account has: under each account, what deleting it there does.
 labels-delete-folder-detail = A folder: the mail in it is deleted too.
@@ -17,11 +18,14 @@ labels-leaving-offline = Moving to the inbox from here needs a connection.
 # Placeholders of its name field.
 labels-folder-name = Folder name
 labels-label-name = Label name
+labels-tag-name = Tag name
 # Its titles.
 labels-edit-folder = Edit folder
 labels-edit-label = Edit label
 labels-new-folder = New folder
 labels-new-label = New label
+labels-edit-tag = Edit tag
+labels-new-tag = New tag
 # The line under the sheet's fields, saying where the label or folder is made or changed.
 labels-sheet-rename-every = Renamed in every account that has it, on their mail servers too. The labels inside it move with it.
 labels-sheet-new-every = Made in every account that does not have it yet: on their mail servers, and in Gmail.
@@ -32,6 +36,8 @@ labels-sheet-new-server = It is made on your mail server too.
 labels-sheet-rename-gmail = Changed in Gmail too. The labels inside it move with it.
 labels-sheet-new-gmail-apply = It is added to this conversation and to Gmail’s label list.
 labels-sheet-new-gmail = It is added to Gmail’s label list.
+# A tag of an IMAP account: a keyword on each message, which never moves it.
+labels-sheet-tag = It is kept on your mail server, on each message it goes on. The mail stays in its folder.
 labels-cancel = Cancel
 labels-save = Save
 labels-create = Create

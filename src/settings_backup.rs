@@ -63,6 +63,20 @@ impl Nimbra {
         self.set_interface_zoom(next.interface_zoom, cx);
         self.set_text_size(next.reader_text, cx);
         self.set_avatar_sources(next.avatar_sources.clone(), cx);
+        // Accounts whose folders for Archive and the rest, or shared mailboxes, the file
+        // changed: their connections read them from the settings.
+        let rebuilt: Vec<String> = next
+            .accounts
+            .iter()
+            .filter(|a| {
+                self.settings.accounts.iter().any(|was| {
+                    was.id == a.id
+                        && (was.mailboxes != a.mailboxes
+                            || was.shared_mailboxes != a.shared_mailboxes)
+                })
+            })
+            .map(|a| a.id.clone())
+            .collect();
         self.settings = next;
         self.save_settings(cx);
         // Each account's window, the backup's for those without one of their own.
@@ -72,6 +86,9 @@ impl Nimbra {
         if let Some(id) = account_to_open(&self.settings, &self.account_id).map(str::to_string) {
             self.reset_account(id, cx);
             self.connect(false, cx);
+        }
+        for id in rebuilt {
+            self.reconnect(&id, cx);
         }
         // The file's Spaces, when it had some: the switcher, sidebar and keys at once.
         self.spaces_imported(away, cx);
@@ -128,7 +145,13 @@ impl SettingsWindow {
                 button(
                     t,
                     ButtonKind::Secondary,
-                    &t!("settings-backup-export"),
+                    &setting!(
+                        General,
+                        "backup-export",
+                        "settings-backup-export",
+                        keywords = ["backup"]
+                    )
+                    .label(),
                     None,
                 )
                 .id("backup-export")
@@ -140,7 +163,13 @@ impl SettingsWindow {
                 button(
                     t,
                     ButtonKind::Secondary,
-                    &t!("settings-backup-import"),
+                    &setting!(
+                        General,
+                        "backup-import",
+                        "settings-backup-import",
+                        keywords = ["backup", "restore"]
+                    )
+                    .label(),
                     None,
                 )
                 .id("backup-import")
@@ -153,7 +182,14 @@ impl SettingsWindow {
             Some(&t!("settings-backup")),
             vec![stacked_row(
                 t,
-                &t!("settings-backup-title"),
+                &setting!(
+                    General,
+                    "backup",
+                    "settings-backup-title",
+                    "settings-backup-detail",
+                    target_id = |_| "backup-export".into()
+                )
+                .label(),
                 &detail,
                 buttons,
             )],

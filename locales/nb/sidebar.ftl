@@ -31,6 +31,8 @@ sidebar-section-mailbox = POSTBOKS
 sidebar-section-labels = ETIKETTER
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = MAPPER
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = STIKKORD
 sidebar-section-shared = FELLES
 
 ## Rows
@@ -41,6 +43,7 @@ sidebar-hidden = { $n } skjult
 sidebar-hide-again = Skjul dem igjen
 sidebar-new-label = Ny etikett
 sidebar-new-folder = Ny mappe
+sidebar-new-tag = Nytt stikkord
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Vis etiketter inni
 sidebar-show-folders-inside = Vis mapper inni
@@ -91,14 +94,8 @@ sidebar-accounts =
 ## opens the account's page in Settings › Accounts (Privacy & Security for several).
 
 sidebar-downloading = Laster ned e-post
+sidebar-counting = Teller e-post
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent } %
-# While the conversations are still being listed (no percent yet): how many are kept so far.
-# { $count } is the number, written for the language.
-sidebar-downloading-count =
-    { $n ->
-        [one] { $count } samtale
-       *[other] { $count } samtaler
-    }
 sidebar-downloading-tip = E-posten lagres på denne datamaskinen, så den kan åpnes og søkes i uten serveren
 sidebar-downloaded = E-post lastet ned

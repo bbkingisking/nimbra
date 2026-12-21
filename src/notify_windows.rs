@@ -466,7 +466,8 @@ unsafe extern "system" fn listener_proc(
             take(&link);
             return LRESULT(1);
         }
-        // An email link a second Nimbra was started with: a composer for it, nothing more.
+        // An email link a second Nimbra was started with (a composer for it, nothing more),
+        // or an `.eml` file's path (a window of its own).
         let links = crate::one_instance::links_in(std::iter::once(link));
         if links.is_empty() {
             return LRESULT(0);

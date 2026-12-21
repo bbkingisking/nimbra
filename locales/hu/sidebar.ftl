@@ -27,6 +27,8 @@ sidebar-section-mailbox = POSTAFIÓK
 sidebar-section-labels = CÍMKÉK
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = MAPPÁK
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = KULCSSZAVAK
 sidebar-section-shared = MEGOSZTOTT
 
 ## Rows
@@ -37,6 +39,7 @@ sidebar-hidden = { $n } rejtett
 sidebar-hide-again = Elrejtés újra
 sidebar-new-label = Új címke
 sidebar-new-folder = Új mappa
+sidebar-new-tag = Új kulcsszó
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = A benne lévő címkék mutatása
 sidebar-show-folders-inside = A benne lévő mappák mutatása
@@ -87,14 +90,8 @@ sidebar-accounts =
 ## opens the account's page in Settings › Accounts (Privacy & Security for several).
 
 sidebar-downloading = Levelek letöltése
+sidebar-counting = Levelek számlálása
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent }%
-# While the conversations are still being listed (no percent yet): how many are kept so far.
-# { $count } is the number, written for the language.
-sidebar-downloading-count =
-    { $n ->
-        [one] { $count } beszélgetés
-       *[other] { $count } beszélgetés
-    }
 sidebar-downloading-tip = A levelek erre a számítógépre mentődnek, hogy szerver nélkül is megnyithatók és kereshetők legyenek
 sidebar-downloaded = Levelek letöltve

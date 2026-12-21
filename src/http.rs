@@ -142,4 +142,55 @@ mod tests {
         // Built without ureq's own TLS: the engine's is the only one.
         let _ = agent(config);
     }
+
+    /// A server on this machine that answers anything in plain HTTP. What it was sent
+    /// first, once the request is over.
+    fn plain_server() -> (u16, std::thread::JoinHandle<Vec<u8>>) {
+        use std::io::Write as _;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
+        let port = listener.local_addr().expect("its port").port();
+        let server = std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().expect("a connection");
+            // A request that never comes fails the test rather than hang it.
+            socket
+                .set_read_timeout(Some(std::time::Duration::from_secs(10)))
+                .expect("a read timeout");
+            let mut sent = [0u8; 4];
+            socket.read_exact(&mut sent).expect("a request");
+            let _ = socket.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nok");
+            sent.to_vec()
+        });
+        (port, server)
+    }
+
+    fn quick_agent() -> ureq::Agent {
+        agent(
+            settings()
+                .timeout_global(Some(std::time::Duration::from_secs(10)))
+                .build(),
+        )
+    }
+
+    #[test]
+    fn an_https_request_never_goes_out_in_plain_text() {
+        let (port, server) = plain_server();
+        let asked = quick_agent()
+            .get(&format!("https://127.0.0.1:{port}/"))
+            .call();
+        // A TLS handshake (a record of type 22) went first, and a plain answer is no
+        // answer to it.
+        assert_eq!(server.join().expect("the server")[0], 0x16);
+        assert!(asked.is_err());
+    }
+
+    #[test]
+    fn a_plain_http_request_is_sent_as_it_is() {
+        let (port, server) = plain_server();
+        let mut answer = quick_agent()
+            .get(&format!("http://127.0.0.1:{port}/"))
+            .call()
+            .expect("an answer");
+        assert_eq!(answer.body_mut().read_to_string().expect("its body"), "ok");
+        assert_eq!(server.join().expect("the server"), b"GET ");
+    }
 }

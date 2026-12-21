@@ -121,8 +121,11 @@ app-delete-folder-body = Ez egy mappa a fiók szerverén: a benne lévő levelek
 app-delete-label-body = A címke törlődik a Gmailből. A levelek, amelyeken rajta volt, a helyükön maradnak.
 app-delete-proton-label-body = A címke törlődik a Proton Mailből. A levelek, amelyeken rajta volt, a helyükön maradnak.
 app-delete-proton-folder-body = A mappa törlődik a Proton Mailből. A benne lévő levelek az „Összes levél” mappában maradnak.
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = A kulcsszó lekerül a levelekről a levelezőszerveren. A levelek a helyükön maradnak.
 app-delete-folder = Mappa törlése
 app-delete-label = Címke törlése
+app-delete-tag = Kulcsszó törlése
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Ebből a fiókból törlődik:
@@ -214,8 +217,8 @@ app-contacts-count = { $n ->
 app-kept-through = Tárolva eddig: { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
-        [one] Feltöltés: eddig { $count } beszélgetés
-       *[other] Feltöltés: eddig { $count } beszélgetés
+        [one] Levelek számlálása: eddig { $count } beszélgetés
+       *[other] Levelek számlálása: eddig { $count } beszélgetés
     }
 # With conversations off, after the conversations: their messages one by one, listed
 # before they download. { $n } is the count, for the plural; { $count } is the same
@@ -227,9 +230,16 @@ app-kept-listing-messages = { $n ->
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->
-        [one] Üzenetek letöltése: { $count } beszélgetés van hátra
-       *[other] Üzenetek letöltése: { $count } beszélgetés van hátra
+        [one] Levelek letöltése: { $count } beszélgetés van hátra
+       *[other] Levelek letöltése: { $count } beszélgetés van hátra
     }
+app-kept-paused-offline = Nincs internetkapcsolat
+app-kept-paused-signed-out = Kijelentkezve. A folytatáshoz jelentkezzen be újra
+app-kept-paused-slow-down = A szerver lassítást kért
+app-kept-paused-no-answer = A szerver nem válaszol
+app-kept-paused-daily-limit = Elérte a napi letöltési korlátot
+app-kept-paused-retry = { $why }. Újrapróbálás: { $time }
+app-kept-paused-retry-day = { $why }. Újrapróbálás: { $when }
 
 ## Where saved attachments go.
 

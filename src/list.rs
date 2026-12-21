@@ -340,21 +340,8 @@ impl Nimbra {
             .px(dp(EMPTY_SIDE))
             .text_center()
             .bg(t.surface)
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_center()
-                    .size(dp(56.))
-                    .rounded(dp(16.))
-                    .bg(t.raised)
-                    .border_1()
-                    .border_color(t.border)
-                    .shadow(vec![shadow(t.shadow, 6., 18., -4.)])
-                    .child(icon("inbox", 24., t.text2)),
-            )
-            .child(div().h(dp(22.)).flex_none())
+            .child(empty_tile(t, super::palette::view_icon(self.mailbox)))
+            .child(div().h(dp(EMPTY_TILE_GAP)).flex_none())
             .child(empty_heading(
                 title_text(&self.inbox_name(), 28., t.text),
                 empty_line(line, t.text2),
@@ -846,13 +833,15 @@ impl Nimbra {
         // Settings sits below the scrolled rows, always in view.
         let scrolled = !matches!(row, SidebarRow::Settings | SidebarRow::Spaces);
         let el = if open { el } else { el.bg(t.hover) };
+        // Its edge, two points of violet on the row's own shape: as Settings rings what
+        // the keyboard is on, and as a search field shows a search on.
         let el = el.relative().child(
             div()
                 .absolute()
                 .inset_0()
                 .rounded(dp(radius))
-                .border_1()
-                .border_color(t.mint),
+                .border_2()
+                .border_color(t.violet),
         );
         if !scrolled {
             return el;
@@ -947,9 +936,10 @@ impl Nimbra {
             )
     }
 
-    /// Whether row `i` is lit as the open one (not while several are picked).
-    fn row_selected(&self, i: usize) -> bool {
-        i == self.selected && self.picked.len() < 2 && !self.aimless()
+    /// Whether row `i` is lit: as the open one (not while several are picked), or as
+    /// `start`, the one Space would open (`space_start`, only while none is picked).
+    fn row_selected(&self, i: usize, start: Option<usize>) -> bool {
+        start == Some(i) || (i == self.selected && self.picked.len() < 2 && !self.aimless())
     }
 
     /// The colour at the left of a row in a list of several accounts: the one chosen for
@@ -979,7 +969,14 @@ impl Nimbra {
     }
 
     /// Row `i`, `striped` when it is every other one of a striped list.
-    fn row(&self, t: &Theme, i: usize, striped: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn row(
+        &self,
+        t: &Theme,
+        i: usize,
+        striped: bool,
+        start: Option<usize>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
         let m = &self.mails[i];
         // Snoozed here: a clock (a bell for a reminder) and the day it comes back.
         let snoozed = super::threads::snooze_of(
@@ -989,7 +986,7 @@ impl Nimbra {
             m.id.as_deref(),
         );
         let picked = self.picked.contains(&i);
-        let selected = self.row_selected(i);
+        let selected = self.row_selected(i, start);
         // Make unread mail stand out (Settings › Appearance): unread rows bold, read rows
         // quieter, the unread dot larger.
         let stand_out = self.look.unread_stand_out;
@@ -1832,11 +1829,19 @@ impl Nimbra {
         let row_h = self.row_height();
         let lead = self.pull_lead();
         let view_h = from_screen(self.list_scroll.bounds().size.height);
-        let target = self.pick_end.unwrap_or(self.selected);
+        // The row lit for Space (`space_start`), found once here, not for every row.
+        let start = self.space_start_in(slots);
+        // It comes into view as it lights, once: not again each time it moves on.
+        let lights = start.is_some() && !self.space_revealed.get();
+        if start.is_none() {
+            self.space_revealed.set(false);
+        }
+        let target = start.unwrap_or(self.pick_end.unwrap_or(self.selected));
         if view_h > 0.
-            && self.reveal_row.replace(false)
+            && (self.reveal_row.replace(false) || lights)
             && let Some(k) = slots.iter().position(|s| *s == Slot::Row(target))
         {
+            self.space_revealed.set(start.is_some());
             let top = lead + slot_top(slots, k, row_h);
             let scroll = -from_screen(self.list_scroll.offset().y);
             if let Some(to) = reveal_scroll(top, top + row_h, scroll, view_h) {
@@ -1899,7 +1904,7 @@ impl Nimbra {
         let separation = self.look.separation;
         let text = self.row_text();
         let striped = striped_rows(slots, range.clone());
-        let lit = |i: usize| self.row_selected(i) || self.picked.contains(&i);
+        let lit = |i: usize| self.row_selected(i, start) || self.picked.contains(&i);
         // The section the first entry built is in, for a folding section's rows.
         let mut section = slots[..first].iter().rev().find_map(|s| match *s {
             Slot::Section(section) => Some(section),
@@ -1954,7 +1959,8 @@ impl Nimbra {
                             Slot::Header(age) => group(age).into_any_element(),
                             Slot::Row(i) => {
                                 let striped = separation == Separation::Stripes && striped[n];
-                                self.swipe_row(t, i, self.row(t, i, striped, cx), window, cx)
+                                let row = self.row(t, i, striped, start, cx);
+                                self.swipe_row(t, i, row, window, cx)
                             }
                             // More is on its way: placeholder rows that breathe while the next
                             // page loads (it starts on its own as the end of the list comes near).
@@ -2242,8 +2248,9 @@ impl Nimbra {
             View::ALL_INBOXES => !self.all_inboxes_whole,
             view => self.next_pages.contains_key(&view),
         };
-        let (title, line) = if search {
+        let (tile, title, line) = if search {
             (
+                "search",
                 t!("list-empty-search-title"),
                 t!(
                     "list-empty-search-line",
@@ -2252,11 +2259,13 @@ impl Nimbra {
             )
         } else if unlisted {
             (
+                super::palette::view_icon(self.mailbox),
                 t!("list-empty-unlisted-title"),
                 t!("list-empty-unlisted-line"),
             )
         } else {
             (
+                super::palette::view_icon(self.mailbox),
                 t!("list-empty-title", mailbox = self.inbox_name()),
                 match self.mailbox.base() {
                     View::Snoozed => t!("list-empty-snoozed-line"),
@@ -2274,13 +2283,14 @@ impl Nimbra {
             .flex_col()
             .items_center()
             .justify_center()
-            .gap(dp(14.))
             // A title too long for one line wraps centred, clear of the pane's edges.
             .px(dp(EMPTY_SIDE))
             .text_center()
             .bg(t.surface)
+            .child(empty_tile(t, tile))
+            .child(div().h(dp(EMPTY_TILE_GAP)).flex_none())
             .child(empty_heading(
-                title_text(&title, 34., t.text),
+                title_text(&title, 28., t.text),
                 empty_line(line, t.text2),
             ))
             .into_any_element()

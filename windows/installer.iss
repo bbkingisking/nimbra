@@ -87,7 +87,14 @@ Root: HKCU; Subkey: "Software\Clients\Mail\Nimbra\Capabilities"; ValueType: stri
 Root: HKCU; Subkey: "Software\Clients\Mail\Nimbra\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "A calm, fast email client."
 Root: HKCU; Subkey: "Software\Clients\Mail\Nimbra\Capabilities"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: """{app}\nimbra.exe"",0"
 Root: HKCU; Subkey: "Software\Clients\Mail\Nimbra\Capabilities\URLAssociations"; ValueType: string; ValueName: "mailto"; ValueData: "Nimbra.Url.mailto"
+Root: HKCU; Subkey: "Software\Clients\Mail\Nimbra\Capabilities\FileAssociations"; ValueType: string; ValueName: ".eml"; ValueData: "Nimbra.eml"
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Nimbra"; ValueData: "Software\Clients\Mail\Nimbra\Capabilities"; Flags: uninsdeletevalue
+; Nimbra in Open with for .eml files (src/eml_files.rs), which open in a window of their own.
+; Never made their default here: the app they open with stays the user's choice.
+Root: HKCU; Subkey: "Software\Classes\Nimbra.eml"; ValueType: string; ValueName: ""; ValueData: "Email message"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Nimbra.eml\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\nimbra.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\Nimbra.eml\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\nimbra.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\.eml\OpenWithProgids"; ValueType: none; ValueName: "Nimbra.eml"; Flags: uninsdeletevalue
 
 [Run]
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft Edge WebView2..."; Check: NeedsWebView2; Flags: waituntilterminated

@@ -3,6 +3,7 @@
 # Notices after deleting a label (or, on a server of its own, a folder).
 labels-folder-deleted = Dosja u fshi.
 labels-label-deleted = Etiketa u fshi.
+labels-tag-deleted = Shenja u fshi.
 
 # Deleting a label every account has: under each account, what deleting it there does.
 labels-delete-folder-detail = Një dosje: fshihet edhe posta brenda saj.
@@ -17,11 +18,14 @@ labels-leaving-offline = Zhvendosja te kutia hyrëse nga këtu kërkon lidhje.
 # Placeholders of its name field.
 labels-folder-name = Emri i dosjes
 labels-label-name = Emri i etiketës
+labels-tag-name = Emri i shenjës
 # Its titles.
 labels-edit-folder = Redakto dosjen
 labels-edit-label = Redakto etiketën
 labels-new-folder = Dosje e re
 labels-new-label = Etiketë e re
+labels-edit-tag = Redakto shenjën
+labels-new-tag = Shenjë e re
 # The line under the sheet's fields, saying where the label or folder is made or changed.
 labels-sheet-rename-every = Riemërtohet në çdo llogari që e ka, edhe në serverët e tyre të postës. Etiketat brenda saj zhvendosen bashkë me të.
 labels-sheet-new-every = Krijohet në çdo llogari që nuk e ka ende: në serverët e tyre të postës dhe në Gmail.
@@ -32,6 +36,8 @@ labels-sheet-new-server = Krijohet edhe në serverin tuaj të postës.
 labels-sheet-rename-gmail = Ndryshohet edhe në Gmail. Etiketat brenda saj zhvendosen bashkë me të.
 labels-sheet-new-gmail-apply = Shtohet në këtë bisedë dhe në listën e etiketave të Gmail.
 labels-sheet-new-gmail = Shtohet në listën e etiketave të Gmail.
+# A tag of an IMAP account: a keyword on each message, which never moves it.
+labels-sheet-tag = Ruhet në serverin tuaj të postës, te çdo mesazh ku vihet. Posta mbetet në dosjen e saj.
 labels-cancel = Anulo
 labels-save = Ruaj
 labels-create = Krijo

@@ -5,8 +5,8 @@ use std::time::Instant;
 
 use super::PhotoAnswer;
 use super::settings_keys::{
-    FocusNext, FocusPrev, IntoPage, Keyed, ListChoose, ListDown, ListUp, MoveDown, MoveUp,
-    OptionNext, OptionPrev, PageNext, PagePrev, ShowPage, Stops,
+    FocusNext, FocusPrev, FocusSearch, IntoPage, Keyed, ListChoose, ListDown, ListUp, MoveDown,
+    MoveUp, OptionNext, OptionPrev, PageNext, PagePrev, ShowPage, Stops,
 };
 use super::*;
 use crate::list_look::{Density, ListLook, Separation, ZeroLook};
@@ -14,6 +14,12 @@ use crate::settings::{
     BadgeCount, MarkRead, NotificationAction, NotifyAbout, TextSize, ThemeChoice,
 };
 use crate::theme::Colors;
+use settings_metadata::{SettingMeta, setting};
+
+#[path = "settings_metadata.rs"]
+mod settings_metadata;
+#[path = "settings_search.rs"]
+mod settings_search;
 
 #[path = "swipe_settings.rs"]
 mod swipe_settings;
@@ -48,7 +54,7 @@ const ABOUT_ICON: f32 = 96.;
 /// Above the sidebar's sections and the pane's heading. On a Mac the window's title bar is
 /// transparent and its traffic lights sit over the sidebar, so both start below them. Off a
 /// Mac the window has the system's title bar (or none, in a tiling window manager): the
-/// first section is as far from the top as from the sides (with the list's own 3 and 12),
+/// search field is as far from the top as from the sides (with its own 3 and 12),
 /// and the heading a little lower, clear of the window's edge.
 const SIDEBAR_TOP: f32 = if cfg!(target_os = "macos") { 49. } else { 9. };
 const PANE_TOP: f32 = if cfg!(target_os = "macos") { 44. } else { 16. };
@@ -193,20 +199,25 @@ impl Tab {
     ];
 
     fn label(self) -> SharedString {
+        crate::i18n::lookup(self.key(), None)
+    }
+
+    /// The message that names it, which search also reads in English.
+    fn key(self) -> &'static str {
         match self {
-            Tab::General => t!("settings-tab-general"),
-            Tab::Accounts => t!("settings-tab-accounts"),
-            Tab::Appearance => t!("settings-tab-appearance"),
-            Tab::Reading => t!("settings-tab-reading"),
-            Tab::Composing => t!("settings-tab-composing"),
-            Tab::Notifications => t!("settings-tab-notifications"),
-            Tab::Privacy => t!("settings-tab-privacy"),
-            Tab::Assistants => t!("settings-tab-assistants"),
-            Tab::Ai => t!("settings-tab-ai"),
-            Tab::Spaces => t!("settings-tab-spaces"),
-            Tab::Shortcuts => t!("settings-tab-shortcuts"),
-            Tab::About => t!("settings-tab-about"),
-            Tab::Diagnostics => t!("settings-tab-diagnostics"),
+            Tab::General => "settings-tab-general",
+            Tab::Accounts => "settings-tab-accounts",
+            Tab::Appearance => "settings-tab-appearance",
+            Tab::Reading => "settings-tab-reading",
+            Tab::Composing => "settings-tab-composing",
+            Tab::Notifications => "settings-tab-notifications",
+            Tab::Privacy => "settings-tab-privacy",
+            Tab::Assistants => "settings-tab-assistants",
+            Tab::Ai => "settings-tab-ai",
+            Tab::Spaces => "settings-tab-spaces",
+            Tab::Shortcuts => "settings-tab-shortcuts",
+            Tab::About => "settings-tab-about",
+            Tab::Diagnostics => "settings-tab-diagnostics",
         }
     }
 
@@ -246,6 +257,16 @@ pub(super) struct SettingsWindow {
     /// Settings › Accounts › Check for JMAP, by account id: asked only when the user
     /// presses it, never on opening the tab.
     jmap_checks: std::collections::HashMap<String, JmapCheck>,
+    /// Account › Mailboxes: the connections asked for their folders, so the page can
+    /// name the one doing each job before the account has listed them itself.
+    mailboxes_listed: std::cell::RefCell<std::collections::HashSet<usize>>,
+    /// The server's own folder for each job, by account and job, as last seen: named still
+    /// while a change settles, so the row does not blink to "Server default".
+    mailbox_defaults: std::cell::RefCell<
+        std::collections::HashMap<(String, nimbra_core::mail::Role), mail::Label>,
+    >,
+    /// Account › Mailboxes: a folder picked for Trash or Spam, asking first in a dialog.
+    confirm_mailbox: Option<MailboxPick>,
     /// The language the window's title is in: picking another in General retitles it.
     titled_in: crate::i18n::Language,
     tab: Tab,
@@ -274,6 +295,8 @@ pub(super) struct SettingsWindow {
     space_drop: Option<(String, String)>,
     /// The chips for the next list opened (`open_list`): the account page's Spaces.
     list_chips: Vec<crate::settings::Space>,
+    /// The folder tree for the next list opened (`open_list`, `choice_tree`).
+    list_tree: Option<Vec<OptionTree>>,
     /// The account page's Name field (`AccountRef::nickname`), and whose it holds.
     nickname: Entity<TextInput>,
     nickname_for: Option<String>,
@@ -435,6 +458,15 @@ pub(super) struct SettingsWindow {
     dialog_return: Option<FocusHandle>,
     /// Every control's keyboard focus, and the content's scroll (`settings_keys`).
     stops: Stops,
+    /// The search field above the sections, and the settings its query finds.
+    sidebar_search: Entity<TextInput>,
+    search_hits: Vec<&'static SettingMeta>,
+    /// The result ↑ and ↓ moved to, or `None` while the field itself is the place.
+    search_at: Option<usize>,
+    search_scroll: gpui::ScrollHandle,
+    /// The control a result chosen with the keyboard focused. Return still held down from
+    /// choosing it repeats on that control, and is kept from pressing it (`held_on_jump`).
+    search_jump: Option<FocusHandle>,
     /// The sections' focus: on the section shown, ↑ and ↓ going through them.
     sidebar_focus: FocusHandle,
     /// A segmented choice that just changed: the option it slides from, when, and a
@@ -464,6 +496,62 @@ pub(super) struct SettingsWindow {
     reset_to: crate::shortcuts::Preset,
     _activation: Option<gpui::Subscription>,
     _subscriptions: Vec<gpui::Subscription>,
+}
+
+/// Prefer the active account, falling back to the first enabled one.
+/// Both the pencil and picture picker require an enabled account.
+fn enabled_account_index(n: &Nimbra) -> usize {
+    n.settings
+        .accounts
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| !n.settings.off_accounts.contains(&a.id))
+        .min_by_key(|(_, a)| a.id != n.account_id)
+        .map_or(0, |(index, _)| index)
+}
+
+fn edit_account_target(n: &Nimbra) -> gpui::ElementId {
+    ("edit-account", enabled_account_index(n)).into()
+}
+
+fn has_account(n: &Nimbra) -> bool {
+    n.settings.on_accounts().next().is_some()
+}
+
+/// Gmail, signed in with Google or over IMAP: its folders are labels, so an account's page
+/// offers only Archive among the mailbox behaviors (`mailboxes_group`).
+fn is_gmail(account: &crate::settings::AccountRef) -> bool {
+    account.kind() == AccountKind::Gmail || account.servers.as_ref().is_some_and(|s| s.is_gmail())
+}
+
+/// The first enabled account that isn't Gmail, the current one first: the account whose
+/// page has Trash, Spam, Sent and Drafts.
+fn folder_account_index(n: &Nimbra) -> Option<usize> {
+    n.settings
+        .accounts
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| !n.settings.off_accounts.contains(&a.id) && !is_gmail(a))
+        .min_by_key(|(_, a)| a.id != n.account_id)
+        .map(|(index, _)| index)
+}
+
+/// Search's way to the account whose page has a folder-only mailbox behavior.
+fn folder_account_target(n: &Nimbra) -> gpui::ElementId {
+    ("edit-account", folder_account_index(n).unwrap_or(0)).into()
+}
+
+fn has_folder_account(n: &Nimbra) -> bool {
+    folder_account_index(n).is_some()
+}
+
+/// With Spaces on and at least one Space: the Spaces groups under Notifications.
+fn has_spaces(n: &Nimbra) -> bool {
+    n.settings.spaces_on() && !n.settings.spaces.is_empty()
+}
+
+fn can_import_signature(n: &Nimbra, account: &str, html: &str) -> bool {
+    !html.is_empty() && !n.settings.has_signature_html(account, html)
 }
 
 impl SettingsWindow {
@@ -523,6 +611,14 @@ impl SettingsWindow {
         let mut subscriptions = subscriptions;
         let record_focus = cx.focus_handle();
         let dialog_focus = cx.focus_handle();
+        let sidebar_search = field(cx, || t!("settings-search"));
+        // As tall as the main window's search, its cursor the text's height.
+        sidebar_search.update(cx, |input, _| input.fit_text());
+        subscriptions.push(
+            cx.subscribe(&sidebar_search, |this, _, event: &InputEvent, cx| {
+                this.search_event(event, cx);
+            }),
+        );
         let sc_search = cx.new(|cx| {
             let mut input =
                 TextInput::translated(cx, || t!("settings-shortcuts-search"), t.faint, t.violet);
@@ -609,13 +705,16 @@ impl SettingsWindow {
             text_slider: Default::default(),
             owner,
             jmap_checks: Default::default(),
+            mailboxes_listed: Default::default(),
+            mailbox_defaults: Default::default(),
+            confirm_mailbox: None,
             // A screenshot state opens on its own section (`SCREENS`); otherwise General.
             tab: screen_tab(&screen).unwrap_or(Tab::General),
             // The screenshot of a key being typed holds the keyboard, as a click would.
             pending_focus: match screen.as_str() {
                 "settings-shortcuts-record" => Some(record_focus.clone()),
                 "settings-shortcuts-reset" => Some(dialog_focus.clone()),
-                // The keyboard starts in the sections.
+                // The keyboard starts in the sections; ⌘F or Ctrl+F goes to the search.
                 _ => Some(sidebar_focus.clone()),
             },
             sig_account: None,
@@ -629,6 +728,7 @@ impl SettingsWindow {
             confirm_space_delete: None,
             space_drop: None,
             list_chips: Vec::new(),
+            list_tree: None,
             nickname,
             nickname_for: None,
             sig_source: None,
@@ -693,6 +793,11 @@ impl SettingsWindow {
             dialog_buttons: [cx.focus_handle(), cx.focus_handle()],
             dialog_return: None,
             stops: Stops::new(),
+            sidebar_search,
+            search_hits: Vec::new(),
+            search_at: None,
+            search_scroll: gpui::ScrollHandle::new(),
+            search_jump: None,
             sidebar_focus,
             slides: std::collections::HashMap::new(),
             mail_app: None,
@@ -761,6 +866,7 @@ impl SettingsWindow {
     /// Moves to a section; for Composing, to `account`'s addresses and signatures when one
     /// is given.
     pub(super) fn show(&mut self, tab: Tab, account: Option<String>, cx: &mut Context<Self>) {
+        self.clear_search(cx);
         if self.tab == Tab::Accounts && tab != Tab::Accounts {
             let id = cx.entity_id();
             let owner = self.owner.clone();
@@ -856,7 +962,13 @@ impl SettingsWindow {
                 button(
                     t,
                     ButtonKind::Primary,
-                    &t!("settings-diagnostics-email"),
+                    &setting!(
+                        Diagnostics,
+                        "diagnostics-email",
+                        "settings-diagnostics-email",
+                        keywords = ["diagnostics", "report"]
+                    )
+                    .label(),
                     None,
                 )
                 .id("diagnostics-email")
@@ -888,7 +1000,13 @@ impl SettingsWindow {
                 button(
                     t,
                     ButtonKind::Secondary,
-                    &t!("settings-diagnostics-copy"),
+                    &setting!(
+                        Diagnostics,
+                        "diagnostics-copy",
+                        "settings-diagnostics-copy",
+                        keywords = ["diagnostics", "report"]
+                    )
+                    .label(),
                     None,
                 )
                 .id("diagnostics-copy")
@@ -912,7 +1030,13 @@ impl SettingsWindow {
                 button(
                     t,
                     ButtonKind::Secondary,
-                    &t!("settings-diagnostics-log"),
+                    &setting!(
+                        Diagnostics,
+                        "diagnostics-file",
+                        "settings-diagnostics-log",
+                        keywords = ["diagnostics", "report"]
+                    )
+                    .label(),
                     None,
                 )
                 .id("diagnostics-file")
@@ -924,7 +1048,13 @@ impl SettingsWindow {
                 button(
                     t,
                     ButtonKind::Secondary,
-                    &t!("settings-diagnostics-refresh"),
+                    &setting!(
+                        Diagnostics,
+                        "diagnostics-refresh",
+                        "settings-diagnostics-refresh",
+                        keywords = ["diagnostics", "report"]
+                    )
+                    .label(),
                     None,
                 )
                 .id("diagnostics-refresh")
@@ -1014,6 +1144,20 @@ impl SettingsWindow {
             .ok();
         })
         .detach();
+    }
+
+    /// The window came forward: senders may have been blocked or unblocked in the main
+    /// window, and mail kept or cleared there, so both are read again. What is on screen
+    /// stays until the new answers are in: on Linux the pointer passing over the window
+    /// brings it forward, and emptying them each time made Privacy & Security's rows blink
+    /// in and out.
+    fn came_forward(&mut self, cx: &mut Context<Self>) {
+        if self.blocked.is_some() {
+            self.read_blocked(cx);
+        }
+        if self.usage.is_some() {
+            self.read_usage(cx);
+        }
     }
 
     /// Drops the measure, and any still running, so the next look measures again.
@@ -1165,7 +1309,14 @@ impl SettingsWindow {
                     .hover(move |s| s.bg(hover))
                     .child(row(
                         t,
-                        &t!("settings-blocked"),
+                        &setting!(
+                            Privacy,
+                            "blocked-senders",
+                            "settings-blocked",
+                            "settings-blocked-what",
+                            keywords = ["unblock", "blacklist"]
+                        )
+                        .label(),
                         &t!("settings-blocked-what"),
                         div()
                             .flex()
@@ -1413,9 +1564,11 @@ impl Render for SettingsWindow {
         crate::ui::apply_zoom(window);
         if self.titled_in != crate::i18n::language() {
             self.titled_in = crate::i18n::language();
+            self.refresh_search(cx);
             window.set_window_title(&t!("app-settings-window"));
         }
-        if self._activation.is_none() {
+        let opening = self._activation.is_none();
+        if opening {
             self.read_mail_app(cx);
             self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
@@ -1423,11 +1576,7 @@ impl Render for SettingsWindow {
                     #[cfg(target_os = "macos")]
                     crate::notify::refresh_settings();
                     this.read_mail_app(cx);
-                    // Senders may have been blocked or unblocked in the main window, and
-                    // mail kept or cleared there.
-                    this.blocked = None;
-                    this.forget_usage();
-                    cx.notify();
+                    this.came_forward(cx);
                 } else {
                     // Gone to the back while a key was being typed: the app's keys were let
                     // go for it (`start_record`), and the window in front needs them.
@@ -1459,8 +1608,27 @@ impl Render for SettingsWindow {
         // The pane beside the sections (210), at most 680 wide, inside its padding (40 a
         // side), then inside a card's border (1 a side) and a row's padding (16 a side).
         let width = from_screen(crate::csd::content_size(window).width);
-        self.single = width < SECTIONS_W + PAGE_MIN;
-        let (single, listing) = (self.single, self.single && self.listing);
+        // Default focus alone shouldn't replace an open page when the window narrows: from
+        // the sections or the search field, the page keeps its place unless a query or a
+        // window just opened on General asks for the sections.
+        let single = width < SECTIONS_W + PAGE_MIN;
+        if single
+            && !self.single
+            && (self.sidebar_focus.is_focused(window)
+                || self
+                    .sidebar_search
+                    .read(cx)
+                    .focus_handle(cx)
+                    .is_focused(window))
+        {
+            if (opening && tab == Tab::General) || !self.sidebar_search.read(cx).text().is_empty() {
+                self.listing = true;
+            } else {
+                self.focus_into_page(window, cx);
+            }
+        }
+        self.single = single;
+        let listing = single && self.listing;
         let pane = if single { width } else { width - SECTIONS_W }.max(PAGE_FLOOR);
         // Less room at the sides in a narrow window.
         let side = if single { 24. } else { 40. };
@@ -1496,16 +1664,22 @@ impl Render for SettingsWindow {
             }),
             _ => None,
         };
+        // Both ways back share a focus stop: only one link is ever drawn.
+        let to_sections = subpage.is_none();
+        let back = subpage
+            .as_ref()
+            .map(|(label, _)| label.clone())
+            .or_else(|| single.then(|| t!("app-settings-window")));
         let dialog = self
             .remove_dialog(&t, cx)
             .or_else(|| self.delete_dialog(&t, cx))
             .or_else(|| self.space_delete_dialog(&t, cx))
+            .or_else(|| self.mailbox_dialog(&t, cx))
             .or_else(|| self.space_sheet_view(&t, cx))
             .or_else(|| self.reset_shortcuts_dialog(&t, cx))
             .or_else(|| self.import_dialog(&t, cx));
         let sidebar_focus = self.sidebar_focus.clone();
         let back_stop = self.stops.get("settings-back", cx);
-        let sections_stop = self.stops.get("settings-sections-back", cx);
         let root = div()
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(t.surface))
@@ -1520,6 +1694,13 @@ impl Render for SettingsWindow {
                 cx.listener(|this, _: &FocusNext, window, cx| this.tab_on(false, window, cx)),
             )
             .on_action(cx.listener(|this, _: &FocusPrev, window, cx| this.tab_on(true, window, cx)))
+            .on_action(
+                cx.listener(|this, _: &FocusSearch, window, cx| this.focus_search(window, cx)),
+            )
+            // Before the focused control sees it: a held Return that chose a result.
+            .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, _| {
+                this.held_on_jump(event, window)
+            }))
             .on_action(cx.listener(|this, _: &PageNext, window, cx| this.step_page(1, window, cx)))
             .on_action(cx.listener(|this, _: &PagePrev, window, cx| this.step_page(-1, window, cx)))
             .on_action(cx.listener(|this, page: &ShowPage, window, cx| {
@@ -1530,7 +1711,7 @@ impl Render for SettingsWindow {
             .on_action(cx.listener(|this, _: &IntoPage, window, cx| {
                 crate::ui::set_keyboard_focus(true);
                 if this.single {
-                    this.focus_into_page(cx);
+                    this.focus_into_page(window, cx);
                     return;
                 }
                 this.stops.reveal();
@@ -1549,6 +1730,17 @@ impl Render for SettingsWindow {
             // Escape goes back from a page, as its back link does, and closes the window
             // from a section, as ⌘W does.
             .on_action(cx.listener(|this, _: &Dismiss, window, cx| {
+                // From the search field, or with a query still behind the page (after a
+                // resize, say): the query goes and the sections have the keyboard again.
+                let in_field = this
+                    .sidebar_search
+                    .read(cx)
+                    .focus_handle(cx)
+                    .is_focused(window);
+                if (this.clear_search(cx) || in_field) && (!this.single || this.listing) {
+                    this.focus_sections(cx);
+                    return;
+                }
                 if !this.page_back(cx) && !this.back_to_sections(cx) {
                     // After this key press is handled: the window is busy dispatching it.
                     window.defer(cx, |window, _| window.remove_window());
@@ -1581,7 +1773,8 @@ impl Render for SettingsWindow {
                     .bg(t.sidebar)
                     .border_r_1()
                     .border_color(t.border)
-                    .child(
+                    .child(self.search_field(&t.in_sidebar(), window, cx))
+                    .child(if self.sidebar_search.read(cx).text().trim().is_empty() {
                         div()
                             .id("settings-sections")
                             .flex()
@@ -1590,7 +1783,9 @@ impl Render for SettingsWindow {
                             .min_h(dp(0.))
                             .overflow_y_scroll()
                             .px(dp(12.))
-                            .pt(dp(3.))
+                            // Room above General for its focus ring (2 outside the row),
+                            // which the scrolling list would otherwise cut off.
+                            .pt(dp(5.))
                             .pb(dp(12.))
                             .gap(dp(2.))
                             .children(Tab::DRAWN.iter().enumerate().map(|(i, item)| {
@@ -1640,16 +1835,18 @@ impl Render for SettingsWindow {
                                     )
                                     // The sections keep the focus, so ↑ ↓, Tab and the page keys go on from
                                     // here after a click too.
-                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                    .on_click(cx.listener(move |this, _, window, cx| {
                                         this.show(item, None, cx);
-                                        this.pending_focus = Some(if this.single {
-                                            this.stops.handle("settings-sections-back", cx)
+                                        if this.single {
+                                            this.focus_into_page(window, cx);
                                         } else {
-                                            this.sidebar_focus.clone()
-                                        });
+                                            this.pending_focus = Some(this.sidebar_focus.clone());
+                                        }
                                     }))
-                            })),
-                    ),
+                            }))
+                    } else {
+                        self.search_results(&t.in_sidebar(), cx)
+                    }),
             )
             // The section itself.
             .child(
@@ -1694,29 +1891,7 @@ impl Render for SettingsWindow {
                                     .pt(dp(PANE_TOP))
                                     .pb(dp(40.)),
                             })
-                            // In a window too narrow for the sections beside the page, the way
-                            // back to them (Escape too).
-                            .when(single && subpage.is_none(), |d| {
-                                d.child(
-                                    div()
-                                        .id("settings-sections-back")
-                                        .flex()
-                                        .items_center()
-                                        .gap(dp(4.))
-                                        .mb(dp(-10.))
-                                        .ml(dp(-4.))
-                                        .cursor_pointer()
-                                        .text_color(t.text2)
-                                        .hover(|s| s.text_color(t.text))
-                                        .child(icon("back", 14., t.text2))
-                                        .child(t!("app-settings-window"))
-                                        .stop_text(sections_stop, &t)
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.back_to_sections(cx);
-                                        })),
-                                )
-                            })
-                            .when_some(subpage.clone(), |d, (back, _)| {
+                            .when_some(back, |d, back| {
                                 d.child(
                                     div()
                                         .id("settings-back")
@@ -1731,8 +1906,12 @@ impl Render for SettingsWindow {
                                         .child(icon("back", 14., t.text2))
                                         .child(back)
                                         .stop_text(back_stop, &t)
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.page_back(cx);
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            if to_sections {
+                                                this.back_to_sections(cx);
+                                            } else {
+                                                this.page_back(cx);
+                                            }
                                         })),
                                 )
                             })
@@ -1769,6 +1948,26 @@ impl Render for SettingsWindow {
 
 // ---------------------------------------------------------------- building blocks
 
+#[cfg(test)]
+thread_local! {
+    /// Every title the plain row and group helpers drew, for the test that each one shown
+    /// is in search (`settings_metadata::all`).
+    static DRAWN_TITLES: std::cell::RefCell<std::collections::BTreeSet<String>> =
+        Default::default();
+}
+
+/// A row's or a group's title, as drawn (tests only).
+fn drew_title(_title: &str) {
+    #[cfg(test)]
+    DRAWN_TITLES.with(|titles| titles.borrow_mut().insert(_title.to_string()));
+}
+
+/// The titles drawn since the last call.
+#[cfg(test)]
+fn take_drawn_titles() -> std::collections::BTreeSet<String> {
+    DRAWN_TITLES.with(|titles| std::mem::take(&mut *titles.borrow_mut()))
+}
+
 /// A group of rows on a card.
 fn group(t: &Theme, title: Option<&str>, rows: Vec<AnyElement>) -> AnyElement {
     let count = rows.len();
@@ -1789,6 +1988,7 @@ fn group(t: &Theme, title: Option<&str>, rows: Vec<AnyElement>) -> AnyElement {
 /// another is dragged past them (`glide::slot`) take their line with them, instead of
 /// sliding under one that stays.
 fn group_divided(t: &Theme, title: Option<&str>, rows: Vec<AnyElement>) -> AnyElement {
+    title.inspect(|title| drew_title(title));
     div()
         .flex()
         .flex_col()
@@ -1822,6 +2022,7 @@ fn divided(t: &Theme, lined: bool, row: impl IntoElement) -> gpui::Div {
 
 /// A row: label and explanation on the left, the control on the right.
 fn row(t: &Theme, label: &str, detail: &str, control: impl IntoElement) -> AnyElement {
+    drew_title(label);
     row_with(
         t,
         div()
@@ -1842,6 +2043,7 @@ fn storage_row(
     size: &str,
     parts: Vec<(Hsla, f32, String)>,
 ) -> AnyElement {
+    drew_title(label);
     // Rounded at its two ends only, as one bar cut in parts (the parts meet square).
     let shown: Vec<_> = parts
         .iter()
@@ -1963,6 +2165,7 @@ fn messages(n: u64) -> String {
 /// A row whose control is too wide to sit beside its label: the label and explanation on a
 /// line each, the control under them at its own width, all at the row's left padding.
 fn stacked_row(t: &Theme, label: &str, detail: &str, control: impl IntoElement) -> AnyElement {
+    drew_title(label);
     div()
         .flex()
         .flex_col()
@@ -1989,15 +2192,36 @@ fn stacked_row(t: &Theme, label: &str, detail: &str, control: impl IntoElement) 
         .into_any_element()
 }
 
-/// How far mail is kept (`fill_hint`), with a bar while messages download (`bar`, the
-/// marks it glides between).
-fn kept_status(t: &Theme, hint: &str, bar: Option<(f32, f32)>) -> Div {
+/// How far mail is kept (`fill_hint`), with a bar while messages download (the marks it
+/// glides between), and under it why it waits.
+fn kept_status(t: &Theme, kept: super::kept::KeptHint) -> Div {
+    let super::kept::KeptHint {
+        hint,
+        bar,
+        paused,
+        done,
+    } = kept;
     div()
         .flex()
         .flex_col()
         .gap(dp(6.))
         .w_full()
-        .child(meta(hint.to_string(), t.text3))
+        .when(!hint.is_empty(), |d| {
+            // The sidebar's icon for it: turning while it downloads, paused, done.
+            d.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(dp(6.))
+                    .child(super::sidebar::download_icon(
+                        t,
+                        done,
+                        paused.is_some(),
+                        13.,
+                    ))
+                    .child(meta(hint, t.text3)),
+            )
+        })
         .when_some(bar, |d, bar| {
             d.child(
                 div()
@@ -2006,6 +2230,7 @@ fn kept_status(t: &Theme, hint: &str, bar: Option<(f32, f32)>) -> Div {
                     .child(crate::ui::progress_bar(t, "kept-bar", bar, 4.)),
             )
         })
+        .when_some(paused, |d, paused| d.child(meta(paused, t.text3)))
 }
 
 /// A row whose label is more than its words (a button beside them, say).
@@ -2074,45 +2299,118 @@ pub(super) fn switch(t: &Theme, on: bool) -> Div {
 }
 
 impl SettingsWindow {
+    /// Dynamic lists (addresses, mailboxes, etc.) have a stable search target
+    /// on their heading. Individual names stay out of the search catalog.
+    fn setting_group(
+        &self,
+        t: &Theme,
+        setting: &'static SettingMeta,
+        card: AnyElement,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        debug_assert!(self.tab == setting.tab);
+        div()
+            .flex()
+            .flex_col()
+            .gap(dp(8.))
+            .child(
+                div()
+                    .id(setting.id)
+                    .stop(self.stops.get(setting.id, cx).tab_stop(false), t)
+                    .pl(dp(4.))
+                    .child(overline(crate::i18n::upper(&setting.label()), t.text3)),
+            )
+            .child(card)
+            .into_any_element()
+    }
+
+    /// A registered row owns its label even when the control is custom or disabled.
+    fn setting_row<E: IntoElement>(
+        &self,
+        t: &Theme,
+        setting: &'static SettingMeta,
+        control: impl FnOnce(&'static str) -> E,
+    ) -> AnyElement {
+        self.setting_row_with(t, setting, control, |label| label)
+    }
+
+    /// Some labels have an extra control beside them, like the sound preview.
+    fn setting_row_with<E: IntoElement>(
+        &self,
+        t: &Theme,
+        setting: &'static SettingMeta,
+        control: impl FnOnce(&'static str) -> E,
+        decorate: impl FnOnce(Div) -> Div,
+    ) -> AnyElement {
+        debug_assert!(self.tab == setting.tab, "wrong section for {}", setting.id);
+        #[cfg(test)]
+        assert!(
+            settings_metadata::all().any(|s| std::ptr::eq(s, setting)),
+            "use setting! to declare {} at its row",
+            setting.id
+        );
+        let label = div().font_weight(FontWeight::MEDIUM).child(setting.label());
+        row_with(
+            t,
+            decorate(label)
+                .debug_selector(|| setting.id.into())
+                .into_any_element(),
+            &setting.detail(),
+            control(setting.id),
+        )
+    }
+
     /// A switch row that flips a preference.
-    #[allow(clippy::too_many_arguments)]
     fn toggle(
         &self,
         t: &Theme,
-        id: &'static str,
-        label: &str,
-        detail: &str,
+        setting: &'static SettingMeta,
         on: bool,
         cx: &mut Context<Self>,
         flip: impl Fn(&mut Nimbra) + 'static,
     ) -> AnyElement {
-        row(
-            t,
-            label,
-            detail,
-            switch(t, on)
-                .id(id)
-                .stop(self.stops.get(id, cx).round(10.5), t)
-                .on_click(cx.listener(move |this, _, _, cx| this.set(cx, |n| flip(n)))),
-        )
+        self.setting_row(t, setting, |id| self.toggle_control(t, id, on, cx, flip))
     }
 
-    /// A switch row that flips part of the list's look (`ListLook`), saved with it.
-    #[allow(clippy::too_many_arguments)]
-    fn look_toggle(
+    fn toggle_control(
         &self,
         t: &Theme,
         id: &'static str,
-        label: &str,
-        detail: &str,
+        on: bool,
+        cx: &mut Context<Self>,
+        flip: impl Fn(&mut Nimbra) + 'static,
+    ) -> Stateful<Div> {
+        switch(t, on)
+            .id(id)
+            .stop(self.stops.get(id, cx).tab_stop(true).round(10.5), t)
+            .on_click(cx.listener(move |this, _, _, cx| this.set(cx, |n| flip(n))))
+    }
+
+    /// Search can reveal an inert switch, but Tab skips it.
+    fn disabled_toggle(
+        &self,
+        t: &Theme,
+        id: &'static str,
+        on: bool,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        switch(t, on)
+            .id(id)
+            .stop(self.stops.get(id, cx).tab_stop(false).round(10.5), t)
+            .opacity(0.45)
+            .cursor_default()
+    }
+
+    /// A switch row that flips part of the list's look (`ListLook`), saved with it.
+    fn look_toggle(
+        &self,
+        t: &Theme,
+        setting: &'static SettingMeta,
         on: bool,
         cx: &mut Context<Self>,
         flip: fn(&mut ListLook),
     ) -> AnyElement {
-        row(
-            t,
-            label,
-            detail,
+        self.setting_row(t, setting, |id| {
             switch(t, on)
                 .id(id)
                 .stop(self.stops.get(id, cx).round(10.5), t)
@@ -2122,8 +2420,8 @@ impl SettingsWindow {
                         flip(&mut next);
                         n.set_look(next, cx);
                     });
-                })),
-        )
+                }))
+        })
     }
 
     /// A segmented choice of a preference; `pick` receives the index chosen and the
@@ -2291,6 +2589,22 @@ impl SettingsWindow {
         cx: &mut Context<Self>,
         pick: impl Fn(&mut Self, usize, &mut Context<Self>) + Clone + 'static,
     ) -> AnyElement {
+        self.choice_tree(t, id, options, None, selected, cx, pick)
+    }
+
+    /// `choice_list` with the options laid out as a tree of folders (`tree`, one per
+    /// option), each parent folding the folders inside it, as Move to's.
+    #[allow(clippy::too_many_arguments)]
+    fn choice_tree(
+        &self,
+        t: &Theme,
+        id: &'static str,
+        options: &[&str],
+        tree: Option<Vec<OptionTree>>,
+        selected: usize,
+        cx: &mut Context<Self>,
+        pick: impl Fn(&mut Self, usize, &mut Context<Self>) + Clone + 'static,
+    ) -> AnyElement {
         let anchor = self
             .choice_anchors
             .borrow_mut()
@@ -2344,6 +2658,7 @@ impl SettingsWindow {
                     .enumerate()
                     .map(|(i, label)| (label.clone(), i == selected))
                     .collect();
+                this.list_tree = tree.clone();
                 this.open_list(
                     ListPick::Option(pick),
                     Vec::new(),
@@ -2366,22 +2681,29 @@ impl SettingsWindow {
             n.settings.auto_update,
             n.save_to.clone(),
         );
-        let login_row = row(
+        let login_row = self.setting_row(
             t,
-            &t!("settings-login"),
-            "",
-            switch(t, login)
-                .id("login")
-                .stop(self.stops.get("login", cx).round(10.5), t)
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.owner.update(cx, |n, cx| {
-                        match crate::system::set_open_at_login(!n.login_item) {
-                            Ok(()) => n.login_item = !n.login_item,
-                            Err(message) => n.notice = Some(message.into()),
-                        }
-                        cx.notify();
-                    });
-                })),
+            setting!(
+                General,
+                "login",
+                "settings-login",
+                keywords = ["startup", "launch"],
+                available = |_| crate::system::can_open_at_login()
+            ),
+            |id| {
+                switch(t, login)
+                    .id(id)
+                    .stop(self.stops.get(id, cx).round(10.5), t)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.owner.update(cx, |n, cx| {
+                            match crate::system::set_open_at_login(!n.login_item) {
+                                Ok(()) => n.login_item = !n.login_item,
+                                Err(message) => n.notice = Some(message.into()),
+                            }
+                            cx.notify();
+                        });
+                    }))
+            },
         );
         let every_options = [
             t!("settings-seconds", n = 10),
@@ -2390,15 +2712,20 @@ impl SettingsWindow {
             t!("settings-minutes", n = 5),
         ];
         let every_options: Vec<&str> = every_options.iter().map(|o| o.as_ref()).collect();
-        let every_label = t!("settings-check-every");
+        let every_label = setting!(
+            General,
+            "every",
+            "settings-check-every",
+            keywords = ["sync", "interval", "frequency"]
+        );
         let every_row = row(
             t,
-            &every_label,
+            &every_label.label(),
             "",
             self.choice(
                 t,
-                "every",
-                &every_label,
+                every_label.id,
+                &every_label.label(),
                 &every_options,
                 match every {
                     0..=20 => 0,
@@ -2431,16 +2758,21 @@ impl SettingsWindow {
             (Some(folder), false) => folder.display().to_string(),
             (None, false) => String::new(),
         };
-        let save_label = t!("settings-save-to");
+        let save_label = setting!(
+            General,
+            "save-to",
+            "settings-save-to",
+            keywords = ["downloads", "folder", "location"]
+        );
         let (downloads, ask) = (t!("settings-save-downloads"), t!("settings-save-ask"));
         let save_row = row(
             t,
-            &save_label,
+            &save_label.label(),
             &save_detail,
             self.choice_with(
                 t,
-                "save-to",
-                &save_label,
+                save_label.id,
+                &save_label.label(),
                 &[downloads.as_ref(), other.as_str(), ask.as_ref()],
                 match (&save_to.folder, save_to.ask) {
                     (_, true) => 2,
@@ -2459,26 +2791,24 @@ impl SettingsWindow {
         } else {
             t!("settings-tray-none")
         };
+        let tray = setting!(
+            General,
+            "tray",
+            "settings-tray",
+            "settings-tray-detail",
+            keywords = ["menu bar", "background"]
+        );
         let tray_row = row(
             t,
-            &t!("settings-tray"),
+            &tray.label(),
             &tray_detail,
             switch(t, kept)
-                .id("tray")
-                .stop(self.stops.get("tray", cx).round(10.5), t)
+                .id(tray.id)
+                .stop(self.stops.get(tray.id, cx).round(10.5), t)
                 .on_click(cx.listener(move |_, _, _, cx| {
                     crate::tray::set_kept_in_tray(!kept);
                     cx.notify();
                 })),
-        );
-        let update_row = self.toggle(
-            t,
-            "auto-update",
-            &t!("settings-auto-update"),
-            &t!("settings-auto-update-detail"),
-            updating,
-            cx,
-            |n| n.settings.auto_update = !n.settings.auto_update,
         );
         // Opening at login needs macOS 13 on a Mac. Updating is everywhere; on Linux only the
         // .deb's Nimbra has a package source to update from.
@@ -2486,8 +2816,17 @@ impl SettingsWindow {
         if crate::system::can_open_at_login() {
             rows.insert(0, login_row);
         }
-        if !cfg!(target_os = "linux") || crate::update::enabled() {
-            rows.push(update_row);
+        let updates = setting!(
+            General,
+            "auto-update",
+            "settings-auto-update",
+            "settings-auto-update-detail",
+            available = |_| !cfg!(target_os = "linux") || crate::update::enabled(),
+        );
+        if updates.is_available(self.owner.read(cx)) {
+            rows.push(self.toggle(t, updates, updating, cx, |n| {
+                n.settings.auto_update = !n.settings.auto_update
+            }));
         }
         if bundled() {
             rows.insert(0, self.mail_app_row(t, cx));
@@ -2514,18 +2853,25 @@ impl SettingsWindow {
             .and_then(Language::from_id)
             .and_then(|kept| Language::ALL.iter().position(|l| *l == kept))
             .map_or(0, |at| at + 1);
-        row(
+        self.setting_row(
             t,
-            &t!("settings-language"),
-            &t!("settings-language-detail"),
-            self.choice_list(t, "language", &options, selected, cx, |this, i, cx| {
-                let picked = i
-                    .checked_sub(1)
-                    .and_then(|at| Language::ALL.get(at))
-                    .map(|language| language.id().to_string());
-                this.owner.update(cx, |n, cx| n.set_language(picked, cx));
-                cx.notify();
-            }),
+            setting!(
+                General,
+                "language",
+                "settings-language",
+                "settings-language-detail",
+                keywords = ["locale"]
+            ),
+            |id| {
+                self.choice_list(t, id, &options, selected, cx, |this, i, cx| {
+                    let picked = i
+                        .checked_sub(1)
+                        .and_then(|at| Language::ALL.get(at))
+                        .map(|language| language.id().to_string());
+                    this.owner.update(cx, |n, cx| n.set_language(picked, cx));
+                    cx.notify();
+                })
+            },
         )
     }
 
@@ -2576,6 +2922,12 @@ impl SettingsWindow {
     }
 
     fn mail_app_row(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let default_app = setting!(
+            General,
+            "default-mail-app",
+            "settings-mail-app",
+            available = |_| bundled()
+        );
         let control = match &self.mail_app {
             None => div(),
             // Done: a soft mint badge, a check in a filled circle and the name.
@@ -2621,8 +2973,8 @@ impl SettingsWindow {
                         &t!("settings-mail-app-make-default"),
                         None,
                     )
-                    .id("default-mail-app")
-                    .stop(self.stops.get("default-mail-app", cx), t)
+                    .id(default_app.id)
+                    .stop(self.stops.get(default_app.id, cx).tab_stop(true), t)
                     .h(dp(MAIL_APP_CONTROL))
                     .press_soft()
                     .when(self.making_default, |b| b.opacity(0.5))
@@ -2639,11 +2991,15 @@ impl SettingsWindow {
             };
         // As tall as the button in every state, so the row keeps its height when it goes.
         let control = div()
+            .id("mail-app-status")
+            .when(self.mail_app.as_ref().is_none_or(|app| app.ours), |d| {
+                d.stop(self.stops.get(default_app.id, cx).tab_stop(false), t)
+            })
             .flex()
             .items_center()
             .h(dp(MAIL_APP_CONTROL))
             .child(control);
-        row(t, &t!("settings-mail-app"), &detail, control)
+        row(t, &default_app.label(), &detail, control)
     }
 
     /// ↑ or ↓ on an account's grip (at `at` of `count`): the account moves a place, and its
@@ -2720,6 +3076,7 @@ impl SettingsWindow {
         self.confirm_remove.is_some()
             || self.confirm_delete.is_some()
             || self.confirm_space_delete.is_some()
+            || self.confirm_mailbox.is_some()
             || self.confirm_reset_shortcuts
             || self.confirm_import.is_some()
     }
@@ -2734,7 +3091,7 @@ impl SettingsWindow {
         self.show(tab, None, cx);
         if self.single && !listing {
             // The sections are hidden: the page's way back to them takes the focus.
-            self.focus_into_page(cx);
+            self.focus_into_page(window, cx);
         } else {
             self.listing = listing;
             window.focus(&self.sidebar_focus, cx);
@@ -2743,9 +3100,9 @@ impl SettingsWindow {
 
     /// From the sections, in a window too narrow for both: the page in their place, its
     /// link back to them focused, so Tab goes on into the page.
-    fn focus_into_page(&mut self, cx: &mut Context<Self>) {
+    fn focus_into_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.listing = false;
-        self.pending_focus = Some(self.stops.handle("settings-sections-back", cx));
+        window.focus(&self.stops.handle("settings-back", cx), cx);
         self.stops.reveal();
         cx.notify();
     }
@@ -2757,7 +3114,11 @@ impl SettingsWindow {
             return false;
         }
         self.listing = true;
-        self.pending_focus = Some(self.sidebar_focus.clone());
+        self.pending_focus = Some(if self.sidebar_search.read(cx).text().trim().is_empty() {
+            self.sidebar_focus.clone()
+        } else {
+            self.sidebar_search.read(cx).focus_handle(cx)
+        });
         cx.notify();
         true
     }
@@ -2765,6 +3126,12 @@ impl SettingsWindow {
     /// The next section (`by` 1) or the one before (-1), stopping at the ends.
     fn step_page(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
         let at = Tab::DRAWN.iter().position(|&t| t == self.tab).unwrap_or(0) as isize;
+        // ↑ on the first section, with the keyboard in the sections: back up to the search
+        // field above them, as ↓ from the field came down to it.
+        if by < 0 && at == 0 && self.sidebar_focus.is_focused(window) {
+            self.focus_search(window, cx);
+            return;
+        }
         let to = (at + by).clamp(0, Tab::DRAWN.len() as isize - 1) as usize;
         self.go_to_page(Tab::DRAWN[to], window, cx);
     }
@@ -3106,7 +3473,20 @@ impl SettingsWindow {
                     .when(!on, |d| d.opacity(0.5))
                     .when(on, |d| {
                         d.cursor_pointer()
-                            .tooltip(tip(t.dark, t!("settings-account-choose-picture"), ""))
+                            .tooltip(tip(
+                                t.dark,
+                                setting!(
+                                    Accounts,
+                                    "account-photo",
+                                    "settings-account-choose-picture",
+                                    keywords = ["avatar", "profile photo"],
+                                    target_id =
+                                        |n| ("account-photo", enabled_account_index(n)).into(),
+                                    available = has_account
+                                )
+                                .label(),
+                                "",
+                            ))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 let id = choose_for.clone();
                                 this.owner
@@ -3337,7 +3717,20 @@ impl SettingsWindow {
                                 .rounded(dp(8.))
                                 .cursor_pointer()
                                 .hover(move |s| s.bg(hover))
-                                .tooltip(tip(t.dark, t!("settings-account-edit"), ""))
+                                .tooltip(tip(
+                                    t.dark,
+                                    setting!(
+                                        Accounts,
+                                        "account-edit",
+                                        "settings-account-edit",
+                                        keywords =
+                                            ["manage", "reorder", "switch", "enable", "disable"],
+                                        target_id = edit_account_target,
+                                        available = has_account
+                                    )
+                                    .label(),
+                                    "",
+                                ))
                                 .child(icon("draft", 15., t.text3))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.editing_account = Some(edit_for.clone());
@@ -3358,7 +3751,19 @@ impl SettingsWindow {
                             .rounded(dp(8.))
                             .cursor_pointer()
                             .hover(move |s| s.bg(rose.opacity(0.12)))
-                            .tooltip(tip(t.dark, t!("settings-sign-out"), ""))
+                            .tooltip(tip(
+                                t.dark,
+                                setting!(
+                                    Accounts,
+                                    "remove-account",
+                                    "settings-sign-out",
+                                    keywords = ["remove", "disconnect"],
+                                    target_id = |_| ("remove-account", 0usize).into(),
+                                    available = |n| !n.settings.accounts.is_empty()
+                                )
+                                .label(),
+                                "",
+                            ))
                             .group(SharedString::from(format!("remove-account-{i}")))
                             .child(icon("sign-out", 15., t.text3).group_hover(
                                 SharedString::from(format!("remove-account-{i}")),
@@ -3442,11 +3847,17 @@ impl SettingsWindow {
         if rows.is_empty() {
             rows.push(row(t, &t!("settings-no-account"), "", div()));
         }
+        let add = setting!(
+            Accounts,
+            "add-account",
+            "settings-account-add",
+            keywords = ["gmail", "imap", "jmap", "sign in"]
+        );
         let actions = div().flex().gap(dp(8.)).when(can_add, |d| {
             d.child(
-                button(t, ButtonKind::Secondary, &t!("settings-account-add"), None)
-                    .id("add-account")
-                    .stop(self.stops.get("add-account", cx), t)
+                button(t, ButtonKind::Secondary, &add.label(), None)
+                    .id(add.id)
+                    .stop(self.stops.get(add.id, cx), t)
                     .press_soft()
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.tab = Tab::Accounts;
@@ -3536,7 +3947,6 @@ impl SettingsWindow {
     fn appearance(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
         let conversations = n.settings.conversations;
-        let several_accounts = n.settings.on_accounts().count() > 1;
         let (theme, dark_emails, colors, size, zoom, newest_first, subject_own_line, look) = (
             n.settings.theme,
             n.settings.dark_emails,
@@ -3676,7 +4086,13 @@ impl SettingsWindow {
         };
         let size_row = size_row(
             t,
-            &t!("settings-text-size"),
+            &setting!(
+                Appearance,
+                "settings-text-size",
+                "settings-text-size",
+                keywords = ["font", "reading"]
+            )
+            .label(),
             &t!(
                 "settings-text-size-detail",
                 size = super::text_size::size_name(size).to_lowercase()
@@ -3715,14 +4131,18 @@ impl SettingsWindow {
         // Only the sizes the main window fits on its screen at (`ui::sizes_that_fit`).
         let steps = crate::ui::sizes_that_fit(crate::ui::main_screen_room(cx));
         let labels: Vec<String> = steps.iter().map(|s| format!("{s}%")).collect();
-        let zoom_row = row(
-            t,
-            &t!("settings-interface-size"),
-            &t!("settings-interface-size-detail"),
+        let zoom_setting = setting!(
+            Appearance,
+            "interface-size",
+            "settings-interface-size",
+            "settings-interface-size-detail",
+            keywords = ["zoom", "scale"]
+        );
+        let zoom_row = self.setting_row(t, zoom_setting, |id| {
             self.choice_with(
                 t,
-                "interface-size",
-                &t!("settings-interface-size"),
+                id,
+                &zoom_setting.label(),
                 &labels.iter().map(String::as_str).collect::<Vec<_>>(),
                 steps.iter().position(|s| *s == zoom).unwrap_or(1),
                 cx,
@@ -3730,13 +4150,16 @@ impl SettingsWindow {
                     this.owner
                         .update(cx, |n, cx| n.set_interface_zoom(steps[i], cx));
                 },
-            ),
-        );
+            )
+        });
         let order_row = self.toggle(
             t,
-            "newest-first",
-            &t!("settings-newest-first"),
-            &t!("settings-newest-first-detail"),
+            setting!(
+                Appearance,
+                "newest-first",
+                "settings-newest-first",
+                "settings-newest-first-detail"
+            ),
             newest_first,
             cx,
             |n| n.settings.newest_first = !n.settings.newest_first,
@@ -3861,9 +4284,13 @@ impl SettingsWindow {
         let lines_row = (look.density == Density::Default || !look.no_split).then(|| {
             self.toggle(
                 t,
-                "subject-own-line",
-                &t!("settings-subject-own-line"),
-                &t!("settings-subject-own-line-detail"),
+                setting!(
+                    Appearance,
+                    "subject-own-line",
+                    "settings-subject-own-line",
+                    "settings-subject-own-line-detail",
+                    target_id = |_| ("density", 0usize).into()
+                ),
                 subject_own_line,
                 cx,
                 |n| n.settings.subject_own_line = !n.settings.subject_own_line,
@@ -3874,9 +4301,14 @@ impl SettingsWindow {
         let preview_row = (look.density == Density::Default && subject_own_line).then(|| {
             self.look_toggle(
                 t,
-                "two-line-preview",
-                &t!("settings-two-line-preview"),
-                &t!("settings-two-line-preview-detail"),
+                setting!(
+                    Appearance,
+                    "two-line-preview",
+                    "settings-two-line-preview",
+                    "settings-two-line-preview-detail",
+                    keywords = ["two-line"],
+                    target_id = |_| ("density", 0usize).into()
+                ),
                 look.two_line_preview,
                 cx,
                 |look| look.two_line_preview = !look.two_line_preview,
@@ -3884,62 +4316,86 @@ impl SettingsWindow {
         });
         let unread_row = self.look_toggle(
             t,
-            "unread-stand-out",
-            &t!("settings-unread-stand-out"),
-            &t!("settings-unread-stand-out-detail"),
+            setting!(
+                Appearance,
+                "unread-stand-out",
+                "settings-unread-stand-out",
+                "settings-unread-stand-out-detail"
+            ),
             look.unread_stand_out,
             cx,
             |look| look.unread_stand_out = !look.unread_stand_out,
         );
         // Only a list of several accounts has rows to tell apart.
-        let account_colors_row = several_accounts.then(|| {
-            self.look_toggle(
-                t,
-                "account-colors",
-                &t!("settings-account-colors"),
-                &t!("settings-account-colors-detail"),
-                look.account_colors,
-                cx,
-                |look| look.account_colors = !look.account_colors,
-            )
+        let account_colors = setting!(
+            Appearance,
+            "account-colors",
+            "settings-account-colors",
+            "settings-account-colors-detail",
+            available = |n| n.settings.on_accounts().count() > 1,
+        );
+        let account_colors_row = account_colors.is_available(self.owner.read(cx)).then(|| {
+            self.look_toggle(t, account_colors, look.account_colors, cx, |look| {
+                look.account_colors = !look.account_colors
+            })
         });
         // The mail list is listed again the other way at once (`Nimbra::set_conversations`).
-        let conversations_row = row(
+        let conversations_row = self.setting_row(
             t,
-            &t!("settings-conversations"),
-            &t!("settings-conversations-detail"),
-            switch(t, conversations)
-                .id("conversations")
-                .stop(self.stops.get("conversations", cx).round(10.5), t)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.owner
-                        .update(cx, |n, cx| n.set_conversations(!conversations, cx));
-                })),
+            setting!(
+                Appearance,
+                "conversations",
+                "settings-conversations",
+                "settings-conversations-detail",
+                keywords = ["threads", "threading"]
+            ),
+            |id| {
+                switch(t, conversations)
+                    .id(id)
+                    .stop(self.stops.get(id, cx).round(10.5), t)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.owner
+                            .update(cx, |n, cx| n.set_conversations(!conversations, cx));
+                    }))
+            },
         );
         // Every window draws them, or not, from its next frame (`scrollbars.rs`).
         let scrollbars = crate::scrollbars::shown();
-        let scrollbars_row = row(
+        let scrollbars_row = self.setting_row(
             t,
-            &t!("settings-scrollbars"),
-            &t!("settings-scrollbars-detail"),
-            switch(t, scrollbars)
-                .id("scrollbars")
-                .stop(self.stops.get("scrollbars", cx).round(10.5), t)
-                .on_click(cx.listener(move |_, _, _, cx| {
-                    crate::scrollbars::set_shown(!scrollbars);
-                    cx.refresh_windows();
-                })),
+            setting!(
+                Appearance,
+                "scrollbars",
+                "settings-scrollbars",
+                "settings-scrollbars-detail",
+                keywords = ["scrollbars"]
+            ),
+            |id| {
+                switch(t, scrollbars)
+                    .id(id)
+                    .stop(self.stops.get(id, cx).round(10.5), t)
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        crate::scrollbars::set_shown(!scrollbars);
+                        cx.refresh_windows();
+                    }))
+            },
         );
         // Under the theme, as part of how the dark one looks: light emails darkened with it
         // (`dark_mail.js`, on every platform), or left as their senders made them.
         let dark_emails_row = self.toggle(
             t,
-            "dark-emails",
-            &t!("settings-dark-emails"),
-            &t!("settings-dark-emails-detail"),
+            setting!(
+                Appearance,
+                "dark-emails",
+                "settings-dark-emails",
+                "settings-dark-emails-detail",
+                keywords = ["dark mode"]
+            ),
             dark_emails,
             cx,
-            |n| n.settings.dark_emails = !n.settings.dark_emails,
+            |n| {
+                n.settings.dark_emails = !n.settings.dark_emails;
+            },
         );
         let row_buttons = self.row_buttons(t, cx);
         let pictures = self.profile_pictures(t, cx);
@@ -3948,15 +4404,57 @@ impl SettingsWindow {
         let icons = cfg!(target_os = "macos").then(|| {
             group(
                 t,
-                Some(&t!("settings-app-icon")),
+                Some(
+                    &setting!(
+                        Appearance,
+                        "app-icon",
+                        "settings-app-icon",
+                        keywords = ["dock"],
+                        target_id = |_| ("app-icon", 0usize).into(),
+                        available = |_| cfg!(target_os = "macos")
+                    )
+                    .label(),
+                ),
                 vec![self.app_icons(t, cx)],
             )
         });
         [
-            group(t, Some(&t!("settings-theme")), vec![tiles, dark_emails_row]),
             group(
                 t,
-                Some(&t!("settings-colors")),
+                Some(
+                    &setting!(
+                        Appearance,
+                        "theme-tile",
+                        "settings-theme",
+                        keywords = ["light", "dark", "system", "mode"],
+                        target_id = |_| ("theme-tile", 0usize).into()
+                    )
+                    .label(),
+                ),
+                vec![tiles, dark_emails_row],
+            ),
+            group(
+                t,
+                Some(
+                    &setting!(
+                        Appearance,
+                        "colors-tile",
+                        "settings-colors",
+                        keywords = [
+                            "custom",
+                            "palette",
+                            "colours",
+                            "accent",
+                            "hex",
+                            "nord",
+                            "jetbrains",
+                            "mono",
+                            "meridian"
+                        ],
+                        target_id = |_| ("colors-tile", 0usize).into()
+                    )
+                    .label(),
+                ),
                 std::iter::once(colors_tiles)
                     .chain(
                         (colors == Colors::Custom)
@@ -3971,10 +4469,62 @@ impl SettingsWindow {
         .into_iter()
         .chain(icons)
         .chain([
-            group(t, Some(&t!("settings-inbox-type")), vec![inbox_tiles]),
-            group(t, Some(&t!("settings-reading-pane")), vec![pane_tiles]),
-            group(t, Some(&t!("settings-density")), vec![density_tiles]),
-            group(t, Some(&t!("settings-separation")), vec![separation_tiles]),
+            group(
+                t,
+                Some(
+                    &setting!(
+                        Appearance,
+                        "inbox-type",
+                        "settings-inbox-type",
+                        keywords = ["starred first"],
+                        target_id = |_| ("inbox-type", 0usize).into()
+                    )
+                    .label(),
+                ),
+                vec![inbox_tiles],
+            ),
+            group(
+                t,
+                Some(
+                    &setting!(
+                        Appearance,
+                        "reading-pane",
+                        "settings-reading-pane",
+                        keywords = ["split", "layout", "right"],
+                        target_id = |_| ("reading-pane", 0usize).into()
+                    )
+                    .label(),
+                ),
+                vec![pane_tiles],
+            ),
+            group(
+                t,
+                Some(
+                    &setting!(
+                        Appearance,
+                        "density",
+                        "settings-density",
+                        keywords = ["compact", "comfortable", "spacing"],
+                        target_id = |_| ("density", 0usize).into()
+                    )
+                    .label(),
+                ),
+                vec![density_tiles],
+            ),
+            group(
+                t,
+                Some(
+                    &setting!(
+                        Appearance,
+                        "separation",
+                        "settings-separation",
+                        keywords = ["lines", "stripes", "separator"],
+                        target_id = |_| ("separation", 0usize).into()
+                    )
+                    .label(),
+                ),
+                vec![separation_tiles],
+            ),
             group(
                 t,
                 None,
@@ -3986,9 +4536,42 @@ impl SettingsWindow {
                     .chain([order_row, conversations_row])
                     .collect(),
             ),
-            group(t, Some(&t!("settings-inbox-zero")), vec![zero_tiles]),
-            group(t, Some(&t!("settings-row-buttons")), row_buttons),
-            group_divided(t, Some(&t!("settings-pictures")), pictures),
+            group(
+                t,
+                Some(
+                    &setting!(
+                        Appearance,
+                        "inbox-zero",
+                        "settings-inbox-zero",
+                        keywords = ["classic", "sun", "moon"],
+                        target_id = |_| ("inbox-zero", 0usize).into()
+                    )
+                    .label(),
+                ),
+                vec![zero_tiles],
+            ),
+            self.setting_group(
+                t,
+                setting!(
+                    Appearance,
+                    "row-buttons",
+                    "settings-row-buttons",
+                    keywords = ["actions", "hover"]
+                ),
+                group(t, None, row_buttons),
+                cx,
+            ),
+            self.setting_group(
+                t,
+                setting!(
+                    Appearance,
+                    "profile-pictures",
+                    "settings-pictures",
+                    keywords = ["avatars", "sender", "photos", "logos"]
+                ),
+                group_divided(t, None, pictures),
+                cx,
+            ),
         ])
         .chain(self.sidebar_groups(t, cx))
         .collect()
@@ -4057,16 +4640,24 @@ impl SettingsWindow {
                 ));
                 continue;
             }
-            rows.push(self.toggle(t, id, &title, "", shown, cx, move |n| {
-                let hidden = n.sidebar_now().is_hidden(view);
-                n.mark_hidden(view, !hidden);
-            }));
+            rows.push(row(
+                t,
+                &title,
+                "",
+                self.toggle_control(t, id, shown, cx, move |n| {
+                    let hidden = n.sidebar_now().is_hidden(view);
+                    n.mark_hidden(view, !hidden);
+                }),
+            ));
         }
         let row_switch = self.toggle(
             t,
-            "sidebar-hidden-row",
-            &t!("settings-sidebar-hidden-row"),
-            &t!("settings-sidebar-hidden-row-detail"),
+            setting!(
+                Appearance,
+                "sidebar-hidden-row",
+                "settings-sidebar-hidden-row",
+                "settings-sidebar-hidden-row-detail"
+            ),
             hidden_row,
             cx,
             |n| {
@@ -4077,7 +4668,17 @@ impl SettingsWindow {
             },
         );
         vec![
-            group(t, Some(&t!("settings-sidebar")), rows),
+            self.setting_group(
+                t,
+                setting!(
+                    Appearance,
+                    "sidebar-mailboxes",
+                    "settings-sidebar",
+                    keywords = ["mailboxes", "folders", "hide", "show", "split inbox"]
+                ),
+                group(t, None, rows),
+                cx,
+            ),
             group(t, None, vec![row_switch]),
         ]
     }
@@ -4091,28 +4692,31 @@ impl SettingsWindow {
         RowButton::ALL
             .into_iter()
             .map(|button| {
-                let (id, label) = match button {
-                    RowButton::Done => ("row-done", t!("settings-row-button-done")),
-                    RowButton::Snooze => ("row-snooze", t!("settings-row-button-snooze")),
-                    RowButton::Remind => ("row-remind", t!("settings-row-button-remind")),
-                    RowButton::Read => ("row-read", t!("settings-row-button-read")),
-                    RowButton::Star => ("row-star", t!("settings-row-button-star")),
-                    RowButton::Trash => ("row-trash", t!("settings-row-button-trash")),
-                    RowButton::Spam => ("row-spam", t!("settings-row-button-spam")),
+                let setting = match button {
+                    RowButton::Done => setting!(Appearance, "row-done", "settings-row-button-done"),
+                    RowButton::Snooze => {
+                        setting!(Appearance, "row-snooze", "settings-row-button-snooze")
+                    }
+                    RowButton::Remind => {
+                        setting!(Appearance, "row-remind", "settings-row-button-remind")
+                    }
+                    RowButton::Read => setting!(Appearance, "row-read", "settings-row-button-read"),
+                    RowButton::Star => setting!(Appearance, "row-star", "settings-row-button-star"),
+                    RowButton::Trash => {
+                        setting!(Appearance, "row-trash", "settings-row-button-trash")
+                    }
+                    RowButton::Spam => setting!(Appearance, "row-spam", "settings-row-button-spam"),
                 };
                 let on = shown.contains(&button);
-                if on || !full {
-                    self.toggle(t, id, &label, "", on, cx, move |n| {
-                        n.settings.set_row_button(button, !on);
-                    })
-                } else {
-                    row(
-                        t,
-                        &label,
-                        "",
-                        switch(t, false).opacity(0.45).cursor_default(),
-                    )
-                }
+                self.setting_row(t, setting, |id| {
+                    if on || !full {
+                        self.toggle_control(t, id, on, cx, move |n| {
+                            n.settings.set_row_button(button, !on);
+                        })
+                    } else {
+                        self.disabled_toggle(t, id, false, cx)
+                    }
+                })
             })
             .collect()
     }
@@ -4151,29 +4755,44 @@ impl SettingsWindow {
             .chain(PRESETS.iter().map(|c| colors_name(*c)))
             .collect();
         let names: Vec<&str> = names.iter().map(|n| n.as_ref()).collect();
-        let start = row(
+        let start = self.setting_row(
             t,
-            &t!("settings-custom-start"),
-            &t!("settings-custom-start-detail"),
-            self.choice_list(t, "custom-start", &names, 0, cx, |this, i, cx| {
-                if let Some(preset) = i.checked_sub(1).and_then(|i| PRESETS.get(i)) {
-                    this.custom_hex_for = None;
-                    this.owner
-                        .update(cx, |n, cx| n.start_custom_from(*preset, cx));
-                }
-            }),
+            setting!(
+                Appearance,
+                "custom-start",
+                "settings-custom-start",
+                "settings-custom-start-detail",
+                keywords = ["preset"],
+                target_id = |_| ("colors-tile", 0usize).into()
+            ),
+            |id| {
+                self.choice_list(t, id, &names, 0, cx, |this, i, cx| {
+                    if let Some(preset) = i.checked_sub(1).and_then(|i| PRESETS.get(i)) {
+                        this.custom_hex_for = None;
+                        this.owner
+                            .update(cx, |n, cx| n.start_custom_from(*preset, cx));
+                    }
+                })
+            },
         );
         let light = t!("settings-theme-light");
         let dark_name = t!("settings-theme-dark");
-        let editing_name = t!("settings-custom-editing");
+        let editing_name = setting!(
+            Appearance,
+            "custom-editing",
+            "settings-custom-editing",
+            "settings-custom-editing-detail",
+            keywords = ["custom colors"],
+            target_id = |_| ("colors-tile", 0usize).into()
+        );
         let editing = row(
             t,
-            &editing_name,
-            &t!("settings-custom-editing-detail"),
+            &editing_name.label(),
+            &editing_name.detail(),
             self.choice_with(
                 t,
-                "custom-editing",
-                &editing_name,
+                editing_name.id,
+                &editing_name.label(),
                 &[light.as_ref(), dark_name.as_ref()],
                 dark as usize,
                 cx,
@@ -4185,15 +4804,22 @@ impl SettingsWindow {
         );
         let in_color = t!("settings-custom-icons-color");
         let one_color = t!("settings-custom-icons-plain");
-        let icons_name = t!("settings-custom-icons");
+        let icons_name = setting!(
+            Appearance,
+            "custom-icons",
+            "settings-custom-icons",
+            "settings-custom-icons-detail",
+            keywords = ["custom colors"],
+            target_id = |_| ("colors-tile", 0usize).into()
+        );
         let icons = row(
             t,
-            &icons_name,
-            &t!("settings-custom-icons-detail"),
+            &icons_name.label(),
+            &icons_name.detail(),
             self.choice_with(
                 t,
-                "custom-icons",
-                &icons_name,
+                icons_name.id,
+                &icons_name.label(),
                 &[in_color.as_ref(), one_color.as_ref()],
                 side.sidebar_icons_plain as usize,
                 cx,
@@ -4386,6 +5012,10 @@ impl SettingsWindow {
         pick: impl Fn(&mut Self, usize, &mut Context<Self>) + Clone + 'static,
     ) -> AnyElement {
         const GAP: f32 = 16.;
+        // The picture's corners, and the focus ring's round the whole tile.
+        const TILE_RADIUS: f32 = 10.;
+        // The room over and under a picture's name.
+        const LABEL_ROOM: f32 = 6.;
         // As many to a row as leaves room for the longest name, the rows even; a short row
         // keeps the others' widths, with empty room at its end.
         let least = options
@@ -4404,18 +5034,22 @@ impl SettingsWindow {
                 preview.style().aspect_ratio = Some(150. / 92.);
                 div()
                     .id((id, i))
-                    .stop(self.stops.get((id, i), cx), t)
+                    // The ring's corners are the picture's, so the two meet as one band.
+                    .stop(
+                        self.stops.get((id, i), cx).round(TILE_RADIUS).overlap(1.),
+                        t,
+                    )
                     .flex_1()
                     .min_w(dp(0.))
                     .flex()
                     .flex_col()
-                    .gap(dp(8.))
+                    .gap(dp(LABEL_ROOM))
                     .cursor_pointer()
                     .child(
                         preview
                             .flex()
                             .w_full()
-                            .rounded(dp(10.))
+                            .rounded(dp(TILE_RADIUS))
                             .overflow_hidden()
                             .border_2()
                             .border_color(if on { t.violet } else { t.border })
@@ -4425,6 +5059,8 @@ impl SettingsWindow {
                         div()
                             .flex()
                             .justify_center()
+                            // As much room under the name as over it: centred in the ring.
+                            .pb(dp(LABEL_ROOM))
                             .whitespace_nowrap()
                             .text_color(if on { t.text } else { t.text2 })
                             .when(on, |d| d.font_weight(FontWeight::MEDIUM))
@@ -4595,7 +5231,15 @@ impl SettingsWindow {
             });
         let label = div()
             .font_weight(FontWeight::MEDIUM)
-            .child(t!("settings-apple-contacts"))
+            .child(
+                setting!(
+                    Privacy,
+                    "apple-contacts-switch",
+                    "settings-apple-contacts",
+                    available = |_| super::apple_contacts::ON_THIS_SYSTEM
+                )
+                .label(),
+            )
             .into_any_element();
         let card = div()
             .when(disabled, |d| {
@@ -4652,9 +5296,12 @@ impl SettingsWindow {
         let secure_dns = self.owner.read(cx).settings.secure_dns;
         let rows = vec![self.toggle(
             t,
-            "secure-dns",
-            &t!("settings-encrypted-dns"),
-            &t!("settings-encrypted-dns-detail"),
+            setting!(
+                Privacy,
+                "secure-dns",
+                "settings-encrypted-dns",
+                "settings-encrypted-dns-detail"
+            ),
             secure_dns,
             cx,
             |n| n.settings.secure_dns = !n.settings.secure_dns,
@@ -4690,7 +5337,8 @@ impl SettingsWindow {
                 // The places of the sources shown above and below, for ↑ and ↓ on the grip.
                 let above = at.checked_sub(1).map(|a| order[a]);
                 let below = order.get(at + 1).copied();
-                let (label, detail) = source_words(source);
+                let source_setting = source_setting(source);
+                let (label, detail) = (source_setting.label(), source_setting.detail());
                 let id = setting.id.clone();
                 let flip = id.clone();
                 // The row as it shows, for its card while it is dragged (`glide::lifted`).
@@ -4722,7 +5370,7 @@ impl SettingsWindow {
                     .child(
                         switch(t, setting.enabled)
                             .id(("picture-source", i))
-                            .stop(self.stops.get(("picture-source", i), cx).round(10.5), t)
+                            .stop(self.stops.get(source_setting.id, cx).round(10.5), t)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 let flip = flip.clone();
                                 this.owner.update(cx, |n, cx| {
@@ -4797,7 +5445,12 @@ impl SettingsWindow {
             n.settings.reader_images,
             n.settings.space_next_unread,
         );
-        let mark_label = t!("settings-mark-read");
+        let mark_label = setting!(
+            Reading,
+            "mark",
+            "settings-mark-read",
+            keywords = ["manually", "delay", "opened"]
+        );
         let mark_options = [
             t!("settings-mark-read-opened"),
             t!("settings-mark-read-after", n = 2),
@@ -4806,12 +5459,12 @@ impl SettingsWindow {
         let mark_options: Vec<&str> = mark_options.iter().map(|o| o.as_ref()).collect();
         let mark_row = row(
             t,
-            &mark_label,
+            &mark_label.label(),
             "",
             self.choice(
                 t,
-                "mark",
-                &mark_label,
+                mark_label.id,
+                &mark_label.label(),
                 &mark_options,
                 match mark {
                     MarkRead::Open => 0,
@@ -4826,18 +5479,24 @@ impl SettingsWindow {
             mark_row,
             self.toggle(
                 t,
-                "space-next-unread",
-                &t!("settings-space-next-unread"),
-                &t!("settings-space-next-unread-detail"),
+                setting!(
+                    Reading,
+                    "space-next-unread",
+                    "settings-space-next-unread",
+                    "settings-space-next-unread-detail"
+                ),
                 space_next_unread,
                 cx,
                 |n| n.settings.space_next_unread = !n.settings.space_next_unread,
             ),
             self.toggle(
                 t,
-                "original",
-                &t!("settings-original"),
-                &t!("settings-original-detail"),
+                setting!(
+                    Reading,
+                    "original",
+                    "settings-original",
+                    "settings-original-detail"
+                ),
                 original,
                 cx,
                 |n| {
@@ -4847,9 +5506,12 @@ impl SettingsWindow {
             ),
             self.toggle(
                 t,
-                "images",
-                &t!("settings-images"),
-                &t!("settings-images-detail"),
+                setting!(
+                    Reading,
+                    "images",
+                    "settings-images",
+                    "settings-images-detail"
+                ),
                 images,
                 cx,
                 |n| {
@@ -4859,9 +5521,12 @@ impl SettingsWindow {
             ),
             self.toggle(
                 t,
-                "reader-images",
-                &t!("settings-reader-images"),
-                &t!("settings-reader-images-detail"),
+                setting!(
+                    Reading,
+                    "reader-images",
+                    "settings-reader-images",
+                    "settings-reader-images-detail"
+                ),
                 reader_images,
                 cx,
                 |n| {
@@ -4881,8 +5546,14 @@ impl SettingsWindow {
     /// explanation says it only matters while the switch is off.
     fn images_from(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let entries = self.owner.read(cx).settings.images_from.clone();
-        let title = t!("settings-images-from");
-        let what = t!("settings-images-from-what");
+        let trusted = setting!(
+            Reading,
+            "images-from",
+            "settings-images-from",
+            "settings-images-from-what",
+            keywords = ["allowed senders", "trusted domains"]
+        );
+        let what = trusted.detail();
         let how = t!("settings-images-from-how");
         let note = |says: String| {
             div()
@@ -4893,10 +5564,15 @@ impl SettingsWindow {
         };
         if entries.is_empty() {
             return vec![
-                group(
+                self.setting_group(
                     t,
-                    Some(&title),
-                    vec![row(t, &t!("settings-images-from-none"), &how, div())],
+                    trusted,
+                    group(
+                        t,
+                        None,
+                        vec![row(t, &t!("settings-images-from-none"), &how, div())],
+                    ),
+                    cx,
                 ),
                 note(what.to_string()),
             ];
@@ -4926,7 +5602,10 @@ impl SettingsWindow {
                 )
             })
             .collect();
-        vec![group(t, Some(&title), rows), note(format!("{what} {how}"))]
+        vec![
+            self.setting_group(t, trusted, group(t, None, rows), cx),
+            note(format!("{what} {how}")),
+        ]
     }
 
     fn composing(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -4937,7 +5616,12 @@ impl SettingsWindow {
             n.settings.done_after_answer,
             n.settings.attachment_reminder,
         );
-        let undo_label = t!("settings-undo-send");
+        let undo_label = setting!(
+            Composing,
+            "undo",
+            "settings-undo-send",
+            keywords = ["delay", "cancel"]
+        );
         let undo_options = [
             t!("settings-undo-send-off"),
             t!("settings-seconds", n = 5),
@@ -4948,12 +5632,12 @@ impl SettingsWindow {
         let undo_options: Vec<&str> = undo_options.iter().map(|o| o.as_ref()).collect();
         let undo_row = row(
             t,
-            &undo_label,
+            &undo_label.label(),
             "",
             self.choice(
                 t,
-                "undo",
-                &undo_label,
+                undo_label.id,
+                &undo_label.label(),
                 &undo_options,
                 match undo {
                     0 => 0,
@@ -4966,23 +5650,33 @@ impl SettingsWindow {
                 |n, i| n.settings.undo_send = [0, 6, 10, 20, 30][i],
             ),
         );
-        let quote_row = self.toggle(t, "quote", &t!("settings-quote"), "", quote, cx, |n| {
-            n.settings.quote_replies = !n.settings.quote_replies
-        });
+        let quote_row = self.toggle(
+            t,
+            setting!(Composing, "quote", "settings-quote"),
+            quote,
+            cx,
+            |n| n.settings.quote_replies = !n.settings.quote_replies,
+        );
         let done_row = self.toggle(
             t,
-            "done-after-answer",
-            &t!("settings-done-after-answer"),
-            &t!("settings-done-after-answer-detail"),
+            setting!(
+                Composing,
+                "done-after-answer",
+                "settings-done-after-answer",
+                "settings-done-after-answer-detail"
+            ),
             done,
             cx,
             |n| n.settings.done_after_answer = !n.settings.done_after_answer,
         );
         let remind_row = self.toggle(
             t,
-            "attachment-reminder",
-            &t!("settings-attachment-reminder"),
-            &t!("settings-attachment-reminder-detail"),
+            setting!(
+                Composing,
+                "attachment-reminder",
+                "settings-attachment-reminder",
+                "settings-attachment-reminder-detail"
+            ),
             remind,
             cx,
             |n| n.settings.attachment_reminder = !n.settings.attachment_reminder,
@@ -5001,7 +5695,16 @@ impl SettingsWindow {
                 0,
                 row(
                     t,
-                    &t!("settings-send-from"),
+                    &setting!(
+                        Composing,
+                        "send-from-account",
+                        "settings-send-from",
+                        "settings-send-from-detail",
+                        keywords = ["default account"],
+                        available = |n| n.settings.on_accounts().count() >= 2
+                            && n.settings.default_account().is_some()
+                    )
+                    .label(),
                     &t!("settings-send-from-detail"),
                     field,
                 ),
@@ -5012,18 +5715,51 @@ impl SettingsWindow {
         let by_address = self.alias_signatures(t, cx);
         let mut groups = vec![
             group(t, None, rows),
-            group(t, Some(&t!("settings-addresses")), addresses),
+            self.setting_group(
+                t,
+                setting!(
+                    Composing,
+                    "addresses",
+                    "settings-addresses",
+                    keywords = ["aliases", "send as", "reply to", "identity"]
+                ),
+                group(t, None, addresses),
+                cx,
+            ),
             div()
                 .px(dp(4.))
                 .mt(dp(-4.))
                 .child(meta(caption, t.text3))
                 .into_any_element(),
-            group(t, Some(&t!("settings-signatures")), signatures),
+            self.setting_group(
+                t,
+                setting!(
+                    Composing,
+                    "signatures",
+                    "settings-signatures",
+                    keywords = ["default", "html", "editor", "logo"]
+                ),
+                group(t, None, signatures),
+                cx,
+            ),
         ];
         if !by_address.is_empty() {
             groups.push(group(
                 t,
-                Some(&t!("settings-signatures-by-address")),
+                Some(
+                    &setting!(
+                        Composing,
+                        "signatures-by-address",
+                        "settings-signatures-by-address",
+                        keywords = ["gmail", "alias"],
+                        target_id = |_| "signatures".into(),
+                        available = |n| n.settings.accounts.iter().any(|a| {
+                            !a.aliases.is_empty()
+                                || can_import_signature(n, &a.id, &a.own.gmail_signature)
+                        })
+                    )
+                    .label(),
+                ),
                 by_address,
             ));
         }
@@ -5075,11 +5811,7 @@ impl SettingsWindow {
         let mut rows = Vec::new();
         // The account's own address: its signature is the account's default (the chips
         // above), so only Gmail's is offered here, while there is one to add.
-        if !account.own.gmail_signature.is_empty()
-            && !n
-                .settings
-                .has_signature_html(&account_id, &account.own.gmail_signature)
-        {
+        if can_import_signature(n, &account_id, &account.own.gmail_signature) {
             let (id, address) = (account_id.clone(), account.email.clone());
             let html = account.own.gmail_signature.clone();
             rows.push(row(
@@ -5113,10 +5845,7 @@ impl SettingsWindow {
                     .position(|(s, _)| s == id)
                     .map_or(0, |k| k + 2),
             };
-            let importable = !alias.gmail_signature.is_empty()
-                && !n
-                    .settings
-                    .has_signature_html(&account_id, &alias.gmail_signature);
+            let importable = can_import_signature(n, &account_id, &alias.gmail_signature);
             let (account_default, no_signature) = (
                 t!("settings-signature-account-default"),
                 t!("settings-signature-none"),
@@ -5340,7 +6069,16 @@ impl SettingsWindow {
         let focus = self.nickname.read(cx).focus_handle(cx);
         let name_row = row(
             t,
-            &t!("settings-account-nickname"),
+            &setting!(
+                Accounts,
+                "account-nickname",
+                "settings-account-nickname",
+                "settings-account-nickname-detail",
+                keywords = ["nickname"],
+                target_id = edit_account_target,
+                available = has_account
+            )
+            .label(),
             &t!("settings-account-nickname-detail"),
             div()
                 .relative()
@@ -5374,9 +6112,53 @@ impl SettingsWindow {
         };
         let color_row = stacked_row(
             t,
-            &t!("settings-account-color"),
+            &setting!(
+                Accounts,
+                "account-color",
+                "settings-account-color",
+                "settings-account-color-detail",
+                keywords = ["colour", "tint"],
+                target_id = edit_account_target,
+                available = has_account
+            )
+            .label(),
             &t!("settings-account-color-detail"),
             swatches,
+        );
+        // The colour behind its initials wherever it shows without a photo (its mail
+        // included), as a sender's from a click on their avatar.
+        let face_swatches = {
+            let email = account.email.clone();
+            let picked = self
+                .owner
+                .read(cx)
+                .settings
+                .avatar_color(&email)
+                .map(str::to_string);
+            crate::ui::color_swatches(t, "account-face-color", picked.as_deref(), |color| {
+                let email = email.clone();
+                Box::new(cx.listener(move |this, _, _, cx| {
+                    let email = email.clone();
+                    this.set(cx, move |n| {
+                        n.settings.set_avatar_color(&email, color);
+                    });
+                }))
+            })
+        };
+        let face_row = stacked_row(
+            t,
+            &setting!(
+                Accounts,
+                "account-avatar-color",
+                "settings-account-avatar-color",
+                "settings-account-avatar-color-detail",
+                keywords = ["colour", "initials", "avatar", "picture"],
+                target_id = edit_account_target,
+                available = has_account
+            )
+            .label(),
+            &t!("settings-account-avatar-color-detail"),
+            face_swatches,
         );
         // Signing in again: the provider's sign-in, its servers and password, or a token.
         let (provider, provider_name) = provider_of(&account);
@@ -5439,6 +6221,7 @@ impl SettingsWindow {
         let mut first = vec![
             name_row,
             color_row,
+            face_row,
             row(
                 t,
                 &t!("settings-mute-new-mail"),
@@ -5450,14 +6233,423 @@ impl SettingsWindow {
         first.extend(self.account_space_row(t, &account.id, cx));
         let mut out = vec![
             group(t, None, first),
-            group(t, Some(&t!("settings-account-sign-in")), sign_in),
+            group(
+                t,
+                Some(
+                    &setting!(
+                        Accounts,
+                        "account-sign-in",
+                        "settings-account-sign-in",
+                        keywords = [
+                            "password",
+                            "credentials",
+                            "imap",
+                            "smtp",
+                            "jmap",
+                            "servers",
+                            "token",
+                            "login"
+                        ],
+                        target_id = edit_account_target,
+                        available = has_account
+                    )
+                    .label(),
+                ),
+                sign_in,
+            ),
         ];
         if account.kind() == AccountKind::Microsoft {
             out.push(self.shared_mailboxes(t, &account, cx));
         }
+        out.extend(self.mailboxes_group(t, &account, cx));
         out.push(self.smime_group(t, &account, cx));
         out.extend(self.account_storage(t, &account.id, cx));
         out
+    }
+
+    /// An account's page › Mailboxes: the folder each of Archive, Trash, Spam, Sent and
+    /// Drafts uses, the server's own unless another is picked (`settings::Mailboxes`).
+    /// Gmail, signed in with Google or over IMAP, picks only a label Archive adds.
+    fn mailboxes_group(
+        &self,
+        t: &Theme,
+        account: &crate::settings::AccountRef,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        use nimbra_core::mail::Role;
+        use nimbra_core::settings::Mailboxes;
+        // Gmail, signed in with Google or over IMAP: a folder is a label, so only Archive.
+        let gmail = is_gmail(account);
+        let n = self.owner.read(cx);
+        let client = n.client_for(Some(&account.id));
+        let doing = client
+            .as_ref()
+            .map(|c| c.role_folders())
+            .unwrap_or_default();
+        // Just changed: until the account's new connection has listed its folders, which
+        // one does each job is not known yet (`set_mailbox`).
+        let settling = n.mailboxes_settling.get(&account.id).is_some_and(|was| {
+            let now = client
+                .as_ref()
+                .map_or(0, |c| Arc::as_ptr(c) as *const () as usize);
+            now == *was || (!gmail && doing.is_empty())
+        });
+        // Not listed on this connection yet: list them once, and draw again. An account not
+        // shown has its labels as listed now (a folder given a job is no label any more).
+        if let Some(client) = client.clone().filter(|_| doing.is_empty())
+            && self
+                .mailboxes_listed
+                .borrow_mut()
+                .insert(Arc::as_ptr(&client) as *const () as usize)
+        {
+            let id = account.id.clone();
+            cx.spawn(async move |this, cx| {
+                let listed = cx
+                    .background_spawn(async move { client.labels().ok() })
+                    .await;
+                this.update(cx, |this, cx| {
+                    if let Some(listed) = listed {
+                        this.owner
+                            .update(cx, |n, cx| n.relisted_elsewhere(&id, listed, cx));
+                    }
+                    cx.notify()
+                })
+                .ok();
+            })
+            .detach();
+        }
+        // The server's own folder for each job, as last seen doing it: neither offered for
+        // a job (core gives a job only to a folder the server gives none), and named in
+        // the first option.
+        let mut defaults = self.mailbox_defaults.borrow_mut();
+        if !settling {
+            for (role, folder) in &doing {
+                if account.mailboxes.get(*role) != Some(folder.id.as_str()) {
+                    defaults.insert((account.id.clone(), *role), folder.clone());
+                }
+            }
+        }
+        let own: Vec<String> = defaults
+            .iter()
+            .filter(|((id, _), _)| *id == account.id)
+            .map(|(_, folder)| folder.id.clone())
+            .collect();
+        let labels = n.labels_of(&account.id).to_vec();
+        let roles: &[Role] = if gmail {
+            &[Role::Archive]
+        } else {
+            &Mailboxes::ROLES
+        };
+        let rows = roles
+            .iter()
+            .map(|&role| {
+                // Search leaves the account's page for its pencil on Accounts, as for the
+                // account's other rows; only accounts that aren't Gmail have the last four.
+                let setting = match role {
+                    Role::Archive => setting!(
+                        Accounts,
+                        "mailbox-archive",
+                        "settings-mailbox-archive",
+                        keywords = ["mailbox", "folder", "label"],
+                        target_id = edit_account_target,
+                        available = has_account
+                    ),
+                    Role::Trash => setting!(
+                        Accounts,
+                        "mailbox-trash",
+                        "settings-mailbox-trash",
+                        keywords = ["mailbox", "folder", "bin", "deleted"],
+                        target_id = folder_account_target,
+                        available = has_folder_account
+                    ),
+                    Role::Spam => setting!(
+                        Accounts,
+                        "mailbox-spam",
+                        "settings-mailbox-spam",
+                        keywords = ["mailbox", "folder", "junk"],
+                        target_id = folder_account_target,
+                        available = has_folder_account
+                    ),
+                    Role::Sent => setting!(
+                        Accounts,
+                        "mailbox-sent",
+                        "settings-mailbox-sent",
+                        keywords = ["mailbox", "folder", "sent items"],
+                        target_id = folder_account_target,
+                        available = has_folder_account
+                    ),
+                    _ => setting!(
+                        Accounts,
+                        "mailbox-drafts",
+                        "settings-mailbox-drafts",
+                        keywords = ["mailbox", "folder"],
+                        target_id = folder_account_target,
+                        available = has_folder_account
+                    ),
+                };
+                let (id, label) = (setting.id, setting.label());
+                let free = offered_folders(&labels, &doing, &own, &account.mailboxes, role);
+                let chosen = account.mailboxes.get(role);
+                // Known to be gone: the server's own does the job (`chosen_roles`).
+                let missing = !settling
+                    && chosen.is_some_and(|chosen| {
+                        if gmail {
+                            !free.is_empty() && !free.iter().any(|l| l.id == chosen)
+                        } else {
+                            !doing.is_empty()
+                                && !doing.iter().any(|(r, l)| *r == role && l.id == chosen)
+                        }
+                    });
+                // The server's own by name, once seen doing the job.
+                let server = match defaults.get(&(account.id.clone(), role)) {
+                    _ if gmail => t!("settings-mailbox-all-mail").to_string(),
+                    Some(folder) => {
+                        t!("settings-mailbox-default", name = folder.name.as_str()).to_string()
+                    }
+                    None => t!("settings-mailbox-server").to_string(),
+                };
+                // As a tree, as Move to lays the folders out; the server's own first.
+                let picks = super::labels::pick_tree(&free, &t!("app-view-inbox"));
+                let mut options: Vec<String> = vec![server];
+                let mut ids: Vec<Option<String>> = vec![None];
+                let mut tree = vec![OptionTree::default()];
+                let at = |item: usize| picks.iter().position(|p| p.item == item).map(|i| i + 1);
+                for pick in &picks {
+                    options.push(pick.whole.clone());
+                    ids.push(Some(free[pick.item].id.clone()));
+                    tree.push(OptionTree {
+                        depth: pick.depth,
+                        own: if pick.inbox {
+                            pick.whole.clone()
+                        } else {
+                            pick.own.clone()
+                        },
+                        above: pick.above.iter().filter_map(|a| at(*a)).collect(),
+                        parent: pick.parent,
+                    });
+                }
+                let selected = match chosen {
+                    _ if missing => 0,
+                    Some(chosen) => ids
+                        .iter()
+                        .position(|id| id.as_deref() == Some(chosen))
+                        .unwrap_or(0),
+                    None => 0,
+                };
+                let detail = if missing {
+                    t!("settings-mailbox-missing").to_string()
+                } else if chosen.is_some() && matches!(role, Role::Trash | Role::Spam) {
+                    // Emptying it deletes all that is in the folder picked, for good.
+                    t!("settings-mailbox-emptied").to_string()
+                } else if gmail {
+                    t!("settings-mailbox-gmail-detail").to_string()
+                } else {
+                    String::new()
+                };
+                let names = options.clone();
+                let options: Vec<&str> = options.iter().map(String::as_str).collect();
+                let account_id = account.id.clone();
+                row(
+                    t,
+                    &label,
+                    &detail,
+                    self.choice_tree(
+                        t,
+                        id,
+                        &options,
+                        Some(tree),
+                        selected,
+                        cx,
+                        move |this, i, cx| {
+                            let pick = MailboxPick {
+                                account: account_id.clone(),
+                                role,
+                                label: ids.get(i).cloned().flatten(),
+                                name: names.get(i).cloned().unwrap_or_default(),
+                                stop: id,
+                            };
+                            this.pick_mailbox(pick, cx);
+                        },
+                    ),
+                )
+            })
+            .collect();
+        // One job to pick on Gmail (Archive), so one behavior. Search finds the singular
+        // through the plural, which starts with it.
+        let title = if gmail {
+            t!("settings-mailbox-behavior")
+        } else {
+            setting!(
+                Accounts,
+                "mailbox-behaviors",
+                "settings-mailbox-behaviors",
+                keywords = [
+                    "folders", "archive", "trash", "spam", "junk", "sent", "drafts"
+                ],
+                target_id = edit_account_target,
+                available = has_account
+            )
+            .label()
+        };
+        Some(group(t, Some(&title), rows))
+    }
+
+    /// A folder picked for a job on an account's page: saved, and the account's connection
+    /// built again to use it (`Nimbra::set_mailbox`). Another folder for Trash or Spam asks
+    /// first, in a dialog: emptying either deletes everything in it for good.
+    fn pick_mailbox(&mut self, pick: MailboxPick, cx: &mut Context<Self>) {
+        use nimbra_core::mail::Role;
+        let now = self
+            .owner
+            .read(cx)
+            .settings
+            .accounts
+            .iter()
+            .find(|a| a.id == pick.account)
+            .and_then(|a| a.mailboxes.get(pick.role).map(str::to_string));
+        if pick.label.is_some()
+            && pick.label != now
+            && matches!(pick.role, Role::Trash | Role::Spam)
+        {
+            self.dialog_return = Some(self.stops.handle(pick.stop, cx));
+            self.confirm_mailbox = Some(pick);
+            self.pending_focus = Some(self.dialog_focus.clone());
+            cx.notify();
+            return;
+        }
+        self.owner.update(cx, |n, cx| {
+            n.set_mailbox(&pick.account, pick.role, pick.label, cx)
+        });
+        cx.notify();
+    }
+
+    fn cancel_mailbox(&mut self, cx: &mut Context<Self>) {
+        self.confirm_mailbox = None;
+        self.dialog_closed();
+        cx.notify();
+    }
+
+    fn confirm_mailbox(&mut self, cx: &mut Context<Self>) {
+        if let Some(pick) = self.confirm_mailbox.take() {
+            self.owner.update(cx, |n, cx| {
+                n.set_mailbox(&pick.account, pick.role, pick.label, cx)
+            });
+        }
+        self.dialog_closed();
+        cx.notify();
+    }
+
+    /// "Use “Old mail” as Trash?": the dialog a folder picked for Trash or Spam asks first.
+    fn mailbox_dialog(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let pick = self.confirm_mailbox.as_ref()?;
+        let folder = pick.name.as_str();
+        let (title, action) = if pick.role == nimbra_core::mail::Role::Spam {
+            (
+                t!("settings-mailbox-spam-title", folder = folder),
+                t!("settings-mailbox-use-spam"),
+            )
+        } else {
+            (
+                t!("settings-mailbox-trash-title", folder = folder),
+                t!("settings-mailbox-use-trash"),
+            )
+        };
+        let danger = div()
+            .id("confirm-mailbox")
+            .flex()
+            .flex_none()
+            .items_center()
+            .px(dp(14.))
+            .py(dp(6.))
+            .rounded(dp(9.))
+            .bg(t.rose)
+            .text_color(gpui::white())
+            .font_weight(FontWeight::SEMIBOLD)
+            .cursor_pointer()
+            .hover(|s| s.opacity(0.9))
+            .child(action)
+            .on_click(cx.listener(|this, _, _, cx| this.confirm_mailbox(cx)));
+        Some(
+            div()
+                .id("mailbox-dialog-scrim")
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(t.scrim)
+                .occlude()
+                .track_focus(&self.dialog_focus)
+                // Escape is the app's Dismiss (bound before the keys get here): the dialog
+                // takes it first, being deeper than the window's own.
+                .on_action(cx.listener(|this, _: &Dismiss, _, cx| this.cancel_mailbox(cx)))
+                .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
+                    match event.keystroke.key.as_str() {
+                        // Return does the button with the focus: Cancel, or the other.
+                        "enter" if this.dialog_buttons[0].is_focused(window) => {
+                            this.cancel_mailbox(cx)
+                        }
+                        "enter" => this.confirm_mailbox(cx),
+                        _ => {}
+                    }
+                }))
+                .on_mouse_down(
+                    gpui::MouseButton::Left,
+                    cx.listener(|this, _, _, cx| this.cancel_mailbox(cx)),
+                )
+                .child(
+                    div()
+                        .id("mailbox-dialog")
+                        .role(gpui::Role::AlertDialog)
+                        .w(dp(400.))
+                        .max_w(gpui::relative(0.9))
+                        .flex()
+                        .flex_col()
+                        .gap(dp(10.))
+                        .p(dp(24.))
+                        .rounded(dp(16.))
+                        .bg(t.raised)
+                        .border_1()
+                        .border_color(t.border_strong)
+                        .shadow(vec![shadow(
+                            c(0x000000, if t.dark { 0.6 } else { 0.2 }),
+                            24.,
+                            60.,
+                            -10.,
+                        )])
+                        .own_press()
+                        .child(
+                            div()
+                                .text_size(dp(15.))
+                                .line_height(dp(20.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(title),
+                        )
+                        .child(
+                            div()
+                                .text_color(t.text2)
+                                .child(t!("settings-mailbox-emptied")),
+                        )
+                        .child(
+                            crate::ui::dialog_buttons(
+                                None,
+                                [
+                                    button(t, ButtonKind::Secondary, &t!("settings-cancel"), None)
+                                        .id("cancel-mailbox")
+                                        .map(|b| self.dialog_button(b, 0, t))
+                                        .press_soft()
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| this.cancel_mailbox(cx)),
+                                        )
+                                        .into_any_element(),
+                                    self.dialog_button(danger, 1, t).into_any_element(),
+                                ],
+                            )
+                            .pt(dp(10.)),
+                        ),
+                )
+                .into_any_element(),
+        )
     }
 
     /// The address field is for the account shown, with a placeholder at its domain; what
@@ -5562,7 +6754,34 @@ impl SettingsWindow {
                 .child(meta(t!("settings-account-shared-detail"), t.text3))
                 .into_any_element(),
         );
-        group(t, Some(&t!("settings-account-shared")), rows)
+        group(
+            t,
+            Some(
+                &setting!(
+                    Accounts,
+                    "shared-mailboxes",
+                    "settings-account-shared",
+                    "settings-account-shared-detail",
+                    keywords = ["microsoft", "outlook"],
+                    target_id = |n| (
+                        "edit-account",
+                        n.settings
+                            .accounts
+                            .iter()
+                            .position(|a| a.kind() == AccountKind::Microsoft
+                                && !n.settings.off_accounts.contains(&a.id))
+                            .unwrap_or(0)
+                    )
+                        .into(),
+                    available = |n| n
+                        .settings
+                        .on_accounts()
+                        .any(|a| a.kind() == AccountKind::Microsoft)
+                )
+                .label(),
+            ),
+            rows,
+        )
     }
 
     /// Checks with Microsoft that the address typed can be opened (in the background; Add
@@ -5638,8 +6857,7 @@ impl SettingsWindow {
         account: Option<String>,
         keep: nimbra_core::mailstore::Window,
         detail: &str,
-        hint: &str,
-        bar: Option<(f32, f32)>,
+        kept: super::kept::KeptHint,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         use nimbra_core::mailstore::Window;
@@ -5690,9 +6908,10 @@ impl SettingsWindow {
                     }),
             )
             .child(choice)
-            .when(!hint.is_empty() || bar.is_some(), |d| {
-                d.child(kept_status(t, hint, bar))
-            })
+            .when(
+                !kept.hint.is_empty() || kept.bar.is_some() || kept.paused.is_some(),
+                |d| d.child(kept_status(t, kept)),
+            )
             .into_any_element()
     }
 
@@ -5708,9 +6927,9 @@ impl SettingsWindow {
         let keep_row = {
             let owner = self.owner.read(cx);
             let keep = owner.settings.keep_mail_of(account);
-            let (hint, bar) = owner.kept_hint(account);
+            let kept = owner.kept_hint(account);
             let id = Some(account.to_string());
-            self.keep_mail_row(t, "keep-mail-account", id, keep, "", &hint, bar, cx)
+            self.keep_mail_row(t, "keep-mail-account", id, keep, "", kept, cx)
         };
         let mine = usage.of(account).copied().unwrap_or_default();
         let size = crate::storage::size(mine.bytes);
@@ -5774,7 +6993,15 @@ impl SettingsWindow {
         let id = account.to_string();
         let clear_row = row(
             t,
-            &t!("settings-account-clear"),
+            &setting!(
+                Accounts,
+                "account-clear",
+                "settings-account-clear",
+                keywords = ["cache", "free space", "storage"],
+                target_id = edit_account_target,
+                available = has_account
+            )
+            .label(),
             &t!("settings-account-clear-detail", size = size.as_str()),
             button(
                 t,
@@ -5800,7 +7027,17 @@ impl SettingsWindow {
         );
         Some(group(
             t,
-            Some(&t!("settings-account-storage")),
+            Some(
+                &setting!(
+                    Accounts,
+                    "account-storage",
+                    "settings-account-storage",
+                    keywords = ["retention", "offline"],
+                    target_id = edit_account_target,
+                    available = has_account
+                )
+                .label(),
+            ),
             vec![keep_row, used_row, clear_row],
         ))
     }
@@ -5874,7 +7111,20 @@ impl SettingsWindow {
             let focus = self.own_name.read(cx).focus_handle(cx);
             rows.push(row(
                 t,
-                &t!("settings-addresses-name"),
+                &setting!(
+                    Composing,
+                    "sender-name",
+                    "settings-addresses-name",
+                    "settings-addresses-name-detail",
+                    keywords = ["sender", "from"],
+                    target_id = |_| "addresses".into(),
+                    available = |n| n
+                        .settings
+                        .accounts
+                        .iter()
+                        .any(|a| a.kind() != AccountKind::Gmail)
+                )
+                .label(),
                 &t!("settings-addresses-name-detail"),
                 div()
                     .relative()
@@ -5994,7 +7244,15 @@ impl SettingsWindow {
         if gmail {
             rows.push(row(
                 t,
-                &t!("settings-addresses-add-gmail"),
+                &setting!(
+                    Composing,
+                    "address-add",
+                    "settings-addresses-add-gmail",
+                    keywords = ["alias", "identity", "send as"],
+                    target_id = |_| "addresses".into(),
+                    available = |n| !n.settings.accounts.is_empty()
+                )
+                .label(),
                 &t!("settings-addresses-add-gmail-detail"),
                 button(
                     t,
@@ -6330,7 +7588,15 @@ impl SettingsWindow {
         let editing = self.sig_editing(cx);
         self.sync_name(editing.as_ref(), cx);
         let n = self.owner.read(cx);
-        let several = n.signature_accounts().len() >= 2;
+        let sharing = setting!(
+            Composing,
+            "sig-shared",
+            "settings-signature-shared",
+            "settings-signature-shared-detail",
+            target_id = |_| "signatures".into(),
+            available = |n| n.signature_accounts().len() >= 2,
+        );
+        let several = sharing.is_available(n);
         let photo = n.photos.get(&account).cloned();
         let list: Vec<(String, String, bool)> = n
             .settings
@@ -6406,7 +7672,14 @@ impl SettingsWindow {
             button(
                 t,
                 ButtonKind::Secondary,
-                &t!("settings-signature-new"),
+                &setting!(
+                    Composing,
+                    "sig-new",
+                    "settings-signature-new",
+                    keywords = ["signature"],
+                    available = |n| !n.signature_accounts().is_empty()
+                )
+                .label(),
                 None,
             )
             .id("sig-new")
@@ -6567,7 +7840,15 @@ impl SettingsWindow {
                     button(
                         t,
                         ButtonKind::Secondary,
-                        &t!("settings-signature-make-default"),
+                        &setting!(
+                            Composing,
+                            "signature-default",
+                            "settings-signature-make-default",
+                            keywords = ["signature"],
+                            target_id = |_| "signatures".into(),
+                            available = |n| !n.signature_accounts().is_empty()
+                        )
+                        .label(),
                         None,
                     )
                     .id("sig-none-default")
@@ -6584,15 +7865,9 @@ impl SettingsWindow {
                 if several {
                     let (id, shared, from) =
                         (signature.id.clone(), signature.shared, account.clone());
-                    rows.push(self.toggle(
-                        t,
-                        "sig-shared",
-                        &t!("settings-signature-shared"),
-                        &t!("settings-signature-shared-detail"),
-                        shared,
-                        cx,
-                        move |n| n.settings.set_signature_shared(&id, !shared, &from),
-                    ));
+                    rows.push(self.toggle(t, sharing, shared, cx, move |n| {
+                        n.settings.set_signature_shared(&id, !shared, &from)
+                    }));
                 }
                 rows.push(self.signature_editor(t, signature, default_id.as_ref(), cx));
                 rows.extend(self.signature_picture_rows(t, signature, cx));
@@ -6689,7 +7964,18 @@ impl SettingsWindow {
                         move |s| s.bg(rose.opacity(0.1)).border_color(rose.opacity(0.35))
                     })
                     .press_soft()
-                    .tooltip(tip(t.dark, t!("settings-signature-delete"), ""))
+                    .tooltip(tip(
+                        t.dark,
+                        setting!(
+                            Composing,
+                            "signature-delete",
+                            "settings-signature-delete",
+                            target_id = |_| "signatures".into(),
+                            available = |n| !n.settings.signatures.is_empty()
+                        )
+                        .label(),
+                        "",
+                    ))
                     .child(icon("trash", 15., t.rose))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.confirm_delete = Some(delete.clone());
@@ -6711,7 +7997,16 @@ impl SettingsWindow {
         let mode = self.sig_mode;
         let modes = [
             t!("settings-signature-text"),
-            t!("settings-signature-html"),
+            setting!(
+                Composing,
+                "signature-html",
+                "settings-signature-html",
+                "settings-signature-html-hint",
+                keywords = ["signature", "editor"],
+                target_id = |_| "signatures".into(),
+                available = |n| !n.signature_accounts().is_empty()
+            )
+            .label(),
             t!("settings-signature-preview"),
         ];
         let switch = self.choice_with(
@@ -7401,6 +8696,7 @@ impl SettingsWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let tree = self.list_tree.take();
         if let Some(handle) = self.sig_picker.take() {
             super::menus::remove_popup(handle, cx);
             return;
@@ -7408,6 +8704,23 @@ impl SettingsWindow {
         let dark = self.owner.read(cx).dark;
         let chips = std::mem::take(&mut self.list_chips);
         let (left, bottom, width) = anchor;
+        // The keys start on the item picked, and the folders it is in are open.
+        let at = accounts
+            .iter()
+            .position(|a| a.on)
+            .or_else(|| options.iter().position(|(_, on)| *on))
+            .unwrap_or(0);
+        let open: std::collections::HashSet<usize> = tree
+            .as_ref()
+            .and_then(|tree| tree.get(at))
+            .map(|row| row.above.iter().copied().collect())
+            .unwrap_or_default();
+        // As tall as the rows shown at first: a folder opened later scrolls.
+        let rows = tree.as_ref().map_or(options.len(), |tree| {
+            tree.iter()
+                .filter(|row| row.above.iter().all(|a| open.contains(a)))
+                .count()
+        });
         let (width, height) = if options.is_empty() {
             (
                 width.max(280.),
@@ -7423,8 +8736,7 @@ impl SettingsWindow {
             // At most MAX_OPTION_ROWS tall; the rest scrolls.
             (
                 width.max(longest + OPTION_ROW_CHROME),
-                (options.len() as f32).min(MAX_OPTION_ROWS) * OPTION_ROW
-                    + super::menus::ACCOUNT_LIST_CHROME,
+                (rows as f32).min(MAX_OPTION_ROWS) * OPTION_ROW + super::menus::ACCOUNT_LIST_CHROME,
             )
         };
         let margin = super::menus::MENU_MARGIN;
@@ -7445,27 +8757,24 @@ impl SettingsWindow {
             cx.new(|cx| {
                 // Closes on any click outside it (`popup::close_on_outside_click`).
                 crate::popup::close_on_outside_click(window, cx, margin, AccountPicker::close);
-                // The keys start on the item picked.
-                let at = accounts
-                    .iter()
-                    .position(|a| a.on)
-                    .or_else(|| options.iter().position(|(_, on)| *on))
-                    .unwrap_or(0);
-                // It opens with the item picked in view.
-                let scroll = gpui::ScrollHandle::new();
-                scroll.scroll_to_item(at);
-                AccountPicker {
+                let picker = AccountPicker {
                     owner,
                     pick,
                     accounts,
                     options,
                     chips,
+                    tree,
+                    open,
                     dark,
                     focus: cx.focus_handle(),
                     focused: false,
                     at,
-                    scroll,
-                }
+                    scroll: gpui::ScrollHandle::new(),
+                };
+                // It opens with the item picked in view.
+                let shown = picker.shown().iter().position(|i| *i == at).unwrap_or(0);
+                picker.scroll.scroll_to_item(shown);
+                picker
             })
         });
         self.sig_picker = opened.ok();
@@ -7750,15 +9059,27 @@ impl SettingsWindow {
                 preset = base.name()
             ),
         };
-        let label = t!("settings-shortcuts-keys-like");
+        let preset_setting = setting!(
+            Shortcuts,
+            "shortcut-preset",
+            "settings-shortcuts-keys-like",
+            keywords = [
+                "keyboard",
+                "bindings",
+                "preset",
+                "outlook",
+                "gmail",
+                "apple mail"
+            ]
+        );
         row(
             t,
-            &label,
+            &preset_setting.label(),
             &detail,
             self.choice_with(
                 t,
-                "shortcut-preset",
-                &label,
+                preset_setting.id,
+                &preset_setting.label(),
                 &names,
                 selected,
                 cx,
@@ -7775,7 +9096,7 @@ impl SettingsWindow {
                         this.reset_all_shortcuts(cx);
                     } else {
                         this.confirm_reset_shortcuts = true;
-                        this.dialog_return = Some(this.stops.handle("shortcut-preset", cx));
+                        this.dialog_return = Some(this.stops.handle(preset_setting.id, cx));
                         this.pending_focus = Some(this.dialog_focus.clone());
                         cx.notify();
                     }
@@ -7807,7 +9128,13 @@ impl SettingsWindow {
         };
         let notify_row = row(
             t,
-            &t!("settings-notify"),
+            &setting!(
+                Notifications,
+                "notify",
+                "settings-notify",
+                keywords = ["notifications", "alerts", "banners"]
+            )
+            .label(),
             detail,
             switch(t, on)
                 .id("notify")
@@ -7834,7 +9161,12 @@ impl SettingsWindow {
         );
         let folders = [inbox.as_ref(), all_folders.as_ref()];
         let all_detail = t!("settings-notify-all-folders-detail");
-        let about_label = t!("settings-notify-about");
+        let about_label = setting!(
+            Notifications,
+            "notify-about",
+            "settings-notify-about",
+            keywords = ["inbox", "all folders"]
+        );
         let about_picked = usize::from(about == NotifyAbout::AllFolders);
         let about_detail = if about == NotifyAbout::AllFolders {
             all_detail.as_ref()
@@ -7844,12 +9176,12 @@ impl SettingsWindow {
         let about_row = if on {
             row(
                 t,
-                &about_label,
+                &about_label.label(),
                 about_detail,
                 self.choice(
                     t,
-                    "notify-about",
-                    &about_label,
+                    about_label.id,
+                    &about_label.label(),
                     &folders,
                     about_picked,
                     cx,
@@ -7861,12 +9193,12 @@ impl SettingsWindow {
         } else {
             row(
                 t,
-                &about_label,
+                &about_label.label(),
                 about_detail,
                 div().opacity(0.45).child(self.choice_with(
                     t,
-                    "notify-about",
-                    &about_label,
+                    about_label.id,
+                    &about_label.label(),
                     &folders,
                     about_picked,
                     cx,
@@ -7876,74 +9208,72 @@ impl SettingsWindow {
         };
         // "Play a sound", and a button beside it that plays the sound now.
         let hover = t.hover;
-        let label = div()
+        let preview = div()
+            .id("preview-sound")
+            .stop(self.stops.get("preview-sound", cx), t)
             .flex()
             .items_center()
-            .gap(dp(6.))
-            .child(
+            .justify_center()
+            .size(dp(24.))
+            .rounded(dp(6.))
+            .cursor_pointer()
+            .hover(move |s| s.bg(hover))
+            .tooltip(tip(t.dark, t!("settings-sound-hear"), ""))
+            .child(icon("play", 12., t.text2))
+            .on_click(|_, _, _| crate::notify::preview_sound());
+        let control = |id| {
+            if on {
+                self.toggle_control(t, id, sound, cx, |n| {
+                    n.settings.notify_sound = !n.settings.notify_sound;
+                })
+            } else {
+                self.disabled_toggle(t, id, sound, cx)
+            }
+        };
+        let sound_row = self.setting_row_with(
+            t,
+            setting!(
+                Notifications,
+                "sound",
+                "settings-sound",
+                keywords = ["audio"]
+            ),
+            control,
+            |label| {
                 div()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(t!("settings-sound")),
-            )
-            .child(
-                div()
-                    .id("preview-sound")
-                    .stop(self.stops.get("preview-sound", cx), t)
                     .flex()
                     .items_center()
-                    .justify_center()
-                    .size(dp(24.))
-                    .rounded(dp(6.))
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(hover))
-                    .tooltip(tip(t.dark, t!("settings-sound-hear"), ""))
-                    .child(icon("play", 12., t.text2))
-                    .on_click(|_, _, _| crate::notify::preview_sound()),
-            );
-        let sound_row = if on {
-            row_with(
-                t,
-                label.into_any_element(),
-                "",
-                switch(t, sound)
-                    .id("sound")
-                    .stop(self.stops.get("sound", cx).round(10.5), t)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.set(cx, |n| n.settings.notify_sound = !n.settings.notify_sound)
-                    })),
-            )
-        } else {
-            // A sound belongs to a notification: with none, the switch is there but inert
-            // (the preview still plays).
-            row_with(
-                t,
-                label.into_any_element(),
-                "",
-                switch(t, sound).opacity(0.45).cursor_default(),
-            )
-        };
-        // Like the sound, it belongs to a notification: inert while there are none.
-        let pictures_row = if on {
-            self.toggle(
-                t,
+                    .gap(dp(6.))
+                    .child(label)
+                    .child(preview)
+            },
+        );
+        let pictures_row = self.setting_row(
+            t,
+            setting!(
+                Notifications,
                 "notification-pictures",
-                &t!("settings-notification-pictures"),
-                "",
-                pictures,
-                cx,
-                |n| n.settings.notification_pictures = !n.settings.notification_pictures,
-            )
-        } else {
-            row(
-                t,
-                &t!("settings-notification-pictures"),
-                "",
-                switch(t, pictures).opacity(0.45).cursor_default(),
-            )
-        };
+                "settings-notification-pictures"
+            ),
+            |id| {
+                if on {
+                    self.toggle_control(t, id, pictures, cx, |n| {
+                        n.settings.notification_pictures = !n.settings.notification_pictures
+                    })
+                } else {
+                    self.disabled_toggle(t, id, pictures, cx)
+                }
+            },
+        );
         let badge_row = row(
             t,
-            &t!("settings-badge"),
+            &setting!(
+                Notifications,
+                "dock-badge",
+                "settings-badge",
+                keywords = ["dock", "unread"]
+            )
+            .label(),
             if crate::notify::badges_allowed() {
                 ""
             } else {
@@ -7959,7 +9289,12 @@ impl SettingsWindow {
         // What the number counts: mail a filter files away is in a folder, not the inbox.
         // Like the sound, inert while there is no badge.
         let options = folders;
-        let counts_label = t!("settings-badge-counts");
+        let counts_label = setting!(
+            Notifications,
+            "badge-count",
+            "settings-badge-counts",
+            keywords = ["unread", "folders"]
+        );
         let picked = usize::from(counts == BadgeCount::AllFolders);
         let counts_detail = if counts == BadgeCount::AllFolders {
             all_detail.as_ref()
@@ -7969,12 +9304,12 @@ impl SettingsWindow {
         let counts_row = if badge {
             row(
                 t,
-                &counts_label,
+                &counts_label.label(),
                 counts_detail,
                 self.choice_with(
                     t,
-                    "badge-count",
-                    &counts_label,
+                    counts_label.id,
+                    &counts_label.label(),
                     &options,
                     picked,
                     cx,
@@ -7988,12 +9323,12 @@ impl SettingsWindow {
         } else {
             row(
                 t,
-                &counts_label,
+                &counts_label.label(),
                 counts_detail,
                 div().opacity(0.45).child(self.choice_with(
                     t,
-                    "badge-count",
-                    &counts_label,
+                    counts_label.id,
+                    &counts_label.label(),
                     &options,
                     picked,
                     cx,
@@ -8006,34 +9341,112 @@ impl SettingsWindow {
         let buttons = NotificationAction::ALL
             .into_iter()
             .map(|action| {
-                let (id, label) = match action {
+                let setting = match action {
                     NotificationAction::Archive => {
-                        ("note-archive", t!("system-notification-archive"))
+                        setting!(Notifications, "note-archive", "system-notification-archive")
                     }
-                    NotificationAction::MarkRead => {
-                        ("note-mark-read", t!("system-notification-mark-read"))
+                    NotificationAction::MarkRead => setting!(
+                        Notifications,
+                        "note-mark-read",
+                        "system-notification-mark-read"
+                    ),
+                    NotificationAction::Trash => {
+                        setting!(Notifications, "note-trash", "system-notification-trash")
                     }
-                    NotificationAction::Trash => ("note-trash", t!("system-notification-trash")),
                 };
                 let picked = shown.contains(&action);
-                if on {
-                    self.toggle(t, id, &label, "", picked, cx, move |n| {
-                        n.settings.set_notification_action(action, !picked);
-                        crate::notify::set_actions(&n.settings.notification_actions);
-                        crate::notify::set_buttons();
-                    })
-                } else {
-                    row(
-                        t,
-                        &label,
-                        "",
-                        switch(t, picked).opacity(0.45).cursor_default(),
-                    )
-                }
+                self.setting_row(t, setting, |id| {
+                    if on {
+                        self.toggle_control(t, id, picked, cx, move |n| {
+                            n.settings.set_notification_action(action, !picked);
+                            crate::notify::set_actions(&n.settings.notification_actions);
+                            crate::notify::set_buttons();
+                        })
+                    } else {
+                        self.disabled_toggle(t, id, picked, cx)
+                    }
+                })
             })
             .collect();
         rows.extend([about_row, sound_row, pictures_row, badge_row, counts_row]);
         let mut groups = vec![group(t, None, rows)];
+        // With Spaces: which count on the badge, under its own settings, and which are
+        // muted, after the accounts' mutes. The same choices as a Space's right-click menu.
+        let spaces: Vec<(String, String, usize)> = {
+            let n = self.owner.read(cx);
+            if n.settings.spaces_on() {
+                n.settings
+                    .spaces
+                    .iter()
+                    .map(|s| {
+                        let count = n.settings.accounts_in_space(&s.id).count();
+                        (s.id.clone(), s.name.clone(), count)
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            }
+        };
+        if !spaces.is_empty() {
+            let switches = spaces
+                .iter()
+                .enumerate()
+                .map(|(i, (id, name, _))| {
+                    let n = self.owner.read(cx);
+                    let muted = n.settings.muted_spaces.contains(id);
+                    let counted = !muted && !n.settings.unbadged_spaces.contains(id);
+                    if badge && !muted {
+                        let key = ("badge-space", i);
+                        let id = id.clone();
+                        row(
+                            t,
+                            name,
+                            "",
+                            switch(t, counted)
+                                .id(key)
+                                .debug_selector(move || format!("badge-space-{i}"))
+                                .stop(self.stops.get(key, cx).round(10.5), t)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.set_badge(cx, |n| {
+                                        let hidden = n.settings.unbadged_spaces.contains(&id);
+                                        n.settings.hide_space_from_badge(&id, !hidden);
+                                    })
+                                })),
+                        )
+                    } else {
+                        // Muted, it is off the badge anyway; and with no badge, inert as
+                        // Badge counts is.
+                        let detail = if muted {
+                            t!("settings-spaces-muted")
+                        } else {
+                            SharedString::default()
+                        };
+                        row(
+                            t,
+                            name,
+                            &detail,
+                            switch(t, counted)
+                                .id(("badge-space", i))
+                                .debug_selector(move || format!("badge-space-{i}"))
+                                .opacity(0.45)
+                                .cursor_default(),
+                        )
+                    }
+                })
+                .collect();
+            groups.push(self.setting_group(
+                t,
+                setting!(
+                    Notifications,
+                    "badge-spaces",
+                    "settings-badge-spaces",
+                    keywords = ["badge", "dock", "count", "icon", "spaces"],
+                    available = has_spaces
+                ),
+                group(t, None, switches),
+                cx,
+            ));
+        }
         let accounts: Vec<_> = self
             .owner
             .read(cx)
@@ -8051,12 +9464,66 @@ impl SettingsWindow {
                     row(t, &name, detail, self.mute_switch(t, id, i, cx))
                 })
                 .collect();
-            groups.push(group(t, Some(&t!("settings-mute-new-mail")), switches));
+            groups.push(self.setting_group(
+                t,
+                setting!(
+                    Notifications,
+                    "mute-account",
+                    "settings-mute-new-mail",
+                    keywords = ["silence", "account"],
+                    available = |n| !n.settings.accounts.is_empty()
+                ),
+                group(t, None, switches),
+                cx,
+            ));
         }
-        groups.push(group(
+        if !spaces.is_empty() {
+            let switches = spaces
+                .into_iter()
+                .enumerate()
+                .map(|(i, (id, name, count))| {
+                    let muted = self.owner.read(cx).settings.muted_spaces.contains(&id);
+                    let key = ("mute-space", i);
+                    row(
+                        t,
+                        &name,
+                        &t!("settings-spaces-count", n = count),
+                        switch(t, muted)
+                            .id(key)
+                            .debug_selector(move || format!("mute-space-{i}"))
+                            .stop(self.stops.get(key, cx).round(10.5), t)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.set_badge(cx, |n| {
+                                    let muted = n.settings.muted_spaces.contains(&id);
+                                    n.settings.mute_space(&id, !muted);
+                                })
+                            })),
+                    )
+                })
+                .collect();
+            groups.push(self.setting_group(
+                t,
+                setting!(
+                    Notifications,
+                    "mute-spaces",
+                    "settings-mute-spaces",
+                    keywords = ["silence", "spaces"],
+                    available = has_spaces
+                ),
+                group(t, None, switches),
+                cx,
+            ));
+        }
+        groups.push(self.setting_group(
             t,
-            Some(&t!("settings-notification-buttons")),
-            buttons,
+            setting!(
+                Notifications,
+                "notification-buttons",
+                "settings-notification-buttons",
+                keywords = ["actions"]
+            ),
+            group(t, None, buttons),
+            cx,
         ));
         groups
     }
@@ -8075,9 +9542,12 @@ impl SettingsWindow {
         let counting = self.owner.read(cx).settings.usage_counts;
         let usage_row = self.toggle(
             t,
-            "usage-counts",
-            &t!("settings-usage-counts"),
-            &t!("settings-usage-counts-detail"),
+            setting!(
+                Privacy,
+                "usage-counts",
+                "settings-usage-counts",
+                "settings-usage-counts-detail"
+            ),
             counting,
             cx,
             |n| n.settings.usage_counts = !n.settings.usage_counts,
@@ -8087,13 +9557,28 @@ impl SettingsWindow {
         let keep_row = {
             let owner = self.owner.read(cx);
             let (keep, several) = (owner.settings.keep_mail, owner.settings.accounts.len() > 1);
-            let (hint, bar) = owner.kept_hint_all();
+            let kept = owner.kept_hint_all();
             let detail = if several {
                 t!("settings-keep-mail-every").to_string()
             } else {
                 String::new()
             };
-            self.keep_mail_row(t, "keep-mail", None, keep, &detail, &hint, bar, cx)
+            self.keep_mail_row(
+                t,
+                setting!(
+                    Privacy,
+                    "keep-mail",
+                    "settings-keep-mail",
+                    "settings-keep-mail-every",
+                    keywords = ["storage", "retention", "download", "offline", "disk"]
+                )
+                .id,
+                None,
+                keep,
+                &detail,
+                kept,
+                cx,
+            )
         };
         let fact = |name: &'static str, title: &str, text: &str| {
             div()
@@ -8135,7 +9620,14 @@ impl SettingsWindow {
                 let size = crate::storage::size(bytes);
                 Some(storage_row(
                     t,
-                    &t!("settings-used"),
+                    &setting!(
+                        Privacy,
+                        "storage-usage",
+                        "settings-used",
+                        keywords = ["storage", "disk usage", "space"],
+                        target_id = |_| "keep-mail".into()
+                    )
+                    .label(),
                     &t!(
                         "settings-used-detail",
                         accounts = accounts,
@@ -8162,7 +9654,13 @@ impl SettingsWindow {
                 .chain(used_row)
                 .chain([row(
                     t,
-                    &t!("settings-clear"),
+                    &setting!(
+                        Privacy,
+                        "clear-store",
+                        "settings-clear",
+                        keywords = ["storage", "cache", "delete", "local mail"]
+                    )
+                    .label(),
                     &clear_detail,
                     button(
                         t,
@@ -8374,7 +9872,8 @@ impl SettingsWindow {
                     button(
                         t,
                         ButtonKind::Secondary,
-                        &t!("settings-shortcuts-reset-all"),
+                        &setting!(Shortcuts, "reset-shortcuts", "settings-shortcuts-reset-all")
+                            .label(),
                         None,
                     )
                     .id("reset-shortcuts")
@@ -8885,7 +10384,13 @@ impl SettingsWindow {
                                 &if update_checking {
                                     t!("settings-about-checking")
                                 } else {
-                                    t!("settings-about-check")
+                                    setting!(
+                                        About,
+                                        "about-update",
+                                        "settings-about-check",
+                                        keywords = ["version", "upgrade", "restart"]
+                                    )
+                                    .label()
                                 },
                                 None,
                             )
@@ -8902,7 +10407,8 @@ impl SettingsWindow {
                             button(
                                 t,
                                 ButtonKind::Secondary,
-                                &t!("settings-about-website"),
+                                &setting!(About, "about-homepage", "settings-about-website")
+                                    .label(),
                                 None,
                             )
                             .id("about-homepage")
@@ -8913,14 +10419,19 @@ impl SettingsWindow {
                         // The newsletter question, again (`crate::news`), over the main
                         // window.
                         .child(
-                            button(t, ButtonKind::Secondary, &t!("settings-about-news"), None)
-                                .id("about-news")
-                                .stop(self.stops.get("about-news", cx), t)
-                                .press_soft()
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    crate::show_main_window(cx);
-                                    this.owner.update(cx, |n, cx| n.open_news(false, cx));
-                                })),
+                            button(
+                                t,
+                                ButtonKind::Secondary,
+                                &setting!(About, "about-news", "settings-about-news").label(),
+                                None,
+                            )
+                            .id("about-news")
+                            .stop(self.stops.get("about-news", cx), t)
+                            .press_soft()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                crate::show_main_window(cx);
+                                this.owner.update(cx, |n, cx| n.open_news(false, cx));
+                            })),
                         ),
                 )
                 // The site's policies, as small links (wrapping in a narrow window).
@@ -8937,7 +10448,13 @@ impl SettingsWindow {
                         .child(about_link(
                             t,
                             "about-privacy",
-                            t!("settings-about-privacy"),
+                            setting!(
+                                About,
+                                "about-privacy",
+                                "settings-about-privacy",
+                                keywords = ["policy"]
+                            )
+                            .label(),
                             PRIVACY,
                             self.stops.get("about-privacy", cx),
                         ))
@@ -8945,7 +10462,13 @@ impl SettingsWindow {
                         .child(about_link(
                             t,
                             "about-terms",
-                            t!("settings-about-terms"),
+                            setting!(
+                                About,
+                                "about-terms",
+                                "settings-about-terms",
+                                keywords = ["conditions"]
+                            )
+                            .label(),
                             TERMS,
                             self.stops.get("about-terms", cx),
                         ))
@@ -8958,7 +10481,16 @@ impl SettingsWindow {
                                 .stop_text(self.stops.get("about-diagnostics", cx), t)
                                 .cursor_pointer()
                                 .hover(move |s| s.text_color(bright).underline())
-                                .child(t!("settings-tab-diagnostics"))
+                                .child(
+                                    setting!(
+                                        About,
+                                        "about-diagnostics",
+                                        "settings-tab-diagnostics",
+                                        "settings-diagnostics-detail",
+                                        keywords = ["logs", "report", "support"]
+                                    )
+                                    .label(),
+                                )
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.show(Tab::Diagnostics, None, cx)
                                 }))
@@ -9348,6 +10880,8 @@ fn window_picture(t: &Theme, look: ListLook) -> Div {
                 .flex_none()
                 .w(dp(22.))
                 .h_full()
+                // GPUI clips to a rectangle: its own outer corners are rounded to fit.
+                .rounded_l(dp(INNER))
                 .bg(t.sidebar)
                 .border_r_1()
                 .border_color(t.border),
@@ -9487,28 +11021,39 @@ fn bundled() -> bool {
 }
 
 /// A source's name, and what it sends where.
-fn source_words(source: nimbra_core::avatars::Source) -> (SharedString, SharedString) {
+fn source_setting(source: nimbra_core::avatars::Source) -> &'static SettingMeta {
     use nimbra_core::avatars::Source;
     match source {
-        Source::Apple => (
-            t!("settings-apple-contacts"),
-            t!("settings-source-apple-detail"),
+        Source::Apple => setting!(
+            Appearance,
+            "source-apple",
+            "settings-apple-contacts",
+            "settings-source-apple-detail",
+            available = |n| super::apple_contacts::ON_THIS_SYSTEM && n.apple.wanted()
         ),
-        Source::Business => (
-            t!("settings-source-business"),
-            t!("settings-source-business-detail"),
+        Source::Business => setting!(
+            Appearance,
+            "source-business",
+            "settings-source-business",
+            "settings-source-business-detail"
         ),
-        Source::Gravatar => (
-            t!("settings-source-gravatar"),
-            t!("settings-source-gravatar-detail"),
+        Source::Gravatar => setting!(
+            Appearance,
+            "source-gravatar",
+            "settings-source-gravatar",
+            "settings-source-gravatar-detail"
         ),
-        Source::Website => (
-            t!("settings-source-website"),
-            t!("settings-source-website-detail"),
+        Source::Website => setting!(
+            Appearance,
+            "source-website",
+            "settings-source-website",
+            "settings-source-website-detail"
         ),
-        Source::Google => (
-            t!("settings-source-google"),
-            t!("settings-source-google-detail"),
+        Source::Google => setting!(
+            Appearance,
+            "source-google",
+            "settings-source-google",
+            "settings-source-google-detail"
         ),
     }
 }
@@ -9722,6 +11267,77 @@ enum ListPick {
     Option(OptionPick),
 }
 
+/// A folder picked for a job on an account's page (`SettingsWindow::pick_mailbox`).
+#[derive(Clone, Debug, PartialEq)]
+struct MailboxPick {
+    account: String,
+    role: nimbra_core::mail::Role,
+    /// Its label id; `None` for the server's own.
+    label: Option<String>,
+    /// As the list shows it, for the dialog.
+    name: String,
+    /// The list's stop, which has the keyboard again once the dialog closes.
+    stop: &'static str,
+}
+
+/// The folders Settings offers for `role` on an account's page (`mailboxes_group`): its
+/// own folders, and the ones picked for a job, which are no labels while they do it. Not a
+/// tag, a shared mailbox's folder, NetEase's fixed ones or Proton Mail Bridge's labels, nor
+/// a folder the server gives a job (`server`, as last seen; the inbox is never listed):
+/// core gives none of those a job. Not one picked for another job either: one folder does
+/// one job. By name.
+fn offered_folders(
+    labels: &[mail::Label],
+    doing: &[(nimbra_core::mail::Role, mail::Label)],
+    server: &[String],
+    chosen: &nimbra_core::settings::Mailboxes,
+    role: nimbra_core::mail::Role,
+) -> Vec<mail::Label> {
+    use nimbra_core::mail::Proton;
+    use nimbra_core::settings::Mailboxes;
+    let picked = |id: &str| {
+        Mailboxes::ROLES
+            .iter()
+            .find(|r| chosen.get(**r) == Some(id))
+            .copied()
+    };
+    let mut seen = std::collections::HashSet::new();
+    let mut offered: Vec<mail::Label> = labels
+        .iter()
+        .chain(
+            doing
+                .iter()
+                .filter(|(r, l)| chosen.get(*r) == Some(l.id.as_str()))
+                .map(|(_, l)| l),
+        )
+        .filter(|l| {
+            l.shared.is_none()
+                && !l.fixed
+                && !l.is_tag()
+                && l.proton != Some(Proton::Labels)
+                && !server.contains(&l.id)
+                && picked(l.id.as_str()).is_none_or(|r| r == role)
+        })
+        .filter(|l| seen.insert(l.id.clone()))
+        .cloned()
+        .collect();
+    offered.sort_by_key(|l| l.name.to_lowercase());
+    offered
+}
+
+/// An option's place in a tree of folders (`SettingsWindow::choice_tree`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct OptionTree {
+    /// How far in: 0 at the top.
+    depth: usize,
+    /// Its own part of the name.
+    own: String,
+    /// The options it is inside, the top one first.
+    above: Vec<usize>,
+    /// Folders are inside it.
+    parent: bool,
+}
+
 /// The list under a field in Settings (an account field, or a choice too wide for its row):
 /// a window of its own, like the menus, so it can hang over the signature editor (a native
 /// view).
@@ -9733,6 +11349,10 @@ pub(super) struct AccountPicker {
     options: Vec<(String, bool)>,
     /// Each option's Space, drawn as its chip before its label (the account page's Space).
     chips: Vec<crate::settings::Space>,
+    /// The options as a tree of folders, one row each (`choice_tree`); `None` for a list.
+    tree: Option<Vec<OptionTree>>,
+    /// The folders whose folders inside show, by option.
+    open: std::collections::HashSet<usize>,
     dark: bool,
     /// The list's keyboard focus (taken as it opens), and the item ↑ and ↓ moved to.
     focus: FocusHandle,
@@ -9750,20 +11370,54 @@ impl AccountPicker {
         window.remove_window();
     }
 
-    fn len(&self) -> usize {
-        if matches!(self.pick, ListPick::Option(_)) {
-            self.options.len()
-        } else {
-            self.accounts.len()
+    /// The items shown, in order: every one, but a folder's folders only while it is open.
+    fn shown(&self) -> Vec<usize> {
+        if !matches!(self.pick, ListPick::Option(_)) {
+            return (0..self.accounts.len()).collect();
         }
+        (0..self.options.len())
+            .filter(|i| {
+                self.tree
+                    .as_ref()
+                    .and_then(|tree| tree.get(*i))
+                    .is_none_or(|row| row.above.iter().all(|a| self.open.contains(a)))
+            })
+            .collect()
     }
 
-    /// ↑ or ↓: the item before or after the one marked.
+    /// ↑ or ↓: the item shown before or after the one marked.
     fn step(&mut self, by: isize, cx: &mut Context<Self>) {
         crate::ui::set_keyboard_focus(true);
-        let last = self.len().saturating_sub(1) as isize;
-        self.at = (self.at as isize + by).clamp(0, last) as usize;
-        self.scroll.scroll_to_item(self.at);
+        let shown = self.shown();
+        let here = shown.iter().position(|i| *i == self.at).unwrap_or(0) as isize;
+        let to = (here + by).clamp(0, shown.len().saturating_sub(1) as isize) as usize;
+        self.at = shown.get(to).copied().unwrap_or(0);
+        self.scroll.scroll_to_item(to);
+        cx.notify();
+    }
+
+    /// → or ←, or its arrow: the folders inside the folder at `i` shown or hidden. Folding
+    /// one with the item marked inside marks the folder.
+    fn fold(&mut self, i: usize, open: bool, cx: &mut Context<Self>) {
+        let Some(row) = self.tree.as_ref().and_then(|tree| tree.get(i)) else {
+            return;
+        };
+        if !row.parent {
+            return;
+        }
+        if open {
+            self.open.insert(i);
+        } else {
+            self.open.remove(&i);
+            let inside = self
+                .tree
+                .as_ref()
+                .and_then(|tree| tree.get(self.at))
+                .is_some_and(|row| row.above.contains(&i));
+            if inside {
+                self.at = i;
+            }
+        }
         cx.notify();
     }
 
@@ -9808,10 +11462,37 @@ impl Render for AccountPicker {
         // The item ↑ and ↓ moved to, once the keyboard is in use.
         let marked = crate::ui::keyboard_focus().then_some(self.at);
         let rows: Vec<Stateful<Div>> = if matches!(self.pick, ListPick::Option(_)) {
-            self.options
-                .iter()
-                .enumerate()
-                .map(|(i, (label, on))| {
+            self.shown()
+                .into_iter()
+                .map(|i| {
+                    let (label, on) = &self.options[i];
+                    let row = self.tree.as_ref().and_then(|tree| tree.get(i));
+                    let depth = row.map_or(0, |row| row.depth);
+                    let name = row
+                        .filter(|row| !row.own.is_empty())
+                        .map_or(label.clone(), |row| row.own.clone());
+                    // A folder with folders inside: its arrow shows or hides them.
+                    let arrow = row.filter(|row| row.parent).map(|_| {
+                        let open = self.open.contains(&i);
+                        let bright = t.text;
+                        div()
+                            .id(("picker-fold", i))
+                            .flex_none()
+                            .p(dp(4.))
+                            .m(dp(-4.))
+                            .cursor_pointer()
+                            .child(super::sidebar::fold_chevron(
+                                icon("down", super::sidebar::FOLD_ARROW, t.text3)
+                                    .hover(move |s| s.text_color(bright)),
+                                open,
+                                None,
+                            ))
+                            .own_press()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.fold(i, !open, cx)
+                            }))
+                    });
                     div()
                         .id(("picker-option", i))
                         .flex()
@@ -9830,12 +11511,17 @@ impl Render for AccountPicker {
                                 .get(i)
                                 .map(|space| super::spaces::space_chip(&t, space, 20., 14., 6.)),
                         )
+                        .pl(dp(8. + super::sidebar::LABEL_INDENT * depth as f32))
                         .child(
                             div()
+                                .flex()
                                 .flex_1()
                                 .min_w(dp(0.))
+                                .items_center()
+                                .gap(dp(6.))
                                 .whitespace_nowrap()
-                                .child(label.clone()),
+                                .child(name)
+                                .children(arrow),
                         )
                         .when(*on, |d| d.child(icon("done", 14., t.violet)))
                         .on_click(
@@ -9861,6 +11547,13 @@ impl Render for AccountPicker {
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, _: &ListUp, _, cx| this.step(-1, cx)))
             .on_action(cx.listener(|this, _: &ListDown, _, cx| this.step(1, cx)))
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                match event.keystroke.key.as_str() {
+                    "right" => this.fold(this.at, true, cx),
+                    "left" => this.fold(this.at, false, cx),
+                    _ => {}
+                }
+            }))
             .on_action(cx.listener(|this, _: &ListChoose, window, cx| {
                 let at = this.at;
                 this.choose(at, window, cx)
@@ -9970,6 +11663,7 @@ mod provider_tests {
     fn account(host: Option<&str>, oauth: Option<&str>) -> crate::settings::AccountRef {
         let server = |host: &str| Server::new(host, 993, Security::Tls);
         crate::settings::AccountRef {
+            mailboxes: Default::default(),
             shared_mailboxes: Vec::new(),
             space: None,
             nickname: String::new(),

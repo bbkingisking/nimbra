@@ -57,6 +57,8 @@ system-mailto-invalid = Tento e-mailový odkaz není platný.
 system-mailto-busy = Dokonči nebo zavři rozepsanou zprávu a pak odkaz otevři znovu.
 system-link-not-found = Nimbra ten e-mail ve vašich účtech nenašla.
 system-link-not-understood = Nimbra tento odkaz neumí otevřít.
+system-eml-unreadable = Nimbra nemůže otevřít { $name }: není to e-mail, který umí přečíst.
+system-eml-too-big = { $name } je příliš velký na to, aby se otevřel jako e-mail.
 
 # The buttons of a new mail's notification, and what is said when one could not be done.
 system-notification-open = Otevřít

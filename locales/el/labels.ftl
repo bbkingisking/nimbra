@@ -3,6 +3,7 @@
 # Notices after deleting a label (or, on a server of its own, a folder).
 labels-folder-deleted = Ο φάκελος διαγράφηκε.
 labels-label-deleted = Η ετικέτα διαγράφηκε.
+labels-tag-deleted = Η σήμανση διαγράφηκε.
 
 # Deleting a label every account has: under each account, what deleting it there does.
 labels-delete-folder-detail = Φάκελος: διαγράφονται και τα μηνύματα που περιέχει.
@@ -17,11 +18,14 @@ labels-leaving-offline = Η μετακίνηση στα Εισερχόμενα �
 # Placeholders of its name field.
 labels-folder-name = Όνομα φακέλου
 labels-label-name = Όνομα ετικέτας
+labels-tag-name = Όνομα σήμανσης
 # Its titles.
 labels-edit-folder = Επεξεργασία φακέλου
 labels-edit-label = Επεξεργασία ετικέτας
 labels-new-folder = Νέος φάκελος
 labels-new-label = Νέα ετικέτα
+labels-edit-tag = Επεξεργασία σήμανσης
+labels-new-tag = Νέα σήμανση
 # The line under the sheet's fields, saying where the label or folder is made or changed.
 labels-sheet-rename-every = Μετονομάζεται σε κάθε λογαριασμό που την έχει, και στους διακομιστές αλληλογραφίας τους. Οι ετικέτες μέσα της μετακινούνται μαζί της.
 labels-sheet-new-every = Δημιουργείται σε κάθε λογαριασμό που δεν την έχει ακόμη: στους διακομιστές αλληλογραφίας τους και στο Gmail.
@@ -32,6 +36,8 @@ labels-sheet-new-server = Δημιουργείται και στον διακο�
 labels-sheet-rename-gmail = Αλλάζει και στο Gmail. Οι ετικέτες μέσα της μετακινούνται μαζί της.
 labels-sheet-new-gmail-apply = Προστίθεται σε αυτή τη συζήτηση και στη λίστα ετικετών του Gmail.
 labels-sheet-new-gmail = Προστίθεται στη λίστα ετικετών του Gmail.
+# A tag of an IMAP account: a keyword on each message, which never moves it.
+labels-sheet-tag = Αποθηκεύεται στον διακομιστή αλληλογραφίας σας, σε κάθε μήνυμα που τη λαμβάνει. Το μήνυμα μένει στον φάκελό του.
 labels-cancel = Ακύρωση
 labels-save = Αποθήκευση
 labels-create = Δημιουργία

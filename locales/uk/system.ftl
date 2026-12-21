@@ -57,6 +57,8 @@ system-mailto-invalid = Це посилання на ел. пошту недій
 system-mailto-busy = Завершіть або закрийте лист, який пишете, а потім знову відкрийте посилання.
 system-link-not-found = Nimbra не знайшла цей лист у ваших облікових записах.
 system-link-not-understood = Nimbra не може відкрити це посилання.
+system-eml-unreadable = Nimbra не може відкрити { $name }: це не лист, який Nimbra вміє читати.
+system-eml-too-big = { $name } завеликий, щоб відкрити його як лист.
 
 # The buttons of a new mail's notification, and what is said when one could not be done.
 system-notification-open = Відкрити

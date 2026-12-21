@@ -1234,9 +1234,25 @@ impl Nimbra {
             .mails
             .get(self.selected)
             .filter(|_| self.visible().contains(&self.selected))
+            .cloned()
         else {
             return;
         };
+        let original = self.original_on();
+        self.print_mail(&mail, scope, at, original, cx);
+    }
+
+    /// Prints `mail` as `print_chosen` does: in the main window the open conversation, or
+    /// an email from a file in its own window (`MessageWindow::print`). `original`: its
+    /// emails are shown in their own formatting.
+    pub(super) fn print_mail(
+        &mut self,
+        mail: &Mail,
+        scope: print::Scope,
+        at: Option<usize>,
+        original: bool,
+        cx: &mut Context<Self>,
+    ) {
         if !mail.loaded {
             self.notice = Some(t!("reading-still-loading"));
             cx.notify();
@@ -1254,7 +1270,6 @@ impl Nimbra {
         } else {
             print::Scope::Message
         };
-        let original = self.original_on();
         let messages: Vec<print::Message> = chosen
             .iter()
             .map(|&index| self.print_message(mail, index, original))
@@ -1263,7 +1278,10 @@ impl Nimbra {
         // every one printed from a sender whose images always load: the page allows them
         // all or none), or in the reader only when every one printed has been loaded
         // already.
-        let images = if original {
+        // An email from a file prints without its remote images: no one vouches for it.
+        let images = if crate::eml_files::is_file_mail(mail) {
+            false
+        } else if original {
             let drafts = self.in_drafts();
             self.original_images
                 || messages
@@ -1416,7 +1434,9 @@ impl Nimbra {
             header,
             sender,
             initials,
-            tone: tone.stops(),
+            tone: crate::data::picked_tone(&header.from.address)
+                .unwrap_or(tone)
+                .stops(),
             date: if date.is_empty() { time } else { date },
             body,
         }
@@ -1513,8 +1533,15 @@ impl Nimbra {
             cx.reveal_path(path);
             return;
         }
+        // A message attached to this one opens in a window of its own (`opened_emails`).
+        if what == Fetch::Open && crate::eml_files::is_message(&att.name, &att.mime) {
+            self.open_attached_message(att, account, cx);
+            return;
+        }
+        // An email from a file has its files with it (`eml_files`), in no account.
+        let local = crate::eml_files::is_file(&att.message_id);
         // The sample mail's invitation, with no account to fetch it from, is made here.
-        if what == Fetch::Open && self.is_demo() && is_calendar(&att.name, &att.mime) {
+        if what == Fetch::Open && self.is_demo() && !local && is_calendar(&att.name, &att.mime) {
             let path = private_folder_in(&previews_root()).and_then(|dir| {
                 save_new(&dir, "invite.ics", crate::data::SAMPLE_INVITE.as_bytes())
             });
@@ -1528,10 +1555,15 @@ impl Nimbra {
             return;
         }
         // Through the account of the conversation it is in.
-        let Some(client) = self.client_for(account) else {
-            self.notice = Some(t!("reading-attachments-need-account"));
-            cx.notify();
-            return;
+        let client = if local {
+            None
+        } else {
+            let Some(client) = self.client_for(account) else {
+                self.notice = Some(t!("reading-attachments-need-account"));
+                cx.notify();
+                return;
+            };
+            Some(client)
         };
         let from = account.unwrap_or(&self.account_id).to_string();
         let mut name = mail::safe_file_name(&att.name);
@@ -1608,7 +1640,11 @@ impl Nimbra {
                 return;
             }
             let result = within(cx.background_executor(), move || {
-                let bytes = client.download(&att.message_id, &att.attachment_id)?;
+                let bytes = match client {
+                    Some(client) => download_attachment(&*client, &att)?,
+                    None => crate::eml_files::attachment(&att.message_id, &att.attachment_id)
+                        .ok_or_else(|| anyhow::anyhow!("the message is no longer open"))?,
+                };
                 if check && !is_what_it_says(&name, &bytes) {
                     return Err(anyhow::Error::new(NotWhatItSays));
                 }
@@ -1924,9 +1960,18 @@ impl Nimbra {
 
     /// Space and Shift-Space: the conversation a page further or back. With Space opens the
     /// next unread on (`Settings::space_next_unread`), Space at the bottom opens the next
-    /// unread conversation instead.
+    /// unread conversation instead, and with none open yet, the one lit for it
+    /// (`space_start`).
     pub(super) fn page_message(&mut self, down: bool, cx: &mut Context<Self>) {
         if self.palette || self.pane == Pane::Sidebar || self.visible().is_empty() {
+            return;
+        }
+        // Nothing open to page through.
+        if self.space_lights() {
+            if down && let Some(row) = self.space_start() {
+                self.show_list(false, cx);
+                self.open_unread(row, cx);
+            }
             return;
         }
         let handle = &self.reader_scroll;
@@ -2718,6 +2763,7 @@ impl Nimbra {
             lead: self.pane_lead(),
             fold_lead: &self.fold_lead,
             scrolling: self.reader_scrolled.moving(),
+            to_latest: (&self.reader_scroll, &self.reader_to_latest),
         };
         // Who is in the thread and its Brief, under the subject.
         let mut under = Vec::new();
@@ -3031,6 +3077,14 @@ impl Nimbra {
         // stack ends with is folded: only the oldest can, when it comes last.
         let newest_first = self.settings.newest_first;
         let last_folded = newest_first && m.earlier.last().is_some_and(|e| !e.expanded);
+        // A reply just docked under it: the message it answers starts at the top. Only when
+        // that message comes after others; a single one, or the latest first, starts just
+        // under the subject, already in view.
+        let (scroll, to_latest) = conv.to_latest;
+        let mark_latest = to_latest.get() && !m.earlier.is_empty() && !newest_first;
+        if to_latest.get() && !mark_latest {
+            to_latest.set(false);
+        }
         let target = self.thread_key(m);
         let hidden = hidden(m, self.revealed.contains(&target));
 
@@ -3292,6 +3346,9 @@ impl Nimbra {
                                     )
                                 })
                                 .when(m.rich, |d| d.child(sample_files()))
+                                .when(mark_latest, |d| {
+                                    d.relative().child(latest_mark(scroll, to_latest))
+                                })
                                 .into_any_element();
                             let mut latest_entry = Some(latest_entry);
                             // The hidden messages' line, where the first of them would be.
@@ -3418,6 +3475,24 @@ impl Nimbra {
                     owner.update(cx, |n, cx| n.load_body(id, account, cx));
                 }),
         )
+    }
+
+    /// Opens a menu of one message in the reader. In a message window, for its thread,
+    /// made the open one first (`MessageWindow::on_thread`), once this click is over.
+    fn menu_from_reader(&mut self, menu: Menu, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(host) = window.root::<MessageWindow>().flatten() else {
+            self.toggle_menu(menu, window, cx);
+            return;
+        };
+        let here = window.window_handle();
+        cx.defer(move |cx| {
+            here.update(cx, |_, window, cx| {
+                host.update(cx, |host, cx| {
+                    host.on_thread(window, cx, |n, window, cx| n.toggle_menu(menu, window, cx))
+                })
+            })
+            .ok();
+        });
     }
 
     /// One message's header: sender, a one-line recipient summary that expands into every
@@ -3571,19 +3646,39 @@ impl Nimbra {
                     // reply drafted in the conversation makes the row's yours until the next
                     // check, also once the draft is discarded. Drafts lists your own, and a
                     // message not read yet has no sender of its own.
-                    .child(
-                        if index == 0 && (self.in_drafts() || header.from.address.is_empty()) {
-                            self.sender_avatar(mail, self.in_drafts(), 28.)
-                        } else {
-                            self.face_held(
-                                &header.from.address,
-                                super::pictures::held(header.own_copy, header.authenticity),
-                                tone,
-                                &initials,
-                                28.,
-                            )
-                        },
-                    )
+                    .child({
+                        let face =
+                            if index == 0 && (self.in_drafts() || header.from.address.is_empty()) {
+                                self.sender_avatar(mail, self.in_drafts(), 28.)
+                            } else {
+                                self.face_held(
+                                    &header.from.address,
+                                    super::pictures::held(header.own_copy, header.authenticity),
+                                    tone,
+                                    &initials,
+                                    28.,
+                                )
+                            };
+                        // Initials: a click picks their colour (`Menu::AvatarColor`).
+                        let menu = Menu::AvatarColor(index);
+                        div()
+                            .id(("message-face", index))
+                            .relative()
+                            .flex_none()
+                            .child(face)
+                            .when(self.avatar_address_at(index).is_some(), |d| {
+                                d.cursor_pointer()
+                                    .role(gpui::Role::Button)
+                                    .aria_label(t!("actions-menu-avatar-color"))
+                                    .child(menus::anchor_for(&self.menu_anchors, menu))
+                                    .tooltip(tip(t.dark, t!("actions-menu-avatar-color"), ""))
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        // Not a click on the header row (which folds it).
+                                        cx.stop_propagation();
+                                        this.menu_from_reader(menu, window, cx)
+                                    }))
+                            })
+                    })
                     .child(
                         div()
                             .flex_1()
@@ -3763,53 +3858,34 @@ impl Nimbra {
                                 index * 3 + 2,
                             ))
                             // The message's own ⋯: what is done to it alone (`message_menu`).
-                            // Text size drops from under it.
-                            .child(
-                                icon_button(t, "more")
-                                    .id(("message-more", index))
-                                    .relative()
-                                    .child(menus::anchor_for(
-                                        &self.menu_anchors,
-                                        Menu::Message(index),
-                                    ))
-                                    .child(text_size::anchor(&self.text_size_anchors, index))
-                                    .press(t)
-                                    .tooltip(tip(t.dark, t!("reading-message-actions"), ""))
-                                    .when(
-                                        self.menu == Some(Menu::Message(index))
-                                            || (self.text_size_window.is_some()
-                                                && self.text_size_for == Some(index)),
-                                        |d| d.bg(t.selected),
-                                    )
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        // Not a click on the header row (which folds it).
-                                        cx.stop_propagation();
-                                        let menu = Menu::Message(index);
-                                        // In a message window, for its thread, made the open
-                                        // one first (`MessageWindow::on_thread`), once this
-                                        // click is over.
-                                        match window.root::<MessageWindow>().flatten() {
-                                            Some(host) => {
-                                                let here = window.window_handle();
-                                                cx.defer(move |cx| {
-                                                    here.update(cx, |_, window, cx| {
-                                                        host.update(cx, |host, cx| {
-                                                            host.on_thread(
-                                                                window,
-                                                                cx,
-                                                                |n, window, cx| {
-                                                                    n.toggle_menu(menu, window, cx)
-                                                                },
-                                                            )
-                                                        })
-                                                    })
-                                                    .ok();
-                                                });
-                                            }
-                                            None => this.toggle_menu(menu, window, cx),
-                                        }
-                                    })),
-                            ),
+                            // Text size drops from under it. None for an email from a file,
+                            // in no account (its window's toolbar prints it and shows its
+                            // source).
+                            .when(!crate::eml_files::is_file_mail(mail), |d| {
+                                d.child(
+                                    icon_button(t, "more")
+                                        .id(("message-more", index))
+                                        .relative()
+                                        .child(menus::anchor_for(
+                                            &self.menu_anchors,
+                                            Menu::Message(index),
+                                        ))
+                                        .child(text_size::anchor(&self.text_size_anchors, index))
+                                        .press(t)
+                                        .tooltip(tip(t.dark, t!("reading-message-actions"), ""))
+                                        .when(
+                                            self.menu == Some(Menu::Message(index))
+                                                || (self.text_size_window.is_some()
+                                                    && self.text_size_for == Some(index)),
+                                            |d| d.bg(t.selected),
+                                        )
+                                        .on_click(cx.listener(move |this, _, window, cx| {
+                                            // Not a click on the header row (which folds it).
+                                            cx.stop_propagation();
+                                            this.menu_from_reader(Menu::Message(index), window, cx)
+                                        })),
+                                )
+                            }),
                     )
                     // The latest message of a snoozed thread says when it comes back.
                     .children(
@@ -4428,10 +4504,13 @@ impl Nimbra {
                 let from = account.map(str::to_string);
                 let save_from = from.clone();
                 let (open, open_from) = (att.clone(), from.clone());
-                // Not in the sample mail, which has no account to fetch the file from.
-                let opens = cfg!(not(target_os = "macos"))
-                    && !self.is_demo()
-                    && viewable(&att.name, &att.mime).is_some();
+                // Not in the sample mail, which has no account to fetch the file from (an
+                // email from a file has its files with it). A message attached opens in
+                // Nimbra, everywhere.
+                let opens = (!self.is_demo() || crate::eml_files::is_file(&att.message_id))
+                    && (crate::eml_files::is_message(&att.name, &att.mime)
+                        || (cfg!(not(target_os = "macos"))
+                            && viewable(&att.name, &att.mime).is_some()));
                 let opening =
                     opens && self.attachment_busy.get(&att.attachment_id) == Some(&Fetch::Open);
                 let (glyph, tint) = file_look(&att.name, &att.mime);
@@ -5152,22 +5231,32 @@ impl Nimbra {
         if self.invites.contains_key(&key) {
             return;
         }
-        if self.is_demo() {
+        // An email from a file has its invitation with it (`eml_files`).
+        let local = crate::eml_files::is_file(&att.message_id);
+        if self.is_demo() && !local {
             let events = crate::invite::events(crate::data::SAMPLE_INVITE);
             self.invites.insert(key, Some(events));
             cx.notify();
             return;
         }
-        let Some(client) = self.client_for(account.as_deref()) else {
-            return;
+        let client = if local {
+            None
+        } else {
+            let Some(client) = self.client_for(account.as_deref()) else {
+                return;
+            };
+            Some(client)
         };
         self.invites.insert(key.clone(), None);
         cx.spawn(async move |this, cx| {
             // Read off the main thread: the file is anyone's.
             let events = within(cx.background_executor(), move || {
-                client
-                    .download(&att.message_id, &att.attachment_id)
-                    .map(|bytes| crate::invite::events(&String::from_utf8_lossy(&bytes)))
+                let bytes = match client {
+                    Some(client) => download_attachment(&*client, &att)?,
+                    None => crate::eml_files::attachment(&att.message_id, &att.attachment_id)
+                        .ok_or_else(|| anyhow::anyhow!("the message is no longer open"))?,
+                };
+                Ok(crate::invite::events(&String::from_utf8_lossy(&bytes)))
             })
             .await
             .ok();
@@ -5200,16 +5289,28 @@ impl Nimbra {
         // As much space before it as after it in the original view (its side less `OUT`).
         const ICON_GAP: f32 = ORIGINAL_SIDE - OUT;
         let link = mail.header.unsubscribe.clone();
+        // Its word whole beside the subject where the row has room for it (Spanish's is
+        // twice English's), else on a line of its own under it; never narrower than
+        // English's button.
+        let fit = link.as_ref().map(|_| {
+            unsubscribe_fit(&t!("reading-unsubscribe"), BUTTON_W, width, |s| {
+                text_width_in(s, 13., crate::theme::SANS, FontWeight::SEMIBOLD, cx)
+            })
+        });
+        let own_line = fit.as_ref().is_some_and(|f| f.own_line);
+        // Unsubscribe beside the subject, not on a line of its own.
+        let beside = link.is_some() && !own_line;
         // A conversation opens all its messages, or puts them back as it first shows.
         let conversation = !mail.earlier.is_empty();
-        let taken = if link.is_some() { BUTTON_W + GAP } else { 0. }
-            + if conversation {
-                30. - OUT + if link.is_some() { ICON_GAP } else { GAP }
-            } else {
-                0.
-            };
+        let taken = match &fit {
+            Some(f) if beside => f.width + GAP,
+            _ => 0.,
+        } + if conversation {
+            30. - OUT + if beside { ICON_GAP } else { GAP }
+        } else {
+            0.
+        };
         let title = balance_title(&mail.shown_subject(), size, (width - taken).max(0.), cx);
-        let unsubscribe = link.is_some();
         let account = mail.account.clone();
         // Selectable as the messages' text is, ahead of it (`selection::SUBJECT`).
         let id = super::selection::SUBJECT;
@@ -5222,7 +5323,36 @@ impl Nimbra {
             t.violet.opacity(0.3),
         ));
         let layout = styled.layout().clone();
-        div()
+        let unsubscribe = link.zip(fit).map(|(link, fit)| {
+            // Where it goes is the sender's choice, so the tooltip says.
+            let hint = match url::Url::parse(&link).ok() {
+                Some(url) if url.scheme() == "https" => match url.host_str() {
+                    Some(host) => t!("reading-unsubscribe-opens", host = short(host, 48)),
+                    None => t!("reading-unsubscribe-opens-page"),
+                },
+                _ => t!("reading-unsubscribe-prepares"),
+            };
+            button(t, ButtonKind::Secondary, &fit.label, None)
+                .id("unsubscribe")
+                .justify_center()
+                .w(dp(fit.width))
+                .h(dp(BUTTON_H))
+                .press_soft()
+                .tooltip(tip(t.dark, hint, ""))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    let host = window
+                        .root::<MessageWindow>()
+                        .flatten()
+                        .map(|_| window.window_handle());
+                    this.unsubscribe(&link, account.clone(), host, cx)
+                }))
+        });
+        let (next_to, under) = if own_line {
+            (None, unsubscribe)
+        } else {
+            (unsubscribe, None)
+        };
+        let row = div()
             .flex()
             // The button sits in the middle of the subject, however many lines it takes.
             .items_center()
@@ -5233,32 +5363,7 @@ impl Nimbra {
                     .min_w(dp(0.))
                     .child(subject_title(styled, size, t.text)),
             )
-            .when_some(link, |d, link| {
-                // Where it goes is the sender's choice, so the tooltip says.
-                let hint = match url::Url::parse(&link).ok() {
-                    Some(url) if url.scheme() == "https" => match url.host_str() {
-                        Some(host) => t!("reading-unsubscribe-opens", host = short(host, 48)),
-                        None => t!("reading-unsubscribe-opens-page"),
-                    },
-                    _ => t!("reading-unsubscribe-prepares"),
-                };
-                d.child(
-                    button(t, ButtonKind::Secondary, &t!("reading-unsubscribe"), None)
-                        .id("unsubscribe")
-                        .justify_center()
-                        .w(dp(BUTTON_W))
-                        .h(dp(BUTTON_H))
-                        .press_soft()
-                        .tooltip(tip(t.dark, hint, ""))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            let host = window
-                                .root::<MessageWindow>()
-                                .flatten()
-                                .map(|_| window.window_handle());
-                            this.unsubscribe(&link, account.clone(), host, cx)
-                        })),
-                )
-            })
+            .children(next_to)
             .when(conversation, |d| {
                 let target = self.thread_key(mail);
                 let expanded: Vec<bool> = mail.earlier.iter().map(|e| e.expanded).collect();
@@ -5273,7 +5378,7 @@ impl Nimbra {
                     icon_button(t, name)
                         .id("open-all")
                         .press(t)
-                        .when(unsubscribe, |b| b.ml(dp(ICON_GAP - GAP)))
+                        .when(beside, |b| b.ml(dp(ICON_GAP - GAP)))
                         // Its icon over the messages' arrows (`fold_arrow`), at the edge.
                         .mr(dp(-OUT))
                         .tooltip(tip(t.dark, hint, ""))
@@ -5281,7 +5386,18 @@ impl Nimbra {
                             this.open_all(&target, &expanded, open, cx)
                         })),
                 )
-            })
+            });
+        match under {
+            // Too narrow for it beside the subject: on a line of its own under it, at the
+            // right, so the subject keeps the whole width.
+            Some(button) => div()
+                .flex()
+                .flex_col()
+                .gap(dp(GAP))
+                .child(row)
+                .child(div().flex().justify_end().child(button)),
+            None => row,
+        }
     }
 
     /// A message's body in the conversation: its email in its own formatting (from the
@@ -5946,6 +6062,49 @@ pub(super) struct Conversation<'a> {
     /// It is scrolling, and its emails' pictures stand in for them meanwhile
     /// (`mail_views::Scrolled`).
     pub(super) scrolling: bool,
+    /// Where it scrolls, and whether a reply was just docked under it: then it brings its
+    /// latest message's start into view (`latest_mark`).
+    pub(super) to_latest: (&'a gpui::ScrollHandle, &'a ToLatest),
+}
+
+/// A reply was just docked under a conversation, which is to show the start of the message
+/// it answers: set where the reply docks, taken by the conversation's next drawing.
+pub(super) type ToLatest = std::rc::Rc<std::cell::Cell<bool>>;
+
+/// Over a conversation's latest message, when a reply was just docked under it: scrolls the
+/// place down until that message starts at its top (never past its end, and never up, so
+/// a message already read part-way stays where it was). Only the end of the thread used to
+/// be brought up, which for a long email, or one with blank space at its end, showed
+/// nothing of it at all.
+fn latest_mark(handle: &gpui::ScrollHandle, pending: &ToLatest) -> Div {
+    let handle = handle.clone();
+    let pending = pending.clone();
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_0()
+        .child(gpui::canvas(
+            move |bounds, window, _| {
+                let view = handle.bounds();
+                if !pending.get() || view.size.height <= px(0.) {
+                    return;
+                }
+                pending.set(false);
+                let below = bounds.origin.y - view.origin.y;
+                if below <= px(0.) {
+                    return;
+                }
+                let offset = handle.offset();
+                let max = handle.max_offset().y;
+                handle.set_offset(gpui::point(
+                    offset.x,
+                    (offset.y - below).clamp(-max, px(0.)),
+                ));
+                window.refresh();
+            },
+            |_, _, _, _| {},
+        ))
 }
 
 /// What a conversation sets aside where it is listed, said in a line: "1 deleted message",
@@ -6435,6 +6594,57 @@ pub(super) fn toolbar_rule(t: &Theme, before: f32, after: f32) -> Div {
         .bg(t.border_strong)
 }
 
+/// Where Unsubscribe goes in a subject row, and how it reads.
+#[derive(Debug, PartialEq)]
+struct UnsubscribeFit {
+    label: String,
+    width: f32,
+    /// On a line of its own under the subject, not beside it.
+    own_line: bool,
+}
+
+/// Unsubscribe in a subject row `row` wide: beside the subject, `least` wide (English's
+/// button) or as wide as its word, while that is two fifths of the row at most, so the
+/// subject keeps the rest; else on a line of its own, its word whole, or cut with "…"
+/// only where even the whole row is too narrow for it. `measure` gives a text's width in
+/// the button's semibold 13pt.
+fn unsubscribe_fit(
+    label: &str,
+    least: f32,
+    row: f32,
+    measure: impl Fn(&str) -> f32,
+) -> UnsubscribeFit {
+    // The button's padding (14 each side) and border, and a little slack for rounding.
+    const CHROME: f32 = 14. + 14. + 2. + 2.;
+    let whole = (measure(label) + CHROME).ceil().max(least);
+    let own_line = whole > (row * 0.4).max(least);
+    let room = row.max(least);
+    if whole <= room {
+        return UnsubscribeFit {
+            label: label.to_string(),
+            width: whole,
+            own_line,
+        };
+    }
+    let mut cut: Vec<char> = label.chars().collect();
+    while !cut.is_empty() {
+        cut.pop();
+        let shown = format!("{}…", cut.iter().collect::<String>().trim_end());
+        if measure(&shown) + CHROME <= room {
+            return UnsubscribeFit {
+                label: shown,
+                width: room,
+                own_line,
+            };
+        }
+    }
+    UnsubscribeFit {
+        label: "…".to_string(),
+        width: room,
+        own_line,
+    }
+}
+
 /// The text, cut with "…" so that it fits `room` (12 pt, `meta`'s size).
 fn fit_meta(text: &str, room: f32, cx: &App) -> String {
     fit_text(text, 12., room, cx)
@@ -6584,9 +6794,77 @@ fn no_content_line(t: &Theme) -> Div {
     div().text_color(t.text3).child(t!("reading-no-content"))
 }
 
+/// A message's file (`attachment_id`, or `mail::ORIGINAL` for the whole message) at `key`,
+/// or, when the message is not there any more (moved, or renumbered by the server since it
+/// was read and kept), where its Message-ID (`message_id`) finds it now.
+pub(super) fn download_found(
+    client: &mail::Client,
+    key: &str,
+    message_id: &str,
+    attachment_id: &str,
+) -> anyhow::Result<Vec<u8>> {
+    match client.download(key, attachment_id) {
+        Err(error) if mail::is_gone(&error) && !message_id.is_empty() => {
+            let now = client
+                .find_message(message_id)?
+                .map(|thread| client.thread(&thread))
+                .transpose()?
+                .and_then(|messages| {
+                    messages
+                        .into_iter()
+                        .find(|m| m.message_id == message_id && m.key != key)
+                });
+            match now {
+                Some(message) => client.download(&message.key, attachment_id),
+                None => Err(error),
+            }
+        }
+        read => read,
+    }
+}
+
+/// A file of a message, found where the message is now (`download_found`).
+pub(super) fn download_attachment(
+    client: &mail::Client,
+    att: &mail::Attachment,
+) -> anyhow::Result<Vec<u8>> {
+    let message_id = att.rfc_message_id.as_deref().unwrap_or_default();
+    download_found(client, &att.message_id, message_id, &att.attachment_id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Seven points a character, near the button's semibold 13pt.
+    fn seven_each(text: &str) -> f32 {
+        text.chars().count() as f32 * 7.
+    }
+
+    #[test]
+    fn unsubscribe_shows_its_whole_word_beside_the_subject_or_on_a_line_of_its_own() {
+        // English's word fits the least width: the button stays as it was, beside it.
+        let fit = unsubscribe_fit("Unsubscribe", 112., 600., seven_each);
+        assert_eq!(
+            (fit.label.as_str(), fit.width, fit.own_line),
+            ("Unsubscribe", 112., false)
+        );
+        // English's stays beside the subject however narrow the row, as before.
+        assert!(!unsubscribe_fit("Unsubscribe", 112., 200., seven_each).own_line);
+        // A longer word widens the button to fit it whole, beside the subject (#968).
+        let fit = unsubscribe_fit("Cancelar suscripción", 112., 600., seven_each);
+        assert_eq!(fit.label, "Cancelar suscripción");
+        assert!(!fit.own_line && fit.width > 112. && fit.width >= seven_each(&fit.label) + 30.);
+        // Where it would take more than two fifths of the row, it goes under the subject,
+        // its word still whole.
+        let fit = unsubscribe_fit("Avsluta prenumeration", 112., 350., seven_each);
+        assert_eq!(fit.label, "Avsluta prenumeration");
+        assert!(fit.own_line && fit.width <= 350.);
+        // Only a row narrower than the word itself cuts it with "…".
+        let fit = unsubscribe_fit("Cancelar suscripción", 112., 120., seven_each);
+        assert!(fit.own_line && fit.width == 120. && fit.label.ends_with('…'));
+        assert!(seven_each(&fit.label) + 30. <= fit.width);
+    }
 
     #[test]
     fn an_unsubscribe_message_keeps_the_lists_text_when_the_editor_cannot_start() {

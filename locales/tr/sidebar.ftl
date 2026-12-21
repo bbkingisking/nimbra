@@ -27,6 +27,8 @@ sidebar-section-mailbox = POSTA KUTUSU
 sidebar-section-labels = ETİKETLER
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = KLASÖRLER
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = İŞARETLER
 sidebar-section-shared = PAYLAŞILAN
 
 ## Rows
@@ -37,6 +39,7 @@ sidebar-hidden = { $n } gizli
 sidebar-hide-again = Yeniden gizle
 sidebar-new-label = Yeni etiket
 sidebar-new-folder = Yeni klasör
+sidebar-new-tag = Yeni işaret
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = İçindeki etiketleri göster
 sidebar-show-folders-inside = İçindeki klasörleri göster
@@ -87,14 +90,8 @@ sidebar-accounts =
 ## opens the account's page in Settings › Accounts (Privacy & Security for several).
 
 sidebar-downloading = Posta indiriliyor
+sidebar-counting = Posta sayılıyor
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = %{ $percent }
-# While the conversations are still being listed (no percent yet): how many are kept so far.
-# { $count } is the number, written for the language.
-sidebar-downloading-count =
-    { $n ->
-        [one] { $count } görüşme
-       *[other] { $count } görüşme
-    }
 sidebar-downloading-tip = Postanız, sunucu olmadan açılıp aranabilmesi için bu bilgisayara kaydediliyor
 sidebar-downloaded = Posta indirildi

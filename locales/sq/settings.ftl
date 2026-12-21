@@ -20,11 +20,15 @@ settings-tab-diagnostics = Diagnostikimi
 settings-cancel = Anulo
 
 # Placeholders of Settings' fields: a new signature's name, the name mail goes out with
-# (a sample person's name), an added address's name, and the shortcuts' search.
+# (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Pa titull
 settings-address-name-placeholder = Arben Hoxha
 settings-alias-name-placeholder = Emri
+settings-search = Kërkoni preferencat
 settings-shortcuts-search = Kërkoni shkurtore
+
+# Settings search results.
+settings-search-empty = Asnjë preferencë që përputhet
 
 # Settings › Diagnostics
 
@@ -439,6 +443,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = Më njofto për postë të re
 settings-mute-new-mail = Hesht njoftimet për mesazhet e reja
+settings-mute-spaces = Hesht hapësirat
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Çaktivizuar për Nimbra te { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -481,6 +486,7 @@ settings-notification-pictures = Shfaq fotot e dërguesve
 settings-notification-buttons = Butonat e njoftimeve
 settings-badge = Numëruesi në ikonën e aplikacionit
 settings-badge-counts = Çfarë numërohet
+settings-badge-spaces = Hapësirat në numërues
 
 # Settings › Privacy & Security
 
@@ -618,6 +624,25 @@ settings-account-nickname = Emri
 settings-account-nickname-detail = Shfaqet në shiritin anësor në vend të adresës. Nuk dërgohet kurrë.
 settings-account-color = Ngjyra
 settings-account-color-detail = Ngjyros përzgjedhjen në shiritin anësor sa kohë shfaqet kjo llogari.
+settings-account-avatar-color = Ngjyra e avatarit
+settings-account-avatar-color-detail = Pas inicialeve tuaja kudo ku nuk ka foto, edhe në postën tuaj.
+settings-mailbox-behaviors = Sjellja e kutive
+settings-mailbox-behavior = Sjellja e kutisë
+settings-mailbox-archive = Arkivi
+settings-mailbox-trash = Koshi
+settings-mailbox-spam = Spam
+settings-mailbox-sent = Të dërguarat
+settings-mailbox-drafts = Skicat
+settings-mailbox-server = Parazgjedhja e serverit
+settings-mailbox-default = { $name } (parazgjedhje)
+settings-mailbox-all-mail = E gjithë posta
+settings-mailbox-gmail-detail = Arkivimi mund të shtojë edhe një etiketë. Gmail mban Koshin, Të padëshiruarat, Të dërguarat dhe Draftet e veta.
+settings-mailbox-missing = Dosja e zgjedhur nuk është më në server, ndaj përdoret parazgjedhja.
+settings-mailbox-emptied = Zbrazja fshin përgjithmonë gjithçka në këtë dosje.
+settings-mailbox-trash-title = Të përdoret “{ $folder }” si Koshi?
+settings-mailbox-spam-title = Të përdoret “{ $folder }” si Spam?
+settings-mailbox-use-trash = Përdore si Koshi
+settings-mailbox-use-spam = Përdore si Spam
 # The group title above signing in again.
 settings-account-sign-in = Hyrja
 settings-account-change-servers = Ndrysho serverat
@@ -659,7 +684,7 @@ settings-assistants-drafts = Skica
 settings-assistants-send = Dërgim
 settings-assistants-off-detail = Asistentët nuk e shohin këtë llogari.
 settings-assistants-read-detail = Asistentët mund të kërkojnë dhe të lexojnë postën dhe bashkëngjitjet e saj.
-settings-assistants-triage-detail = Edhe të arkivojnë, të hedhin në kosh, të vendosin yll dhe të shënojnë postën si të lexuar ose të palexuar.
+settings-assistants-triage-detail = Edhe të arkivojnë, të hedhin në kosh, të vendosin yll ose etiketë dhe të shënojnë postën si të lexuar ose të palexuar.
 settings-assistants-drafts-detail = Edhe të shkruajnë skica. Ato ruhen vetëm te Skicat.
 settings-assistants-send-detail = Edhe të kërkojnë të dërgojnë një skicë. Nimbra jua tregon çdo mesazh dhe vetëm “po”-ja juaj e dërgon.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

@@ -1175,3 +1175,100 @@ fn demo_mode_hides_view_source_in_message_menu() {
     });
     assert!(!has_view_source);
 }
+
+#[test]
+fn on_an_imap_account_with_tags_label_lists_its_tags_and_move_to_its_folders() {
+    let fake = server_with("me@imap.example", "w1");
+    fake.add(Fake::thread("w2", &["INBOX"], 500));
+    fake.labels
+        .lock()
+        .unwrap()
+        .push(mail::Label::new("f576f726b", "Work"));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    // Folders alone: a label would only move the mail, as Move to does.
+    assert!(nimbra.read_with(cx, |n, _| n.only_folders(&ids[0])));
+    fake.labels
+        .lock()
+        .unwrap()
+        .push(mail::Label::tag("k74726176656c", "Travel"));
+    nimbra.update(cx, |n, cx| n.refresh_labels(true, cx));
+    cx.run_until_parked();
+    assert!(!nimbra.read_with(cx, |n, _| n.only_folders(&ids[0])));
+    let names = |nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext| {
+        nimbra.read_with(cx, |n, _| {
+            n.menu_labels
+                .iter()
+                .map(|l| l.name.clone())
+                .collect::<Vec<_>>()
+        })
+    };
+    pick(&nimbra, cx, &[0, 1]);
+    let menu = toolbar(&nimbra, cx, Menu::Labels);
+    assert_eq!(names(&nimbra, cx), ["Travel"]);
+    keys(menu, cx, "down enter");
+    let tagged = ["relabel +[\"k74726176656c\"] -[]"];
+    assert_eq!(asked_of(&fake, "w1"), tagged);
+    assert_eq!(asked_of(&fake, "w2"), tagged);
+    // Tagged, they stay in the inbox.
+    assert_eq!(rows(&nimbra, cx), ["w1", "w2"]);
+    // Move to lists the folder.
+    toolbar(&nimbra, cx, Menu::MoveTo);
+    let targets = nimbra.read_with(cx, |n, _| n.move_targets.clone());
+    assert!(targets.contains(&MoveTarget::Label("f576f726b".into())));
+}
+
+/// Types `name` in the open label sheet and presses Return.
+fn create_in_sheet(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, name: &str) {
+    let input = nimbra
+        .read_with(cx, |n, _| n.new_label.clone())
+        .expect("the label sheet is open");
+    cx.update(|_, cx| input.update(cx, |input, cx| input.set(name.into(), usize::MAX, cx)));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+}
+
+#[test]
+fn the_tags_sections_new_tag_is_made_as_a_tag_on_the_server() {
+    let fake = server_with("me@imap.example", "w1");
+    fake.keeps_tags
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    nimbra.update(cx, |n, cx| n.open_new_tag(cx));
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| n.sheet_tag()));
+    create_in_sheet(&nimbra, cx, "Urgent");
+    assert_eq!(*fake.tags_asked.lock().unwrap(), ["Urgent"]);
+    let listed = nimbra.read_with(cx, |n, _| {
+        n.labels
+            .iter()
+            .any(|l| l.id == "k757267656e74" && l.name == "Urgent" && l.is_tag())
+    });
+    assert!(listed, "the new tag is in the account's list");
+}
+
+#[test]
+fn a_new_label_from_label_on_a_tag_account_is_a_tag_put_on_the_thread() {
+    let fake = server_with("me@imap.example", "w1");
+    fake.keeps_tags
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    fake.labels
+        .lock()
+        .unwrap()
+        .push(mail::Label::new("f576f726b", "Work"));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    pick(&nimbra, cx, &[0]);
+    let menu = toolbar(&nimbra, cx, Menu::Labels);
+    // No tags yet: Create new is its one row.
+    assert!(nimbra.read_with(cx, |n, _| n.menu_labels.is_empty()));
+    keys(menu, cx, "down enter");
+    assert!(nimbra.read_with(cx, |n, _| n.sheet_tag()));
+    // A folder of that name is not the tag.
+    create_in_sheet(&nimbra, cx, "Work");
+    assert_eq!(*fake.tags_asked.lock().unwrap(), ["Work"]);
+    assert_eq!(asked_of(&fake, "w1"), ["relabel +[\"k776f726b\"] -[]"]);
+    assert_eq!(rows(&nimbra, cx), ["w1"]);
+}

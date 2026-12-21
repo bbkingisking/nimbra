@@ -81,7 +81,8 @@ fn read() -> Option<Read> {
                 token.map(|token| {
                     crate::contacts::wrap(
                         gmail::Client::new(config, token, account.id.clone())
-                            .with_address(&account.email),
+                            .with_address(&account.email)
+                            .with_mailboxes(&account.mailboxes),
                         if account.email.contains('@') {
                             &account.email
                         } else {
@@ -205,4 +206,48 @@ pub(super) fn running() -> bool {
         *STATE.lock().unwrap_or_else(PoisonError::into_inner),
         State::Running
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::app_tests::{account, imap_servers};
+    use super::*;
+
+    /// Accounts `a` (IMAP), `b` (Gmail) and `c` (IMAP), `active` shown last.
+    fn settings(active: &str) -> crate::settings::Settings {
+        let mut settings = crate::settings::Settings::default();
+        for (id, gmail) in [("a", false), ("b", true), ("c", false)] {
+            let email = format!("{id}@example.com");
+            let servers = (!gmail).then(|| imap_servers(&email));
+            settings.accounts.push(account(id, &email, servers));
+        }
+        settings.active = active.to_string();
+        settings
+    }
+
+    fn chosen(settings: &crate::settings::Settings, gmail: bool) -> Option<&str> {
+        launch_account(settings, gmail).map(|a| a.id.as_str())
+    }
+
+    #[test]
+    fn the_account_shown_last_is_read_ahead() {
+        assert_eq!(chosen(&settings("c"), false), Some("c"));
+        assert_eq!(chosen(&settings("b"), true), Some("b"));
+    }
+
+    #[test]
+    fn without_gmail_set_up_the_first_other_account_on_is_read() {
+        // Gmail's sign-in is not built in: its account cannot be shown.
+        assert_eq!(chosen(&settings("b"), false), Some("a"));
+        let mut off = settings("sample");
+        off.off_accounts.insert("a".to_string());
+        assert_eq!(chosen(&off, false), Some("c"));
+    }
+
+    #[test]
+    fn no_guess_when_the_window_may_choose_otherwise() {
+        // No account shown last (the sample mail, say): which one comes is the window's
+        // choice, which may be Gmail's.
+        assert_eq!(chosen(&settings("sample"), true), None);
+    }
 }

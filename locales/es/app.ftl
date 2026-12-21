@@ -121,8 +121,11 @@ app-delete-folder-body = Es una carpeta en el servidor de esta cuenta: se elimin
 app-delete-label-body = La etiqueta se quita de Gmail. El correo que la tenía se queda donde está.
 app-delete-proton-label-body = La etiqueta se quita de Proton Mail. El correo que la tenía se queda donde está.
 app-delete-proton-folder-body = La carpeta se quita de Proton Mail. El correo que contiene se queda en «Todo el correo».
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = La marca se quita del correo en tu servidor de correo. El correo se queda donde está.
 app-delete-folder = Eliminar carpeta
 app-delete-label = Eliminar etiqueta
+app-delete-tag = Eliminar marca
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Se quita de esta cuenta:
@@ -214,8 +217,8 @@ app-contacts-count = { $n ->
 app-kept-through = Guardado hasta { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
-        [one] Completando: { $count } conversación hasta ahora
-       *[other] Completando: { $count } conversaciones hasta ahora
+        [one] Contando correo: { $count } conversación hasta ahora
+       *[other] Contando correo: { $count } conversaciones hasta ahora
     }
 # With conversations off, after the conversations: their messages one by one, listed
 # before they download. { $n } is the count, for the plural; { $count } is the same
@@ -227,9 +230,16 @@ app-kept-listing-messages = { $n ->
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->
-        [one] Descargando mensajes: queda { $count } conversación
-       *[other] Descargando mensajes: quedan { $count } conversaciones
+        [one] Descargando correo: queda { $count } conversación
+       *[other] Descargando correo: quedan { $count } conversaciones
     }
+app-kept-paused-offline = Sin conexión
+app-kept-paused-signed-out = Sesión cerrada. Vuelve a iniciar sesión para continuar
+app-kept-paused-slow-down = El servidor pidió ir más despacio
+app-kept-paused-no-answer = El servidor no responde
+app-kept-paused-daily-limit = Límite diario de descarga alcanzado
+app-kept-paused-retry = { $why }. Se reintenta a las { $time }
+app-kept-paused-retry-day = { $why }. Se reintenta { $when }
 
 ## Where saved attachments go.
 

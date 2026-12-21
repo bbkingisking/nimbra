@@ -57,6 +57,8 @@ system-mailto-invalid = Ez az e-mail-hivatkozás nem érvényes.
 system-mailto-busy = Fejezze be vagy zárja be az éppen írt üzenetet, majd nyissa meg újra a hivatkozást.
 system-link-not-found = A Nimbra nem találta ezt az e-mailt a fiókjaiban.
 system-link-not-understood = A Nimbra nem tudja megnyitni ezt a hivatkozást.
+system-eml-unreadable = A Nimbra nem tudja megnyitni ezt: { $name }. Ez nem olyan e-mail, amelyet el tud olvasni.
+system-eml-too-big = { $name } túl nagy ahhoz, hogy e-mailként megnyíljon.
 
 # The buttons of a new mail's notification, and what is said when one could not be done.
 system-notification-open = Megnyitás

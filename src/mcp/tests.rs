@@ -104,6 +104,21 @@ async fn assistants_reach_only_what_each_account_allows() {
         );
     }
     assert!(!tools.iter().any(|t| t.contains("draft")));
+    // Nor triage: labelling needs it, and isn't there to call.
+    assert!(!tools.contains(&"label_threads".to_string()), "{tools:?}");
+    let arguments = json!({"account": "work@example.com", "thread_ids": ["t1"],
+        "label_id": "Label_1", "change": "add"});
+    let labelled = client
+        .call_tool(
+            CallToolRequestParams::new("label_threads")
+                .with_arguments(arguments.as_object().cloned().unwrap()),
+        )
+        .await;
+    assert!(
+        labelled.is_err(),
+        "label_threads must not be callable: {labelled:?}"
+    );
+    assert!(!work.labels_of("t1").contains(&"Label_1".to_string()));
 
     // Only the account that allows something is named.
     let accounts = structured(&call(&client, "list_accounts", json!({})).await);
@@ -342,6 +357,66 @@ async fn drafts_and_triage_follow_the_level_and_their_writer() {
     );
     assert_eq!(archived["changed"], json!(["t1"]));
     assert!(!mail.labels_of("t1").contains(&"INBOX".to_string()));
+
+    // Labels the account has, added and removed in one batch each; never a standard
+    // mailbox, another account's or a made-up one.
+    mail.labels
+        .lock()
+        .unwrap()
+        .push(mail::Label::new("Label_9", "Follow up"));
+    mail.add(Fake::thread("t2", &["INBOX"], 2_000));
+    assert!(tools.contains(&"label_threads".to_string()));
+    let labelled = structured(
+        &call(
+            &writer,
+            "label_threads",
+            json!({"account": "me@example.com", "thread_ids": ["t1", "t2"], "label_id": "Label_9", "change": "add"}),
+        )
+        .await,
+    );
+    assert_eq!(labelled["changed"], json!(["t1", "t2"]));
+    assert!(mail.labels_of("t1").contains(&"Label_9".to_string()));
+    assert!(mail.labels_of("t2").contains(&"Label_9".to_string()));
+    let unlabelled = structured(
+        &call(
+            &writer,
+            "label_threads",
+            json!({"account": "me@example.com", "thread_ids": ["t2"], "label_id": "Label_9", "change": "remove"}),
+        )
+        .await,
+    );
+    assert_eq!(unlabelled["changed"], json!(["t2"]));
+    assert!(!mail.labels_of("t2").contains(&"Label_9".to_string()));
+    assert!(mail.labels_of("t2").contains(&"INBOX".to_string()));
+    assert!(
+        mail.asked()
+            .contains(&("t2".to_string(), "relabel +[] -[\"Label_9\"]".to_string()))
+    );
+    for (label_id, change) in [
+        ("Label_404", "add"),
+        ("INBOX", "remove"),
+        ("TRASH", "add"),
+        ("inbox", "add"),
+        ("Label_9", "rename"),
+    ] {
+        let refused = call(
+            &writer,
+            "label_threads",
+            json!({"account": "me@example.com", "thread_ids": ["t2"], "label_id": label_id, "change": change}),
+        )
+        .await;
+        assert_eq!(refused.is_error, Some(true), "{label_id} {change}");
+    }
+    assert!(mail.labels_of("t2").contains(&"INBOX".to_string()));
+    assert_eq!(
+        mail.labels.lock().unwrap().len(),
+        1,
+        "no label is ever made"
+    );
+    let log = access::TEST_LOG.lock().unwrap().clone();
+    assert!(log.iter().any(|e| e.tool == "label_threads"
+        && e.detail.starts_with("add Label_9")
+        && e.outcome == access::Outcome::Done));
 
     // One message alone, by its row id; archiving is the thread's.
     mail.add_message("t9", "m1", &["INBOX"], 1);

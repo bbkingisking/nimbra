@@ -10,7 +10,7 @@ fn open_settings(
     nimbra: &Entity<Nimbra>,
     cx: &mut VisualTestContext,
 ) -> WindowHandle<SettingsWindow> {
-    cx.simulate_keystrokes("cmd-,");
+    cx.simulate_keystrokes("secondary-,");
     cx.run_until_parked();
     nimbra
         .read_with(cx, |nimbra, _| nimbra.settings_window)
@@ -47,6 +47,10 @@ fn press(
         .expect("the Settings window is open");
     cx.run_until_parked();
     keys(settings, cx, key);
+    release(settings, cx, key);
+}
+
+fn release(settings: WindowHandle<SettingsWindow>, cx: &mut VisualTestContext, key: &'static str) {
     let up = gpui::KeyUpEvent {
         keystroke: gpui::Keystroke::parse(key).expect("a key"),
     };
@@ -58,10 +62,778 @@ fn press(
     cx.run_until_parked();
 }
 
+/// `key` repeating as it is held down (a key-down the system sends again and again).
+fn hold(settings: WindowHandle<SettingsWindow>, cx: &mut VisualTestContext, key: &'static str) {
+    let down = gpui::KeyDownEvent {
+        keystroke: gpui::Keystroke::parse(key).expect("a key"),
+        is_held: true,
+        prefer_character_input: false,
+    };
+    cx.cx
+        .update_window(settings.into(), |_, window, cx| {
+            window.dispatch_event(gpui::PlatformInput::KeyDown(down), cx);
+        })
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+}
+
+/// ⌘F or Ctrl+F, then `query` typed in the search field.
+fn search_for(settings: WindowHandle<SettingsWindow>, cx: &mut VisualTestContext, query: &str) {
+    keys(settings, cx, "secondary-f");
+    cx.cx.simulate_input(settings.into(), query);
+    cx.run_until_parked();
+}
+
+/// Whether the search field has the keyboard.
+fn in_search(settings: WindowHandle<SettingsWindow>, cx: &mut VisualTestContext) -> bool {
+    settings
+        .update(cx, |s, window, cx| {
+            s.sidebar_search
+                .read(cx)
+                .focus_handle(cx)
+                .is_focused(window)
+        })
+        .expect("the Settings window is open")
+}
+
+/// Whether the sections have the keyboard.
+fn in_sections(settings: WindowHandle<SettingsWindow>, cx: &mut VisualTestContext) -> bool {
+    settings
+        .update(cx, |s, window, _| s.sidebar_focus.is_focused(window))
+        .expect("the Settings window is open")
+}
+
 /// The settings saved on disk.
 fn saved() -> crate::settings::Settings {
     crate::settings::flush();
     crate::settings::load()
+}
+
+#[test]
+fn settings_open_on_the_sections_and_the_search_key_reaches_the_field() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    // As before search: the sections have the keyboard, and ↓ and ↑ step through them.
+    assert!(in_sections(settings, cx));
+    keys(settings, cx, "down");
+    assert_eq!(section(settings, cx), Tab::Accounts.label());
+    keys(settings, cx, "up");
+    assert_eq!(section(settings, cx), Tab::General.label());
+    search_for(settings, cx, "undo");
+    assert!(in_search(settings, cx));
+    settings
+        .read_with(cx, |settings, cx| {
+            assert_eq!(settings.sidebar_search.read(cx).text(), "undo");
+        })
+        .unwrap();
+    // Escape clears the query and gives the sections the keyboard again.
+    keys(settings, cx, "escape");
+    assert!(in_sections(settings, cx));
+    assert!(
+        settings
+            .read_with(cx, |s, cx| s.sidebar_search.read(cx).text().is_empty())
+            .unwrap()
+    );
+    keys(settings, cx, "down");
+    assert_eq!(section(settings, cx), Tab::Accounts.label());
+    // Shift-Tab from the sections reaches the field, Tab from it the sections.
+    keys(settings, cx, "shift-tab");
+    assert!(in_search(settings, cx));
+    keys(settings, cx, "tab");
+    assert!(in_sections(settings, cx));
+    // From a control on the page too, the section staying.
+    keys(settings, cx, "tab");
+    assert!(!in_sections(settings, cx) && !in_search(settings, cx));
+    keys(settings, cx, "secondary-f");
+    assert!(in_search(settings, cx));
+    assert_eq!(section(settings, cx), Tab::Accounts.label());
+    // Again in the field: its query selected, so typing replaces it.
+    cx.cx.simulate_input(settings.into(), "zzz");
+    search_for(settings, cx, "undo");
+    settings
+        .read_with(cx, |settings, cx| {
+            assert_eq!(settings.sidebar_search.read(cx).text(), "undo");
+        })
+        .unwrap();
+}
+
+#[test]
+fn the_search_key_waits_while_a_dialog_is_open_or_a_key_is_typed() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    settings
+        .update(cx, |s, window, cx| {
+            s.show(Tab::Shortcuts, None, cx);
+            s.start_record("next", window, cx);
+        })
+        .unwrap();
+    cx.run_until_parked();
+    keys(settings, cx, "secondary-f");
+    assert!(!in_search(settings, cx));
+    settings
+        .update(cx, |s, _, cx| {
+            s.end_record(cx);
+            s.confirm_reset_shortcuts = true;
+            cx.notify();
+        })
+        .unwrap();
+    cx.run_until_parked();
+    keys(settings, cx, "secondary-f");
+    assert!(!in_search(settings, cx));
+}
+
+#[test]
+fn down_in_the_empty_field_goes_to_the_first_section() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    keys(settings, cx, "down down");
+    assert_eq!(section(settings, cx), Tab::DRAWN[2].label());
+    keys(settings, cx, "secondary-f down");
+    assert!(in_sections(settings, cx));
+    assert_eq!(section(settings, cx), Tab::General.label());
+    // The arrows go on through the sections from there.
+    keys(settings, cx, "down");
+    assert_eq!(section(settings, cx), Tab::Accounts.label());
+    // And ↑ from the first section goes back up to the field, the section left as it is.
+    keys(settings, cx, "up");
+    assert_eq!(section(settings, cx), Tab::General.label());
+    assert!(in_sections(settings, cx));
+    keys(settings, cx, "up");
+    assert!(in_search(settings, cx));
+    assert_eq!(section(settings, cx), Tab::General.label());
+}
+
+#[test]
+fn down_and_up_move_between_the_field_and_the_results() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    let at = |cx: &mut VisualTestContext| settings.read_with(cx, |s, _| s.search_at).unwrap();
+    search_for(settings, cx, "appearance");
+    assert_eq!(at(cx), None);
+    keys(settings, cx, "down");
+    assert_eq!(at(cx), Some(0));
+    keys(settings, cx, "down");
+    assert_eq!(at(cx), Some(1));
+    keys(settings, cx, "up up");
+    assert_eq!(at(cx), None);
+    // Still typing in the field, on its query.
+    assert!(in_search(settings, cx));
+    keys(settings, cx, "up");
+    assert_eq!(at(cx), None);
+    let count = settings
+        .read_with(cx, |s, cx| s.available_hits(cx).len())
+        .unwrap();
+    for _ in 0..count + 2 {
+        keys(settings, cx, "down");
+    }
+    assert_eq!(at(cx), Some(count - 1));
+}
+
+#[test]
+fn sidebar_search_reveals_the_selected_control_without_changing_it() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    let before = nimbra.read_with(cx, |n, _| n.settings.conversations);
+    search_for(settings, cx, "appearance");
+    settle(&mut scx, 2);
+    assert!(scx.debug_bounds("settings-result-conversations").is_some());
+    assert_eq!(section(settings, cx), Tab::General.label());
+    // Narrow the results to a control well below the top of the page.
+    scx.simulate_input(" threads");
+    keys(settings, cx, "enter");
+    release(settings, cx, "enter");
+    settle(&mut scx, 3);
+    assert_eq!(section(settings, cx), Tab::Appearance.label());
+    let row = scx.debug_bounds("conversations").unwrap();
+    settings
+        .update(cx, |s, window, cx| {
+            assert!(s.sidebar_search.read(cx).text().is_empty());
+            assert!(s.stops.handle("conversations", cx).is_focused(window));
+            let view = s.stops.scroll.bounds();
+            assert!(
+                row.top() >= view.top() && row.bottom() <= view.bottom(),
+                "{row:?} outside {view:?}"
+            );
+        })
+        .unwrap();
+    assert_eq!(
+        nimbra.read_with(cx, |n, _| n.settings.conversations),
+        before
+    );
+}
+
+#[test]
+fn return_held_on_a_result_never_flips_the_switch_it_lands_on() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    let before = nimbra.read_with(cx, |n, _| n.settings.conversations);
+    search_for(settings, cx, "appearance threads");
+    keys(settings, cx, "enter");
+    settle(&mut scx, 2);
+    // The key stays down: the system repeats it on the switch now focused, then lets go.
+    for _ in 0..4 {
+        hold(settings, cx, "enter");
+    }
+    release(settings, cx, "enter");
+    settle(&mut scx, 2);
+    settings
+        .update(cx, |s, window, cx| {
+            assert!(s.stops.handle("conversations", cx).is_focused(window));
+        })
+        .unwrap();
+    assert_eq!(
+        nimbra.read_with(cx, |n, _| n.settings.conversations),
+        before
+    );
+    // A fresh press is the person's own, and flips it.
+    keys(settings, cx, "enter");
+    release(settings, cx, "enter");
+    assert_eq!(
+        nimbra.read_with(cx, |n, _| n.settings.conversations),
+        !before
+    );
+}
+
+#[test]
+fn the_search_clear_button_is_a_keyboard_stop() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    search_for(settings, cx, "dark");
+    keys(settings, cx, "tab");
+    settings
+        .update(cx, |s, window, cx| {
+            assert!(
+                s.stops
+                    .handle("settings-search-clear", cx)
+                    .is_focused(window)
+            );
+        })
+        .unwrap();
+    keys(settings, cx, "enter");
+    release(settings, cx, "enter");
+    assert!(in_search(settings, cx));
+    assert!(
+        settings
+            .read_with(cx, |s, cx| s.sidebar_search.read(cx).text().is_empty())
+            .unwrap()
+    );
+}
+
+#[test]
+fn sidebar_search_clicks_clear_and_reveal_disabled_sound() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    let sound = nimbra.update(cx, |n, _| {
+        n.settings.notifications = false;
+        n.settings.notify_sound
+    });
+    search_for(settings, cx, "zzzzzzz");
+    keys(settings, cx, "enter");
+    assert!(scx.debug_bounds("settings-search-empty").is_some());
+    keys(settings, cx, "escape");
+    assert_eq!(section(settings, cx), Tab::General.label());
+    assert!(scx.debug_bounds("settings-search-empty").is_none());
+    search_for(settings, cx, "threads");
+    let clear = scx.debug_bounds("settings-search-clear").unwrap();
+    scx.simulate_click(clear.center(), gpui::Modifiers::none());
+    scx.simulate_input("audio");
+    settle(&mut scx, 2);
+    let result = scx.debug_bounds("settings-result-sound").unwrap();
+    scx.simulate_click(result.center(), gpui::Modifiers::none());
+    settle(&mut scx, 2);
+    assert_eq!(section(settings, cx), Tab::Notifications.label());
+    settings
+        .update(cx, |s, window, cx| {
+            assert!(s.stops.handle("sound", cx).is_focused(window));
+        })
+        .unwrap();
+    nimbra.read_with(cx, |n, _| {
+        assert!(!n.settings.notifications);
+        assert_eq!(n.settings.notify_sound, sound);
+    });
+}
+
+#[test]
+fn sidebar_search_reveals_the_preview_parent_even_when_the_switch_is_hidden() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    for (density, own_line) in [
+        (Density::Compact, false),
+        (Density::Default, false),
+        (Density::Default, true),
+    ] {
+        nimbra.update(cx, |n, cx| {
+            n.look.density = density;
+            n.settings.subject_own_line = own_line;
+            cx.notify();
+        });
+        let field = scx.debug_bounds("settings-search").unwrap();
+        scx.simulate_click(field.center(), gpui::Modifiers::none());
+        scx.simulate_input("preview");
+        keys(settings, cx, "enter");
+        settle(&mut scx, 2);
+        settings
+            .update(cx, |s, window, cx| {
+                assert!(s.stops.handle(("density", 0usize), cx).is_focused(window));
+            })
+            .unwrap();
+        nimbra.read_with(cx, |n, _| {
+            assert_eq!(n.look.density, density);
+            assert_eq!(n.settings.subject_own_line, own_line);
+        });
+    }
+}
+
+#[test]
+fn sidebar_search_omits_unavailable_settings_before_opening_their_section() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    search_for(settings, cx, "appearance");
+    settle(&mut scx, 2);
+    assert!(scx.debug_bounds("settings-result-account-colors").is_none());
+    assert!(
+        scx.debug_bounds("settings-result-unread-stand-out")
+            .is_some()
+    );
+    keys(settings, cx, "escape");
+    search_for(settings, cx, "remote images");
+    keys(settings, cx, "enter");
+    settle(&mut scx, 2);
+    assert_eq!(section(settings, cx), Tab::Reading.label());
+    settings
+        .update(cx, |s, window, cx| {
+            assert!(s.stops.handle("images", cx).is_focused(window));
+        })
+        .unwrap();
+}
+
+#[test]
+fn sidebar_search_tracks_sender_name_and_signature_availability() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    search_for(settings, cx, "composing");
+    let mut check = |name: bool, signatures: bool| {
+        settle(&mut scx, 2);
+        assert_eq!(
+            scx.debug_bounds("settings-result-sender-name").is_some(),
+            name
+        );
+        assert_eq!(
+            scx.debug_bounds("settings-result-signatures-by-address")
+                .is_some(),
+            signatures
+        );
+    };
+    check(true, false);
+    // Keep the same query as the account changes from IMAP to Gmail.
+    nimbra.update(cx, |n, cx| {
+        let account = &mut n.settings.accounts[0];
+        account.servers = None;
+        account.own.gmail_signature = "Best wishes".into();
+        cx.notify();
+    });
+    check(false, true);
+    nimbra.update(cx, |n, cx| {
+        n.settings
+            .import_gmail_signature(&ids[0], "me@work.example", "Best wishes")
+            .unwrap();
+        cx.notify();
+    });
+    check(false, false);
+    nimbra.update(cx, |n, cx| {
+        n.settings.accounts[0].aliases.push(crate::settings::Alias {
+            address: "alias@work.example".into(),
+            ..Default::default()
+        });
+        cx.notify();
+    });
+    check(false, true);
+}
+
+#[test]
+fn sidebar_search_reaches_shortcuts_hidden_by_a_previous_filter() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    settings
+        .update(cx, |s, _, cx| {
+            s.sc_search
+                .update(cx, |input, cx| input.set("unmatched".into(), 0, cx));
+        })
+        .unwrap();
+    search_for(settings, cx, "next conversation");
+    keys(settings, cx, "enter");
+    release(settings, cx, "enter");
+    settle(&mut scx, 2);
+    settings
+        .update(cx, |s, window, cx| {
+            assert!(s.tab == Tab::Shortcuts);
+            assert!(s.sc_search.read(cx).text().is_empty());
+            assert!(s.stops.handle(keys_stop("next"), cx).is_focused(window));
+            assert!(s.stops.revealed());
+            assert!(s.record.is_none());
+        })
+        .unwrap();
+}
+
+#[test]
+fn sidebar_search_leaves_an_account_page_and_skips_disabled_accounts() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(
+        &mut app,
+        &[
+            server_with("me@work.example", "w1"),
+            server_with("me@home.example", "h1"),
+        ],
+    );
+    nimbra.update(cx, |n, _| {
+        n.settings.off_accounts.insert(ids[0].clone());
+    });
+    let settings = open_settings(&nimbra, cx);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    settings
+        .update(cx, |s, _, cx| {
+            s.show(Tab::Accounts, None, cx);
+            s.open_account_page(Some(ids[1].clone()));
+        })
+        .unwrap();
+    settle(&mut scx, 2);
+    for (query, target) in [
+        ("nickname", "edit-account"),
+        ("choose a picture", "account-photo"),
+    ] {
+        let field = scx.debug_bounds("settings-search").unwrap();
+        scx.simulate_click(field.center(), gpui::Modifiers::none());
+        scx.simulate_input(query);
+        keys(settings, cx, "enter");
+        settle(&mut scx, 2);
+        settings
+            .update(cx, |s, window, cx| {
+                assert!(s.editing_account.is_none());
+                assert!(
+                    s.stops.handle((target, 1usize), cx).is_focused(window),
+                    "{query}"
+                );
+                assert!(s.stops.revealed());
+            })
+            .unwrap();
+    }
+}
+
+/// A Settings with much to show: three accounts in two Spaces (the one shown Microsoft,
+/// one with an alias, one Gmail), notifications and the badge on. Its accounts' ids.
+fn rich_settings(
+    app: &mut gpui::TestAppContext,
+) -> (
+    crate::app::app_tests::OneApp,
+    Vec<String>,
+    Entity<Nimbra>,
+    &mut VisualTestContext,
+) {
+    let (one, ids, nimbra, cx, _, _) = crate::app::spaces_tests::launched_in_spaces(app);
+    crate::app::app_tests::as_microsoft(&nimbra, cx);
+    nimbra.update(cx, |n, cx| {
+        n.settings.notifications = true;
+        n.settings.dock_badge = true;
+        let account = |n: &mut Nimbra, id: &String| {
+            n.settings
+                .accounts
+                .iter()
+                .position(|a| &a.id == id)
+                .unwrap()
+        };
+        let alias = account(n, &ids[1]);
+        n.settings.accounts[alias]
+            .aliases
+            .push(crate::settings::Alias {
+                address: "alias@work.example".into(),
+                ..Default::default()
+            });
+        // Signed in with Google: no servers of its own.
+        let gmail = account(n, &ids[2]);
+        n.settings.accounts[gmail].servers = None;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    (one, ids, nimbra, cx)
+}
+
+/// Every search entry available now chosen in turn: its page shown, its control focused
+/// and drawn there. The ids of the entries that weren't available.
+fn sweep_search_destinations(
+    settings: WindowHandle<SettingsWindow>,
+    nimbra: &Entity<Nimbra>,
+    cx: &mut VisualTestContext,
+) -> std::collections::BTreeSet<&'static str> {
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    let mut skipped = std::collections::BTreeSet::new();
+    for tab in Tab::DRAWN {
+        for entry in settings_metadata::all().filter(|s| s.tab == tab) {
+            if !nimbra.read_with(cx, |n, _| entry.is_available(n)) {
+                skipped.insert(entry.id);
+                continue;
+            }
+            settings
+                .update(cx, |s, _, cx| s.choose_result(entry, false, cx))
+                .unwrap();
+            settle(&mut scx, 2);
+            settings
+                .update(cx, |s, window, cx| {
+                    assert!(s.tab == tab, "wrong page for {}", entry.id);
+                    assert!(
+                        s.stops
+                            .handle(entry.target(s.owner.read(cx)), cx)
+                            .is_focused(window),
+                        "no focus for {}",
+                        entry.id
+                    );
+                    // A focus handle can exist even when no control was drawn for it.
+                    assert!(s.stops.revealed(), "missing search target for {}", entry.id);
+                })
+                .unwrap();
+        }
+    }
+    skipped
+}
+
+#[test]
+fn every_available_search_destination_has_a_control_on_its_page() {
+    let plain = {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) = launched_with(
+            &mut app,
+            &[
+                server_with("me@work.example", "w1"),
+                server_with("me@home.example", "h1"),
+            ],
+        );
+        let settings = open_settings(&nimbra, cx);
+        sweep_search_destinations(settings, &nimbra, cx)
+    };
+    // Gmail-only, alias, Microsoft and Spaces entries too.
+    let rich = {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) = rich_settings(&mut app);
+        let settings = open_settings(&nimbra, cx);
+        sweep_search_destinations(settings, &nimbra, cx)
+    };
+    let never: Vec<_> = plain.intersection(&rich).collect();
+    // Entries that need a state neither fixture has (another system, an assistant
+    // connected, a key typed): listed, so a change to them shows in the test's output.
+    eprintln!("search entries no fixture reaches: {never:?}");
+    for id in [
+        "mailbox-trash",
+        "mailbox-archive",
+        "badge-spaces",
+        "mute-spaces",
+    ] {
+        assert!(!rich.contains(id), "{id} is reached in the rich fixture");
+    }
+}
+
+#[test]
+fn every_titled_row_drawn_is_in_search() {
+    use crate::i18n::{self, Os};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = rich_settings(&mut app);
+    let settings = open_settings(&nimbra, cx);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    scx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(2400.)));
+    settle(&mut scx, 2);
+    let mut drawn = std::collections::BTreeSet::new();
+    let mut look =
+        |scx: &mut VisualTestContext,
+         go: &dyn Fn(&mut SettingsWindow, &mut Context<SettingsWindow>)| {
+            settings
+                .update(scx, |s, _, cx| {
+                    go(s, cx);
+                    cx.notify();
+                })
+                .unwrap();
+            settle(scx, 3);
+            drawn.extend(take_drawn_titles());
+        };
+    // Every section, every account's page, and the pages under a section.
+    for tab in Tab::DRAWN {
+        look(&mut scx, &|s, cx| s.show(tab, None, cx));
+    }
+    for id in &ids {
+        look(&mut scx, &|s, cx| {
+            s.show(Tab::Accounts, None, cx);
+            s.open_account_page(Some(id.clone()));
+        });
+    }
+    look(&mut scx, &|s, cx| {
+        s.show(Tab::Privacy, None, cx);
+        s.blocked_page = true;
+    });
+    look(&mut scx, &|s, cx| {
+        s.show(Tab::Assistants, None, cx);
+        s.activity_page = true;
+    });
+    // Titles drawn that are no setting of their own.
+    const NOT_SEARCHABLE: &[&str] = &[
+        // Gmail's one mailbox behavior: found by the plural, which starts with it.
+        "settings-mailbox-behavior",
+        // Groups whose every row is in search, by the group's own word too.
+        "settings-backup",
+        "settings-smime",
+        // Privacy's Contacts (on a Mac only): its one row, Apple Contacts, has its word.
+        "settings-contacts",
+        // The account's own address in Addresses and Signatures: an item of their lists.
+        "settings-addresses-account",
+        // Files on this computer's one row, drawn once the assistants' settings are read:
+        // found through its group, whose words are its words too.
+        "settings-assistants-files-label",
+        // Clear activity is on Assistants' activity page, which search doesn't open; the
+        // page's link is found.
+        "settings-assistants-clear",
+        // Explanations beside the controls, no setting of their own.
+        "settings-ai-facts",
+        "settings-assistants-facts",
+        // Sizes of the mail kept here, shown beside Keep mail.
+        "settings-mail-here",
+        "settings-account-storage-here",
+        // What an empty list says in place of its items.
+        "settings-assistants-loading",
+        "settings-assistants-no-activity",
+        "settings-blocked-none",
+        "settings-images-from-none",
+        "settings-signature-none",
+        // The same words as list items drawn as titles: Gmail's All Mail among an
+        // account's folders, "Done" among the swipe actions and the views, and "Reading"
+        // among Shortcuts' groups (each section is found by its name anyway).
+        "settings-mailbox-all-mail",
+        "settings-custom-done",
+        "settings-tab-reading",
+    ];
+    let language = i18n::language();
+    let text = |key: &str| i18n::lookup_in(language, key).map(|text| text.to_string());
+    let registered: std::collections::BTreeSet<String> = settings_metadata::all()
+        .filter_map(|setting| text(setting.label))
+        .collect();
+    let allowed: std::collections::BTreeSet<String> = NOT_SEARCHABLE
+        .iter()
+        .map(|key| text(key).unwrap_or_else(|| panic!("no message {key}")))
+        .collect();
+    let mut missing = Vec::new();
+    for (key, variables) in i18n::tests::entries(language, Os::CURRENT) {
+        // Settings' own messages: other ones drawn as a title are a list's items (the
+        // views, the swipe actions). A title with a name or a count in it is no fixed text.
+        if !key.starts_with("settings-") || variables.iter().any(|v| v != "os") {
+            continue;
+        }
+        if let Some(title) = text(&key)
+            && drawn.contains(&title)
+            && !registered.contains(&title)
+            && !allowed.contains(&title)
+        {
+            missing.push(key);
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "drawn as a title but not in search (declare them with setting!): {missing:#?}"
+    );
+    // The check sees the pages: plain titles from an account's page were drawn (an IMAP
+    // account's mailbox behaviors, Gmail's one).
+    for key in [
+        "settings-mailbox-trash",
+        "settings-mailbox-behavior",
+        "settings-account-avatar-color",
+    ] {
+        assert!(drawn.contains(&text(key).unwrap()), "{key} was not drawn");
+    }
+}
+
+#[test]
+fn narrowing_settings_focuses_the_account_pages_back_link() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = account_page(&nimbra, cx);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    scx.simulate_resize(gpui::size(crate::ui::to_screen(480.), gpui::px(620.)));
+    settle(&mut scx, 2);
+    settings
+        .update(cx, |s, window, cx| {
+            assert!(s.editing_account.is_some());
+            assert!(s.stops.handle("settings-back", cx).is_focused(window));
+            assert!(s.stops.revealed());
+        })
+        .unwrap();
+    // The first Return goes back to Accounts, the next to the section list.
+    keys(settings, cx, "enter");
+    release(settings, cx, "enter");
+    assert!(
+        settings
+            .read_with(cx, |s, _| s.editing_account.is_none())
+            .unwrap()
+    );
+    assert!(scx.debug_bounds("settings-search").is_none());
+    keys(settings, cx, "enter");
+    release(settings, cx, "enter");
+    assert!(scx.debug_bounds("settings-search").is_some());
+}
+
+#[test]
+fn narrowing_settings_with_focus_in_the_page_never_returns_to_hidden_search() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    search_for(settings, cx, "dark");
+    // Past the field's clear button, into the page.
+    keys(settings, cx, "tab tab");
+    scx.simulate_resize(gpui::size(crate::ui::to_screen(480.), gpui::px(620.)));
+    settle(&mut scx, 2);
+    assert!(scx.debug_bounds("settings-search").is_none());
+    keys(settings, cx, "escape");
+    assert!(scx.debug_bounds("settings-search").is_some());
+    assert!(scx.debug_bounds("settings-result-dark-emails").is_none());
+}
+
+#[test]
+fn narrowing_settings_keeps_the_active_search_visible() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    keys(settings, cx, "tab");
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    let field = scx.debug_bounds("settings-search").unwrap();
+    // Click the padding beside the icon, outside the text itself.
+    scx.simulate_click(
+        gpui::point(field.left() + gpui::px(8.), field.center().y),
+        gpui::Modifiers::none(),
+    );
+    scx.simulate_input("da");
+    scx.simulate_resize(gpui::size(crate::ui::to_screen(480.), gpui::px(620.)));
+    settle(&mut scx, 2);
+    assert!(scx.debug_bounds("settings-search").is_some());
+    scx.simulate_input("rk");
+    keys(settings, cx, "enter");
+    settle(&mut scx, 2);
+    assert!(scx.debug_bounds("settings-search").is_none());
+    assert!(scx.debug_bounds("dark-emails").is_some());
+    keys(settings, cx, "escape");
+    assert!(scx.debug_bounds("settings-search").is_some());
 }
 
 #[test]
@@ -93,6 +865,66 @@ fn every_section_opens_in_turn() {
 }
 
 #[test]
+fn registered_appearance_switches_keep_their_actions() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    keys(settings, cx, "secondary-3");
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    let (dark, conversations, preview) = nimbra.read_with(cx, |n, _| {
+        (
+            n.settings.dark_emails,
+            n.settings.conversations,
+            n.look.two_line_preview,
+        )
+    });
+    for (density, own_line, visible) in [
+        (Density::Compact, true, false),
+        (Density::Default, false, false),
+        (Density::Default, true, true),
+    ] {
+        nimbra.update(cx, |n, cx| {
+            n.look.density = density;
+            n.settings.subject_own_line = own_line;
+            cx.notify();
+        });
+        settle(&mut scx, 2);
+        assert_eq!(scx.debug_bounds("two-line-preview").is_some(), visible);
+    }
+    for id in ["dark-emails", "two-line-preview", "conversations"] {
+        assert!(scx.debug_bounds(id).is_some(), "{id}");
+        press(settings, cx, id, "space");
+    }
+    let stored = saved();
+    assert_eq!(stored.dark_emails, !dark);
+    assert_eq!(stored.conversations, !conversations);
+    assert_eq!(
+        nimbra.read_with(cx, |n, _| n.look.two_line_preview),
+        !preview
+    );
+}
+
+#[test]
+fn sound_row_stays_visible_but_inert_with_notifications_off() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    keys(settings, cx, "secondary-6");
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    let sound = nimbra.read_with(cx, |n, _| n.settings.notify_sound);
+    for enabled in [true, false] {
+        nimbra.update(cx, |n, cx| {
+            n.settings.notifications = enabled;
+            cx.notify();
+        });
+        settle(&mut scx, 2);
+        assert!(scx.debug_bounds("sound").is_some());
+        press(settings, cx, "sound", "space");
+        assert_eq!(nimbra.read_with(cx, |n, _| n.settings.notify_sound), !sound);
+    }
+}
+
+#[test]
 fn a_choice_moved_with_the_arrow_keys_is_saved() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
@@ -111,7 +943,7 @@ fn with_the_attachment_reminder_off_a_message_that_mentions_one_is_sent() {
     let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
     let settings = open_settings(&nimbra, cx);
     // Composing › Remind me of attachments: off, with Space.
-    keys(settings, cx, "cmd-5");
+    keys(settings, cx, "secondary-5");
     assert_eq!(section(settings, cx), Tab::Composing.label());
     press(settings, cx, "attachment-reminder", "space");
     let on = nimbra.read_with(cx, |nimbra, _| nimbra.settings.attachment_reminder);
@@ -119,7 +951,7 @@ fn with_the_attachment_reminder_off_a_message_that_mentions_one_is_sent() {
     // Back in the app's window, a message that says it has a file, without one.
     cx.update(|window, _| window.activate_window());
     write_new(cx, "mira@example.com", "Lunch", "The menu is attached");
-    cx.simulate_keystrokes("cmd-enter");
+    cx.simulate_keystrokes("secondary-enter");
     cx.run_until_parked();
     let undo = undo_time(&nimbra, cx);
     wait(cx, undo);
@@ -199,7 +1031,7 @@ fn a_key_typed_for_a_shortcut_works_in_the_app() {
     let settings = open_settings(&nimbra, cx);
     // Shortcuts › Mark done: its keys pressed, then Y typed, which waits a moment for a
     // second key (G then I is one key) before it is taken.
-    keys(settings, cx, "cmd-9");
+    keys(settings, cx, "secondary-9");
     assert_eq!(section(settings, cx), Tab::Shortcuts.label());
     press(settings, cx, "sc-keys-mark-done", "space");
     keys(settings, cx, "y");
@@ -233,7 +1065,7 @@ fn leaving_settings_while_a_key_is_being_typed_gives_the_app_its_keys_back() {
         .expect("the Settings window is open");
     cx.run_until_parked();
     // Shortcuts › Mark done: its keys pressed, waiting for a key to be typed.
-    keys(settings, cx, "cmd-9");
+    keys(settings, cx, "secondary-9");
     press(settings, cx, "sc-keys-mark-done", "space");
     let typing = |cx: &mut VisualTestContext| {
         settings
@@ -260,7 +1092,7 @@ fn a_signature(
     cx: &mut VisualTestContext,
     html: &str,
 ) -> String {
-    keys(settings, cx, "cmd-5");
+    keys(settings, cx, "secondary-5");
     let html = html.to_string();
     settings
         .update(cx, |settings, _, cx| {
@@ -639,7 +1471,7 @@ fn an_accounts_level_for_assistants_is_what_they_are_allowed() {
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
     let id = nimbra.read_with(cx, |n, _| n.settings.accounts[0].id.clone());
     let settings = open_settings(&nimbra, cx);
-    keys(settings, cx, "cmd-8");
+    keys(settings, cx, "secondary-8");
     assert_eq!(section(settings, cx), Tab::Assistants.label());
     assert_eq!(access_now().level(&id), Level::Off);
     // The account's level: from Off to Read, then Triage.
@@ -664,7 +1496,7 @@ fn files_for_assistants_are_none_a_folder_picked_or_any() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
     let settings = open_settings(&nimbra, cx);
-    keys(settings, cx, "cmd-8");
+    keys(settings, cx, "secondary-8");
     assert_eq!(access_now().files, Files::Off);
     let folder = crate::folders::data().expect("the tests' folder");
     let file = folder.join("not-a-folder.txt");
@@ -712,7 +1544,7 @@ fn an_assistant_answered_for_is_forgotten_from_the_keyboard() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
     let settings = open_settings(&nimbra, cx);
-    keys(settings, cx, "cmd-8");
+    keys(settings, cx, "secondary-8");
     // Its Forget, with Space: asked again the next time it connects.
     press(settings, cx, ("mcp-forget", 0usize), "space");
     assert!(
@@ -1290,4 +2122,378 @@ fn spaces_page_without_spaces_fits_down_to_the_narrowest_window() {
             assert!(tall > 120., "{width}: {tall}");
         }
     }
+}
+
+#[test]
+fn privacy_and_security_keeps_its_rows_while_the_window_comes_forward() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@example.com", "t1")]);
+    let settings = open_settings(&nimbra, cx);
+    settings
+        .update(cx, |settings, _, cx| settings.show(Tab::Privacy, None, cx))
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    let shown = |cx: &mut VisualTestContext| {
+        settings
+            .read_with(cx, |settings, _| {
+                (settings.blocked.is_some(), settings.usage.is_some())
+            })
+            .expect("the Settings window is open")
+    };
+    assert_eq!(
+        shown(cx),
+        (true, true),
+        "the blocked senders and the mail measured"
+    );
+    // The pointer passing over the window brings it forward on Linux.
+    settings
+        .update(cx, |settings, _, cx| settings.came_forward(cx))
+        .expect("the Settings window is open");
+    assert_eq!(
+        shown(cx),
+        (true, true),
+        "nothing blinks out while read again"
+    );
+    cx.run_until_parked();
+    assert_eq!(shown(cx), (true, true));
+}
+
+#[test]
+fn a_mailbox_picked_on_the_account_page_is_saved() {
+    use nimbra_core::mail::Role;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let _settings = account_page(&nimbra, cx);
+    let id = ids[0].clone();
+    nimbra.update(cx, |n, cx| {
+        n.set_mailbox(&id, Role::Archive, Some("f4f6c64".into()), cx);
+        // One folder does one job.
+        n.set_mailbox(&id, Role::Trash, Some("f4f6c64".into()), cx);
+    });
+    cx.run_until_parked();
+    let saved = saved();
+    let chosen = &saved
+        .accounts
+        .iter()
+        .find(|a| a.id == id)
+        .unwrap()
+        .mailboxes;
+    assert_eq!(
+        (chosen.get(Role::Archive), chosen.get(Role::Trash)),
+        (None, Some("f4f6c64"))
+    );
+}
+
+/// The folder chosen for `role` by `account`, as saved on disk.
+fn saved_mailbox(account: &str, role: nimbra_core::mail::Role) -> Option<String> {
+    saved()
+        .accounts
+        .iter()
+        .find(|a| a.id == account)
+        .and_then(|a| a.mailboxes.get(role).map(str::to_string))
+}
+
+/// `label` picked for `role` in its list on the account page of `account`.
+fn pick_mailbox(
+    settings: WindowHandle<SettingsWindow>,
+    cx: &mut VisualTestContext,
+    account: &str,
+    role: nimbra_core::mail::Role,
+    label: Option<&str>,
+) {
+    let pick = MailboxPick {
+        account: account.to_string(),
+        role,
+        label: label.map(str::to_string),
+        name: label.unwrap_or_default().to_string(),
+        stop: "mailbox-trash",
+    };
+    settings
+        .update(cx, |settings, _, cx| settings.pick_mailbox(pick, cx))
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+}
+
+/// Whether the dialog asking before a folder becomes Trash or Spam is open.
+fn mailbox_asked(settings: WindowHandle<SettingsWindow>, cx: &mut VisualTestContext) -> bool {
+    settings
+        .read_with(cx, |settings, _| settings.confirm_mailbox.is_some())
+        .expect("the Settings window is open")
+}
+
+#[test]
+fn a_folder_picked_for_trash_asks_first_and_cancel_keeps_the_one_before() {
+    use nimbra_core::mail::Role;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = account_page(&nimbra, cx);
+    let id = ids[0].clone();
+    // Trash asks first, and nothing changes until it is answered.
+    pick_mailbox(settings, cx, &id, Role::Trash, Some("Old mail"));
+    assert!(mailbox_asked(settings, cx));
+    assert_eq!(saved_mailbox(&id, Role::Trash), None);
+    // Cancel: the server's own Trash still.
+    settings
+        .update(cx, |settings, _, cx| settings.cancel_mailbox(cx))
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    assert!(!mailbox_asked(settings, cx));
+    assert_eq!(saved_mailbox(&id, Role::Trash), None);
+    // Asked again, and confirmed: saved.
+    pick_mailbox(settings, cx, &id, Role::Trash, Some("Old mail"));
+    settings
+        .update(cx, |settings, _, cx| settings.confirm_mailbox(cx))
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    assert!(!mailbox_asked(settings, cx));
+    assert_eq!(saved_mailbox(&id, Role::Trash).as_deref(), Some("Old mail"));
+    // Spam asks too, and Cancel keeps the Trash picked before as it was.
+    pick_mailbox(settings, cx, &id, Role::Spam, Some("Old mail"));
+    assert!(mailbox_asked(settings, cx));
+    settings
+        .update(cx, |settings, _, cx| settings.cancel_mailbox(cx))
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    assert_eq!(saved_mailbox(&id, Role::Spam), None);
+    assert_eq!(saved_mailbox(&id, Role::Trash).as_deref(), Some("Old mail"));
+    // Back to the server's own Trash, and a folder for Archive: neither asks.
+    pick_mailbox(settings, cx, &id, Role::Trash, None);
+    assert!(!mailbox_asked(settings, cx));
+    assert_eq!(saved_mailbox(&id, Role::Trash), None);
+    pick_mailbox(settings, cx, &id, Role::Archive, Some("Old mail"));
+    assert!(!mailbox_asked(settings, cx));
+    assert_eq!(
+        saved_mailbox(&id, Role::Archive).as_deref(),
+        Some("Old mail")
+    );
+}
+
+#[test]
+fn tags_and_folders_with_a_job_of_the_servers_are_not_offered() {
+    use nimbra_core::mail::Role;
+    let labels = vec![
+        mail::Label::new("work", "Work"),
+        mail::Label::tag("urgent", "Urgent"),
+        // The server's own Trash, a label while another folder does its job.
+        mail::Label::new("deleted", "Deleted Items"),
+        mail::Label::new("archive-2024", "Archive 2024"),
+    ];
+    let doing = vec![
+        (Role::Trash, mail::Label::new("bin", "Bin")),
+        (Role::Sent, mail::Label::new("sent", "Sent Items")),
+    ];
+    let mut chosen = nimbra_core::settings::Mailboxes::default();
+    chosen.set(Role::Trash, Some("bin"));
+    let server = vec!["deleted".to_string(), "sent".to_string()];
+    let offered = |role| -> Vec<String> {
+        offered_folders(&labels, &doing, &server, &chosen, role)
+            .into_iter()
+            .map(|l| l.id)
+            .collect()
+    };
+    // Not the tag, nor the server's Trash or Sent; the one picked for Trash only there.
+    assert_eq!(offered(Role::Archive), ["archive-2024", "work"]);
+    assert_eq!(offered(Role::Trash), ["archive-2024", "bin", "work"]);
+    assert_eq!(offered(Role::Spam), ["archive-2024", "work"]);
+}
+
+#[test]
+fn a_choice_for_an_account_not_shown_builds_its_connection_again() {
+    use nimbra_core::mail::Role;
+    let (work, home) = (
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    );
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[work, home.clone()]);
+    let connected = |cx: &mut VisualTestContext| {
+        nimbra.read_with(cx, |n, _| {
+            n.others
+                .get(&ids[1])
+                .map(|c| Arc::as_ptr(c) as *const () as usize)
+        })
+    };
+    for _ in 0..50 {
+        if connected(cx).is_some() {
+            break;
+        }
+        cx.executor()
+            .advance_clock(std::time::Duration::from_secs(1));
+        cx.run_until_parked();
+    }
+    let was = Arc::as_ptr(&home) as *const () as usize;
+    assert_eq!(connected(cx), Some(was));
+    // Its saved sign-in now reads a connection of its own, to tell the two apart.
+    let again = server_with("me@home.example", "h1");
+    let now = Arc::as_ptr(&again) as *const () as usize;
+    crate::app::app_tests::sign_in_anew(&ids[1], again);
+    nimbra.update(cx, |n, cx| {
+        n.set_mailbox(&ids[1], Role::Archive, Some("Old mail".into()), cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(connected(cx), Some(now));
+    // The account shown kept its own.
+    let shown = nimbra.read_with(cx, |n, _| n.account_id.clone());
+    assert_eq!(shown, ids[0]);
+    assert_eq!(
+        saved_mailbox(&ids[1], Role::Archive).as_deref(),
+        Some("Old mail")
+    );
+}
+
+#[test]
+fn a_folder_picked_comes_back_with_a_backup_and_a_launch() {
+    use nimbra_core::mail::Role;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let id = ids[0].clone();
+    let chosen = |cx: &mut VisualTestContext| {
+        nimbra.read_with(cx, |n, _| {
+            n.settings
+                .accounts
+                .iter()
+                .find(|a| a.id == id)
+                .and_then(|a| a.mailboxes.get(Role::Archive).map(str::to_string))
+        })
+    };
+    nimbra.update(cx, |n, cx| {
+        n.set_mailbox(&id, Role::Archive, Some("Old mail".into()), cx)
+    });
+    cx.run_until_parked();
+    // Saved, as the next launch reads it.
+    assert_eq!(
+        saved_mailbox(&id, Role::Archive).as_deref(),
+        Some("Old mail")
+    );
+    // Exported, then the server's own picked again, then imported: back.
+    let settings = open_settings(&nimbra, cx);
+    let file = crate::folders::data()
+        .expect("the tests' folder")
+        .join(nimbra_core::backup::FILE_NAME);
+    press(settings, cx, "backup-export", "space");
+    let saved_to = file.clone();
+    cx.simulate_new_path_selection(move |_| Some(saved_to));
+    cx.run_until_parked();
+    assert!(file.exists());
+    nimbra.update(cx, |n, cx| n.set_mailbox(&id, Role::Archive, None, cx));
+    cx.run_until_parked();
+    assert_eq!(chosen(cx), None);
+    press(settings, cx, "backup-import", "space");
+    let picked = file.clone();
+    cx.simulate_path_prompt_response(move |_| Some(vec![picked]));
+    cx.run_until_parked();
+    keys(settings, cx, "enter");
+    assert_eq!(chosen(cx).as_deref(), Some("Old mail"));
+    assert_eq!(
+        saved_mailbox(&id, Role::Archive).as_deref(),
+        Some("Old mail")
+    );
+}
+
+#[test]
+fn notifications_mutes_a_space_and_keeps_one_off_the_badge() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx, work, home) =
+        crate::app::spaces_tests::launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, _| n.settings.dock_badge = true);
+    let settings = open_settings(&nimbra, cx);
+    settings
+        .update(cx, |s, _, cx| {
+            s.tab = Tab::Notifications;
+            cx.notify();
+        })
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    scx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(2400.)));
+    settle(&mut scx, 2);
+    let click = |scx: &mut VisualTestContext, what: &str| {
+        let at = bounds_of(scx, what.to_string()).center();
+        scx.simulate_click(at, gpui::Modifiers::none());
+        settle(scx, 1);
+    };
+    // Spaces in their order: Home, then Work. Work off the badge, Home muted.
+    click(&mut scx, "badge-space-1");
+    click(&mut scx, "mute-space-0");
+    nimbra.read_with(&scx, |n, _| {
+        assert!(n.settings.unbadged_spaces.contains(&work));
+        assert!(!n.settings.muted_spaces.contains(&work));
+        assert!(n.settings.muted_spaces.contains(&home));
+        assert!(!n.settings.unbadged_spaces.contains(&home));
+    });
+    // Muted, Home's badge switch is inert: a click changes nothing.
+    click(&mut scx, "badge-space-0");
+    nimbra.read_with(&scx, |n, _| {
+        assert!(!n.settings.unbadged_spaces.contains(&home))
+    });
+    // And back.
+    click(&mut scx, "badge-space-1");
+    click(&mut scx, "mute-space-0");
+    nimbra.read_with(&scx, |n, _| {
+        assert!(n.settings.unbadged_spaces.is_empty());
+        assert!(n.settings.muted_spaces.is_empty());
+    });
+}
+
+#[test]
+fn notifications_lists_no_spaces_without_them() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _nimbra, settings, mut scx) = no_spaces_page(&mut app);
+    settings
+        .update(&mut scx, |s, _, cx| {
+            s.tab = Tab::Notifications;
+            cx.notify();
+        })
+        .expect("the Settings window is open");
+    settle(&mut scx, 2);
+    assert!(scx.debug_bounds("mute-space-0").is_none());
+    assert!(scx.debug_bounds("badge-space-0").is_none());
+}
+
+#[test]
+fn the_results_keep_their_gap_above_the_first_and_below_the_last_while_scrolling() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    // Short, so the results scroll.
+    scx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(420.)));
+    search_for(settings, cx, "a");
+    settle(&mut scx, 2);
+    let ids: Vec<&str> = settings
+        .read_with(cx, |s, cx| {
+            s.available_hits(cx).iter().map(|h| h.id).collect()
+        })
+        .unwrap();
+    assert!(ids.len() > 10, "enough results to scroll");
+    let bounds = |scx: &mut VisualTestContext, id: &str| {
+        // The selector a result is drawn with; a test may leak its few names.
+        let name: &'static str = Box::leak(format!("settings-result-{id}").into_boxed_str());
+        scx.debug_bounds(name).unwrap()
+    };
+    let list = scx.debug_bounds("settings-results").unwrap();
+    let (top, bottom) = (crate::ui::to_screen(5.), crate::ui::to_screen(12.));
+    let near = gpui::px(1.);
+    // Down to the last: its gap below is the list's padding, as at the end of the list.
+    for _ in 0..ids.len() {
+        keys(settings, cx, "down");
+        settle(&mut scx, 1);
+    }
+    let last = bounds(&mut scx, ids[ids.len() - 1]);
+    assert!(
+        (list.bottom() - last.bottom() - bottom).abs() <= near,
+        "below the last: {:?}",
+        list.bottom() - last.bottom()
+    );
+    // And back up to the first: the gap above it is as before any scrolling.
+    for _ in 1..ids.len() {
+        keys(settings, cx, "up");
+        settle(&mut scx, 1);
+    }
+    let first = bounds(&mut scx, ids[0]);
+    assert!(
+        (first.top() - list.top() - top).abs() <= near,
+        "above the first: {:?}",
+        first.top() - list.top()
+    );
 }

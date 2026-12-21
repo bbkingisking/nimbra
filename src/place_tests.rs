@@ -186,3 +186,47 @@ fn a_check_keeps_all_inboxes_as_far_as_they_were_scrolled() {
     assert_eq!(of(&all, "w"), named("w", 800));
     assert_eq!(of(&all, "h"), named("h", 800));
 }
+
+#[test]
+fn the_row_lit_for_space_comes_into_view_once_as_it_lights() {
+    let fake = inbox_of("me@example.com", "t", 300);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    list_down_to(&nimbra, cx, 200);
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.list_laid_out()));
+    let view_h = nimbra.read_with(cx, |nimbra, _| nimbra.list_scroll.bounds().size.height);
+    let view_h = from_screen(view_h);
+    let unread_only = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, id: &str| {
+        nimbra.update(cx, |nimbra, cx| {
+            for m in &mut nimbra.mails {
+                m.unread = m.id.as_deref() == Some(id);
+            }
+            cx.notify();
+        });
+        cx.run_until_parked();
+    };
+    // Far below the window, nothing open, the switch off: the list stays at the top.
+    unread_only(&nimbra, cx, "t150");
+    assert!(on_screen(&nimbra, cx, "t150") > view_h);
+    // On, the row lights, and the list goes down to it.
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.settings.space_next_unread = true;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let lit = nimbra.read_with(cx, |nimbra, _| {
+        let i = nimbra.space_start().expect("lit");
+        nimbra.mails[i].id.clone()
+    });
+    assert_eq!(lit.as_deref(), Some("t150"));
+    let top = on_screen(&nimbra, cx, "t150");
+    assert!((0.0..=view_h).contains(&top), "{top} of {view_h}");
+    // Only as it lights: scrolled back up, and the lit row moving on, the list stays put.
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.list_scroll.set_offset(gpui::point(px(0.), px(0.)));
+        cx.notify();
+    });
+    cx.run_until_parked();
+    unread_only(&nimbra, cx, "t180");
+    assert!(on_screen(&nimbra, cx, "t180") > view_h);
+}

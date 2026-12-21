@@ -20,11 +20,15 @@ settings-tab-diagnostics = Diagnose
 settings-cancel = Avbryt
 
 # Placeholders of Settings' fields: a new signature's name, the name mail goes out with
-# (a sample person's name), an added address's name, and the shortcuts' search.
+# (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Uten navn
 settings-address-name-placeholder = Ola Nordmann
 settings-alias-name-placeholder = Navn
+settings-search = Søk i innstillinger
 settings-shortcuts-search = Søk i snarveier
+
+# Settings search results.
+settings-search-empty = Ingen samsvarende innstillinger
 
 # Settings › Diagnostics
 
@@ -436,6 +440,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = Varsle meg om ny e-post
 settings-mute-new-mail = Slå av varsler om ny e-post
+settings-mute-spaces = Demp områder
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Slått av for Nimbra i { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -478,6 +483,7 @@ settings-notification-pictures = Vis avsenderbilder
 settings-notification-buttons = Knapper i varsler
 settings-badge = Merke på appsymbolet
 settings-badge-counts = Tall i merket
+settings-badge-spaces = Områder i merket
 
 # Settings › Privacy & Security
 
@@ -615,6 +621,25 @@ settings-account-nickname = Navn
 settings-account-nickname-detail = Vises i sidepanelet i stedet for adressen. Sendes aldri.
 settings-account-color = Farge
 settings-account-color-detail = Farger det valgte i sidepanelet mens denne kontoen vises.
+settings-account-avatar-color = Avatarfarge
+settings-account-avatar-color-detail = Bak initialene dine overalt der det ikke er bilde, også på e-posten din.
+settings-mailbox-behaviors = Postkasseatferd
+settings-mailbox-behavior = Postkasseatferd
+settings-mailbox-archive = Arkiv
+settings-mailbox-trash = Papirkurv
+settings-mailbox-spam = Søppelpost
+settings-mailbox-sent = Sendt
+settings-mailbox-drafts = Utkast
+settings-mailbox-server = Serverens standard
+settings-mailbox-default = { $name } (standard)
+settings-mailbox-all-mail = All e-post
+settings-mailbox-gmail-detail = Arkivering kan også legge til en etikett. Gmail beholder sin egen Papirkurv, Søppelpost, Sendt og Utkast.
+settings-mailbox-missing = Den valgte mappen finnes ikke lenger på serveren, så standarden brukes.
+settings-mailbox-emptied = Tømming sletter alt i denne mappen for godt.
+settings-mailbox-trash-title = Vil du bruke «{ $folder }» som Papirkurv?
+settings-mailbox-spam-title = Vil du bruke «{ $folder }» som Søppelpost?
+settings-mailbox-use-trash = Bruk som Papirkurv
+settings-mailbox-use-spam = Bruk som Søppelpost
 # The group title above signing in again.
 settings-account-sign-in = Pålogging
 settings-account-change-servers = Endre tjenere
@@ -656,7 +681,7 @@ settings-assistants-drafts = Utkast
 settings-assistants-send = Sende
 settings-assistants-off-detail = Assistenter kan ikke se denne kontoen.
 settings-assistants-read-detail = Assistenter kan søke i og lese e-posten og vedleggene i kontoen.
-settings-assistants-triage-detail = Kan også arkivere, kaste, stjernemerke og markere e-post som lest eller ulest.
+settings-assistants-triage-detail = Kan også arkivere, kaste, stjernemerke, gi etiketter og markere e-post som lest eller ulest.
 settings-assistants-drafts-detail = Kan også skrive utkast. De lagres bare i Utkast.
 settings-assistants-send-detail = Kan også be om å sende et utkast. Nimbra viser deg hver melding, og bare ditt ja sender den.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

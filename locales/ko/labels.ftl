@@ -3,6 +3,7 @@
 # Notices after deleting a label (or, on a server of its own, a folder).
 labels-folder-deleted = 폴더를 삭제했습니다.
 labels-label-deleted = 라벨을 삭제했습니다.
+labels-tag-deleted = 태그를 삭제했습니다.
 
 # Deleting a label every account has: under each account, what deleting it there does.
 labels-delete-folder-detail = 폴더: 안에 있는 메일도 삭제됩니다.
@@ -17,11 +18,14 @@ labels-leaving-offline = 여기에서 받은 편지함으로 이동하려면 연
 # Placeholders of its name field.
 labels-folder-name = 폴더 이름
 labels-label-name = 라벨 이름
+labels-tag-name = 태그 이름
 # Its titles.
 labels-edit-folder = 폴더 편집
 labels-edit-label = 라벨 편집
 labels-new-folder = 새로운 폴더
 labels-new-label = 새로운 라벨
+labels-edit-tag = 태그 편집
+labels-new-tag = 새로운 태그
 # The line under the sheet's fields, saying where the label or folder is made or changed.
 labels-sheet-rename-every = 이 라벨이 있는 모든 계정과 해당 메일 서버에서 이름이 변경됩니다. 안에 있는 라벨도 함께 이동합니다.
 labels-sheet-new-every = 아직 이 라벨이 없는 모든 계정의 메일 서버와 Gmail에 만들어집니다.
@@ -32,6 +36,8 @@ labels-sheet-new-server = 메일 서버에도 만들어집니다.
 labels-sheet-rename-gmail = Gmail에서도 변경됩니다. 안에 있는 라벨도 함께 이동합니다.
 labels-sheet-new-gmail-apply = 이 대화와 Gmail의 라벨 목록에 추가됩니다.
 labels-sheet-new-gmail = Gmail의 라벨 목록에 추가됩니다.
+# A tag of an IMAP account: a keyword on each message, which never moves it.
+labels-sheet-tag = 메일 서버에서 태그를 붙인 메시지마다 저장됩니다. 메일은 원래 폴더에 남습니다.
 labels-cancel = 취소
 labels-save = 저장
 labels-create = 생성

@@ -83,6 +83,23 @@ Things review checks on every UI change:
 A bug that happens sometimes usually means two pieces of code disagree about who owns the state. Prefer the change
 that removes code. A large change to save a little isn't worth it.
 
+### Searchable settings
+
+Declare a setting where its row is built. For example, `self.toggle` takes
+`setting!(Reading, "images", "settings-images", "settings-images-detail")` with the section, control ID,
+label key and optional detail key. Search collects these declarations even before the page opens.
+Use the same macro with `self.setting_row` for a custom control and use the ID it supplies for keyboard focus.
+
+Use `target_id` to point to an always-visible parent when a row can be hidden. Use `available` for settings
+that don't apply on this system or with these accounts. Disabled switches keep their own ID. A list whose rows
+are names (accounts, Spaces, addresses) declares its heading with `self.setting_group` instead.
+
+Search reads each setting's title, section and explanation in the language shown and in English, so an
+English name finds it in every language. `keywords = [...]` are English synonyms ("threads" for
+Conversations), matched in every language for the same reason: there is no per-language keyword work, and
+translators only translate the messages. A test draws every page and fails on a `row` or `group` titled
+with a `settings-…` message that no `setting!` declares.
+
 ### Every setting is in the backup
 
 Settings › General › Backup exports and imports everything someone set up, so a new computer can pick up where
@@ -133,31 +150,31 @@ folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) f
 <!-- i18n:start -->
 | Language | Translated | Coverage |
 | --- | --- | --- |
-| English (`en-US`) | 2516 of 2516 | 100% |
-| Deutsch (`de`) | 2516 of 2516 | 100% |
-| Français (`fr`) | 2516 of 2516 | 100% |
-| Español (`es`) | 2516 of 2516 | 100% |
-| Italiano (`it`) | 2516 of 2516 | 100% |
-| Português (Brasil) (`pt-BR`) | 2516 of 2516 | 100% |
-| Português (Portugal) (`pt-PT`) | 2516 of 2516 | 100% |
-| Shqip (`sq`) | 2516 of 2516 | 100% |
-| Nederlands (`nl`) | 2516 of 2516 | 100% |
-| Dansk (`da`) | 2516 of 2516 | 100% |
-| Svenska (`sv`) | 2516 of 2516 | 100% |
-| Norsk bokmål (`nb`) | 2516 of 2516 | 100% |
-| Polski (`pl`) | 2516 of 2516 | 100% |
-| Čeština (`cs`) | 2516 of 2516 | 100% |
-| Türkçe (`tr`) | 2516 of 2516 | 100% |
-| Русский (`ru`) | 2516 of 2516 | 100% |
-| Українська (`uk`) | 2516 of 2516 | 100% |
-| 日本語 (`ja`) | 2516 of 2516 | 100% |
-| 한국어 (`ko`) | 2516 of 2516 | 100% |
-| 简体中文 (`zh-Hans`) | 2516 of 2516 | 100% |
-| 繁體中文 (`zh-Hant`) | 2516 of 2516 | 100% |
-| Suomi (`fi`) | 2516 of 2516 | 100% |
-| Magyar (`hu`) | 2516 of 2516 | 100% |
-| Română (`ro`) | 2516 of 2516 | 100% |
-| Ελληνικά (`el`) | 2516 of 2516 | 100% |
+| English (`en-US`) | 2567 of 2567 | 100% |
+| Deutsch (`de`) | 2567 of 2567 | 100% |
+| Français (`fr`) | 2567 of 2567 | 100% |
+| Español (`es`) | 2567 of 2567 | 100% |
+| Italiano (`it`) | 2567 of 2567 | 100% |
+| Português (Brasil) (`pt-BR`) | 2567 of 2567 | 100% |
+| Português (Portugal) (`pt-PT`) | 2567 of 2567 | 100% |
+| Shqip (`sq`) | 2567 of 2567 | 100% |
+| Nederlands (`nl`) | 2567 of 2567 | 100% |
+| Dansk (`da`) | 2567 of 2567 | 100% |
+| Svenska (`sv`) | 2567 of 2567 | 100% |
+| Norsk bokmål (`nb`) | 2567 of 2567 | 100% |
+| Polski (`pl`) | 2567 of 2567 | 100% |
+| Čeština (`cs`) | 2567 of 2567 | 100% |
+| Türkçe (`tr`) | 2567 of 2567 | 100% |
+| Русский (`ru`) | 2567 of 2567 | 100% |
+| Українська (`uk`) | 2567 of 2567 | 100% |
+| 日本語 (`ja`) | 2567 of 2567 | 100% |
+| 한국어 (`ko`) | 2567 of 2567 | 100% |
+| 简体中文 (`zh-Hans`) | 2567 of 2567 | 100% |
+| 繁體中文 (`zh-Hant`) | 2567 of 2567 | 100% |
+| Suomi (`fi`) | 2567 of 2567 | 100% |
+| Magyar (`hu`) | 2567 of 2567 | 100% |
+| Română (`ro`) | 2567 of 2567 | 100% |
+| Ελληνικά (`el`) | 2567 of 2567 | 100% |
 <!-- i18n:end -->
 
 - **Changing copy?** Change the English message in `locales/en-US/` in the same pull request. A new message gets a

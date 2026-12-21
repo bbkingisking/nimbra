@@ -27,6 +27,8 @@ sidebar-section-mailbox = メールボックス
 sidebar-section-labels = ラベル
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = フォルダ
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = タグ
 sidebar-section-shared = 共有
 
 ## Rows
@@ -37,6 +39,7 @@ sidebar-hidden = { $n }件を非表示
 sidebar-hide-again = もう一度隠す
 sidebar-new-label = 新規ラベル
 sidebar-new-folder = 新規フォルダ
+sidebar-new-tag = 新規タグ
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = 中のラベルを表示
 sidebar-show-folders-inside = 中のフォルダを表示
@@ -86,13 +89,8 @@ sidebar-accounts =
 ## opens the account's page in Settings › Accounts (Privacy & Security for several).
 
 sidebar-downloading = メールをダウンロード中
+sidebar-counting = メールを数えています
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent }%
-# While the conversations are still being listed (no percent yet): how many are kept so far.
-# { $count } is the number, written for the language.
-sidebar-downloading-count =
-    { $n ->
-       *[other] { $count }件の会話
-    }
 sidebar-downloading-tip = サーバーなしでも開いたり検索したりできるよう、メールをこのコンピュータに保存しています
 sidebar-downloaded = メールのダウンロード完了

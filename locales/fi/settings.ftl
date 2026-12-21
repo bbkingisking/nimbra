@@ -20,11 +20,15 @@ settings-tab-diagnostics = Diagnostiikka
 settings-cancel = Peruuta
 
 # Placeholders of Settings' fields: a new signature's name, the name mail goes out with
-# (a sample person's name), an added address's name, and the shortcuts' search.
+# (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Nimetön
 settings-address-name-placeholder = Matti Meikäläinen
 settings-alias-name-placeholder = Nimi
+settings-search = Hae asetuksia
 settings-shortcuts-search = Hae pikanäppäimiä
+
+# Settings search results.
+settings-search-empty = Ei vastaavia asetuksia
 
 # Settings › Diagnostics
 
@@ -436,6 +440,7 @@ settings-shortcuts-preset-detail =
 
 settings-notify = Ilmoita uusista viesteistä
 settings-mute-new-mail = Mykistä uusien viestien ilmoitukset
+settings-mute-spaces = Mykistä tilat
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Poistettu käytöstä Nimbralta { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
@@ -478,6 +483,7 @@ settings-notification-pictures = Näytä lähettäjien kuvat
 settings-notification-buttons = Ilmoitusten painikkeet
 settings-badge = Merkki sovelluksen kuvakkeessa
 settings-badge-counts = Merkin lukumäärä
+settings-badge-spaces = Tilat merkissä
 
 # Settings › Privacy & Security
 
@@ -615,6 +621,25 @@ settings-account-nickname = Nimi
 settings-account-nickname-detail = Näkyy sivupalkissa osoitteen sijaan. Ei lähde koskaan viestien mukana.
 settings-account-color = Väri
 settings-account-color-detail = Värittää sivupalkin valinnan, kun tämä tili on näkyvissä.
+settings-account-avatar-color = Avatarin väri
+settings-account-avatar-color-detail = Nimikirjaintesi taustalla aina, kun kuvaa ei ole, myös omissa viesteissäsi.
+settings-mailbox-behaviors = Postilaatikon toiminnot
+settings-mailbox-behavior = Postilaatikon toiminto
+settings-mailbox-archive = Arkisto
+settings-mailbox-trash = Roskakori
+settings-mailbox-spam = Roskaposti
+settings-mailbox-sent = Lähetetyt
+settings-mailbox-drafts = Luonnokset
+settings-mailbox-server = Palvelimen oletus
+settings-mailbox-default = { $name } (oletus)
+settings-mailbox-all-mail = Kaikki viestit
+settings-mailbox-gmail-detail = Arkistointi voi myös lisätä tunnisteen. Gmail pitää omat Roskakorin, Roskapostin, Lähetetyt ja Luonnokset.
+settings-mailbox-missing = Valittua kansiota ei enää ole palvelimella, joten käytetään oletusta.
+settings-mailbox-emptied = Tyhjentäminen poistaa kaiken tästä kansiosta pysyvästi.
+settings-mailbox-trash-title = Käytetäänkö ”{ $folder }” Roskakorina?
+settings-mailbox-spam-title = Käytetäänkö ”{ $folder }” Roskapostina?
+settings-mailbox-use-trash = Käytä Roskakorina
+settings-mailbox-use-spam = Käytä Roskapostina
 # The group title above signing in again.
 settings-account-sign-in = Kirjautuminen
 settings-account-change-servers = Vaihda palvelimet
@@ -656,7 +681,7 @@ settings-assistants-drafts = Luonnokset
 settings-assistants-send = Lähetys
 settings-assistants-off-detail = Avustajat eivät näe tätä tiliä.
 settings-assistants-read-detail = Avustajat voivat hakea ja lukea tilin viestejä ja liitteitä.
-settings-assistants-triage-detail = Lisäksi arkistoida, siirtää roskakoriin, lisätä tähden ja merkitä viestejä luetuiksi tai lukemattomiksi.
+settings-assistants-triage-detail = Lisäksi arkistoida, siirtää roskakoriin, lisätä tähden tai tunnisteen ja merkitä viestejä luetuiksi tai lukemattomiksi.
 settings-assistants-drafts-detail = Lisäksi kirjoittaa luonnoksia. Ne tallennetaan vain Luonnoksiin.
 settings-assistants-send-detail = Lisäksi pyytää lähettämään luonnoksen. Nimbra näyttää sinulle jokaisen viestin, ja vain sinun kyllä-vastauksesi lähettää sen.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.

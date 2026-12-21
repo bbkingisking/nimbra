@@ -27,6 +27,8 @@ sidebar-section-mailbox = 信箱
 sidebar-section-labels = 標籤
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = 資料夾
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = 標記
 sidebar-section-shared = 共用
 
 ## Rows
@@ -37,6 +39,7 @@ sidebar-hidden = { $n } 個已隱藏
 sidebar-hide-again = 再次隱藏
 sidebar-new-label = 新增標籤
 sidebar-new-folder = 新增資料夾
+sidebar-new-tag = 新增標記
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = 顯示其中的標籤
 sidebar-show-folders-inside = 顯示其中的資料夾
@@ -86,13 +89,8 @@ sidebar-accounts =
 ## opens the account's page in Settings › Accounts (Privacy & Security for several).
 
 sidebar-downloading = 正在下載郵件
+sidebar-counting = 正在計算郵件
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent }%
-# While the conversations are still being listed (no percent yet): how many are kept so far.
-# { $count } is the number, written for the language.
-sidebar-downloading-count =
-    { $n ->
-       *[other] { $count } 個對話
-    }
 sidebar-downloading-tip = 正在將郵件儲存到這部電腦，不需伺服器也能開啟和搜尋
 sidebar-downloaded = 郵件已下載

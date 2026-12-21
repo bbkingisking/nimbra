@@ -103,9 +103,21 @@ impl Refresh {
         if self.relist {
             mailstore::relist_kept(client, db, self.view, label, self.messages)?;
         }
-        let synced = mailstore::sync(client, db, wanted)?;
+        // A mailbox never listed has nothing to show until its first page comes (Sent and
+        // Drafts are never taken from what the fill kept). Its page goes first, and the
+        // change feed waits for the next check: on a big IMAP account reading the feed can
+        // take the whole check, which then starts over each time and never gets to the
+        // page. Nothing is missed meanwhile: a first page takes the feed's point first.
+        let first =
+            !self.relist && never_listed(&db.page_of(self.view, label, None, 1, self.messages)?);
+        let (synced_counts, changed) = if first {
+            (None, 0)
+        } else {
+            let synced = mailstore::sync(client, db, wanted)?;
+            (synced.counts, synced.changed.len() + synced.gone.len())
+        };
         let page = super::rows_down_to(client, db, self.view, label, self.depth, self.messages)?;
-        let counts = match synced.counts {
+        let counts = match synced_counts {
             Some(counts) => counts,
             None if !after && self.count && (self.need_labels || page.fetched) => {
                 client.counts(&ids)
@@ -118,9 +130,15 @@ impl Refresh {
             counts,
             count_after: after.then_some(ids),
             page,
-            changed: synced.changed.len() + synced.gone.len(),
+            changed,
         })
     }
+}
+
+/// The store has never listed the mailbox: no rows, and neither a place to go on from nor
+/// the end, as one listed (even empty) always has.
+fn never_listed(stored: &mailstore::StoredPage) -> bool {
+    stored.rows.is_empty() && stored.cursor.is_none() && !stored.end
 }
 
 #[cfg(test)]
@@ -208,6 +226,46 @@ mod tests {
         assert!(done.labels.is_none());
         assert!(done.counts.is_empty());
         assert_eq!(done.page.rows.len(), 2);
+    }
+
+    /// Drafts on a big IMAP account: the feed could take the whole check, so a mailbox
+    /// never listed shows its page first and reads the feed the next time; one listed,
+    /// even with nothing in it, reads the feed first as before.
+    #[test]
+    fn a_mailbox_never_listed_shows_its_page_before_the_feed_is_read() {
+        let fake = fake();
+        fake.add(Fake::thread("d", &["DRAFT"], 1));
+        let client: Arc<mail::Client> = fake.clone();
+        let db = MailStore::temp();
+        refresh(false, false, false).load(&*client, &db).unwrap();
+        let waiting = || fake.changes.lock().unwrap().threads.clone();
+        *fake.changes.lock().unwrap() = mail::Changes {
+            threads: vec!["a".into()],
+            ..Default::default()
+        };
+        let mut drafts = refresh(false, false, false);
+        drafts.view = View::Drafts;
+        let done = drafts.load(&*client, &db).unwrap();
+        let ids: Vec<_> = done.page.rows.iter().filter_map(|r| r.id.clone()).collect();
+        assert_eq!(ids, ["d"]);
+        // The feed not read yet: its change is still there for the next check.
+        assert_eq!(waiting(), ["a"]);
+        let mut drafts = refresh(false, false, false);
+        drafts.view = View::Drafts;
+        drafts.load(&*client, &db).unwrap();
+        assert!(waiting().is_empty());
+        // Sent, listed once with nothing in it, reads the feed first from then on.
+        let mut sent = refresh(false, false, false);
+        sent.view = View::Sent;
+        assert!(sent.load(&*client, &db).unwrap().page.rows.is_empty());
+        *fake.changes.lock().unwrap() = mail::Changes {
+            threads: vec!["b".into()],
+            ..Default::default()
+        };
+        let mut sent = refresh(false, false, false);
+        sent.view = View::Sent;
+        sent.load(&*client, &db).unwrap();
+        assert!(waiting().is_empty());
     }
 
     #[test]

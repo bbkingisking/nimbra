@@ -121,8 +121,11 @@ app-delete-folder-body = 這是此帳號伺服器上的資料夾：它會連同�
 app-delete-label-body = 此標籤會從 Gmail 移除。原本套用此標籤的郵件會保留在原處。
 app-delete-proton-label-body = 此標籤會從 Proton Mail 移除。原本套用此標籤的郵件會保留在原處。
 app-delete-proton-folder-body = 此資料夾會從 Proton Mail 移除。其中的郵件會保留在「所有郵件」中。
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = 此標記會從你郵件伺服器上的郵件移除。郵件會保留在原處。
 app-delete-folder = 刪除資料夾
 app-delete-label = 刪除標籤
+app-delete-tag = 刪除標記
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [1] 它會從此帳號移除：
@@ -211,7 +214,7 @@ app-contacts-count = { $n ->
 app-kept-through = 已保存至 { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
-       *[other] 正在補齊：目前 { $count } 個對話
+       *[other] 正在計算郵件：目前 { $count } 個對話
     }
 # With conversations off, after the conversations: their messages one by one, listed
 # before they download. { $n } is the count, for the plural; { $count } is the same
@@ -222,8 +225,15 @@ app-kept-listing-messages = { $n ->
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->
-       *[other] 正在下載郵件內容：還剩 { $count } 個對話
+       *[other] 正在下載郵件：還剩 { $count } 個對話
     }
+app-kept-paused-offline = 您已離線
+app-kept-paused-signed-out = 已登出。請重新登入以繼續
+app-kept-paused-slow-down = 伺服器要求放慢速度
+app-kept-paused-no-answer = 伺服器沒有回應
+app-kept-paused-daily-limit = 已達每日下載上限
+app-kept-paused-retry = { $why }。將於 { $time } 重試
+app-kept-paused-retry-day = { $why }。將於 { $when } 重試
 
 ## Where saved attachments go.
 

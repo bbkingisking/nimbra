@@ -1,18 +1,20 @@
 //! The size of a notice's toast. It is a window of its own, so this has to be known before
 //! it opens: the text is measured as it will be wrapped.
 
-use gpui::{SharedString, TextRun, WindowTextSystem, px};
+use gpui::{FontWeight, SharedString, TextRun, WindowTextSystem, px};
 
 pub const LINE: f32 = 18.;
 pub const FONT: f32 = 13.;
 pub const GAP: f32 = 16.;
 pub const LEFT: f32 = 16.;
 pub const RIGHT: f32 = 8.;
+/// The right-hand button (Dismiss, Restart) at its narrowest, and its height.
 pub const DISMISS: (f32, f32) = (84., 32.);
-/// An action's button beside Dismiss (View, on a Send later notice) at its narrowest, the
-/// room either side of its label, and the room between the buttons.
+/// An action's button beside Dismiss (View, on a Send later notice) at its narrowest, and
+/// the room between the buttons.
 pub const ACTION: f32 = 64.;
-const ACTION_PAD: f32 = 12.;
+/// The room either side of a button's label, as `ui::button` pads it.
+const BUTTON_PAD: f32 = 14.;
 pub const ACTION_GAP: f32 = 8.;
 const PAD_Y: f32 = 12.;
 const BORDER: f32 = 1.;
@@ -29,28 +31,34 @@ pub struct Toast {
     pub action: Option<crate::app::NoticeAction>,
     /// How wide the action's button is: its label, measured.
     pub action_width: f32,
+    /// How wide the right-hand button is: its label, measured.
+    pub button_width: f32,
     pub text_width: f32,
     pub width: f32,
     pub height: f32,
 }
 
 impl Toast {
-    /// `room` is how wide the window under it is.
-    pub fn new(text: &str, room: f32, text_system: &WindowTextSystem) -> Self {
-        Self::with_action(text, None, room, text_system)
+    /// `button` is the right-hand button's label; `room` is how wide the window under it is.
+    pub fn new(text: &str, button: &str, room: f32, text_system: &WindowTextSystem) -> Self {
+        Self::with_action(text, None, button, room, text_system)
     }
 
     /// The same, with an action's button beside Dismiss.
     pub fn with_action(
         text: &str,
         action: Option<crate::app::NoticeAction>,
+        button: &str,
         room: f32,
         text_system: &WindowTextSystem,
     ) -> Self {
-        let width_of = |line: &str| -> f32 {
+        let shaped = |line: &str, weight: FontWeight| -> f32 {
             let run = TextRun {
                 len: line.len(),
-                font: gpui::font(crate::theme::SANS),
+                font: gpui::Font {
+                    weight,
+                    ..gpui::font(crate::theme::SANS)
+                },
                 color: gpui::black(),
                 background_color: None,
                 underline: None,
@@ -61,12 +69,19 @@ impl Toast {
                 .width
                 .into()
         };
-        let action_width = action.as_ref().map_or(0., |action| {
-            (width_of(&action.label()) + 2. * ACTION_PAD)
+        let width_of = |line: &str| shaped(line, FontWeight::NORMAL);
+        // A label longer than the button at its narrowest (Restart in Russian or Finnish)
+        // widens it.
+        let button_of = |label: &str, least: f32| {
+            (shaped(label, FontWeight::SEMIBOLD) + 2. * BUTTON_PAD)
                 .ceil()
-                .max(ACTION)
-        });
-        let buttons = DISMISS.0 + action.as_ref().map_or(0., |_| action_width + ACTION_GAP);
+                .max(least)
+        };
+        let action_width = action
+            .as_ref()
+            .map_or(0., |action| button_of(&action.label(), ACTION));
+        let button_width = button_of(button, DISMISS.0);
+        let buttons = button_width + action.as_ref().map_or(0., |_| action_width + ACTION_GAP);
         let chrome = LEFT + GAP + buttons + RIGHT + 2. * BORDER;
         let wrap = ((room - 48.).min(WIDEST) - chrome).max(LEAST_TEXT);
         let measure = |text: &str| -> (usize, f32) {
@@ -84,11 +99,27 @@ impl Toast {
             text: text.into(),
             action,
             action_width,
+            button_width,
             text_width,
             width: text_width + chrome,
             height: (lines as f32 * LINE).max(DISMISS.1) + 2. * (PAD_Y + BORDER),
         }
     }
+}
+
+/// The size of a card that shows each of `cards` (its text, its button's label) in turn:
+/// as large as the largest, so it changes in place from one to the next.
+pub fn fitting(
+    cards: &[(SharedString, SharedString)],
+    room: f32,
+    text_system: &WindowTextSystem,
+) -> (f32, f32) {
+    cards
+        .iter()
+        .map(|(text, button)| Toast::new(text, button, room, text_system))
+        .fold((0., 0.), |(width, height), card| {
+            (width.max(card.width), height.max(card.height))
+        })
 }
 
 /// The text in lines no wider than `wrap`, broken only at spaces (and at its own line
@@ -186,5 +217,55 @@ mod tests {
         );
         assert_eq!(break_lines("one\ntwo", ten_each, 500.), ["one", "two"]);
         assert_eq!(break_lines("", ten_each, 500.), [""]);
+    }
+
+    #[test]
+    fn a_long_label_widens_its_button_and_the_toast() {
+        let mut app = gpui::TestAppContext::single();
+        let cx = app.add_empty_window();
+        let (short, long) = cx.update(|window, _| {
+            let toast = |button: &str| {
+                Toast::new(
+                    "Nimbra 0.1.78 is ready.",
+                    button,
+                    2000.,
+                    window.text_system(),
+                )
+            };
+            (toast("OK"), toast("Käynnistä uudelleen ja asenna päivitys"))
+        });
+        assert_eq!(short.button_width, DISMISS.0);
+        assert!(long.button_width > DISMISS.0, "{}", long.button_width);
+        assert_eq!(
+            long.width - short.width,
+            long.button_width - short.button_width
+        );
+    }
+
+    #[test]
+    fn a_card_fits_the_longest_button_of_those_it_shows() {
+        let mut app = gpui::TestAppContext::single();
+        let cx = app.add_empty_window();
+        let (both, each) = cx.update(|window, _| {
+            let card = |text: &str, button: &str| -> (SharedString, SharedString) {
+                (text.to_string().into(), button.to_string().into())
+            };
+            let cards = [
+                card("Nimbra 0.1.79 is ready. Restart to update.", "Restart"),
+                card(
+                    "Nimbra 0.1.79 is available.",
+                    "Aktualisieren und neu starten",
+                ),
+                card("Up to date.", "OK"),
+            ];
+            let each = cards
+                .clone()
+                .map(|(text, button)| Toast::new(&text, &button, 2000., window.text_system()));
+            (fitting(&cards, 2000., window.text_system()), each)
+        });
+        // The second card is the widest: its button outgrows the first's longer text.
+        assert!(each[1].width > each[0].width && each[1].width > each[2].width);
+        let height = each.iter().map(|card| card.height).fold(0., f32::max);
+        assert_eq!(both, (each[1].width, height));
     }
 }

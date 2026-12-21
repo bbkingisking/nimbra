@@ -3,6 +3,7 @@
 # Notices after deleting a label (or, on a server of its own, a folder).
 labels-folder-deleted = Složka smazána.
 labels-label-deleted = Štítek smazán.
+labels-tag-deleted = Značka smazána.
 
 # Deleting a label every account has: under each account, what deleting it there does.
 labels-delete-folder-detail = Složka: smaže se i pošta v ní.
@@ -17,11 +18,14 @@ labels-leaving-offline = Přesun do doručené pošty odtud vyžaduje připojen�
 # Placeholders of its name field.
 labels-folder-name = Název složky
 labels-label-name = Název štítku
+labels-tag-name = Název značky
 # Its titles.
 labels-edit-folder = Upravit složku
 labels-edit-label = Upravit štítek
 labels-new-folder = Nová složka
 labels-new-label = Nový štítek
+labels-edit-tag = Upravit značku
+labels-new-tag = Nová značka
 # The line under the sheet's fields, saying where the label or folder is made or changed.
 labels-sheet-rename-every = Přejmenuje se ve všech účtech, které ho mají, i na jejich poštovních serverech. Vnořené štítky se přesunou s ním.
 labels-sheet-new-every = Vytvoří se ve všech účtech, které ho ještě nemají: na jejich poštovních serverech i v Gmailu.
@@ -32,6 +36,8 @@ labels-sheet-new-server = Vytvoří se i na tvém poštovním serveru.
 labels-sheet-rename-gmail = Změní se i v Gmailu. Vnořené štítky se přesunou s ním.
 labels-sheet-new-gmail-apply = Přidá se k této konverzaci a do seznamu štítků v Gmailu.
 labels-sheet-new-gmail = Přidá se do seznamu štítků v Gmailu.
+# A tag of an IMAP account: a keyword on each message, which never moves it.
+labels-sheet-tag = Uloží se na tvém poštovním serveru, u každé zprávy, na kterou ji dáš. Pošta zůstane ve své složce.
 labels-cancel = Zrušit
 labels-save = Uložit
 labels-create = Vytvořit

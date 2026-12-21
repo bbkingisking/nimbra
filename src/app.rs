@@ -91,6 +91,10 @@ mod kept;
 // Links to an email (`nimbra://message/…`): opening one from another app, and Copy Nimbra link.
 #[path = "message_links.rs"]
 mod message_links;
+// `.eml` files opened from the file manager, and messages attached to others, each in a
+// window of its own (`eml_files`).
+#[path = "opened_emails.rs"]
+mod opened_emails;
 // The last account's mail, read at launch while the window is made.
 #[path = "prefetch.rs"]
 mod prefetch;
@@ -163,6 +167,12 @@ mod account_switch_tests;
 #[cfg(test)]
 #[path = "app_tests.rs"]
 mod app_tests;
+#[cfg(test)]
+#[path = "certificates_tests.rs"]
+mod certificates_tests;
+#[cfg(test)]
+#[path = "first_sync_tests.rs"]
+mod first_sync_tests;
 #[cfg(test)]
 #[path = "place_tests.rs"]
 mod place_tests;
@@ -666,7 +676,21 @@ struct Source {
     thread: Option<String>,
 }
 
+/// Which message a `Source` is, whatever mail it is (sample mail has no Message-ID): its
+/// conversation, its provider's id, its Message-ID and its date.
+pub(super) type MessageKey = (Option<String>, String, String, i64);
+
 impl Source {
+    /// Which message it is.
+    fn key(&self) -> MessageKey {
+        (
+            self.thread.clone(),
+            self.header.key.clone(),
+            self.header.message_id.clone(),
+            self.header.date_ms,
+        )
+    }
+
     /// The latest message of a thread.
     fn latest(mail: &Mail) -> Self {
         Source {
@@ -865,6 +889,10 @@ pub struct Nimbra {
     /// The other accounts' labels, as their stores last kept them (`read_labels`) or as listed
     /// while they were shown, for their threads in every account's mailboxes (`labels_of`).
     account_labels: HashMap<String, Vec<mail::Label>>,
+    /// Accounts whose Mailboxes were just changed, with the connection they had then (its
+    /// address): until a new one has listed its folders, which folder does each job is not
+    /// known, and Settings does not say a picked one is gone (`set_mailbox`).
+    mailboxes_settling: HashMap<String, usize>,
     /// The accounts whose `account_labels` are a whole list (listed while shown, or after a
     /// rename), not only labels made this session: their store's older copy adds nothing.
     labels_whole: HashSet<String>,
@@ -927,8 +955,6 @@ pub struct Nimbra {
     dbs: HashMap<String, Arc<nimbra_core::mailstore::MailStore>>,
     /// The background fill of each account's older mail, while it runs.
     fills: HashMap<String, nimbra_core::mailstore::Backfill>,
-    /// Gmail-over-IMAP accounts whose fill runs at `GMAIL_IMAP_PACE` (`repace_fills`).
-    paced_fills: HashSet<String>,
     /// A mailbox was checked from the kept mail this session: the fills may start.
     fill_ready: bool,
     /// The sidebar and Settings are redrawn now and then while a fill is under way
@@ -1008,6 +1034,9 @@ pub struct Nimbra {
     /// until Drafts is listed again, by row id: Edit draft on such a row brings its
     /// composer back, as Gmail does not know the row's id.
     closed_drafts: Vec<(String, Composer)>,
+    /// The message the last one opened here took the place of, while Undo can bring it
+    /// back (`replace_compose`).
+    replaced: Option<composer::Replaced>,
     /// Rows of discarded drafts, hidden through every listing (`install`) until a listing
     /// after their delete (`true` once it went through) no longer has them.
     hidden_drafts: HashMap<ThreadKey, bool>,
@@ -1550,6 +1579,9 @@ pub struct Nimbra {
     label_for: Option<MeantFor>,
     /// Those threads go into it rather than only taking it (made from Move to).
     label_moves: bool,
+    /// The label sheet makes a tag (an IMAP keyword, `Provider::create_tag`), not a folder:
+    /// from the Tags section, or Label on an account that keeps tags (`sheet_tag`).
+    label_tag: bool,
     /// The Add account sheet (an address that is not Gmail), when it is open.
     account_sheet: Option<AccountSheet>,
     conversion_pending: bool,
@@ -1713,6 +1745,10 @@ pub struct Nimbra {
     unread_return: Option<(ThreadKey, Option<ThreadKey>)>,
     /// What took each cleared thread out of the list, so undo can reverse it.
     removed_by: HashMap<ThreadKey, mail::Change>,
+    /// What each thread's last Trash, Spam, Restore or Not spam moved its account's Drafts
+    /// count by, after the count's floor at zero (`recount`), so that Undo moves it back by
+    /// as much (`recount_back`).
+    drafted: HashMap<ThreadKey, i32>,
     config: Option<gmail::Config>,
     /// Microsoft's sign-in (Outlook.com, Microsoft 365), when it is set up on this Mac.
     microsoft: Option<crate::microsoft::Config>,
@@ -1792,6 +1828,9 @@ pub struct Nimbra {
     /// sidebar to its cursor: set when the keyboard moves them.
     reveal_row: std::rc::Rc<std::cell::Cell<bool>>,
     reveal_cursor: std::rc::Rc<std::cell::Cell<bool>>,
+    /// The row lit for Space (`space_start`) has been scrolled into view since it lit: the
+    /// list goes to it once, when it lights, not each time it moves on.
+    space_revealed: std::cell::Cell<bool>,
     /// The shortcuts window (?), while it is open.
     shortcuts_window: Option<gpui::WindowHandle<ShortcutsSheet>>,
     /// What the conversation is scrolled to, for Space.
@@ -1804,6 +1843,8 @@ pub struct Nimbra {
     /// A search opened the conversation: the reader scrolls to the first word it found, once
     /// it is drawn (`reading::found_mark`).
     found_scroll: std::rc::Rc<std::cell::Cell<bool>>,
+    /// A reply was just docked under the open conversation (`reading::ToLatest`).
+    reader_to_latest: reading::ToLatest,
     /// The message list: shown or hidden, its width, and an in-progress resize
     /// (mouse x at the start, width at the start).
     list_open: bool,
@@ -1934,6 +1975,7 @@ impl Nimbra {
         }
         crate::ui::set_zoom_to_fit(settings.zoom(), cx);
         crate::usage::opened(settings.usage_counts);
+        crate::data::note_picked_tones(&settings);
         // Screenshots show the sample account with signatures of its own.
         if !screen.is_empty() && settings.accounts.is_empty() && settings.signatures.is_empty() {
             sample_signatures(&mut settings);
@@ -2074,7 +2116,6 @@ impl Nimbra {
             other_stores: HashMap::new(),
             dbs: HashMap::new(),
             fills: HashMap::new(),
-            paced_fills: HashSet::new(),
             fill_ready: false,
             watching_fills: false,
             bars: HashMap::new(),
@@ -2304,6 +2345,7 @@ impl Nimbra {
             tallies_kept: HashMap::new(),
             every_labels: Vec::new(),
             account_labels: HashMap::new(),
+            mailboxes_settling: HashMap::new(),
             labels_whole: HashSet::new(),
             labels_listed: false,
             restore_place: crate::place::load(),
@@ -2365,6 +2407,7 @@ impl Nimbra {
             drafts_fetching: Default::default(),
             draft_wanted: None,
             closed_drafts: Vec::new(),
+            replaced: None,
             hidden_drafts: HashMap::new(),
             discarding: HashSet::new(),
             saved_drafts: HashMap::new(),
@@ -2404,6 +2447,7 @@ impl Nimbra {
             palette_for: None,
             label_for: None,
             label_moves: false,
+            label_tag: false,
             menu_labels: Vec::new(),
             labels_asked: None,
             send_as_asked: HashMap::new(),
@@ -2470,6 +2514,7 @@ impl Nimbra {
             unread_left_out: None,
             unread_return: None,
             removed_by: HashMap::new(),
+            drafted: HashMap::new(),
             config,
             microsoft,
             connection: None,
@@ -2568,11 +2613,13 @@ impl Nimbra {
             reader_idle: screen.is_empty() && std::env::var_os("NIMBRA_OPEN").is_none(),
             reveal_row: Default::default(),
             reveal_cursor: Default::default(),
+            space_revealed: Default::default(),
             shortcuts_window: None,
             reader_scroll: gpui::ScrollHandle::new(),
             reader_scrolled: Default::default(),
             reader_scrolled_for: None,
             found_scroll: Default::default(),
+            reader_to_latest: Default::default(),
             reload_gen: 0,
             images: HashMap::new(),
             image_requests: HashSet::new(),
@@ -3291,12 +3338,14 @@ impl Nimbra {
                 )
             }
             Some(Ask::DeleteLabel(id, name)) => {
-                // One of Proton Mail Bridge's labels: the mail it is on stays in its folders.
+                // One of Proton Mail Bridge's labels, or an IMAP tag: the mail it is on stays
+                // in its folders.
                 let tag = self
                     .labels
                     .iter()
                     .position(|l| l.id == *id)
-                    .is_some_and(|index| self.proton_tag(View::Label(index)));
+                    .is_some_and(|index| self.is_tag_view(View::Label(index)));
+                let imap_tag = self.labels.iter().any(|l| l.id == *id && l.is_tag());
                 // One of its folders: Proton keeps the mail in it, in All Mail.
                 let proton_folder = self
                     .labels
@@ -3304,7 +3353,9 @@ impl Nimbra {
                     .any(|l| l.id == *id && l.proton == Some(crate::keyboard::Proton::Folders));
                 (
                     t!("app-delete-label-title", name = short(name, 30)),
-                    if tag {
+                    if imap_tag {
+                        t!("app-delete-tag-body")
+                    } else if tag {
                         t!("app-delete-proton-label-body")
                     } else if proton_folder {
                         t!("app-delete-proton-folder-body")
@@ -3313,7 +3364,9 @@ impl Nimbra {
                     } else {
                         t!("app-delete-label-body")
                     },
-                    if self.shows_folders() && !tag {
+                    if imap_tag {
+                        t!("app-delete-tag")
+                    } else if self.shows_folders() && !tag {
                         t!("app-delete-folder")
                     } else {
                         t!("app-delete-label")
@@ -3766,6 +3819,7 @@ impl Nimbra {
     fn save_settings(&self, cx: &mut Context<Self>) {
         // ⌃1 to ⌃9 bound only while there are Spaces.
         spaces::sync_space_keys(self.spaces_shown(), cx);
+        crate::data::note_picked_tones(&self.settings);
         // Written on the settings thread, newest last; quitting waits for it.
         if crate::settings::save(&self.settings).is_err() {
             eprintln!("nimbra: could not save settings");
@@ -4181,9 +4235,13 @@ impl Nimbra {
         if self.picked.len() > 1 {
             return;
         }
-        let Some(row) = self.next_unread_row() else {
-            return;
-        };
+        if let Some(row) = self.next_unread_row() {
+            self.open_unread(row, cx);
+        }
+    }
+
+    /// Opens the unread row `row` for Space, as J would open it.
+    pub(super) fn open_unread(&mut self, row: usize, cx: &mut Context<Self>) {
         self.picked.clear();
         self.pick_end = None;
         self.list_cursor = true;
@@ -4358,6 +4416,9 @@ fn subject_line(size: f32) -> f32 {
 /// The room at either side of a big centred title on an empty pane, when it wraps.
 pub(crate) const EMPTY_SIDE: f32 = 48.;
 
+/// The room between an empty pane's tile (`empty_tile`) and its title.
+pub(crate) const EMPTY_TILE_GAP: f32 = 22.;
+
 /// The room between an empty pane's big title and the line under it: little, so the two
 /// read as one block (the title's and the line's own leading add to it).
 pub(crate) const EMPTY_TITLE_GAP: f32 = 4.;
@@ -4372,6 +4433,23 @@ fn empty_heading(title: impl IntoElement, line: impl IntoElement) -> Div {
         .gap(dp(EMPTY_TITLE_GAP))
         .child(title)
         .child(line)
+}
+
+/// The tile over an empty pane's title: the pane's icon on a raised, rounded square, as
+/// the reader shows while no conversation is open and an empty mailbox shows.
+fn empty_tile(t: &Theme, name: &str) -> Div {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(dp(56.))
+        .rounded(dp(16.))
+        .bg(t.raised)
+        .border_1()
+        .border_color(t.border)
+        .shadow(vec![shadow(t.shadow, 6., 18., -4.)])
+        .child(icon(name, 24., t.text2))
 }
 
 /// The line under an empty pane's big title (`empty_heading`).
@@ -5054,9 +5132,10 @@ impl Nimbra {
                 .as_ref()
                 .filter(|(text, _)| notice.as_ref() == Some(text))
                 .map(|(_, action)| action.clone());
-            let toast = notice
-                .as_ref()
-                .map(|text| Toast::with_action(text, action, room, window.text_system()));
+            let toast = notice.as_ref().map(|text| {
+                let dismiss = t!("actions-menu-dismiss");
+                Toast::with_action(text, action, &dismiss, room, window.text_system())
+            });
             cx.spawn(async move |this, cx| {
                 this.update(cx, |this, cx| this.sync_notice_window(toast, cx))
                     .ok();
@@ -5125,18 +5204,28 @@ impl Nimbra {
         // (checking, downloading, ready or up to date) rather than going and coming back.
         let placed = shown.as_ref().map(|p| {
             let room = from_screen(window.bounds().size.width);
-            let ready = match p {
-                menus::Pill::Update(p) => system_events::update_notice(&p.version),
+            let version = match p {
+                menus::Pill::Update(p) => p.version.as_str(),
                 // As wide as an update's: the same card in the same place.
-                menus::Pill::FirstSync { .. } | menus::Pill::Cooldown { .. } => {
-                    system_events::update_notice("0.0.00")
-                }
+                menus::Pill::FirstSync { .. } | menus::Pill::Cooldown { .. } => "0.0.00",
             };
-            let ready = Toast::new(&ready, room, window.text_system());
+            let cards = [(
+                system_events::update_notice(version),
+                t!("actions-menu-restart"),
+            )];
+            // Linux may offer the version with an Update button instead: the card fits both.
+            #[cfg(target_os = "linux")]
+            let cards = [
+                cards[0].clone(),
+                (
+                    system_events::available_notice(version),
+                    t!("actions-menu-update"),
+                ),
+            ];
             UpdatePlace {
                 frame: self.popup_frame(window.bounds(), cx),
                 dark: self.dark,
-                size: (ready.width, ready.height),
+                size: toast::fitting(&cards, room, window.text_system()),
             }
         });
         let pushed = self

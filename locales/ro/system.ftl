@@ -57,6 +57,8 @@ system-mailto-invalid = Acest link de e-mail nu este valid.
 system-mailto-busy = Terminați sau închideți mesajul pe care îl scrieți, apoi deschideți din nou linkul.
 system-link-not-found = Nimbra nu a găsit acest e-mail în conturile dvs.
 system-link-not-understood = Nimbra nu poate deschide acest link.
+system-eml-unreadable = Nimbra nu poate deschide { $name }: nu este un e-mail pe care Nimbra îl poate citi.
+system-eml-too-big = { $name } este prea mare pentru a fi deschis ca e-mail.
 
 # The buttons of a new mail's notification, and what is said when one could not be done.
 system-notification-open = Deschide

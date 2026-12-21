@@ -31,6 +31,8 @@ sidebar-section-mailbox = ΓΡΑΜΜΑΤΟΚΙΒΩΤΙΟ
 sidebar-section-labels = ΕΤΙΚΕΤΕΣ
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = ΦΑΚΕΛΟΙ
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = ΣΗΜΑΝΣΕΙΣ
 sidebar-section-shared = ΚΟΙΝΟΧΡΗΣΤΑ
 
 ## Rows
@@ -41,6 +43,7 @@ sidebar-hidden = Κρυμμένα: { $n }
 sidebar-hide-again = Απόκρυψη ξανά
 sidebar-new-label = Νέα ετικέτα
 sidebar-new-folder = Νέος φάκελος
+sidebar-new-tag = Νέα σήμανση
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Εμφάνιση των ετικετών που περιέχει
 sidebar-show-folders-inside = Εμφάνιση των φακέλων που περιέχει
@@ -91,14 +94,8 @@ sidebar-accounts =
 ## opens the account's page in Settings › Accounts (Privacy & Security for several).
 
 sidebar-downloading = Λήψη αλληλογραφίας
+sidebar-counting = Καταμέτρηση αλληλογραφίας
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent }%
-# While the conversations are still being listed (no percent yet): how many are kept so far.
-# { $count } is the number, written for the language.
-sidebar-downloading-count =
-    { $n ->
-        [one] { $count } συζήτηση
-       *[other] { $count } συζητήσεις
-    }
 sidebar-downloading-tip = Η αλληλογραφία σας αποθηκεύεται σε αυτόν τον υπολογιστή, ώστε να ανοίγει και να αναζητείται χωρίς τον διακομιστή
 sidebar-downloaded = Η αλληλογραφία λήφθηκε

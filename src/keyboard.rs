@@ -44,6 +44,10 @@ pub struct Sidebar<'a> {
     /// The labels' names, by index, whole ("Finance/Taxes"), for their tree
     /// (`label_tree`).
     pub label_names: Vec<String>,
+    /// Which labels are tags beside the folders (`mail::Label::is_tag`), by index: IMAP
+    /// keywords, listed in a Tags section of their own after the folders. Empty under All
+    /// inboxes, which lists them with Gmail's labels.
+    pub label_tags: Vec<bool>,
     /// The folded sections ("accounts", "split", "mailbox", "labels"), and the labels whose
     /// labels under them are folded away (`TreeLabel::fold_key`).
     pub collapsed: &'a [String],
@@ -92,8 +96,9 @@ pub struct TreeLabel {
     /// Kept inside the inbox on its server ("INBOX/Work"): it sits under the Inbox row
     /// (`Sidebar::inbox_holds`), named without the inbox's part, one level in.
     pub inbox: bool,
-    /// One of Proton Mail Bridge's labels ("Labels/Todo", `Sidebar::proton`): it is in a
-    /// Labels section of its own, after the folders.
+    /// One of Proton Mail Bridge's labels ("Labels/Todo", `Sidebar::proton`) or a tag kept
+    /// as an IMAP keyword (`Sidebar::label_tags`): it is in a section of its own (Labels or
+    /// Tags), after the folders.
     pub tag: bool,
     /// What a shared mailbox's folder is for in it (`Sidebar::shared_groups`): drawn as the
     /// account's own mailbox of that kind (`role_view`), before the mailbox's other folders.
@@ -182,6 +187,13 @@ pub fn on_bridge(labels: &[crate::mail::Label]) -> bool {
     labels.iter().any(|label| label.proton.is_some())
 }
 
+/// Whether `label` sits beside the message's folder instead of holding it: one of Proton
+/// Mail Bridge's labels, or a tag kept as an IMAP keyword (`mail::Label::is_tag`). Adding
+/// one never moves the mail.
+pub fn is_tag(label: &crate::mail::Label) -> bool {
+    label.is_tag() || label.proton == Some(Proton::Labels)
+}
+
 /// What an account's labels are kept inside, which their names are shown without
 /// (`shown_label`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -196,7 +208,7 @@ impl<'a> Holders<'a> {
     /// Those of an account whose labels are `labels` (its own: a shared mailbox's are
     /// named inside that mailbox, its top folder "INBOX").
     pub fn of(labels: &'a [crate::mail::Label]) -> Holders<'a> {
-        let own = labels.iter().filter(|l| l.shared.is_none());
+        let own = labels.iter().filter(|l| l.shared.is_none() && !l.is_tag());
         Holders {
             inbox: inbox_holder(own.map(|l| l.name.as_str())),
             proton: on_bridge(labels),
@@ -414,6 +426,7 @@ impl Sidebar<'_> {
             accounts: self.accounts.clone(),
             label_ids: self.label_ids.clone(),
             label_names: self.label_names.clone(),
+            label_tags: self.label_tags.clone(),
             label_shared: self.label_shared.clone(),
             ..*self
         }
@@ -461,10 +474,15 @@ impl Sidebar<'_> {
         own: bool,
         above: Vec<String>,
     ) -> Vec<TreeLabel> {
-        let holder = own && inbox_holder(names.iter().map(String::as_str)).is_some();
-        let at: std::collections::HashMap<&str, usize> = names
+        let proton = own && self.proton();
+        // IMAP tags are flat, beside the folders: never inside one, nor one inside them.
+        let imap_tag: Vec<bool> = views
             .iter()
-            .enumerate()
+            .map(|view| own && self.is_tag_label(*view))
+            .collect();
+        let folders = || names.iter().enumerate().filter(|(i, _)| !imap_tag[*i]);
+        let holder = own && inbox_holder(folders().map(|(_, name)| name.as_str())).is_some();
+        let at: std::collections::HashMap<&str, usize> = folders()
             .rev()
             .map(|(i, name)| (name.as_str(), i))
             .collect();
@@ -474,6 +492,9 @@ impl Sidebar<'_> {
             .iter()
             .enumerate()
             .map(|(i, name)| {
+                if imap_tag[i] {
+                    return None;
+                }
                 let mut path = name.as_str();
                 while let Some((head, _)) = path.rsplit_once('/') {
                     if let Some(&p) = at.get(head).filter(|p| **p != i) {
@@ -491,12 +512,13 @@ impl Sidebar<'_> {
                 children[*p].push(c);
             }
         }
-        let inbox = |i: usize| holder && inside_inbox(&names[i]).is_some();
-        let proton = own && self.proton();
-        let tag = |i: usize| proton && matches!(Proton::part(&names[i]), Some((Proton::Labels, _)));
+        let inbox = |i: usize| holder && !imap_tag[i] && inside_inbox(&names[i]).is_some();
+        let tag = |i: usize| {
+            imap_tag[i] || (proton && matches!(Proton::part(&names[i]), Some((Proton::Labels, _))))
+        };
         let mut tree = Vec::with_capacity(views.len());
         // Depth first: each label, then the labels under it; the inbox's first, Proton
-        // Mail Bridge's labels last.
+        // Mail Bridge's labels and the IMAP tags last.
         let tops = (0..views.len()).filter(|i| parent[*i].is_none());
         let (in_inbox, rest): (Vec<usize>, Vec<usize>) = tops.partition(|i| inbox(*i));
         let (rest, tags): (Vec<usize>, Vec<usize>) = rest.into_iter().partition(|i| !tag(*i));
@@ -546,6 +568,20 @@ impl Sidebar<'_> {
         tree
     }
 
+    /// Whether the label `view` is a tag (`label_tags`).
+    fn is_tag_label(&self, view: View) -> bool {
+        match view.base() {
+            View::Label(index) => self.label_tags.get(index).copied().unwrap_or(false),
+            _ => false,
+        }
+    }
+
+    /// The account's labels have tags beside its folders, in a section of their own: Proton
+    /// Mail Bridge's labels (`proton`), or IMAP keywords (`label_tags`).
+    pub fn has_tags(&self) -> bool {
+        self.proton() || (!self.demo && self.label_tags.iter().any(|tag| *tag))
+    }
+
     /// The key the inbox's labels fold away under (`Sidebar::collapsed`): each account's
     /// own, or under All inboxes every account's.
     pub fn inbox_fold_key(&self) -> String {
@@ -562,7 +598,8 @@ impl Sidebar<'_> {
 
     /// Whether labels are kept inside the inbox (`inbox_holder`).
     pub fn inbox_has_labels(&self) -> bool {
-        let own = (0..self.label_names.len()).filter(|index| !self.is_shared(*index));
+        let own = (0..self.label_names.len())
+            .filter(|index| !self.is_shared(*index) && !self.is_tag_label(View::Label(*index)));
         inbox_holder(own.map(|index| self.label_names[index].as_str())).is_some()
     }
 
@@ -1037,6 +1074,7 @@ mod tests {
             labels: 3,
             label_ids: vec!["L0".into(), "L1".into(), "L2".into()],
             label_names: vec!["Clients".into(), "Finance".into(), "Travel".into()],
+            label_tags: Vec::new(),
             collapsed,
             order: &NO_ORDER,
             hidden: &[],
@@ -1068,6 +1106,7 @@ mod tests {
             labels: TREE.len(),
             label_ids: (0..TREE.len()).map(|i| format!("L{i}")).collect(),
             label_names: TREE.iter().map(|n| n.to_string()).collect(),
+            label_tags: Vec::new(),
             order,
             ..sidebar(accounts, collapsed, mailbox)
         }
@@ -1177,6 +1216,7 @@ mod tests {
             labels: names.len(),
             label_ids,
             label_names: names,
+            label_tags: Vec::new(),
             order: &order,
             ..sidebar(&accounts, &[], View::Inbox)
         };
@@ -1274,6 +1314,7 @@ mod tests {
             labels: names.len(),
             label_ids: (0..names.len()).map(|i| format!("L{i}")).collect(),
             label_names: names.iter().map(|n| n.to_string()).collect(),
+            label_tags: Vec::new(),
             ..sidebar(accounts, collapsed, mailbox)
         }
     }
@@ -1433,6 +1474,57 @@ mod tests {
         };
         assert!(!bar.proton());
         assert!(bar.label_tree().iter().all(|l| !l.tag));
+    }
+
+    #[test]
+    fn imap_tags_have_a_section_of_their_own_after_the_folders() {
+        let accounts = ids(1);
+        // Tag "Work" beside folder "Work/Clients": neither is inside the other. Tag "INBOX"
+        // does not stop the inbox's folders sitting under it.
+        let names = [
+            "work",
+            "INBOX/Receipts",
+            "Work/Clients",
+            "Archive",
+            "inbox",
+            "Travel",
+        ];
+        let tagged = |folded, mailbox| Sidebar {
+            label_tags: vec![true, false, false, false, true, true],
+            ..inbox_sidebar(&accounts, &names, folded, mailbox)
+        };
+        let bar = tagged(&[], View::Inbox);
+        assert!(bar.has_tags() && !bar.proton());
+        assert!(!inbox_sidebar(&accounts, &names, &[], View::Inbox).has_tags());
+        let tree = bar.label_tree();
+        assert_eq!(
+            shown(&tree),
+            [
+                (1, "Receipts"),
+                (0, "Work/Clients"),
+                (0, "Archive"),
+                (0, "work"),
+                (0, "inbox"),
+                (0, "Travel"),
+            ]
+        );
+        let tags: Vec<bool> = tree.iter().map(|l| l.tag).collect();
+        assert_eq!(tags, [false, false, false, true, true, true]);
+        assert!(tree.iter().all(|l| !l.parent));
+        // The arrows walk the inbox's, the folders, then the tags.
+        let at = |i| Row::Mailbox(View::Label(i));
+        let labels: Vec<Row> = bar
+            .rows()
+            .into_iter()
+            .filter(|row| matches!(row, Row::Mailbox(View::Label(_))))
+            .collect();
+        assert_eq!(labels, [at(1), at(2), at(3), at(0), at(4), at(5)]);
+        // The Tags section folds on its own, but never away from the open tag.
+        let folded = vec!["tags".to_string()];
+        let rows = tagged(&folded, View::Inbox).rows();
+        assert!(rows.contains(&at(2)) && !rows.contains(&at(0)) && !rows.contains(&at(5)));
+        let rows = tagged(&folded, View::Label(5)).rows();
+        assert!(rows.contains(&at(5)) && !rows.contains(&at(0)));
     }
 
     #[test]

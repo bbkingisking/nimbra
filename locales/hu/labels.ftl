@@ -3,6 +3,7 @@
 # Notices after deleting a label (or, on a server of its own, a folder).
 labels-folder-deleted = Mappa törölve.
 labels-label-deleted = Címke törölve.
+labels-tag-deleted = Kulcsszó törölve.
 
 # Deleting a label every account has: under each account, what deleting it there does.
 labels-delete-folder-detail = Mappa: a benne lévő levelek is törlődnek.
@@ -17,11 +18,14 @@ labels-leaving-offline = Innen a Bejövőbe helyezéshez kapcsolat kell.
 # Placeholders of its name field.
 labels-folder-name = Mappa neve
 labels-label-name = Címke neve
+labels-tag-name = Kulcsszó neve
 # Its titles.
 labels-edit-folder = Mappa szerkesztése
 labels-edit-label = Címke szerkesztése
 labels-new-folder = Új mappa
 labels-new-label = Új címke
+labels-edit-tag = Kulcsszó szerkesztése
+labels-new-tag = Új kulcsszó
 # The line under the sheet's fields, saying where the label or folder is made or changed.
 labels-sheet-rename-every = Átnevezve minden fiókban, amelyikben megvan, a levelezőszervereiken is. A benne lévő címkék vele együtt mozognak.
 labels-sheet-new-every = Létrejön minden fiókban, amelyikben még nincs meg: a levelezőszervereiken és a Gmailben.
@@ -32,6 +36,8 @@ labels-sheet-new-server = A levelezőszerveren is létrejön.
 labels-sheet-rename-gmail = A Gmailben is módosul. A benne lévő címkék vele együtt mozognak.
 labels-sheet-new-gmail-apply = Rákerül erre a beszélgetésre, és bekerül a Gmail címkelistájába.
 labels-sheet-new-gmail = Bekerül a Gmail címkelistájába.
+# A tag of an IMAP account: a keyword on each message, which never moves it.
+labels-sheet-tag = A levelezőszerveren tárolódik, minden levélen, amelyre felkerül. A levél a mappájában marad.
 labels-cancel = Mégsem
 labels-save = Mentés
 labels-create = Létrehozás

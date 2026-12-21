@@ -27,6 +27,8 @@ sidebar-section-mailbox = 편지함
 sidebar-section-labels = 라벨
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = 폴더
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = 태그
 sidebar-section-shared = 공유
 
 ## Rows
@@ -37,6 +39,7 @@ sidebar-hidden = { $n }개 숨겨짐
 sidebar-hide-again = 다시 숨기기
 sidebar-new-label = 새로운 라벨
 sidebar-new-folder = 새로운 폴더
+sidebar-new-tag = 새로운 태그
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = 하위 라벨 보기
 sidebar-show-folders-inside = 하위 폴더 보기
@@ -86,13 +89,8 @@ sidebar-accounts =
 ## opens the account's page in Settings › Accounts (Privacy & Security for several).
 
 sidebar-downloading = 메일 다운로드 중
+sidebar-counting = 메일 세는 중
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent }%
-# While the conversations are still being listed (no percent yet): how many are kept so far.
-# { $count } is the number, written for the language.
-sidebar-downloading-count =
-    { $n ->
-       *[other] 대화 { $count }개
-    }
 sidebar-downloading-tip = 서버 없이도 열고 검색할 수 있도록 메일을 이 컴퓨터에 저장하는 중
 sidebar-downloaded = 메일 다운로드 완료

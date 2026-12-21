@@ -2,7 +2,7 @@
 name = "nimbra"
 # `src/bin/nimbra-mcp.rs` is the assistants' helper; `cargo run` runs the app.
 default-run = "nimbra"
-version = "0.1.78"
+version = "0.1.80"
 edition = "2024"
 # GPUI 0.3 follows the latest stable Rust.
 rust-version = "1.100"
@@ -26,6 +26,8 @@ getrandom = "0.4"
 # On Linux GPUI draws through Wayland in a Wayland session and through X11 in an X11 one
 # (NIMBRA_X11=1 holds it to X11, through XWayland; `src/session.rs`).
 gpui = { version = "0.3.0", default-features = false, features = ["font-kit", "windows-manifest", "wayland", "x11"] }
+# Already built for GPUI's actions: collect searchable settings at their row definitions.
+inventory = "0.3"
 # The platform GPUI runs on (`gpui_platform::application()` in `src/main.rs`). Shaders are
 # compiled when the app starts, so building needs no Metal toolchain.
 gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit", "runtime_shaders", "wayland", "x11"] }
@@ -77,7 +79,6 @@ gpui = { version = "0.3.0", default-features = false, features = ["test-support"
 [target.'cfg(target_os = "macos")'.dependencies]
 # The debug log takes stderr's place (`logging::keep_in_file`).
 libc = "0.2"
-objc = "0.2"
 # Apple Contacts (`system_contacts_macos.rs`) and the blocks handed to AppKit, WebKit and
 # Network, at the versions wry and GPUI already use.
 block2 = "0.6.2"
@@ -97,8 +98,9 @@ objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std"
 # `hold_main_thread_tasks` (Nimbra's patch, patches/gpui.patch), for the editor's WebView2.
 gpui_platform_windows = "0.3.0"
 webview2-com = "0.39"
-# Checks that an update is Nimbra's (src/update_windows.rs): verifying only.
-ed25519-dalek = { version = "3", default-features = false }
+# Checks that an update is Nimbra's (src/update_windows.rs): Ed25519 from the aws-lc that
+# rustls (in nimbra-core) already builds.
+aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys"] }
 windows = { version = "0.62", features = [
   "Data_Xml_Dom",
   "Foundation",
@@ -143,8 +145,9 @@ ashpd = { version = "0.14", default-features = false, features = [
 # The printed pages' pictures, compressed in the PDF (`src/print_linux/pdf.rs`); already
 # built for the image crates.
 flate2 = "1"
-# Checks that the tarball's update is Nimbra's (src/update_linux.rs): verifying only.
-ed25519-dalek = { version = "3", default-features = false }
+# Checks that the tarball's update is Nimbra's (src/update_linux.rs): Ed25519 from the
+# aws-lc that rustls (in nimbra-core) already builds.
+aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys"] }
 gio = "0.22"
 glib = "0.22"
 libc = "0.2"
@@ -152,8 +155,8 @@ x11rb = "0.13"
 zbus = "6"
 
 # The Windows exe's icon and version details (build.rs), compiled with the Windows SDK's
-# resource compiler. Only used when building on Windows.
-[build-dependencies]
+# resource compiler. Only built when building on Windows.
+[target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
 
 [features]
@@ -166,6 +169,14 @@ wry = "0.58"
 # and quicker links. The release build is not affected.
 [profile.dev]
 debug = "line-tables-only"
+
+# A smaller app: the binary without its symbol table, optimised as one unit across crates.
+# 76 MB to 50 MB on an M-series Mac; a clean release build takes about 8 minutes instead
+# of 3.5. A crash report then names addresses, not Nimbra's functions (no dSYM is kept).
+[profile.release]
+strip = true
+lto = "fat"
+codegen-units = 1
 
 # GPUI 0.3.0 with Nimbra's patch (patches/gpui.patch says what it changes and why): the
 # crates it changes come from third_party/gpui, which is not in the repo:
@@ -182,4 +193,4 @@ gpui_renderer_d3d11 = { path = "third_party/gpui/gpui_renderer_d3d11" }
 # attribute (RFC 8970) read and NAMESPACE (RFC 2342) parsed, from nimbra-core (its
 # vendor/imap-proto/NIMBRA.md). Keep its rev on nimbra-core's tag's commit. Drop it once the
 # imap crate uses an imap-proto that does all three.
-imap-proto = { git = "https://github.com/nimbra-mail/core", rev = "02960713a3ef5874ca6c6d34b48526418c02b7f3" }
+imap-proto = { git = "https://github.com/nimbra-mail/core", rev = "65450e73a10fe7302cf89eb907a6801e54747aa2" }

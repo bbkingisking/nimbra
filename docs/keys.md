@@ -21,7 +21,7 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `X` | Pick or unpick the open thread |
 | `⇧↑` / `⇧↓` (or `⇧K` / `⇧J`) | Pick more threads from the open one |
 | `O` | Open the thread in its own window |
-| `Space` / `⇧Space` | Page down / up through the message. With **Space opens the next unread** on (Settings › Reading), `Space` at the bottom of the message opens the next unread conversation below it |
+| `Space` / `⇧Space` | Page down / up through the message. With **Space opens the next unread** on (Settings › Reading), `Space` at the bottom of the message opens the next unread conversation below it, and with no conversation open, the first unread one, whose row is lit |
 | `G` then `I` `S` `B` `T` `D` `A` | Go to Inbox, Starred, Snoozed, Sent, Drafts, All Mail |
 | `G` then `L` | Go to Scheduled (while something is scheduled to send) |
 | `⌘1` … `⌘9` | All inboxes, then each account (with one account, `⌘1` is the Inbox) |
@@ -78,8 +78,11 @@ The keys for writing, in the composer.
 | `⇧⌘V` or `⌥⇧⌘V` | Paste without formatting (in the message) |
 
 Closing a composer that has something in it asks **Save this draft?**: `↵` saves it to Drafts, `⌘⌫` discards it, and
-`esc` goes back to the field you were in. The composer's menus (From, Send later, writing help) answer to `↑` `↓`, `↵`
-or `Space`, and `esc`.
+`esc` goes back to the field you were in. `⌘N`, or `R`, `A` or `F` on another message, with a composer open saves it to
+Drafts the same way and opens the new one; Undo brings the other back. `R`, `A` and `F` on the message being answered
+make its draft a Reply, Reply all or Forward, as the switch beside Cc Bcc does. While a message is written, `R`, `A` and `F` work
+once the keyboard is out of it (click the email); the other single-letter keys stay off. The composer's menus (From,
+Send later, writing help) answer to `↑` `↓`, `↵` or `Space`, and `esc`.
 
 ## Window
 
@@ -100,6 +103,20 @@ or `Space`, and `esc`.
 | `⌘M` | Minimise |
 | `⌘H` | Hide Nimbra |
 | `?` | Every shortcut on one sheet (`←` `→` or `1` to `5` switch its tabs, `esc` or `?` closes it) |
+
+### Search in Settings
+
+Settings opens on the section list, where `↑` and `↓` move through the sections and `↵` or `→` opens one.
+Press `⌘F` (`Ctrl+F` on Windows and Linux) anywhere in Settings to search, or `⇧⇥` from the section list.
+In the search field, `↓` goes to the first result, or to the first section when the field is empty. `↑` and
+`↓` move through the results, and `↑` from the first one goes back to the field. `↵` jumps to the result
+picked (the first one from the field) without changing the setting. `esc` clears the search and goes back
+to the section list.
+
+Search finds a setting by its name, its section, its explanation or a related word, in your language and in
+English. For a setting that depends on another control, search can take you to its parent, such as
+**Density** for two-line previews. For account settings, use the highlighted pencil to open the account.
+You can also search for a keyboard shortcut by its action name.
 
 ## Always the same
 

@@ -121,8 +121,11 @@ app-delete-folder-body = C’est un dossier sur le serveur de ce compte : il es
 app-delete-label-body = Le libellé est retiré de Gmail. Les messages qui le portaient restent où ils sont.
 app-delete-proton-label-body = Le libellé est retiré de Proton Mail. Les messages qui le portaient restent où ils sont.
 app-delete-proton-folder-body = Le dossier est retiré de Proton Mail. Les messages qu’il contient restent dans « Tous les messages ».
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = L’étiquette est retirée des messages sur votre serveur de messagerie. Les messages restent où ils sont.
 app-delete-folder = Supprimer le dossier
 app-delete-label = Supprimer le libellé
+app-delete-tag = Supprimer l’étiquette
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Il est retiré de ce compte :
@@ -214,8 +217,8 @@ app-contacts-count = { $n ->
 app-kept-through = Conservé jusqu’en { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
-        [one] Remplissage : { $count } conversation pour l’instant
-       *[other] Remplissage : { $count } conversations pour l’instant
+        [one] Décompte du courrier : { $count } conversation pour l’instant
+       *[other] Décompte du courrier : { $count } conversations pour l’instant
     }
 # With conversations off, after the conversations: their messages one by one, listed
 # before they download. { $n } is the count, for the plural; { $count } is the same
@@ -227,9 +230,16 @@ app-kept-listing-messages = { $n ->
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->
-        [one] Téléchargement des messages : { $count } conversation restante
-       *[other] Téléchargement des messages : { $count } conversations restantes
+        [one] Téléchargement du courrier : { $count } conversation restante
+       *[other] Téléchargement du courrier : { $count } conversations restantes
     }
+app-kept-paused-offline = Vous êtes hors ligne
+app-kept-paused-signed-out = Déconnecté. Reconnectez-vous pour continuer
+app-kept-paused-slow-down = Le serveur a demandé de ralentir
+app-kept-paused-no-answer = Le serveur ne répond pas
+app-kept-paused-daily-limit = Limite quotidienne de téléchargement atteinte
+app-kept-paused-retry = { $why }. Nouvel essai à { $time }
+app-kept-paused-retry-day = { $why }. Nouvel essai { $when }
 
 ## Where saved attachments go.
 

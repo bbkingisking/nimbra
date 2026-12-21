@@ -3,6 +3,7 @@
 # Notices after deleting a label (or, on a server of its own, a folder).
 labels-folder-deleted = フォルダを削除しました。
 labels-label-deleted = ラベルを削除しました。
+labels-tag-deleted = タグを削除しました。
 
 # Deleting a label every account has: under each account, what deleting it there does.
 labels-delete-folder-detail = フォルダです。中のメールも削除されます。
@@ -17,11 +18,14 @@ labels-leaving-offline = ここから受信ボックスに移動するには、�
 # Placeholders of its name field.
 labels-folder-name = フォルダ名
 labels-label-name = ラベル名
+labels-tag-name = タグ名
 # Its titles.
 labels-edit-folder = フォルダを編集
 labels-edit-label = ラベルを編集
 labels-new-folder = 新規フォルダ
 labels-new-label = 新規ラベル
+labels-edit-tag = タグを編集
+labels-new-tag = 新規タグ
 # The line under the sheet's fields, saying where the label or folder is made or changed.
 labels-sheet-rename-every = このラベルがあるすべてのアカウントで、メールサーバー上でも名前が変更されます。中のラベルも一緒に移動します。
 labels-sheet-new-every = まだこのラベルがないすべてのアカウントで、メールサーバー上とGmailに作成されます。
@@ -32,6 +36,8 @@ labels-sheet-new-server = メールサーバー上にも作成されます。
 labels-sheet-rename-gmail = Gmailでも変更されます。中のラベルも一緒に移動します。
 labels-sheet-new-gmail-apply = この会話と、Gmailのラベルリストに追加されます。
 labels-sheet-new-gmail = Gmailのラベルリストに追加されます。
+# A tag of an IMAP account: a keyword on each message, which never moves it.
+labels-sheet-tag = メールサーバー上で、付けたメッセージごとに保存されます。メールはフォルダに残ります。
 labels-cancel = キャンセル
 labels-save = 保存
 labels-create = 作成

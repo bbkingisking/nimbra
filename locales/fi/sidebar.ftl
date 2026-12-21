@@ -27,6 +27,8 @@ sidebar-section-mailbox = POSTILAATIKKO
 sidebar-section-labels = TUNNISTEET
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = KANSIOT
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = AVAINSANAT
 sidebar-section-shared = YHTEISET
 
 ## Rows
@@ -37,6 +39,7 @@ sidebar-hidden = { $n } piilotettu
 sidebar-hide-again = Piilota taas
 sidebar-new-label = Uusi tunniste
 sidebar-new-folder = Uusi kansio
+sidebar-new-tag = Uusi avainsana
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Näytä sisemmät tunnisteet
 sidebar-show-folders-inside = Näytä sisemmät kansiot
@@ -87,14 +90,8 @@ sidebar-accounts =
 ## opens the account's page in Settings › Accounts (Privacy & Security for several).
 
 sidebar-downloading = Ladataan postia
+sidebar-counting = Lasketaan postia
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent } %
-# While the conversations are still being listed (no percent yet): how many are kept so far.
-# { $count } is the number, written for the language.
-sidebar-downloading-count =
-    { $n ->
-        [one] { $count } keskustelu
-       *[other] { $count } keskustelua
-    }
 sidebar-downloading-tip = Posti tallennetaan tälle tietokoneelle, jotta sen voi avata ja siitä voi hakea ilman palvelinta
 sidebar-downloaded = Posti ladattu

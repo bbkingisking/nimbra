@@ -121,8 +121,11 @@ app-delete-folder-body = Het is een map op de server van dit account: hij wordt 
 app-delete-label-body = Het label wordt uit Gmail verwijderd. De e-mail met dit label blijft waar die is.
 app-delete-proton-label-body = Het label wordt uit Proton Mail verwijderd. De e-mail met dit label blijft waar die is.
 app-delete-proton-folder-body = De map wordt uit Proton Mail verwijderd. De e-mail erin blijft in “Alle e-mail”.
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = De tag wordt van de e-mail op je mailserver gehaald. De e-mail blijft waar die is.
 app-delete-folder = Verwijder map
 app-delete-label = Verwijder label
+app-delete-tag = Verwijder tag
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [one] Het wordt uit dit account verwijderd:
@@ -214,8 +217,8 @@ app-contacts-count = { $n ->
 app-kept-through = Bewaard tot en met { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
-        [one] Aanvullen: tot nu toe { $count } gesprek
-       *[other] Aanvullen: tot nu toe { $count } gesprekken
+        [one] E-mail tellen: tot nu toe { $count } gesprek
+       *[other] E-mail tellen: tot nu toe { $count } gesprekken
     }
 # With conversations off, after the conversations: their messages one by one, listed
 # before they download. { $n } is the count, for the plural; { $count } is the same
@@ -227,9 +230,16 @@ app-kept-listing-messages = { $n ->
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->
-        [one] Berichten downloaden: nog { $count } gesprek
-       *[other] Berichten downloaden: nog { $count } gesprekken
+        [one] E-mail downloaden: nog { $count } gesprek
+       *[other] E-mail downloaden: nog { $count } gesprekken
     }
+app-kept-paused-offline = Je bent offline
+app-kept-paused-signed-out = Afgemeld. Meld je opnieuw aan om verder te gaan
+app-kept-paused-slow-down = De server vroeg om rustiger aan te doen
+app-kept-paused-no-answer = De server reageert niet
+app-kept-paused-daily-limit = Dagelijkse downloadlimiet bereikt
+app-kept-paused-retry = { $why }. Nieuwe poging om { $time }
+app-kept-paused-retry-day = { $why }. Nieuwe poging { $when }
 
 ## Where saved attachments go.
 

@@ -450,7 +450,7 @@ impl Nimbra {
                         // A shared mailbox's Inbox, Sent and the like, as the account's own.
                         (_, Some(role)) => view_icon(crate::keyboard::role_view(role)),
                         (View::Label(_), None)
-                            if self.shows_folders() && !self.proton_tag(*view) =>
+                            if self.shows_folders() && !self.is_tag_view(*view) =>
                         {
                             "folder"
                         }
@@ -526,7 +526,12 @@ impl Nimbra {
                     let shown = account
                         .as_deref()
                         .map_or(label.name.as_str(), |a| self.label_shown(a, &label.name));
-                    ("folder", shown.to_string())
+                    let icon = if crate::keyboard::is_tag(label) {
+                        "tag"
+                    } else {
+                        "folder"
+                    };
+                    (icon, shown.to_string())
                 }
             };
             let path = match &target {

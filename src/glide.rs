@@ -553,10 +553,11 @@ impl List {
         }
     }
 
-    /// What the dragged row takes up: from its top to the next row's (or from the one
-    /// before, for the last), which counts the space between rows.
+    /// What the dragged row takes up: its own size, with the space between it and the next
+    /// row (or the one before, for the last). Rows of different sizes (Settings › Spaces'
+    /// cards) each open a gap as big as the row dragged, never as the one beside it.
     fn gap(&self, from: &Bounds<Pixels>) -> Pixels {
-        let start = self.lead(from);
+        let (start, end) = (self.lead(from), self.end(from));
         let below = self
             .rows
             .values()
@@ -566,20 +567,29 @@ impl List {
         let above = self
             .rows
             .values()
-            .map(|b| self.lead(b))
-            .filter(|t| *t < start)
+            .filter(|b| self.lead(b) < start)
+            .map(|b| self.end(b))
             .reduce(|a, b| if b > a { b } else { a });
-        match (below, above) {
-            (Some(below), _) => below - start,
+        let space = match (below, above) {
+            (Some(below), _) => below - end,
             (None, Some(above)) => start - above,
-            (None, None) if self.across => from.size.width,
-            (None, None) => from.size.height,
-        }
+            (None, None) => px(0.),
+        };
+        end - start + space.max(px(0.))
     }
 
     /// Where a row starts along the list: its top, or its left edge across.
     fn lead(&self, row: &Bounds<Pixels>) -> Pixels {
         if self.across { row.left() } else { row.top() }
+    }
+
+    /// Where a row ends along the list: its bottom, or its right edge across.
+    fn end(&self, row: &Bounds<Pixels>) -> Pixels {
+        if self.across {
+            row.right()
+        } else {
+            row.bottom()
+        }
     }
 
     /// Where the dragged row's place will be once it is dropped on the gap.
@@ -1342,6 +1352,42 @@ mod tests {
     fn the_last_row_takes_the_space_from_the_one_before() {
         let l = list(4, 1);
         assert_eq!(l.shift(1), 30.);
+    }
+
+    #[test]
+    fn rows_of_different_heights_open_a_gap_as_big_as_the_row_dragged() {
+        // Settings › Spaces: a card 300 tall, 18 above a card 120 tall (the last). Dragged
+        // over the first, the first slides down by the last card's place (120 and the 18
+        // between), not by its own, so it ends where the last one ended.
+        let rows = [(0., 300.), (318., 120.)]
+            .iter()
+            .enumerate()
+            .map(|(i, (top, h))| {
+                (
+                    i as u64,
+                    Bounds::new(point(px(0.), px(*top)), gpui::size(px(200.), px(*h))),
+                )
+            })
+            .collect();
+        let up = List {
+            from: 1,
+            to: 0,
+            live: true,
+            rows,
+            springs: HashMap::new(),
+            hidden: None,
+            across: false,
+        };
+        assert_eq!(up.shift(0), 138.);
+        assert_eq!(up.landing(), Some(point(px(0.), px(0.))));
+        // And the first dragged below the last: the last moves up by the first's place.
+        let down = List {
+            from: 0,
+            to: 1,
+            ..up
+        };
+        assert_eq!(down.shift(1), -318.);
+        assert_eq!(down.landing(), Some(point(px(0.), px(138.))));
     }
 
     #[test]

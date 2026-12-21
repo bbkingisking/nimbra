@@ -19,14 +19,17 @@ pub const LINK_MOST: usize = 8 * 1024;
 #[cfg(any(target_os = "windows", target_os = "linux", test))]
 const MOST_LINKS: usize = 16;
 
-/// The links among a launch's arguments (or a second Nimbra's message): `mailto:` ones, and
-/// links to an email (`nimbra://message/…`, `nimbra_core::links`), which only ever open it.
-/// Nothing else is ever acted on.
+/// The links among a launch's arguments (or a second Nimbra's message): `mailto:` ones,
+/// links to an email (`nimbra://message/…`, `nimbra_core::links`), which only ever open it,
+/// and `.eml` files (a full path or a `file:` link, `eml_files`), which open in a window of
+/// their own. Nothing else is ever acted on.
 #[cfg(any(target_os = "windows", target_os = "linux", test))]
 pub fn links_in(args: impl Iterator<Item = String>) -> Vec<String> {
     args.filter(|arg| {
         arg.len() <= LINK_MOST
-            && (crate::mailto::is_mailto(arg) || nimbra_core::links::parse(arg).is_some())
+            && (crate::mailto::is_mailto(arg)
+                || nimbra_core::links::parse(arg).is_some()
+                || crate::eml_files::is_eml_arg(arg))
     })
     .take(MOST_LINKS)
     .collect()
@@ -45,12 +48,13 @@ mod platform {
     use crate::integration::{Event, post};
 
     pub fn claim() -> bool {
-        // Started for an email link (Windows' mail app is Nimbra: `mail_app_windows`). A
-        // `nimbra:` one, a notification's or a link to an email, is the notifications' own
-        // to take (`notify::launch_link`), so it is never taken twice.
+        // Started for an email link (Windows' mail app is Nimbra: `mail_app_windows`), or
+        // to open an `.eml` file (Open with). A `nimbra:` one, a notification's or a link to
+        // an email, is the notifications' own to take (`notify::launch_link`), so it is
+        // never taken twice.
         let mailto = super::links_in(std::env::args().skip(1))
             .into_iter()
-            .find(|link| crate::mailto::is_mailto(link));
+            .find(|link| crate::mailto::is_mailto(link) || crate::eml_files::is_eml_arg(link));
         // Named in this sign-in session only (`Local\`): another user on the PC runs their own.
         // SAFETY: plain Win32 calls with constant strings.
         let mutex = unsafe { CreateMutexW(None, true, w!("Local\\Nimbra.OneInstance")) };
@@ -65,7 +69,7 @@ mod platform {
             return true;
         }
         // To the running one's link window (`notify::forward`), which takes a `nimbra:` link
-        // from a notification or a `mailto:` one.
+        // from a notification, a `mailto:` one or an `.eml` file's path.
         let handed = crate::notify::launch_link()
             .or(mailto)
             .is_some_and(|link| crate::notify::forward(&link));
@@ -277,6 +281,26 @@ mod tests {
         // Only so many from one launch.
         let many = (0..40).map(|n| format!("mailto:{n}@b.c"));
         assert_eq!(links_in(many).len(), 16);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_eml_file_is_taken_from_a_launch() {
+        // A file manager's Open with: a path, or a `file:` link to one.
+        let args = [
+            "/home/ana/Downloads/Plans.eml",
+            "file:///home/ana/My%20mail/Plans.eml",
+            "/home/ana/Downloads/Plans.pdf",
+            "Plans.eml",
+        ]
+        .map(String::from);
+        assert_eq!(
+            links_in(args.into_iter()),
+            vec![
+                "/home/ana/Downloads/Plans.eml".to_string(),
+                "file:///home/ana/My%20mail/Plans.eml".to_string()
+            ]
+        );
     }
 
     #[cfg(target_os = "linux")]

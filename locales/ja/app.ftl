@@ -120,8 +120,11 @@ app-delete-folder-body = このアカウントのサーバー上のフォルダ�
 app-delete-label-body = ラベルはGmailから削除されます。ラベルが付いていたメールはそのまま残ります。
 app-delete-proton-label-body = ラベルはProton Mailから削除されます。ラベルが付いていたメールはそのまま残ります。
 app-delete-proton-folder-body = フォルダはProton Mailから削除されます。中のメールは「すべてのメール」に残ります。
+# A tag of an IMAP account (a keyword on its messages).
+app-delete-tag-body = タグはメールサーバー上のメールから外されます。メールはそのまま残ります。
 app-delete-folder = フォルダを削除
 app-delete-label = ラベルを削除
+app-delete-tag = タグを削除
 # { $n } is how many accounts have the label.
 app-delete-every-label-body = { $n ->
         [1] このアカウントから削除されます：
@@ -210,7 +213,7 @@ app-contacts-count = { $n ->
 app-kept-through = { $date }まで保存済み
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
-       *[other] 取得中：これまでに{ $count }件の会話
+       *[other] メールを数えています：これまでに{ $count }件の会話
     }
 # With conversations off, after the conversations: their messages one by one, listed
 # before they download. { $n } is the count, for the plural; { $count } is the same
@@ -221,8 +224,15 @@ app-kept-listing-messages = { $n ->
 # After the conversations, their messages: how many conversations still wait for theirs.
 # { $n } is the count, for the plural; { $count } is the same count as shown ("1,250").
 app-kept-downloading = { $n ->
-       *[other] メッセージをダウンロード中：残り{ $count }件の会話
+       *[other] メールをダウンロード中：残り{ $count }件の会話
     }
+app-kept-paused-offline = オフラインです
+app-kept-paused-signed-out = サインアウトしました。続けるには再度サインインしてください
+app-kept-paused-slow-down = サーバーから速度を落とすよう求められました
+app-kept-paused-no-answer = サーバーが応答しません
+app-kept-paused-daily-limit = 1日のダウンロード上限に達しました
+app-kept-paused-retry = { $why }。{ $time }に再試行
+app-kept-paused-retry-day = { $why }。{ $when }に再試行
 
 ## Where saved attachments go.
 

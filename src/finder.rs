@@ -795,7 +795,7 @@ impl Nimbra {
                     View::Every(_) => self.every_labels.get(index).map(|l| l.name.clone()),
                     _ => self.labels.get(index).map(|l| l.name.clone()),
                 }?;
-                let folder = self.shows_folders() && !self.proton_tag(view);
+                let folder = self.shows_folders() && !self.is_tag_view(view);
                 (in_word(&whole), if folder { "folder" } else { "tag" })
             }
             _ => return None,
@@ -912,40 +912,43 @@ impl Nimbra {
         let label_icon = if folders { "folder" } else { "tag" };
         // Under All inboxes, every account's labels by their whole names (as the sidebar).
         let every = matches!(scope, Scope::All) && self.several_accounts();
-        // Each with the place it has on Proton Mail Bridge (none elsewhere).
-        let labels: Vec<(String, Option<keyboard::Proton>)> = match scope {
+        // Each with the place it has on Proton Mail Bridge (none elsewhere), and whether it
+        // is a tag beside the folders (`keyboard::is_tag`).
+        let labels: Vec<(String, Option<keyboard::Proton>, bool)> = match scope {
             Scope::All if self.several_accounts() => self
                 .every_labels
                 .iter()
-                .map(|l| (l.name.clone(), None))
+                .map(|l| (l.name.clone(), None, false))
                 .collect(),
             Scope::Account(id) if id != self.account_id => self
                 .account_labels
                 .get(&id)
-                .map(|labels| labels.iter().map(|l| (l.name.clone(), l.proton)).collect())
+                .map(|labels| {
+                    labels
+                        .iter()
+                        .map(|l| (l.name.clone(), l.proton, keyboard::is_tag(l)))
+                        .collect()
+                })
                 .unwrap_or_default(),
             _ => self
                 .labels
                 .iter()
-                .map(|l| (l.name.clone(), l.proton))
+                .map(|l| (l.name.clone(), l.proton, keyboard::is_tag(l)))
                 .collect(),
         };
         // Shown as the sidebar names them (one inside the inbox, or in Proton Mail Bridge's
         // Folders or Labels, without that part), looked for by their whole names.
-        let holder = keyboard::inbox_holder(labels.iter().map(|(name, _)| name.as_str()))
+        let holder = keyboard::inbox_holder(labels.iter().map(|(name, ..)| name.as_str()))
             .map(str::to_string);
-        let proton = !every && labels.iter().any(|(_, place)| place.is_some());
+        let proton = !every && labels.iter().any(|(_, place, _)| place.is_some());
         let holders = keyboard::Holders {
             inbox: holder.as_deref(),
             proton,
         };
         let places = system
-            .chain(labels.iter().map(|(name, place)| {
+            .chain(labels.iter().map(|(name, _, tag)| {
                 let shown = keyboard::shown_label(name, holders);
-                let icon = match place {
-                    Some(keyboard::Proton::Labels) => "tag",
-                    _ => label_icon,
-                };
+                let icon = if *tag { "tag" } else { label_icon };
                 (shown.to_string().into(), in_word(name), icon)
             }))
             .filter(|(name, word, _)| {
@@ -2095,7 +2098,7 @@ impl Nimbra {
                         .child(self.face(
                             &person.address,
                             person.authenticity,
-                            crate::data::tone_for(label),
+                            crate::data::tone_of(&person.address, label),
                             &crate::data::initials(label),
                             ROW_AVATAR,
                         ))

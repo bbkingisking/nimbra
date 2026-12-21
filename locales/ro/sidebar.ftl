@@ -27,6 +27,8 @@ sidebar-section-mailbox = CĂSUȚĂ POȘTALĂ
 sidebar-section-labels = ETICHETE
 # The labels section of an IMAP account, whose labels are folders.
 sidebar-section-folders = DOSARE
+# The tags of an IMAP account, kept as keywords on its messages beside their folders.
+sidebar-section-tags = MARCAJE
 sidebar-section-shared = PARTAJATE
 
 ## Rows
@@ -37,6 +39,7 @@ sidebar-hidden = Ascunse: { $n }
 sidebar-hide-again = Ascunde-le din nou
 sidebar-new-label = Etichetă nouă
 sidebar-new-folder = Dosar nou
+sidebar-new-tag = Marcaj nou
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Afișează etichetele din interior
 sidebar-show-folders-inside = Afișează dosarele din interior
@@ -88,15 +91,8 @@ sidebar-accounts =
 ## opens the account's page in Settings › Accounts (Privacy & Security for several).
 
 sidebar-downloading = Se descarcă e-mailurile
+sidebar-counting = Se numără e-mailurile
 # { $percent } is a whole number, 0 to 100.
 sidebar-downloading-percent = { $percent }%
-# While the conversations are still being listed (no percent yet): how many are kept so far.
-# { $count } is the number, written for the language.
-sidebar-downloading-count =
-    { $n ->
-        [one] { $count } conversație
-        [few] { $count } conversații
-       *[other] { $count } de conversații
-    }
 sidebar-downloading-tip = E-mailurile se salvează pe acest computer, ca să poată fi deschise și căutate fără server
 sidebar-downloaded = E-mailuri descărcate
