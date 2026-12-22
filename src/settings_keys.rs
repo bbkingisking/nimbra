@@ -210,14 +210,24 @@ impl Stops {
         !self.reveal.get()
     }
 
-    /// An empty layer over a control (a text field, which is not a `Stop`) that scrolls it into
-    /// view when the keyboard moves to it.
-    pub(super) fn reveal_for(&self, focus: &FocusHandle) -> impl IntoElement {
+    /// A layer over a text field (which is not a `Stop`, its corners `radius`) that scrolls
+    /// it into view when the keyboard moves to it, and rings it as the stops are while it
+    /// has the focus a key moved to it: the caret alone is not enough to see.
+    pub(super) fn reveal_for(
+        &self,
+        focus: &FocusHandle,
+        radius: f32,
+        t: &Theme,
+    ) -> impl IntoElement {
         layer(
             focus.clone(),
             self.scroll.clone(),
             self.reveal.clone(),
-            None,
+            Some(Ring {
+                color: t.focus,
+                radius,
+                overlap: 0.,
+            }),
         )
     }
 }
@@ -225,7 +235,7 @@ impl Stops {
 /// The ring alone round a control whose focus is kept elsewhere (the sections').
 pub(super) fn ring(focus: &FocusHandle, radius: f32, t: &Theme) -> impl IntoElement {
     let ring = Ring {
-        color: t.violet,
+        color: t.focus,
         radius,
         overlap: 0.,
     };
@@ -256,7 +266,7 @@ impl Keyed for Stateful<Div> {
             overlap,
         } = stop;
         let ring = Ring {
-            color: t.violet,
+            color: t.focus,
             radius,
             overlap,
         };
@@ -330,29 +340,42 @@ fn layer(
             if !keyboard_focus() || !painted.is_focused(window) {
                 return;
             }
-            // On the control's edge, no gap: the ring follows its shape exactly, as the
-            // search field's own focused edge does; or a little in over it (`overlap`).
-            let gap = -to_screen(ring.overlap);
-            let width = to_screen(2.);
-            // The control's own corners, no rounder than half its height (a pill's).
-            let half = bounds.size.height.min(bounds.size.width) / 2.;
-            let corner = if ring.radius.is_finite() {
-                to_screen(ring.radius).min(half)
-            } else {
-                half
-            };
-            window.paint_quad(gpui::quad(
-                bounds.dilate(gap + width),
-                corner + gap + width,
-                gpui::transparent_black(),
-                width,
-                ring.color,
-                gpui::BorderStyle::Solid,
-            ));
+            paint_ring(bounds, ring.radius, ring.overlap, ring.color, window);
         },
     )
     .absolute()
     .top_0()
     .left_0()
     .size_full()
+}
+
+/// The focus ring round a control at `bounds` with corners `radius` (a pill's when not
+/// finite), reaching `overlap` in over its edge: Settings' controls and the reader's stops
+/// (`reader_keys`) have the same.
+pub(crate) fn paint_ring(
+    bounds: gpui::Bounds<gpui::Pixels>,
+    radius: f32,
+    overlap: f32,
+    color: gpui::Hsla,
+    window: &mut Window,
+) {
+    // On the control's edge, no gap: the ring follows its shape exactly, as the
+    // search field's own focused edge does; or a little in over it (`overlap`).
+    let gap = -to_screen(overlap);
+    let width = to_screen(2.);
+    // The control's own corners, no rounder than half its height (a pill's).
+    let half = bounds.size.height.min(bounds.size.width) / 2.;
+    let corner = if radius.is_finite() {
+        to_screen(radius).min(half)
+    } else {
+        half
+    };
+    window.paint_quad(gpui::quad(
+        bounds.dilate(gap + width),
+        corner + gap + width,
+        gpui::transparent_black(),
+        width,
+        color,
+        gpui::BorderStyle::Solid,
+    ));
 }

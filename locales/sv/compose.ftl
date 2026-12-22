@@ -147,3 +147,19 @@ compose-answer-reply = Svara
 compose-answer-reply-all = Svara alla
 compose-answer-forward = Vidarebefordra
 compose-answer-tip = Svara, svara alla eller vidarebefordra
+
+# Said only to screen readers: the message's text field, the formatting toolbar, the
+# button that takes a recipient off ({ $address } is their address), the list of attached
+# files, the list of address suggestions, and the signature's and the quoted message's
+# parts of the editor.
+compose-body-a11y = Meddelande
+compose-toolbar-a11y = Formatering
+compose-remove-recipient-a11y = Ta bort { $address }
+compose-attachments-a11y = Bilagor
+compose-suggestions-a11y = Förslag
+compose-signature-a11y = Signatur
+compose-quoted-a11y = Citerat meddelande
+# Said to a screen reader as the address suggestions' highlighted one changes: the person's
+# name and address (or the address alone), and its place in the list.
+compose-suggestion-a11y = { $name }, { $address }, { $position } av { $count }
+compose-suggestion-address-a11y = { $address }, { $position } av { $count }

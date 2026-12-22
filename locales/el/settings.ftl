@@ -16,6 +16,7 @@ settings-tab-assistants = Βοηθοί MCP
 settings-tab-shortcuts = Συντομεύσεις
 settings-tab-about = Πληροφορίες
 settings-tab-diagnostics = Διαγνωστικά
+settings-sections-a11y = Ενότητες ρυθμίσεων
 
 settings-cancel = Ακύρωση
 
@@ -41,6 +42,76 @@ settings-diagnostics-copy = Αντιγραφή
 settings-diagnostics-copied = Αντιγράφηκε. Επικολλήστε το σε ένα μήνυμα προς { $address } ή σε μια αναφορά στο GitHub.
 settings-diagnostics-log = Εμφάνιση αρχείου καταγραφής
 settings-diagnostics-refresh = Ανανέωση
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Μια αναφορά για το πώς λειτουργεί το Nimbra, που βοηθά με προβλήματα όπως έναν λογαριασμό που δεν ολοκληρώνει τη φόρτωση. Δημιουργείται σε αυτόν τον υπολογιστή και δεν πηγαίνει πουθενά μέχρι να τη στείλετε ή να την αντιγράψετε.
+settings-diagnostics-private = Οι διευθύνσεις, τα συνθηματικά και οι συνδέσεις αποκρύπτονται και δεν περιέχει κανένα μήνυμά σας.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Δημιουργία αναφοράς
+settings-diagnostics-mailbox = Γραμματοκιβώτιο σε προβολή
+settings-diagnostics-state-sample = Δείγμα αλληλογραφίας
+settings-diagnostics-state-signed-out = Αποσυνδεδεμένο
+settings-diagnostics-state-signing-in = Σύνδεση
+settings-diagnostics-state-loading = Φόρτωση
+settings-diagnostics-state-loaded = Φορτώθηκε
+settings-diagnostics-state-failed = Απέτυχε
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Αναμονή για τον διακομιστή, 1 προσπάθεια
+       *[other] Αναμονή για τον διακομιστή, { $count } προσπάθειες
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Δεν υπάρχουν ακόμα λογαριασμοί
+settings-diagnostics-shown = Σε προβολή
+settings-diagnostics-all-kept = Όλα φυλαγμένα
+settings-diagnostics-downloading = Λήψη
+settings-diagnostics-paused = Σε παύση
+settings-diagnostics-stopped = Σταμάτησε
+settings-diagnostics-not-started = Δεν ξεκίνησε
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } συζήτηση
+       *[other] { $count } συζητήσεις
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = έως { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Τελευταίο σφάλμα: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Αναμένει αποστολή
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } αλλαγή
+       *[other] { $count } αλλαγές
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Σταμάτησε μία φορά
+       *[other] Σταμάτησε { $count } φορές στη σειρά
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Τελευταία προσπάθεια: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Αρχείο καταγραφής
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } γραμμή
+       *[other] { $count } γραμμές
+    }
+settings-diagnostics-no-log = Δεν υπάρχει αρχείο καταγραφής σε αυτό το σύστημα.
+settings-diagnostics-log-empty = Το αρχείο καταγραφής είναι κενό.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Αναδίπλωση γραμμών
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Εκκαθάριση αρχείου καταγραφής
+settings-diagnostics-clear-title = Εκκαθάριση του αρχείου καταγραφής;
+settings-diagnostics-clear-detail = Το αρχείο καταγραφής του Nimbra σε αυτόν τον υπολογιστή αδειάζει και οι νέες γραμμές ξεκινούν από τώρα. Αυτό δεν αναιρείται.
+settings-diagnostics-clear-confirm = Εκκαθάριση
+settings-diagnostics-clear-failed = Δεν ήταν δυνατή η εκκαθάριση του αρχείου καταγραφής.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -177,9 +248,15 @@ settings-custom-low-contrast = Κάποιο κείμενο ίσως διαβάζ
 settings-custom-send = Αποστολή
 settings-interface-size = Μέγεθος περιβάλλοντος
 settings-interface-size-detail = Όλα όσα υπάρχουν στα παράθυρα του Nimbra ({ -alt }{ -mod }+ και { -alt }{ -mod }−)
+settings-follow-text-size = Ακολούθηση μεγέθους κειμένου συστήματος
+settings-follow-text-size-detail = Το μέγεθος περιβάλλοντος μεγαλώνει με το μέγεθος κειμένου που ορίζεται στις ρυθμίσεις προσβασιμότητας του συστήματος
 settings-text-size = Μέγεθος κειμένου μηνυμάτων
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Το κείμενο των email σας: { $size } ({ -mod }+ και { -mod }−)
+settings-contrast = Αντίθεση
+settings-contrast-detail = Η αυξημένη σχεδιάζει κείμενο και περιγράμματα πιο έντονα. Το Σύστημα ακολουθεί τις ρυθμίσεις προσβασιμότητας του συστήματος.
+settings-contrast-system = Σύστημα
+settings-contrast-increased = Αυξημένη
 settings-scrollbars = Εμφάνιση γραμμών κύλισης
 settings-scrollbars-detail = Μια γραμμή δίπλα σε κάθε λίστα και email που κυλά, για να βλέπετε πού βρίσκεστε και να τη σύρετε.
 settings-app-icon = Εικονίδιο εφαρμογής
@@ -236,7 +313,9 @@ settings-text-size-named = Μέγεθος κειμένου: { $size }
 settings-text-size-back-to-default = Επαναφορά στην προεπιλογή
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = Αυτόματο
+settings-app-icon-nimbra-light = Nimbra ανοιχτόχρωμο
+settings-app-icon-nimbra-dark = Nimbra σκουρόχρωμο
 settings-app-icon-daybreak = Daybreak
 settings-app-icon-borealis = Borealis
 settings-app-icon-ember = Ember
@@ -363,6 +442,7 @@ settings-signature-delete = Διαγραφή υπογραφής
 settings-signature-text = Κείμενο
 settings-signature-html = HTML
 settings-signature-preview = Προεπισκόπηση
+settings-signature-mode-a11y = Μορφή υπογραφής
 settings-signature-text-hint = Μορφοποίηση όπως σε μήνυμα: { -mod }B, { -mod }I, { -mod }U και { -mod }K για συνδέσμους.
 settings-signature-html-hint = Τα σενάρια, οι φόρμες και οι μη ασφαλείς σύνδεσμοι αφαιρούνται κατά την αποθήκευση.
 settings-signature-preview-hint = Οι εικόνες φυλάσσονται σε αυτόν τον { -device }.
@@ -482,6 +562,10 @@ settings-sound-hear = Ακρόαση
 settings-notification-pictures = Εμφάνιση εικόνων αποστολέων
 settings-notification-buttons = Κουμπιά γνωστοποιήσεων
 settings-badge = Σήμα στο εικονίδιο εφαρμογής
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Εμφάνιση αδιάβαστων στη γραμμή μενού
+settings-menu-bar-count-off = Ενεργοποιήστε την Εμφάνιση του Nimbra στη γραμμή μενού, στα Γενικά, για να το χρησιμοποιήσετε.
 settings-badge-counts = Πλήθος στο σήμα
 settings-badge-spaces = Χώροι στο σήμα
 
@@ -730,6 +814,7 @@ settings-assistants-did-mailboxes = Το { $name } εμφάνισε τα γρα�
 settings-assistants-did-list = Το { $name } εμφάνισε συζητήσεις
 settings-assistants-did-search = Το { $name } έκανε αναζήτηση στα μηνύματά σας
 settings-assistants-did-read = Το { $name } διάβασε μια συζήτηση
+settings-assistants-did-open = Το { $name } είδε τι έχετε ανοιχτό
 settings-assistants-did-attachments = Το { $name } είδε συνημμένα
 settings-assistants-did-change = Το { $name } οργάνωσε συζητήσεις
 settings-assistants-did-draft = Το { $name } έγραψε ένα πρόχειρο
@@ -787,3 +872,4 @@ settings-smime-keychain = Δεν ήταν δυνατή η αποθήκευση �
     }.
 settings-attachment-reminder = Υπενθύμιση συνημμένου
 settings-attachment-reminder-detail = Πριν την αποστολή, ρωτά όταν το μήνυμα αναφέρει συνημμένο αλλά δεν έχει.
+settings-compose-in-window = Άνοιγμα νέων μηνυμάτων και απαντήσεων σε νέο παράθυρο

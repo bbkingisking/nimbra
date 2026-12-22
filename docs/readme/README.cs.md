@@ -59,16 +59,18 @@
 
 ## Funkce
 
-- **Rychlá od základu.** Nativní Rust vykreslovaný na GPU, žádný Electron. Otevře se rovnou do tvé pošty.
-- **Jedna klávesa na všechno.** `E` hotovo, `H` odložit, `R` odpovědět, `/` hledat a `⌘K` najde jakoukoli akci.
-- **Všechny účty v jedné schránce.** Gmail, Microsoft, IMAP a JMAP, s jedním hledáním napříč všemi.
-- **Prostory.** Seskup účty do prostorů Práce, Osobní a dalších, každý s vlastní doručenou poštou, hledáním a nabídkou Od, a přepínej tahem nebo klávesou.
-- **Rozdělená pošta.** Primární, Aktualizace, Promo akce a Sociální sítě z Gmailu, každá s vlastním počtem.
-- **Odložení a připomenutí,** vrácení odeslání a odeslání později, u každého účtu.
-- **Tvoje pošta zůstává ve tvém počítači,** šifrovaná, a funguje i offline.
-- **Spolupracuje s tvým asistentem.** Claude, Cursor nebo jakákoli aplikace MCP, v účtech, které povolíš.
-- **Světlý i tmavý vzhled,** s e-maily ztmavenými tak, aby ladily.
-- **Mluví tvým jazykem,** podle tvého systému.
+- **Rychlá od základu.** Nativní Rust na GPU, žádný Electron.
+- **Jedna klávesa na všechno.** `E` hotovo, `H` odložit, `R` odpovědět, `⌘K` cokoli.
+- **Všechny účty, jedna schránka.** Gmail, Microsoft, IMAP a JMAP, jedno hledání.
+- **[Prostory](https://nimbra.me/spaces).** Práce, Osobní a další, každý s vlastní schránkou.
+- **Rozdělená pošta.** Primární, Aktualizace, Promo akce, Sociální, s počtem.
+- **Odložení, připomenutí,** vrácení odeslání a odeslání později.
+- **Soukromá.** Pošta zůstává ve tvém počítači, šifrovaná, i offline.
+- **[Pomoc při psaní s AI](https://nimbra.me/ai).** S modelem podle tvého výběru, dokud nechceš, vypnutá.
+- **[Asistenti](https://nimbra.me/assistants).** Claude, Cursor či jakákoli aplikace MCP, v povolených účtech.
+- **Světlý i tmavý vzhled,** e-maily se ztmavují také.
+- **Mluví tvým jazykem,** podle systému.
+- **[Přístupná všem](https://nimbra.me/accessibility).** Čtečky obrazovky i klávesnice, všude.
 
 [Všechno, co umí](../../docs/guide.md#features)
 

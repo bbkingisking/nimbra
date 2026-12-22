@@ -27,7 +27,7 @@ impl Nimbra {
                 })
                 .await;
             this.update(cx, |this, cx| {
-                this.show_opened(opened, &name, cx);
+                this.show_opened(opened, &name, None, cx);
                 cx.notify();
             })
             .ok();
@@ -37,21 +37,24 @@ impl Nimbra {
 
     /// A message attached to another (`eml_files::is_message`), opened in a window of its
     /// own. Its bytes come through the account of the message it is attached to (network),
-    /// or from that message's own when it was opened from a file.
+    /// or from that message's own when it was opened from a file. What goes wrong is said in
+    /// the window it was asked in (`shown_in`, `say_in`).
     pub(super) fn open_attached_message(
         &mut self,
         att: mail::Attachment,
         account: Option<&str>,
+        shown_in: Option<gpui::AnyWindowHandle>,
         cx: &mut Context<Self>,
     ) {
-        if self.attachment_busy.contains_key(&att.attachment_id) {
+        let busy = super::reading::attachment_key(&att);
+        if self.attachment_busy.contains_key(&busy) {
             return;
         }
         let client = if eml_files::is_file(&att.message_id) {
             None
         } else {
             let Some(client) = self.client_for(account) else {
-                self.notice = Some(t!("reading-attachments-need-account"));
+                self.say_in(shown_in, t!("reading-attachments-need-account"));
                 cx.notify();
                 return;
             };
@@ -59,7 +62,6 @@ impl Nimbra {
         };
         let from = account.unwrap_or(&self.account_id).to_string();
         let key = eml_files::key_for_attached(&from, &att.message_id, &att.attachment_id);
-        let busy = att.attachment_id.clone();
         self.attachment_busy
             .insert(busy.clone(), super::reading::Fetch::Open);
         cx.notify();
@@ -84,10 +86,18 @@ impl Nimbra {
             this.update(cx, |this, cx| {
                 this.attachment_busy.remove(&busy);
                 match read {
-                    Ok(opened) => this.show_opened(opened, &name, cx),
+                    Ok(opened) => this.show_opened(opened, &name, shown_in, cx),
                     Err(error) => {
-                        this.notice =
-                            Some(t!("reading-preview-failed", error = error_text(&error)));
+                        let kind = if error.is::<crate::checking::TooSlow>() {
+                            "timed out"
+                        } else {
+                            "download failed"
+                        };
+                        eprintln!("nimbra: could not open an attached message: {kind}");
+                        this.say_failure_in(
+                            shown_in,
+                            t!("reading-download-failed", error = error_text(&error)),
+                        );
                     }
                 }
                 cx.notify();
@@ -98,17 +108,37 @@ impl Nimbra {
     }
 
     /// A message read (`open_eml_file`, `open_attached_message`): kept, and shown in a
-    /// window of its own; or a notice that `name` could not be.
-    fn show_opened(&mut self, opened: Opened, name: &str, cx: &mut Context<Self>) {
-        match opened {
+    /// window of its own; or a notice that `name` could not be, in the window it was asked
+    /// in (`shown_in`; `None` is the main one, where it stays until it is seen).
+    fn show_opened(
+        &mut self,
+        opened: Opened,
+        name: &str,
+        shown_in: Option<gpui::AnyWindowHandle>,
+        cx: &mut Context<Self>,
+    ) {
+        let said = match opened {
             Ok((raw, mail, key)) => {
                 eml_files::keep(&key, Arc::new(raw));
                 self.open_mail_window(mail, cx);
+                return;
             }
-            Err(Unread::TooBig) => self.tell(t!("system-eml-too-big", name = name)),
-            Err(Unread::Missing | Unread::NotMail) => {
-                self.tell(t!("system-eml-unreadable", name = name))
+            Err(Unread::TooBig) => {
+                eprintln!("nimbra: could not open an email: too big");
+                t!("system-eml-too-big", name = name)
             }
+            Err(Unread::Missing) => {
+                eprintln!("nimbra: could not open an email: missing");
+                t!("system-eml-unreadable", name = name)
+            }
+            Err(Unread::NotMail) => {
+                eprintln!("nimbra: could not open an email: not one");
+                t!("system-eml-unreadable", name = name)
+            }
+        };
+        match shown_in {
+            Some(_) => self.say_in(shown_in, said),
+            None => self.tell(said),
         }
     }
 }

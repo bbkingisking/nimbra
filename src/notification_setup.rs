@@ -194,12 +194,20 @@ impl SettingsWindow {
             actions = actions.child(
                 button(t, kind, &label, None)
                     .id(id)
+                    .role(gpui::Role::Button)
+                    .aria_label(label.clone())
                     .stop(self.stops.get(id, cx), t)
                     .press_soft()
                     .on_click(cx.listener(move |this, _, _, cx| this.setup_action(action, cx))),
             );
         }
         div()
+            // Where setting up banners is, said as each step changes it; its buttons in it.
+            .id("notification-guide")
+            .role(gpui::Role::Status)
+            .aria_live(gpui::Live::Polite)
+            .aria_label(title.clone())
+            .when(!detail.is_empty(), |d| d.aria_description(detail.clone()))
             .flex()
             .flex_col()
             .gap(dp(5.))

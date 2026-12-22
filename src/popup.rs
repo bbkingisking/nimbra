@@ -513,21 +513,12 @@ mod platform {
 
     pub fn stay_on_its_desktop(_window: &gpui::Window) {}
 
-    /// Another app is in front and Windows takes no notifications now (a full-screen game,
-    /// a presentation, Do not disturb).
+    /// Another app is in front. A notice is a window of its own here, owned by the main
+    /// window, and Windows keeps an owned window just above its owner: one shown over
+    /// another app brought Nimbra's main window up over it too, as if Nimbra had taken
+    /// over. (Over a full-screen game it showed on top of everything.)
     pub fn held_back() -> bool {
-        use windows::Win32::System::Threading::GetCurrentProcessId;
-        use windows::Win32::UI::WindowsAndMessaging::{
-            GetForegroundWindow, GetWindowThreadProcessId,
-        };
-        // SAFETY: plain queries.
-        let ours = unsafe {
-            let front = GetForegroundWindow();
-            let mut process = 0u32;
-            GetWindowThreadProcessId(front, Some(&mut process));
-            process == GetCurrentProcessId()
-        };
-        !ours && !crate::notify::accepts_notifications()
+        !crate::integration::app_is_active()
     }
 
     /// The Nimbra window in front as a pop-up is about to open (this thread's active one),
@@ -613,11 +604,10 @@ mod platform {
     }
 }
 
-/// Whether Nimbra's notices are held back now: on Windows, while another app is in front
-/// and Windows takes no notifications (a full-screen game, a presentation, Do not disturb).
+/// Whether Nimbra's notices are held back now: on Windows, while another app is in front.
 /// A notice opens as a window of its own there, and even one that never takes the keyboard
-/// shows over a game, first on top of everything and then on top of every ordinary window.
-/// What it says stays where it always is (an update in Settings and the sidebar).
+/// brought Nimbra up over the app in use, or showed over a full-screen game. What it says
+/// stays where it always is (an update in Settings and the sidebar).
 ///
 /// Never in tests: they run with no window of theirs in front (a CI runner's service
 /// session, a terminal), and must not depend on the machine's foreground window or its

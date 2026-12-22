@@ -4,8 +4,14 @@
 
 use super::*;
 
-use crate::outbox::{self, CaughtUp, Stuck, TRIES, catch_up, with_caught_up};
+use super::composer::now_ms;
+use crate::data::{Earlier, Header};
+use crate::outbox::{self, CaughtUp, Stuck, TRIES, catch_up, catch_up_with_report, with_caught_up};
 use std::{cell::Cell, rc::Rc};
+
+/// How often a mail check files the copies in Sent an IMAP account kept, at most
+/// (`file_kept_copies`).
+const FILE_COPIES_EVERY: Duration = Duration::from_secs(5 * 60);
 
 /// Send, while From is changing and the files are still being read from the old account.
 fn moving_attachments() -> SharedString {
@@ -23,7 +29,82 @@ pub(super) fn scheduled_notice(when: &str) -> String {
     t!("scheduling-notice", when = when).to_string()
 }
 
+/// A scheduled message whose server never answered (`SendReport::Unknown`): it may have
+/// gone, so it is not sent again by itself and stays in Drafts. `subject`: shortened.
+pub(super) fn maybe_sent_notice(subject: &str) -> SharedString {
+    let why = t!("sending-maybe-sent", subject = subject);
+    t!("sending-why-in-drafts", why = why)
+}
+
+/// `said` (that mail went), and what became of its copy in Sent when it is not there yet:
+/// kept on this device to be filed later, or not confirmed. Nothing more where the provider
+/// files it (Gmail, Microsoft, JMAP) or the copy is there.
+pub(super) fn with_copy_note(
+    said: impl Into<SharedString>,
+    copy: Option<mail::SentCopy>,
+) -> SharedString {
+    let said = said.into();
+    match copy_note(copy) {
+        Some(note) => format!("{said} {note}").into(),
+        None => said,
+    }
+}
+
+/// The note `with_copy_note` adds, if any.
+fn copy_note(copy: Option<mail::SentCopy>) -> Option<SharedString> {
+    match copy? {
+        mail::SentCopy::SavedLocally => Some(t!("sending-copy-later")),
+        mail::SentCopy::Unconfirmed => Some(t!("sending-copy-unconfirmed")),
+        mail::SentCopy::ProviderManaged | mail::SentCopy::Confirmed => None,
+    }
+}
+
 impl Nimbra {
+    /// `with_copy_note` for a message `account` sent. An IMAP account with no Sent folder
+    /// can't file the copy it keeps until one is chosen: the note says so, and the notice's
+    /// button opens that choice in Settings.
+    pub(super) fn copy_noted(
+        &mut self,
+        account: &str,
+        said: impl Into<SharedString>,
+        copy: Option<mail::SentCopy>,
+    ) -> SharedString {
+        if copy_note(copy).is_none() || !self.has_no_sent(account) {
+            return with_copy_note(said, copy);
+        }
+        let said: SharedString = format!("{} {}", said.into(), t!("sending-copy-no-sent")).into();
+        let action = NoticeAction::ChooseSent(account.to_string());
+        self.notice_action = Some((said.clone(), action));
+        said
+    }
+
+    /// Whether `account`, an IMAP account, is known to have no folder doing Sent: neither
+    /// the server's own nor one chosen in Settings (`role_folders`). Not known before its
+    /// folders are listed. Gmail over IMAP files its own.
+    pub(super) fn has_no_sent(&self, account: &str) -> bool {
+        let Some(entry) = self.settings.accounts.iter().find(|a| a.id == account) else {
+            return false;
+        };
+        let gmail = entry.servers.as_ref().is_some_and(|s| s.is_gmail());
+        if entry.kind() != AccountKind::Imap || gmail {
+            return false;
+        }
+        let Some(client) = self.client_for(Some(account)) else {
+            return false;
+        };
+        let roles = client.role_folders();
+        let listed = !roles.is_empty() || !self.labels_of(account).is_empty();
+        listed && !roles.iter().any(|(role, _)| *role == mail::Role::Sent)
+    }
+
+    /// Files `account`'s kept copies now if its Sent folder was just chosen in Settings,
+    /// once its new connection, which reads the choice, is in place (`set_mailbox`).
+    pub(super) fn file_copies_chosen(&mut self, account: &str, cx: &mut Context<Self>) {
+        if self.sent_chosen.remove(account) {
+            self.file_kept_copies(account, false, cx);
+        }
+    }
+
     /// The reconnect loop is no longer wanted: its account was left, or Gmail is back.
     pub(super) fn stop_retrying(&mut self) {
         self.retrying = false;
@@ -276,8 +357,16 @@ impl Nimbra {
                 };
                 let (result, stuck) = cx
                     .background_executor()
-                    .spawn(async move { (catch_up(&*client, &changes, &queue, &mut stuck), stuck) })
+                    .spawn(async move {
+                        let result = catch_up_with_report(&*client, &changes, &queue, &mut stuck);
+                        (result, stuck)
+                    })
                     .await;
+                // What became of the copies in Sent of the messages that went, apart.
+                let (result, copy) = match result {
+                    Ok((done, copy)) => (Ok(done), copy),
+                    Err(error) => (Err(error), None),
+                };
                 let done = this.update(cx, |this, cx| {
                     // First, and whoever is shown by now.
                     this.catching_up.remove(&account);
@@ -298,6 +387,8 @@ impl Nimbra {
                         Ok(CaughtUp { changes, set_aside, sent, kept }) => {
                             if this.outbox.changes.is_empty() && this.waiting_mail().next().is_none() {
                                 let was_offline = std::mem::take(&mut this.offline);
+                                // Said of the messages that went, not after one that did not.
+                                let copy = copy.filter(|_| kept.is_empty());
                                 this.stop_retrying();
                                 eprintln!("nimbra: back online ({changes} changes, {sent} messages caught up)");
                                 if was_offline {
@@ -306,8 +397,11 @@ impl Nimbra {
                                     if this.queue_open(cx) && this.queue_rows().now.is_empty() {
                                         this.close_menu_window(cx);
                                     }
-                                    this.tell(back_online_notice(sent, set_aside, &kept));
+                                    let said = back_online_notice(sent, set_aside, &kept);
+                                    let said = this.copy_noted(&account, said, copy);
+                                    this.tell(said);
                                 } else if let Some(said) = busy_over_notice(sent, set_aside, &kept) {
+                                    let said = this.copy_noted(&account, said, copy);
                                     this.tell(said);
                                 }
                                 this.refresh(cx);
@@ -387,7 +481,7 @@ impl Nimbra {
                 .background_executor()
                 .spawn(async move {
                     let mut taken = Some(taken);
-                    sender.send_then(move || {
+                    sender.send_with_copy(move || {
                         if let Some(taken) = taken.take() {
                             let _ = taken.send(());
                         }
@@ -399,6 +493,56 @@ impl Nimbra {
             };
             this.update(cx, |this, cx| this.send_ended(job, result, said.get(), cx))
                 .ok();
+        })
+        .detach();
+    }
+
+    /// Files in Sent the copies `account` kept of messages it sent (an IMAP account whose
+    /// server could not file them then), never sending one again, and lists Sent again when
+    /// there were some. `checked`: after a mail check, so at most every `FILE_COPIES_EVERY`;
+    /// otherwise Sent was opened or reloaded, and it is now.
+    pub(super) fn file_kept_copies(
+        &mut self,
+        account: &str,
+        checked: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if self.is_demo() || self.kind_of(account) != Some(AccountKind::Imap) {
+            return; // Gmail, Microsoft and JMAP file their own
+        }
+        let Some(client) = self.client_for(Some(account)) else {
+            return;
+        };
+        let now = std::time::Instant::now();
+        let recent = self
+            .copies_tried
+            .get(account)
+            .is_some_and(|at| now.duration_since(*at) < FILE_COPIES_EVERY);
+        // One at a time per account.
+        if (checked && recent) || !self.filing_copies.insert(account.to_string()) {
+            return;
+        }
+        self.copies_tried.insert(account.to_string(), now);
+        let account = account.to_string();
+        cx.spawn(async move |this, cx| {
+            // Goes to the network, when there are copies.
+            let filed = cx
+                .background_executor()
+                .spawn(async move { client.retry_sent_copies() })
+                .await;
+            this.update(cx, |this, cx| {
+                this.filing_copies.remove(&account);
+                if filed.is_none() {
+                    return;
+                }
+                let shown = this.mailbox.is_every() || account == this.account_id;
+                if this.mailbox.base() == View::Sent && shown {
+                    this.refresh(cx);
+                } else {
+                    this.refresh_sent(account, cx);
+                }
+            })
+            .ok();
         })
         .detach();
     }
@@ -476,7 +620,7 @@ impl Nimbra {
     fn send_ended(
         &mut self,
         job: Arc<Job>,
-        result: anyhow::Result<()>,
+        result: anyhow::Result<mail::SentCopy>,
         said: bool,
         cx: &mut Context<Self>,
     ) {
@@ -488,7 +632,7 @@ impl Nimbra {
             .iter()
             .position(|(_, c)| Some(c.serial) == serial);
         let error = match result {
-            Ok(()) => {
+            Ok(copy) => {
                 self.sends.retain(|j| !Arc::ptr_eq(j, &job));
                 let mut answered = None;
                 let mut conversation = None;
@@ -516,16 +660,25 @@ impl Nimbra {
                 if had_draft {
                     self.recount_drafts_soon(&job.account, cx);
                 }
-                if let Some(thread) = conversation {
+                // Shown in the conversation it answers until its own copy is listed there.
+                let answered_in = serial.and_then(|serial| self.on_its_way_sent(serial, cx));
+                for thread in conversation
+                    .into_iter()
+                    .chain(answered_in)
+                    .collect::<HashSet<String>>()
+                {
                     self.reload_sent_in(&job.account, &thread, cx);
                 }
-                match serial {
-                    // Its sending pill said it already, when the server took it.
-                    Some(_) if said => {}
-                    // Its sending pill says it, if it's still there.
-                    Some(serial) if self.show_sent(serial, cx) => {}
-                    Some(_) => self.notice = Some(t!("sending-sent")),
-                    None => self.notice = Some(t!("sending-sent-waiting", subject = subject)),
+                // Its sending pill says "Sent" (since the server took it, or now, if it's
+                // still there). A notice says it otherwise, or when its copy is not in Sent
+                // yet (an IMAP account files it later).
+                let pill = serial.is_some_and(|serial| said || self.show_sent(serial, cx));
+                if !pill || copy_note(Some(copy)).is_some() {
+                    let sent = match serial {
+                        Some(_) => t!("sending-sent"),
+                        None => t!("sending-sent-waiting", subject = subject),
+                    };
+                    self.notice = Some(self.copy_noted(&job.account, sent, Some(copy)));
                 }
                 // Settings › Composing: the conversation it answers is done now.
                 if self.settings.done_after_answer
@@ -565,6 +718,11 @@ impl Nimbra {
         let sign_in = error
             .is::<crate::smtp::TurnedOff>()
             .then(|| NoticeAction::SignInToSend(job.account.clone()));
+        // Not on its way after all. One left waiting goes with the outbox's catch-up, which
+        // says nothing of it here: it shows once its own copy is read, as before.
+        if let Some(serial) = serial {
+            self.drop_on_its_way(serial, cx);
+        }
         match (not_sent(signed_out, waits, unsure, shown, room), parked) {
             (NotSent::SignedOut, _) => {
                 self.compose = None;
@@ -585,7 +743,7 @@ impl Nimbra {
                     if kept {
                         self.notice = Some(t!("sending-offline-queued"));
                     } else {
-                        self.tell(t!("sending-offline-not-kept"));
+                        self.tell_failure(t!("sending-offline-not-kept"));
                     }
                     self.went_offline(cx);
                 } else {
@@ -614,7 +772,7 @@ impl Nimbra {
                 if let Some(action) = sign_in {
                     let text: SharedString = error_text(&error).into();
                     self.notice_action = Some((text.clone(), action));
-                    self.notice = Some(text);
+                    self.say_failure(text);
                 }
             }
             // Not one to send again with a keystroke, or no room to show it.
@@ -650,6 +808,8 @@ impl Nimbra {
 
     /// Forgets an account's unsent mail: whoever signs in next must not send it.
     pub(super) fn abandon_sends(&mut self, account: &str) {
+        // Its sends forgotten never end: their replies are not on their way.
+        self.on_its_way.retain(|w| w.account != account);
         self.queue.retain(|job| job.account != account);
         self.stranded.retain(|job| job.account != account);
         self.homeless.remove(account);
@@ -726,7 +886,7 @@ impl Nimbra {
                 if let Some(action) = action {
                     this.notice_action = Some((said.clone(), action));
                 }
-                this.tell(said);
+                this.tell_failure(said);
                 cx.notify();
             })
             .ok();
@@ -1130,7 +1290,7 @@ impl Nimbra {
             self.notice_action = Some((text.clone(), NoticeAction::ViewScheduled));
             self.notice = Some(text);
         } else {
-            self.tell(t!("scheduling-not-scheduled", subject = subject));
+            self.tell_failure(t!("scheduling-not-scheduled", subject = subject));
         }
         if added && self.account_id == owner {
             self.read_scheduled(true, cx);
@@ -1227,7 +1387,7 @@ impl Nimbra {
                     .background_executor()
                     .spawn(async move {
                         let _working = working;
-                        scheduled::send(&store, &*client, &id)
+                        scheduled::send_with_report(&store, &*client, &id)
                     })
                     .await;
                 this.update(cx, |this, cx| {
@@ -1237,13 +1397,19 @@ impl Nimbra {
                         this.read_scheduled(false, cx);
                     }
                     let subject = short(&item.subject, 40);
+                    let outcome = outcome.filter(|outcome| *outcome != SendReport::NotSaved);
                     match &outcome {
-                        Some(Outcome::Sent) => {
+                        Some(SendReport::Sent(_)) => {
                             this.notice = Some(t!("scheduling-sent", subject = &subject));
                         }
-                        Some(Outcome::Gone) => this.tell(t!("scheduling-gone", subject = subject)),
-                        // Offline and the like: tried again on the next check.
-                        None => {}
+                        Some(SendReport::Gone) => {
+                            this.tell_failure(t!("scheduling-gone", subject = subject))
+                        }
+                        // Never sent again by itself: it is in Drafts, off the schedule.
+                        Some(SendReport::Unknown) => this.tell_failure(maybe_sent_notice(&subject)),
+                        // Offline and the like (or not marked as on its way): tried again
+                        // on the next check.
+                        Some(SendReport::NotSaved) | None => {}
                     }
                     if outcome.is_some() && matches!(this.mailbox.base(), View::Sent | View::Drafts)
                     {
@@ -1331,6 +1497,7 @@ impl Nimbra {
             return;
         };
         self.composer_gone(cx);
+        self.show_on_its_way(&composer, cx);
         self.sends.push(job.clone());
         cx.background_executor()
             .spawn(async move { job.keep_asking() })
@@ -1350,6 +1517,285 @@ impl Nimbra {
             self.finish_parked_later(serial, hold, cx);
         }
         cx.notify();
+    }
+}
+
+/// A reply sent in its conversation, shown there from Send, while Undo can take it back
+/// and on its way, until the copy the server keeps is listed there: as Gmail shows it,
+/// instead of only once that copy is read.
+pub(super) struct OnItsWay {
+    account: String,
+    thread: String,
+    serial: u64,
+    message: Earlier,
+    /// The conversation's messages when it was sent, by key: one of the account's own
+    /// copies listed there besides these, once it went, is its own.
+    before: HashSet<String>,
+    /// The server took it: its own copy may be listed now.
+    sent: bool,
+}
+
+/// What a message on its way is known by among a conversation's (`OnItsWay`): its
+/// Message-ID, which no real one can have (no angle brackets), so nothing answers or
+/// threads by it. Its key is empty, as sample mail's, so nothing asks the server about it
+/// (Delete, View source, an assistant).
+const ON_ITS_WAY: &str = "on-its-way:";
+
+/// How long a reply sent stays shown when its own copy is never listed in its
+/// conversation (a provider that files it elsewhere, or a slow Sent copy not read again).
+pub(super) const ON_ITS_WAY_FOR: Duration = Duration::from_secs(5 * 60);
+
+/// Whether `header` is a reply on its way's (`OnItsWay`), shown only in this run.
+fn on_its_way(header: &Header) -> bool {
+    header.message_id.starts_with(ON_ITS_WAY)
+}
+
+/// `row` as it may be kept on disk (the store, a mailbox's record): without the replies on
+/// their way shown in it, which only this run shows.
+pub(super) fn kept_row(row: &crate::data::Row) -> std::borrow::Cow<'_, crate::data::Row> {
+    let holds = std::iter::once(&row.header)
+        .chain(row.earlier.iter().map(|e| &e.header))
+        .chain(row.aside.iter().map(|e| &e.header))
+        .any(on_its_way);
+    if !row.loaded || !holds {
+        return std::borrow::Cow::Borrowed(row);
+    }
+    let mut row = row.clone();
+    let messages: Vec<mail::Message> = row
+        .messages()
+        .into_iter()
+        .filter(|e| !on_its_way(&e.header))
+        .map(as_message)
+        .collect();
+    if !messages.is_empty() {
+        row.fill(messages);
+    }
+    std::borrow::Cow::Owned(row)
+}
+
+/// A message as the engine gives it, from what a conversation holds of it: an open one as
+/// unread, which opens it again (`listing::Row::fill`).
+fn as_message(e: Earlier) -> mail::Message {
+    let h = e.header;
+    mail::Message {
+        others: h
+            .to
+            .iter()
+            .chain(&h.cc)
+            .map(|p| p.address.clone())
+            .collect(),
+        address: h.from.address.clone(),
+        key: h.key,
+        from: h.from,
+        to: h.to,
+        cc: h.cc,
+        bcc: h.bcc,
+        reply_to: h.reply_to,
+        attachments: h.attachments,
+        unsubscribe: h.unsubscribe,
+        message_id: h.message_id,
+        references: h.references,
+        delivered_to: h.delivered_to,
+        sender: e.sender,
+        snippet: e.snippet,
+        timestamp_ms: h.date_ms,
+        blocks: e.blocks,
+        html: e.html.as_deref().map(str::to_string),
+        authenticity: h.authenticity,
+        own_copy: h.own_copy,
+        unread: e.expanded,
+        bin: h.bin,
+        security: h.security,
+    }
+}
+
+/// "Name <address>", or a bare address, as a person.
+fn person(text: &str) -> mail::Person {
+    match text.split_once('<') {
+        Some((name, rest)) => mail::Person {
+            name: name.trim().trim_matches('"').trim().to_string(),
+            address: rest.trim_end_matches('>').trim().to_string(),
+        },
+        None => mail::Person {
+            name: String::new(),
+            address: text.trim().to_string(),
+        },
+    }
+}
+
+impl Nimbra {
+    /// Shows the reply `composer` has just sent in the conversation it answers.
+    fn show_on_its_way(&mut self, composer: &Composer, cx: &mut Context<Self>) {
+        // Only a reply: a forward goes to others, often in a conversation of its own.
+        let Some((account, thread)) = composer
+            .answers
+            .clone()
+            .filter(|_| composer.reply.is_some())
+        else {
+            return;
+        };
+        let out = composer.outgoing(cx);
+        let entry = self.settings.accounts.iter().find(|a| a.id == account);
+        let from = out.from.clone().unwrap_or_else(|| mail::Person {
+            name: entry.map(|a| a.name.clone()).unwrap_or_default(),
+            address: entry.map(|a| a.email.clone()).unwrap_or_default(),
+        });
+        let people = |list: &str| {
+            list.split(',')
+                .filter(|p| !p.trim().is_empty())
+                .map(person)
+                .collect()
+        };
+        // What was written and the signature: the quote stays folded away, as it is shown.
+        let mut text = composer.typed(cx);
+        if let Some(signature) = composer.signature_html() {
+            let signature = crate::signature::to_text(signature);
+            if !signature.is_empty() {
+                text.push_str("\n\n");
+                text.push_str(&signature);
+            }
+        }
+        let paragraphs: Vec<String> = text
+            .split("\n\n")
+            .map(str::trim)
+            .filter(|p| !p.is_empty())
+            .map(String::from)
+            .collect();
+        let message = Earlier {
+            sender: from.label().to_string(),
+            snippet: paragraphs.join(" ").chars().take(200).collect(),
+            blocks: crate::rich::from_text(paragraphs),
+            expanded: true,
+            header: Header {
+                message_id: format!("{ON_ITS_WAY}{}", composer.serial),
+                from,
+                to: people(&out.to),
+                cc: people(&out.cc),
+                date_ms: now_ms(),
+                attachments: composer.kept.clone(),
+                own_copy: true,
+                ..Default::default()
+            },
+            html: out.html.map(Into::into),
+        };
+        let before = self
+            .row_of(&thread, &account)
+            .map(|row| {
+                let messages = self.mails[row].messages();
+                messages.into_iter().map(|e| e.header.key).collect()
+            })
+            .unwrap_or_default();
+        self.on_its_way.push(OnItsWay {
+            account: account.clone(),
+            thread: thread.clone(),
+            serial: composer.serial,
+            message,
+            before,
+            sent: false,
+        });
+        self.refill_on_its_way(&account, &thread, cx);
+    }
+
+    /// Takes the reply `serial` sent back out of its conversation: undone, or not sent.
+    pub(super) fn drop_on_its_way(&mut self, serial: u64, cx: &mut Context<Self>) {
+        let Some(at) = self.on_its_way.iter().position(|w| w.serial == serial) else {
+            return;
+        };
+        let gone = self.on_its_way.remove(at);
+        self.refill_on_its_way(&gone.account, &gone.thread, cx);
+    }
+
+    /// Lays out the conversation `thread` again with the replies on their way to it,
+    /// wherever it is loaded: the list shown and those kept for a return.
+    fn refill_on_its_way(&mut self, account: &str, thread: &str, cx: &mut Context<Self>) {
+        let shown = self.account_id.clone();
+        let loaded: Vec<Vec<Earlier>> = self
+            .mails
+            .iter()
+            .chain(self.cache.values().flatten())
+            .filter(|m| {
+                m.loaded
+                    && m.id.as_deref() == Some(thread)
+                    && m.account.as_deref().unwrap_or(&shown) == account
+            })
+            .map(|m| m.messages())
+            .collect();
+        if loaded.is_empty() {
+            return;
+        }
+        let refilled: Vec<Vec<mail::Message>> = loaded
+            .into_iter()
+            .map(|messages| {
+                let mut messages: Vec<mail::Message> = messages
+                    .into_iter()
+                    .filter(|e| !on_its_way(&e.header))
+                    .map(as_message)
+                    .collect();
+                self.add_on_its_way(account, thread, &mut messages);
+                messages
+            })
+            .collect();
+        let mut refilled = refilled.into_iter();
+        for m in self
+            .mails
+            .iter_mut()
+            .chain(self.cache.values_mut().flatten())
+            .filter(|m| {
+                m.loaded
+                    && m.id.as_deref() == Some(thread)
+                    && m.account.as_deref().unwrap_or(&shown) == account
+            })
+        {
+            if let Some(messages) = refilled.next().filter(|messages| !messages.is_empty()) {
+                m.fill(messages);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Adds to `account`'s conversation `thread` (oldest first), as read, the replies on
+    /// their way to it, and lets go of those whose own copy it now lists: sent, and a
+    /// message it had not, the account's own copy or from the address it went from (Microsoft
+    /// says nothing of own copies). Those it never lists go `ON_ITS_WAY_FOR` after they went.
+    pub(super) fn add_on_its_way(
+        &mut self,
+        account: &str,
+        thread: &str,
+        messages: &mut Vec<mail::Message>,
+    ) {
+        self.on_its_way.retain(|w| {
+            let from = &w.message.header.from.address;
+            w.account != account
+                || w.thread != thread
+                || !w.sent
+                || !messages.iter().any(|m| {
+                    !m.key.is_empty()
+                        && !w.before.contains(&m.key)
+                        && (m.own_copy || m.from.address.eq_ignore_ascii_case(from))
+                })
+        });
+        let ours = self
+            .on_its_way
+            .iter()
+            .filter(|w| w.account == account && w.thread == thread);
+        messages.extend(ours.map(|w| as_message(w.message.clone())));
+        messages.sort_by_key(|m| m.timestamp_ms);
+    }
+
+    /// The reply `serial` was taken by the server: its own copy is looked for in its
+    /// conversation from now, and it goes by itself after `ON_ITS_WAY_FOR`. The conversation
+    /// it is in, to read again.
+    fn on_its_way_sent(&mut self, serial: u64, cx: &mut Context<Self>) -> Option<String> {
+        let w = self.on_its_way.iter_mut().find(|w| w.serial == serial)?;
+        w.sent = true;
+        let thread = w.thread.clone();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(ON_ITS_WAY_FOR).await;
+            this.update(cx, |this, cx| this.drop_on_its_way(serial, cx))
+                .ok();
+        })
+        .detach();
+        Some(thread)
     }
 }
 

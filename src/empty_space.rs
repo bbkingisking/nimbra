@@ -93,6 +93,88 @@ fn tile_ink(color: Hsla) -> Hsla {
     }
 }
 
+/// What a hero tile is drawn on: its colour, lit from the top (a Space's tile, the status
+/// screen's icons), or the raised surface (a provider's logo, in its own colours).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Face {
+    Tinted,
+    Raised,
+}
+
+/// A big tile over an empty pane's headline, `(side, radius)`, lifted on a shadow and a
+/// soft halo in `color` behind it: an empty Space's, and the status screen's. `wide` gives
+/// the halo its larger size.
+pub(super) fn hero_tile(
+    t: &Theme,
+    color: Hsla,
+    (side, radius): (f32, f32),
+    wide: bool,
+    face: Face,
+    glyph: AnyElement,
+) -> Div {
+    let white = gpui::white();
+    let lift = if t.dark {
+        shadow(color.opacity(0.45), 12., 40., -6.)
+    } else {
+        shadow(
+            crate::theme::mixed(color, gpui::black(), 0.2).opacity(0.40),
+            12.,
+            36.,
+            -8.,
+        )
+    };
+    // A soft light behind the tile: GPUI has no blur, so a wide shadow of a shape that
+    // draws nothing, centred on the tile.
+    let (halo_w, halo_h) = if wide { (360., 140.) } else { (300., 120.) };
+    let halo = div()
+        .absolute()
+        .left(dp(side / 2. - halo_w / 2.))
+        .top(dp(side / 2. - halo_h / 2.))
+        .w(dp(halo_w))
+        .h(dp(halo_h))
+        .rounded_full()
+        // Tuned against the frame's 120 pt layer blur (a shadow's blur spreads its colour
+        // thinner, so it starts stronger).
+        .shadow(vec![shadow(
+            color.opacity(if t.dark { 0.34 } else { 0.42 }),
+            0.,
+            140.,
+            70.,
+        )]);
+    let tile = div()
+        .relative()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(dp(side))
+        .rounded(dp(radius))
+        .border_1()
+        .shadow(vec![lift])
+        .map(|d| match face {
+            Face::Tinted => d
+                .bg(gpui::linear_gradient(
+                    180.,
+                    gpui::linear_color_stop(crate::theme::mixed(color, white, 0.22), 0.),
+                    gpui::linear_color_stop(crate::theme::mixed(color, gpui::black(), 0.12), 1.),
+                ))
+                .border_color(if t.dark {
+                    white.opacity(0.22)
+                } else {
+                    gpui::black().opacity(0.06)
+                }),
+            Face::Raised => d.bg(t.raised).border_color(t.border_strong),
+        })
+        .child(glyph);
+    div().relative().flex_none().child(halo).child(tile)
+}
+
+/// The colour of a glyph on a tinted hero tile of `color`: white where it reads at 3:1,
+/// else the colour deepened until it does.
+pub(super) fn hero_ink(color: Hsla) -> Hsla {
+    tile_ink(color)
+}
+
 impl Nimbra {
     /// The sidebar of an empty Space: the Space's header (its chip, its name, "No accounts
     /// yet") where the search field would be, on `SIDEBAR_INSET`. No search field: there
@@ -120,6 +202,11 @@ impl Nimbra {
         let header = div()
             .id("empty-space-header")
             .debug_selector(|| "empty-space-header".into())
+            // For a screen reader, the Space's name over what the sidebar has (nothing yet).
+            .role(gpui::Role::Heading)
+            .aria_level(2)
+            .aria_label(space.name.clone())
+            .aria_description(t!("spaces-empty-sidebar"))
             .flex()
             .items_center()
             .gap(dp(10.))
@@ -175,6 +262,9 @@ impl Nimbra {
         ));
         let hero = self.empty_hero(t, &space, color, layout);
         let lede = div()
+            .id("empty-space-line")
+            .role(gpui::Role::Paragraph)
+            .aria_label(t!("spaces-empty-line"))
             .max_w(dp(if layout.wide { 460. } else { 420. }))
             .text_size(dp(15.))
             .line_height(dp(24.))
@@ -186,10 +276,18 @@ impl Nimbra {
             .flex_col()
             .gap(dp(8.))
             .w(dp(layout.column))
-            .child(div().pb(dp(4.)).child(overline(
-                crate::i18n::upper(&t!("spaces-empty-add")),
-                t.text3,
-            )))
+            .child(
+                div()
+                    .id("empty-space-add")
+                    .role(gpui::Role::Heading)
+                    .aria_level(2)
+                    .aria_label(t!("spaces-empty-add"))
+                    .pb(dp(4.))
+                    .child(overline(
+                        crate::i18n::upper(&t!("spaces-empty-add")),
+                        t.text3,
+                    )),
+            )
             .child(self.account_choice_cards(t, t.raised, cx));
         let moves = self.empty_moves(t, &space, layout, cx);
         let columns = div()
@@ -268,67 +366,20 @@ impl Nimbra {
         } else {
             (72., 22., 32., 30., 22.)
         };
-        let white = gpui::white();
-        let fill = gpui::linear_gradient(
-            180.,
-            gpui::linear_color_stop(crate::theme::mixed(color, white, 0.22), 0.),
-            gpui::linear_color_stop(crate::theme::mixed(color, gpui::black(), 0.12), 1.),
+        let tile = hero_tile(
+            t,
+            color,
+            (side, radius),
+            layout.wide,
+            Face::Tinted,
+            glyph(space, glyph_size, letter, tile_ink(color)),
         );
-        let lift = if t.dark {
-            shadow(color.opacity(0.45), 12., 40., -6.)
-        } else {
-            shadow(
-                crate::theme::mixed(color, gpui::black(), 0.2).opacity(0.40),
-                12.,
-                36.,
-                -8.,
-            )
-        };
-        // A soft light behind the tile: GPUI has no blur, so a wide shadow of a shape that
-        // draws nothing, centred on the tile.
-        let (halo_w, halo_h) = if layout.wide {
-            (360., 140.)
-        } else {
-            (300., 120.)
-        };
-        let halo = div()
-            .absolute()
-            .left(dp(side / 2. - halo_w / 2.))
-            .top(dp(side / 2. - halo_h / 2.))
-            .w(dp(halo_w))
-            .h(dp(halo_h))
-            .rounded_full()
-            // Tuned against the frame's 120 pt layer blur (a shadow's blur spreads its colour
-            // thinner, so it starts stronger).
-            .shadow(vec![shadow(
-                color.opacity(if t.dark { 0.34 } else { 0.42 }),
-                0.,
-                140.,
-                70.,
-            )]);
-        let tile = div()
-            .relative()
-            .flex()
-            .flex_none()
-            .items_center()
-            .justify_center()
-            .size(dp(side))
-            .rounded(dp(radius))
-            .bg(fill)
-            .border_1()
-            .border_color(if t.dark {
-                white.opacity(0.22)
-            } else {
-                gpui::black().opacity(0.06)
-            })
-            .shadow(vec![lift])
-            .child(glyph(space, glyph_size, letter, tile_ink(color)));
         div()
             .flex()
             .flex_col()
             .items_center()
             .gap(dp(22.))
-            .child(div().relative().child(halo).child(tile))
+            .child(tile)
             .child(
                 title_text(
                     &t!("spaces-empty-title", name = space.name.as_str()),
@@ -336,7 +387,11 @@ impl Nimbra {
                     t.text,
                 )
                 .text_center()
-                .max_w(dp(COLUMN)),
+                .max_w(dp(COLUMN))
+                .id("empty-space-title")
+                .role(gpui::Role::Heading)
+                .aria_level(1)
+                .aria_label(t!("spaces-empty-title", name = space.name.as_str())),
             )
     }
 
@@ -387,6 +442,7 @@ impl Nimbra {
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(t.text2)
                 .role(gpui::Role::Button)
+                .aria_label(t!("spaces-empty-show-all", n = total))
                 .child(t!("spaces-empty-show-all", n = total))
                 .child(icon("down", 14., t.text3))
                 .on_click(cx.listener(move |_, _, _, cx| {
@@ -400,10 +456,18 @@ impl Nimbra {
                 .flex_col()
                 .gap(dp(2.))
                 .w(dp(layout.column))
-                .child(div().pb(dp(8.)).child(overline(
-                    crate::i18n::upper(&t!("spaces-empty-move-heading")),
-                    t.text3,
-                )))
+                .child(
+                    div()
+                        .id("empty-space-move-heading")
+                        .role(gpui::Role::Heading)
+                        .aria_level(2)
+                        .aria_label(t!("spaces-empty-move-heading"))
+                        .pb(dp(8.))
+                        .child(overline(
+                            crate::i18n::upper(&t!("spaces-empty-move-heading")),
+                            t.text3,
+                        )),
+                )
                 .children(rows)
                 .children(more.map(|m| div().flex().child(m))),
         )
@@ -505,6 +569,8 @@ impl Nimbra {
                 address = account.email.as_str(),
                 space = here.name.as_str()
             ))
+            // The Space it is in now.
+            .aria_description(from.name.clone())
             .child(face)
             .child(
                 div()

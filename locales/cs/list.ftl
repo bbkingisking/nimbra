@@ -137,3 +137,30 @@ list-drag-other-account = Tyto konverzace patří k jinému účtu.
 list-drag-already-in-inbox = Už je v doručené poště.
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = Já
+
+## Screen readers
+
+list-filters-a11y = Filtr
+list-row-a11y = { $sender }, { $subject }, { $time }
+list-row-unread-a11y = Nepřečtené
+list-row-starred-a11y = S hvězdičkou
+list-row-more-people-a11y =
+    { $n ->
+        [one] { $sender } a { $n } další
+        [few] { $sender } a { $n } další
+        [many] { $sender } a { $n } dalších
+       *[other] { $sender } a { $n } dalších
+    }
+list-row-snoozed-a11y = Odloženo do { $when }
+list-row-reminder-a11y = Vrátí se { $when }, pokud nikdo neodpoví
+list-row-messages-a11y =
+    { $n ->
+        [one] { $n } zpráva
+        [few] { $n } zprávy
+        [many] { $n } zprávy
+       *[other] { $n } zpráv
+    }
+list-row-invite-a11y = Pozvánka
+list-row-attachments-a11y = Přílohy
+list-loading-a11y = Načítání pošty
+list-loading-more-a11y = Načítání dalších konverzací

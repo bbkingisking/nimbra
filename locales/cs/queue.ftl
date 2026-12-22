@@ -39,3 +39,8 @@ queue-footer-cancel = Zrušit zastaví, co zbývá.
 queue-footer-undo = Zpět vrátí všechny ({ $n }).
 queue-ago-now = právě teď
 queue-ago-minutes = před { $n } min
+
+queue-item-waiting-a11y = Čeká
+queue-item-sending-a11y = Probíhá
+queue-item-done-a11y = Hotovo
+queue-item-failed-a11y = Selhalo

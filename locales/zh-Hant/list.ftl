@@ -122,3 +122,24 @@ list-drag-other-account = 這些對話屬於另一個帳號。
 list-drag-already-in-inbox = 已在收件匣中。
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = 我
+
+## Screen readers
+
+list-filters-a11y = 篩選
+list-row-a11y = { $sender }，{ $subject }，{ $time }
+list-row-unread-a11y = 未讀
+list-row-starred-a11y = 已加星號
+list-row-more-people-a11y =
+    { $n ->
+       *[other] { $sender }及另外 { $n } 人
+    }
+list-row-snoozed-a11y = 延後至 { $when }
+list-row-reminder-a11y = 如無人回覆，將於 { $when } 回來
+list-row-messages-a11y =
+    { $n ->
+       *[other] { $n } 封郵件
+    }
+list-row-invite-a11y = 邀請
+list-row-attachments-a11y = 附件
+list-loading-a11y = 正在載入郵件
+list-loading-more-a11y = 正在載入更多對話

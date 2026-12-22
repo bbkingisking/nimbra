@@ -591,7 +591,7 @@ pub(super) fn found_preview(mail: &Mail, words: &[String]) -> String {
         mail.snippet.clone(),
         mail.body.len(),
         mail.earlier.len(),
-        mail.html.as_ref().map_or(0, String::len),
+        mail.html.as_deref().map_or(0, str::len),
         words.to_vec(),
     );
     if let Some(made) = MADE.with(|m| m.borrow().get(&key).cloned()) {
@@ -1017,8 +1017,10 @@ impl Nimbra {
         self.finder_scope = None;
         self.finder_place = self.place_here();
         let query = self.typed_query();
-        self.finder
-            .update(cx, |input, cx| input.set(query, usize::MAX, cx));
+        self.finder.update(cx, |input, cx| {
+            input.set_label(t!("search-a11y"));
+            input.set(query, usize::MAX, cx)
+        });
         self.finder_changed(cx);
         self.pending_focus = Some(self.finder.read(cx).focus_handle(cx));
         // The row of accounts is measured as it is first drawn: drawn once more, its edges
@@ -1738,6 +1740,7 @@ impl Nimbra {
     }
 
     pub(super) fn finder_step(&mut self, delta: isize, cx: &mut Context<Self>) {
+        crate::ui::set_keyboard_focus(true);
         let empty = self.finder.read(cx).text().trim().is_empty();
         let rows = if empty {
             self.settings.recent_searches.len() + SEARCH_TIPS.len()
@@ -1899,6 +1902,32 @@ impl Nimbra {
         }
     }
 
+    /// How many rows the search panel lists (`finder_view`): its options, for a screen
+    /// reader's place in the set.
+    fn finder_options(&self, empty: bool) -> usize {
+        if empty {
+            self.settings.recent_searches.len() + SEARCH_TIPS.len()
+        } else {
+            1 + self.suggestions()
+                + self.finder_hits.len()
+                + usize::from(self.see_all_row().is_some())
+        }
+    }
+
+    /// What the search panel's status says to a screen reader: how many conversations it
+    /// lists, that it is still looking, or that it found none yet.
+    fn finder_status(&self, empty: bool) -> SharedString {
+        if empty {
+            SharedString::default()
+        } else if !self.finder_hits.is_empty() {
+            t!("search-count-a11y", n = self.finder_hits.len())
+        } else if self.finder_coming.any() {
+            t!("search-searching")
+        } else {
+            t!("search-nothing-yet")
+        }
+    }
+
     /// The search panel.
     pub(super) fn finder_view(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
         let query = self.finder.read(cx).text().trim().to_string();
@@ -1907,9 +1936,19 @@ impl Nimbra {
         // What Return and the rows run: the chip's place and the dates read.
         let searched = self.searched(&query);
         let hover = t.hover;
+        // Every row is an option of the results for a screen reader, the lit one said as
+        // focused while the field beside them has the keyboard (a combobox).
+        let options = self.finder_options(empty);
+        let field = self.finder.read(cx).focus_handle(cx);
+        let listening = crate::a11y::listening();
         let row_base = move |id: usize, active: bool| {
             div()
                 .id(("finder-row", id))
+                .role(gpui::Role::ListBoxOption)
+                .aria_selected(active)
+                .aria_position_in_set(id + 1)
+                .aria_size_of_set(options)
+                .when(active, |d| d.aria_active_descendant_of(&field))
                 .flex()
                 .items_center()
                 .gap(dp(ROW_GAP))
@@ -1918,6 +1957,9 @@ impl Nimbra {
                 .rounded(dp(10.))
                 .cursor_pointer()
                 .when(active, |d| d.bg(t.selected))
+                .when(active && crate::ui::keyboard_focus(), |d| {
+                    d.relative().child(crate::ui::focus_edge(t, 10.))
+                })
                 .when(!active, |d| d.hover(move |s| s.bg(hover)))
                 .press(t)
         };
@@ -1941,6 +1983,7 @@ impl Nimbra {
                         .child(
                             div()
                                 .id("finder-clear-recent")
+                                .a11y_button(t!("search-clear-recent"))
                                 .mb(dp(3.))
                                 .px(dp(6.))
                                 .py(dp(2.))
@@ -1966,6 +2009,7 @@ impl Nimbra {
                 let value = text.clone();
                 rows.push(
                     row_base(i, self.finder_sel == i)
+                        .aria_label(text.clone())
                         .group("finder-recent")
                         .child(icon("clock", 15., t.text3))
                         .child(div().flex_1().min_w(dp(0.)).child(short(text, 70)))
@@ -1974,6 +2018,7 @@ impl Nimbra {
                             let gone = text.clone();
                             div()
                                 .id(("finder-forget", i))
+                                .role(gpui::Role::Button)
                                 .flex()
                                 .items_center()
                                 .justify_center()
@@ -1985,7 +2030,7 @@ impl Nimbra {
                                 .hover(move |s| s.bg(hover))
                                 .press(t)
                                 .child(icon("x", 13., t.text3))
-                                .tooltip(tip(t.dark, t!("search-forget-recent"), ""))
+                                .labelled_tip(t.dark, t!("search-forget-recent"), "")
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     cx.stop_propagation();
                                     this.forget_search(&gone, cx);
@@ -2019,6 +2064,8 @@ impl Nimbra {
                 let cut = shown != what;
                 rows.push(
                     row_base(i, self.finder_sel == i)
+                        .aria_label(*typed)
+                        .aria_description(what.clone())
                         .child(icon("zap", 15., t.text3))
                         .child(
                             div()
@@ -2043,8 +2090,21 @@ impl Nimbra {
             }
         } else {
             let q = searched.clone();
+            // With how many there are, once the accounts have said (not for a search word
+            // half typed).
+            let all: SharedString = if self.finder_count.is_some() && self.finder_complete.is_none()
+            {
+                // A count short of the results shown is no count.
+                let count = self
+                    .finder_count
+                    .filter(|(n, _)| *n >= self.finder_hits.len());
+                see_all_label(&query, count).into()
+            } else {
+                t!("search-all-results", query = short(&query, 50))
+            };
             rows.push(
                 row_base(0, self.finder_sel == 0)
+                    .aria_label(all.clone())
                     .child(
                         div()
                             .flex()
@@ -2060,24 +2120,7 @@ impl Nimbra {
                             ))
                             .child(icon("search", 15., gpui::white())),
                     )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(dp(0.))
-                            // With how many there are, once the accounts have said (not
-                            // for a search word half typed).
-                            .child(
-                                if self.finder_count.is_some() && self.finder_complete.is_none() {
-                                    // A count short of the results shown is no count.
-                                    let count = self
-                                        .finder_count
-                                        .filter(|(n, _)| *n >= self.finder_hits.len());
-                                    see_all_label(&query, count).into()
-                                } else {
-                                    t!("search-all-results", query = short(&query, 50))
-                                },
-                            ),
-                    )
+                    .child(div().flex_1().min_w(dp(0.)).child(all))
                     .when(self.finder_sel == 0, |d| d.child(kbd(t, "↵")))
                     .on_click(cx.listener(move |this, _, _, cx| this.search_for(&q, None, cx)))
                     .into_any_element(),
@@ -2095,6 +2138,10 @@ impl Nimbra {
                 let address = person.address.clone();
                 rows.push(
                     row_base(i, self.finder_sel == i)
+                        .aria_label(label.clone())
+                        .when(!person.name.is_empty(), |d| {
+                            d.aria_description(person.address.clone())
+                        })
                         .child(self.face(
                             &person.address,
                             person.authenticity,
@@ -2147,6 +2194,8 @@ impl Nimbra {
                 let word = place.word.clone();
                 rows.push(
                     row_base(i, self.finder_sel == i)
+                        .aria_label(place.name.clone())
+                        .aria_description(place.word.clone())
                         .child(
                             div()
                                 .flex()
@@ -2183,8 +2232,20 @@ impl Nimbra {
             for (k, hit) in self.finder_hits.iter().enumerate() {
                 let i = k + 1 + people;
                 let (q, mail) = (searched.clone(), Some((*hit.mail).clone()));
+                // Who, then whether it is unread, what and when (mail content as the
+                // node's words, never a message's key); only while a screen reader listens.
+                let said = listening.then(|| {
+                    crate::a11y::spoken_join(
+                        hit.unread
+                            .then(|| t!("list-filter-unread"))
+                            .iter()
+                            .chain([&hit.subject, &hit.time]),
+                    )
+                });
                 rows.push(
                     row_base(i, self.finder_sel == i)
+                        .aria_label(hit.sender.clone())
+                        .when_some(said, |d, said| d.aria_description(said))
                         .child(self.sender_avatar(&hit.mail, false, ROW_AVATAR))
                         .child(
                             // The list's lines: its sender, subject and preview heights at
@@ -2350,6 +2411,7 @@ impl Nimbra {
                 let q = searched.clone();
                 rows.push(
                     row_base(i, self.finder_sel == i)
+                        .aria_label(label.clone())
                         .child(
                             div()
                                 .flex()
@@ -2387,8 +2449,16 @@ impl Nimbra {
         let scope_row = several.then(|| {
             let picked = self.scope();
             let chip = |id: usize, scope: Scope, face: AnyElement, label: SharedString| {
-                account_pill(t, ("finder-scope", id), picked == scope, face, label).on_click(
-                    cx.listener(move |this, _, _, cx| {
+                let on = picked == scope;
+                account_pill(t, ("finder-scope", id), on, face, label.clone())
+                    .role(gpui::Role::RadioButton)
+                    .aria_label(label)
+                    .aria_toggled(if on {
+                        gpui::Toggled::True
+                    } else {
+                        gpui::Toggled::False
+                    })
+                    .on_click(cx.listener(move |this, _, _, cx| {
                         // Let go after dragging the row: that picked nothing.
                         if this.pill_dragged {
                             return;
@@ -2396,8 +2466,7 @@ impl Nimbra {
                         this.set_scope(scope.clone(), cx);
                         this.pending_focus = Some(this.finder.read(cx).focus_handle(cx));
                         cx.notify();
-                    }),
-                )
+                    }))
             };
             let all = every_accounts_face(t);
             let mut chips = vec![chip(0, Scope::All, all, t!("search-all-accounts"))];
@@ -2440,6 +2509,8 @@ impl Nimbra {
             .child(
                 panel(t, panel_w)
                     .id("finder")
+                    .role(gpui::Role::Dialog)
+                    .aria_label(t!("search-a11y"))
                     .own_press()
                     .child(
                         div()
@@ -2455,9 +2526,11 @@ impl Nimbra {
                             .children(self.place_shown(&query).map(|place| {
                                 super::list::place_chip(t, place.icon, &short(&place.name, 32))
                                     .id("finder-place")
+                                    .role(gpui::Role::Button)
+                                    .aria_description(place.name.clone())
                                     .cursor_pointer()
                                     .child(icon("x", 11., t.text3))
-                                    .tooltip(tip(t.dark, t!("search-everywhere"), "⌫"))
+                                    .labelled_tip(t.dark, t!("search-everywhere"), "⌫")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.drop_place(cx);
                                         this.pending_focus =
@@ -2490,6 +2563,7 @@ impl Nimbra {
                                 d.child(
                                     div()
                                         .id("finder-clear")
+                                        .role(gpui::Role::Button)
                                         .flex()
                                         .flex_none()
                                         .items_center()
@@ -2498,7 +2572,7 @@ impl Nimbra {
                                         .rounded(dp(6.))
                                         .cursor_pointer()
                                         .hover(move |s| s.bg(hover))
-                                        .tooltip(tip(t.dark, t!("search-clear"), ""))
+                                        .labelled_tip(t.dark, t!("search-clear"), "")
                                         .child(icon("x", 15., t.text3))
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.finder.update(cx, |input, cx| {
@@ -2517,9 +2591,21 @@ impl Nimbra {
                     // line the list and the reader have glides along it.
                     .child(div().flex_none().h(dp(1.)).bg(t.border))
                     .child(self.finder_line.view(t, "finder-loading"))
+                    // What the words found, said as it changes.
+                    .child(
+                        div()
+                            .id("finder-count")
+                            .absolute()
+                            .size_0()
+                            .role(gpui::Role::Status)
+                            .aria_live(gpui::Live::Polite)
+                            .when(listening, |d| d.aria_label(self.finder_status(empty))),
+                    )
                     .child(
                         div()
                             .id("finder-rows")
+                            .role(gpui::Role::ListBox)
+                            .aria_label(t!("search-results-a11y"))
                             .flex()
                             .flex_col()
                             .max_h(dp(self.panel_rows_height(if several { 38. } else { 0. })))
@@ -2674,7 +2760,13 @@ impl Nimbra {
                 SharedString::default()
             },
         )
-        .tooltip(tip(t.dark, t!("search-trash-and-spam-tip"), ANYWHERE_KEY))
+        .role(gpui::Role::Switch)
+        .aria_toggled(if self.search_anywhere {
+            gpui::Toggled::True
+        } else {
+            gpui::Toggled::False
+        })
+        .labelled_tip(t.dark, t!("search-trash-and-spam-tip"), ANYWHERE_KEY)
         .on_click(cx.listener(|this, _, _, cx| {
             this.toggle_anywhere(cx);
             this.pending_focus = Some(this.finder.read(cx).focus_handle(cx));

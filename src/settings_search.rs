@@ -41,9 +41,8 @@ impl SettingsWindow {
                         .id("settings-search-clear")
                         .stop(self.stops.get("settings-search-clear", cx), t)
                         .role(gpui::Role::Button)
-                        .aria_label(t!("search-clear"))
                         .debug_selector(|| "settings-search-clear".into())
-                        .tooltip(tip(t.dark, t!("search-clear"), "Esc"))
+                        .labelled_tip(t.dark, t!("search-clear"), "Esc")
                         // Return or Space on it, or a click: the field again, empty.
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.clear_search(cx);
@@ -216,6 +215,8 @@ impl SettingsWindow {
                 .update(cx, |input, cx| input.set(String::new(), 0, cx));
         }
         self.show(setting.tab, None, cx);
+        // A control in a fold on Diagnostics: the fold opened, to show it.
+        self.reveal_in_diagnostics(setting.id);
         // Use the same scroll and focus ring as keyboard navigation. Never click the control.
         crate::ui::set_keyboard_focus(true);
         let target = self.stops.handle(setting.target(self.owner.read(cx)), cx);
@@ -226,6 +227,11 @@ impl SettingsWindow {
 
     pub(super) fn search_results(&self, t: &Theme, cx: &mut Context<Self>) -> Stateful<Div> {
         let hits = self.available_hits(cx);
+        let count = hits.len();
+        // The keyboard stays in the search field while ↑ and ↓ light a result: the lit one
+        // claims the field's focus for a screen reader (the combobox pattern).
+        let field = self.sidebar_search.read(cx).focus_handle(cx);
+        let speaking = speaking();
         let selected_index = self
             .search_at
             .map(|at| at.min(hits.len().saturating_sub(1)));
@@ -249,6 +255,11 @@ impl SettingsWindow {
             .when(hits.is_empty(), |d| {
                 d.child(
                     div()
+                        .id("settings-search-empty")
+                        // Nothing found, said as the query changes.
+                        .role(gpui::Role::Status)
+                        .aria_live(gpui::Live::Polite)
+                        .aria_label(t!("settings-search-empty"))
                         .debug_selector(|| "settings-search-empty".into())
                         .p(dp(10.))
                         .text_color(t.text3)
@@ -261,8 +272,18 @@ impl SettingsWindow {
                     .id(("settings-result", i))
                     // Its section and its name, as drawn; picked by ↑ and ↓ as selected.
                     .role(gpui::Role::ListBoxOption)
-                    .aria_label(format!("{}, {}", setting.tab.label(), setting.label()))
+                    .when(speaking, |d| {
+                        d.aria_label(crate::a11y::spoken_join([
+                            setting.tab.label(),
+                            setting.label(),
+                        ]))
+                    })
                     .aria_selected(selected)
+                    .aria_position_in_set(i + 1)
+                    .aria_size_of_set(count)
+                    // ↑ and ↓ move it while the field keeps the keyboard: a screen reader
+                    // hears the one picked as focused.
+                    .when(selected, |d| d.aria_active_descendant_of(&field))
                     .debug_selector(|| format!("settings-result-{}", setting.id))
                     .flex()
                     .flex_none()
@@ -299,5 +320,40 @@ impl SettingsWindow {
                         cx.listener(move |this, _, _, cx| this.choose_result(setting, false, cx)),
                     )
             }))
+    }
+}
+
+#[cfg(test)]
+mod a11y_tests {
+    //! Settings search for a screen reader: the result lit by ↑ and ↓ is what it hears as
+    //! focused, while the keyboard stays in the field.
+    use super::*;
+    use crate::app::a11y_tests::{A11yTree, redraw};
+
+    #[test]
+    fn the_lit_result_is_announced_as_focused_while_the_field_keeps_the_keyboard() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, settings, mut scx) =
+            super::super::settings_ai::a11y_tests::open_on(&mut app, Tab::General);
+        scx.simulate_keystrokes("secondary-f");
+        scx.simulate_input("appearance");
+        scx.simulate_keystrokes("down");
+        scx.run_until_parked();
+        redraw(&mut scx);
+        assert_eq!(
+            settings.read_with(&scx, |s, _| s.search_at).unwrap(),
+            Some(0)
+        );
+        let tree = A11yTree::of(&mut scx);
+        let focused = tree
+            .focused()
+            .unwrap_or_else(|| panic!("nothing focused:\n{}", tree.dump()));
+        assert_eq!(focused.role(), "ListBoxOption", "{}", tree.dump());
+        assert_eq!(focused.selected(), Some(true));
+        assert_eq!(
+            (focused.position_in_set(), focused.size_of_set().is_some()),
+            (Some(1), true)
+        );
+        assert!(focused.label().is_some_and(|l| !l.is_empty()));
     }
 }

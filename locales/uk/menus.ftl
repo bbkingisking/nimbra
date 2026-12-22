@@ -129,3 +129,15 @@ palette-hint-close = Закрити
 menu-message-view-source = Показати вихідний код
 palette-view-source = Показати вихідний код
 palette-copy-source = Копіювати вихідний код
+
+# For screen readers: the command palette, its list of rows, and how many rows the words
+# found, said as it changes.
+palette-a11y = Палітра команд
+palette-results-a11y = Результати
+palette-count-a11y =
+    { $n ->
+        [one] { $n } збіг
+        [few] { $n } збіги
+        [many] { $n } збігів
+       *[other] { $n } збігу
+    }

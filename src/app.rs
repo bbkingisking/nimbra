@@ -9,6 +9,7 @@ use gpui::{
     prelude::*, px, relative,
 };
 
+use crate::a11y::Accessible as _;
 use crate::arrival::{Arrival, drop_for};
 use crate::checking::{Asked, Checks, within, within_unless};
 use crate::data::{Mail, inbox};
@@ -18,7 +19,7 @@ use crate::keyboard::{self, LabelRow, Pane, Row as SidebarRow};
 use crate::leaving::{self, End, Leaving, SavedAs, Steps, Underway};
 use crate::mail::{self, View};
 use crate::rich::{self, Block, Kind};
-use crate::scheduled::{self, Outcome, Scheduled};
+use crate::scheduled::{self, Scheduled, SendReport};
 use crate::sending::{Job, QueuedMail, Stage};
 use crate::settings::AliasSource;
 use crate::theme::{Theme, Tone, c, fade, gradient};
@@ -52,6 +53,12 @@ pub(crate) use add_account::link_bindings as account_link_bindings;
 #[path = "settings_keys.rs"]
 mod settings_keys;
 pub(crate) use settings_keys::bindings as settings_key_bindings;
+pub(crate) use settings_keys::paint_ring;
+
+// The open conversation from the keyboard: Tab, Shift-Tab, Return and Esc in the reader.
+#[path = "reader_keys.rs"]
+pub(crate) mod reader_keys;
+pub(crate) use reader_keys::bindings as reader_key_bindings;
 
 #[path = "empty_space.rs"]
 mod empty_space;
@@ -65,6 +72,7 @@ mod certificates;
 mod composer;
 pub(crate) use composer::pill_bindings as compose_pill_bindings;
 use composer::*;
+pub(crate) use labels::sheet_bindings as label_sheet_bindings;
 
 #[path = "outgoing.rs"]
 mod outgoing;
@@ -108,6 +116,9 @@ mod diagnostics;
 // Labels and folders dragged among the sidebar's.
 #[path = "drag_labels.rs"]
 mod drag_labels;
+// Right-click menus and dragging in the sidebar, from the keyboard.
+#[path = "keyboard_menus.rs"]
+pub(crate) mod keyboard_menus;
 // Conversations dragged from the list onto the sidebar.
 #[path = "drag_threads.rs"]
 mod drag_threads;
@@ -162,6 +173,9 @@ mod sample_spaces;
 
 // Two-finger swipes on the list's rows (`swipe.rs` decides, this draws and runs them).
 #[cfg(test)]
+#[path = "a11y_tests.rs"]
+pub(crate) mod a11y_tests;
+#[cfg(test)]
 #[path = "account_switch_tests.rs"]
 mod account_switch_tests;
 #[cfg(test)]
@@ -179,6 +193,9 @@ mod place_tests;
 #[cfg(test)]
 #[path = "pull_tests.rs"]
 mod pull_tests;
+#[cfg(test)]
+#[path = "reader_keys_tests.rs"]
+mod reader_keys_tests;
 #[cfg(test)]
 #[path = "sample_spaces_tests.rs"]
 mod sample_spaces_tests;
@@ -378,6 +395,9 @@ pub enum NoticeAction {
     /// Signs in to this Microsoft account again, asking to send through Microsoft
     /// (`smtp::TurnedOff`: its organization turned SMTP off).
     SignInToSend(String),
+    /// Opens this IMAP account's Sent in Settings › Accounts › Mailbox behaviors: it has no
+    /// Sent folder, so the copies of what it sends wait on this device until one is chosen.
+    ChooseSent(String),
 }
 
 impl NoticeAction {
@@ -386,6 +406,7 @@ impl NoticeAction {
         match self {
             NoticeAction::ViewScheduled => t!("app-notice-view"),
             NoticeAction::SignInToSend(_) => t!("settings-account-sign-in-again"),
+            NoticeAction::ChooseSent(_) => t!("sending-choose-sent"),
         }
     }
 }
@@ -674,6 +695,9 @@ struct Source {
     /// The conversation it is in, marked done once the answer is sent when Settings says
     /// so (`done_after_answer`).
     thread: Option<String>,
+    /// Its place in the conversation, counted from the oldest: a reply docked there is
+    /// written under it (`Nimbra::reply_place`).
+    nth: usize,
 }
 
 /// Which message a `Source` is, whatever mail it is (sample mail has no Message-ID): its
@@ -698,17 +722,19 @@ impl Source {
             sender: mail.sender.to_string(),
             header: mail.header.clone(),
             body: mail.body.to_vec(),
-            html: mail.html.clone(),
+            html: mail.html.as_deref().map(str::to_string),
             reply_to: mail.reply.as_ref().map(|(_, reply)| reply.clone()),
             fallback_to: mail.reply.as_ref().map(|(address, _)| address.clone()),
             fallback_all: mail.reply_all.clone(),
             account: mail.account.clone(),
             thread: mail.id.clone(),
+            nth: mail.earlier.len(),
         }
     }
 
-    /// An earlier message in a thread.
-    fn earlier(mail: &Mail, earlier: &crate::data::Earlier) -> Self {
+    /// The earlier message at `k` in a thread (`Mail::earlier`, newest first).
+    fn earlier(mail: &Mail, k: usize) -> Option<Self> {
+        let earlier = mail.earlier.get(k)?;
         let reply_to = mail
             .id
             .clone()
@@ -718,18 +744,19 @@ impl Source {
                 message_id: earlier.header.message_id.clone(),
                 references: earlier.header.references.clone(),
             });
-        Source {
+        Some(Source {
             subject: mail.subject.to_string(),
             sender: earlier.sender.to_string(),
             header: earlier.header.clone(),
             body: earlier.blocks.clone(),
-            html: earlier.html.clone(),
+            html: earlier.html.as_deref().map(str::to_string),
             reply_to,
             fallback_to: None,
             fallback_all: Vec::new(),
             account: mail.account.clone(),
             thread: mail.id.clone(),
-        }
+            nth: mail.earlier.len() - 1 - k,
+        })
     }
 }
 
@@ -870,6 +897,11 @@ pub struct Nimbra {
     /// The Inbox kept on this Mac is empty. Until the store is open this goes by the saved
     /// file's size, which is enough to open on Inbox Zero instead of the skeleton.
     inbox_saved_empty: bool,
+    /// The Inbox's rows as last saved to the shown account's store (`persist`): its store,
+    /// a print of the record and its rows (`mailbox::rows_print`), and when. A check that
+    /// changed none of them does not write them again, for `ROWS_SAVED_FOR`. Dropped when
+    /// the record is written or cleared elsewhere, or the store is let go.
+    inbox_rows_saved: Option<mailbox::RowsSaved>,
     /// The last All inboxes listing had every account's whole Inbox: each was reached and
     /// none had a second page. Only then does empty mean Inbox Zero there.
     all_inboxes_whole: bool,
@@ -955,6 +987,8 @@ pub struct Nimbra {
     dbs: HashMap<String, Arc<nimbra_core::mailstore::MailStore>>,
     /// The background fill of each account's older mail, while it runs.
     fills: HashMap<String, nimbra_core::mailstore::Backfill>,
+    /// The accounts whose fill is being started in the background (`tend_fills`).
+    fills_starting: HashSet<String>,
     /// A mailbox was checked from the kept mail this session: the fills may start.
     fill_ready: bool,
     /// The sidebar and Settings are redrawn now and then while a fill is under way
@@ -1052,6 +1086,8 @@ pub struct Nimbra {
     pruned: HashMap<ThreadKey, Vec<(View, Mail)>>,
     /// The height of an open earlier message as last laid out, by thread and place.
     fold_heights: reading::FoldHeights,
+    /// What the reader works out of each message's text, kept between redraws.
+    text_cuts: reading::TextCuts,
     /// A folded message's line, as last laid out: where one opens from and folds to.
     fold_line: std::rc::Rc<std::cell::Cell<f32>>,
     /// A message opening or folding, for the emails under it (`reading::FoldLead`).
@@ -1145,6 +1181,9 @@ pub struct Nimbra {
     tallies_kept: HashMap<String, crate::tally::Kept>,
     /// Conversations open in windows of their own.
     message_windows: Vec<gpui::WindowHandle<MessageWindow>>,
+    /// The message window used last, while it is the last of Nimbra's windows used (the
+    /// main window's own use clears it): where "the email I have open" is (`on_screen`).
+    front: Option<gpui::AnyWindowHandle>,
     /// Archive or Mark as Read from a notification for an account not connected yet (the
     /// banner launched Nimbra): carried out once it is.
     pending_notes: Vec<(
@@ -1199,6 +1238,13 @@ pub struct Nimbra {
     /// What the debug log last said about each account's catch-up, said again only when
     /// it changes.
     catch_up_said: HashMap<String, String>,
+    /// When each IMAP account last filed the copies in Sent it kept (`file_kept_copies`).
+    copies_tried: HashMap<String, std::time::Instant>,
+    /// The accounts filing them right now.
+    filing_copies: HashSet<String>,
+    /// The accounts whose Sent folder was just chosen in Settings: they file their kept
+    /// copies as soon as their new connection reads the choice (`file_copies_chosen`).
+    sent_chosen: HashSet<String>,
     /// Those of `sends` that could not leave this Mac and wait for the connection.
     queue: Vec<Arc<Job>>,
     /// Messages between Send and Gmail having them, of every account.
@@ -1245,14 +1291,15 @@ pub struct Nimbra {
     /// The thread opened before its content was here: marked read once it is
     /// (`load_body`), so the server still says which of its messages are unread.
     read_on_load: Option<ThreadKey>,
-    /// Attachments being downloaded (by attachment id, with what for), and the ones just
+    /// Attachments being downloaded (by message and attachment id, `reading::attachment_key`:
+    /// another message has attachments of the same ids), with what for, and the ones just
     /// saved. Shown on the attachment itself, not as a message at the bottom (which would
     /// hide the email's web view while it shows).
-    attachment_busy: HashMap<String, reading::Fetch>,
-    attachment_saved: HashMap<String, std::time::Instant>,
-    /// Where each attachment saved this session went, so Show in Folder shows that file
-    /// again rather than saving another copy.
-    attachment_files: HashMap<String, std::path::PathBuf>,
+    attachment_busy: HashMap<(String, String), reading::Fetch>,
+    attachment_saved: HashMap<(String, String), std::time::Instant>,
+    /// Where each attachment saved this session went (by message and attachment id), so Show
+    /// in Folder shows that file again rather than saving another copy.
+    attachment_files: HashMap<(String, String), std::path::PathBuf>,
     /// The events of each calendar invitation read this session (`invite.rs`), by message
     /// and attachment id: `None` while it is fetched, or when it could not be.
     invites: HashMap<(String, String), Option<Vec<crate::invite::Event>>>,
@@ -1306,6 +1353,25 @@ pub struct Nimbra {
     /// The button the notice with this text offers; any other notice has none.
     notice_action: Option<(SharedString, NoticeAction)>,
     notice_gen: usize,
+    /// The notice with this text reports a failure (`say_failure`): it stays until put away, and
+    /// a screen reader is told it at once (`menus::notices`). Forgotten once no notice has
+    /// these words any more (`forget_gone_failure`).
+    notice_failure: Option<SharedString>,
+    /// The time the main window's notice, the one over a message window, and the Undo
+    /// pill have left on screen (`menus::notices`).
+    notice_clock: menus::NoticeClock,
+    window_notice_clock: menus::NoticeClock,
+    undo_clock: menus::NoticeClock,
+    /// What the Undo pill says, said from the main window when the pill is a pop-up of its
+    /// own (`undo_echo`); `None` for an action's, whose progress changes all the time.
+    undo_said: Option<SharedString>,
+    /// A notice about something done in a message window, shown over that window rather
+    /// than the main one, which it may cover (`say_in`, `sync_window_notice`); the one
+    /// showing, and its pop-up.
+    window_notice: Option<(gpui::AnyWindowHandle, SharedString)>,
+    window_notice_shown: Option<(gpui::AnyWindowHandle, SharedString)>,
+    window_notice_popup: Option<menus::Floating<NoticeToast>>,
+    window_notice_gen: usize,
     /// The search panel (opened with / or ⌘F): its field, the results so far (from the mail
     /// on this Mac, then Gmail's), the highlighted row (0 is "All results"), and whether
     /// Gmail is still being asked.
@@ -1394,6 +1460,8 @@ pub struct Nimbra {
     focus_restore: Option<(bool, bool)>,
     /// The line over the list while mail is checked (`ui::LoadingLine`).
     checking_line: crate::ui::LoadingLine,
+    /// When a loading line next changes on its own (`ui::redraw_at`).
+    line_timer: Option<(std::time::Instant, gpui::Task<()>)>,
     /// The light on the Inbox zero horizon while an empty inbox is checked: only for a check
     /// that takes a while, so switching accounts never flashes it.
     zero_line: crate::ui::LoadingLine,
@@ -1498,6 +1566,8 @@ pub struct Nimbra {
     label_parent: Option<String>,
     /// The sheet's list of labels to nest it under is open.
     label_picking: bool,
+    /// The label sheet's controls' focus handles, for its keys (`labels::SheetStop`).
+    label_stops: labels::SheetStops,
     /// The colour picked in the label sheet (`#rrggbb`, `label_colors::PALETTE`), or none
     /// for the automatic one.
     label_color: Option<String>,
@@ -1533,10 +1603,6 @@ pub struct Nimbra {
     search: Entity<TextInput>,
     query: String,
     _search_events: gpui::Subscription,
-    /// The toolbar button under the mouse (what it does, its shortcut). Shown in the strip
-    /// above an email in the original view, where a floating tooltip would be hidden
-    /// behind the native web view.
-    hint: Option<(&'static str, SharedString)>,
     /// Where a row's right-click menu opens (window coordinates), and what its items do.
     menu_at: (f32, f32),
     row_actions: Vec<RowAction>,
@@ -1607,6 +1673,8 @@ pub struct Nimbra {
     /// The pill in `undo_window` is that message's being sent (its composer's serial):
     /// it turns into "Sent" once that one is.
     undo_sending: Option<u64>,
+    /// Replies shown in their conversations from Send until listed there (`OnItsWay`).
+    on_its_way: Vec<outgoing::OnItsWay>,
     undo_gen: usize,
     /// The pill in `undo_window` was offered by the command being handled and follows no
     /// action yet: an action that command begins shows in it (`toast_job`).
@@ -1835,6 +1903,13 @@ pub struct Nimbra {
     shortcuts_window: Option<gpui::WindowHandle<ShortcutsSheet>>,
     /// What the conversation is scrolled to, for Space.
     reader_scroll: gpui::ScrollHandle,
+    /// The open conversation's stops for the keyboard: Tab from the list (`reader_keys`).
+    reader_stops: reader_keys::Scope,
+    /// The stops of the conversation being drawn: the reading pane's or a message window's.
+    stops_now: std::cell::RefCell<Option<reader_keys::Scope>>,
+    /// Gives the keys back to the window when the stop that had them goes with its
+    /// conversation (`reader_keys`).
+    _stop_lost: Option<gpui::Subscription>,
     /// Whether it is scrolling, for its emails (`mail_views::Scrolled`).
     reader_scrolled: crate::mail_views::Scrolled,
     /// The conversation `reader_scroll` is scrolled in: another one opens at its top
@@ -1958,7 +2033,14 @@ impl Nimbra {
         };
         // Sample copies show both sign-in buttons, as a release build does: Microsoft's own
         // setting when it is there, otherwise a placeholder (signing in with it fails).
-        let microsoft = crate::microsoft::Config::load().or_else(|| {
+        // Tests never read it either: whether a test sees Microsoft's sign-in must not hang
+        // on the machine's `oauth.env` or environment (`app_tests::as_microsoft` sets it up).
+        let installed = if cfg!(test) {
+            None
+        } else {
+            crate::microsoft::Config::load()
+        };
+        let microsoft = installed.or_else(|| {
             sample
                 .then(|| crate::microsoft::Config::new(crate::microsoft::Config::PLACEHOLDER))
                 .flatten()
@@ -1973,7 +2055,7 @@ impl Nimbra {
             // Signature pictures taken out or changed in an earlier run.
             settings.forget_unused_pictures();
         }
-        crate::ui::set_zoom_to_fit(settings.zoom(), cx);
+        crate::ui::apply_interface_size(settings.interface_zoom);
         crate::usage::opened(settings.usage_counts);
         crate::data::note_picked_tones(&settings);
         // Screenshots show the sample account with signatures of its own.
@@ -2107,6 +2189,7 @@ impl Nimbra {
             .clamp(LIST_MIN, LIST_MAX);
         let mut this = Self {
             inbox_saved_empty: false,
+            inbox_rows_saved: None,
             all_inboxes_whole: false,
             all_inboxes_saved_empty: false,
             all_inboxes_reached: false,
@@ -2116,6 +2199,7 @@ impl Nimbra {
             other_stores: HashMap::new(),
             dbs: HashMap::new(),
             fills: HashMap::new(),
+            fills_starting: HashSet::new(),
             fill_ready: false,
             watching_fills: false,
             bars: HashMap::new(),
@@ -2210,6 +2294,9 @@ impl Nimbra {
             catching_up: HashSet::new(),
             stuck: HashMap::new(),
             catch_up_said: HashMap::new(),
+            copies_tried: HashMap::new(),
+            filing_copies: HashSet::new(),
+            sent_chosen: HashSet::new(),
             queue: Vec::new(),
             sends: Vec::new(),
             assistant_held: None,
@@ -2257,6 +2344,15 @@ impl Nimbra {
             notice_shown: None,
             notice_action: None,
             notice_gen: 0,
+            notice_failure: None,
+            notice_clock: Default::default(),
+            window_notice_clock: Default::default(),
+            undo_clock: Default::default(),
+            undo_said: None,
+            window_notice: None,
+            window_notice_shown: None,
+            window_notice_popup: None,
+            window_notice_gen: 0,
             focus_restore: None,
             sidebar_toggled: None,
             peek: crate::autohide::Peek::new(),
@@ -2272,6 +2368,7 @@ impl Nimbra {
             filter_switched: None,
             fold_gen: 0,
             checking_line: Default::default(),
+            line_timer: None,
             zero_line: crate::ui::LoadingLine::patient(Duration::from_millis(700)),
             reader_line: Default::default(),
             finder_line: Default::default(),
@@ -2320,6 +2417,7 @@ impl Nimbra {
             label_parent: None,
             label_color: None,
             label_picking: false,
+            label_stops: Default::default(),
             label_account: None,
             _new_label_subscription: None,
             move_targets: Vec::new(),
@@ -2336,6 +2434,7 @@ impl Nimbra {
             settings,
             settings_window: None,
             message_windows: Vec::new(),
+            front: None,
             pending_notes: Vec::new(),
             others: HashMap::new(),
             left_views: HashMap::new(),
@@ -2413,6 +2512,7 @@ impl Nimbra {
             saved_drafts: HashMap::new(),
             pruned: HashMap::new(),
             fold_heights: Default::default(),
+            text_cuts: Default::default(),
             fold_line: std::rc::Rc::new(std::cell::Cell::new(53.)),
             fold_lead: Default::default(),
             opened_elsewhere: HashMap::new(),
@@ -2426,7 +2526,6 @@ impl Nimbra {
             counts: HashMap::new(),
             labels: Vec::new(),
             checks: Checks::default(),
-            hint: None,
             menu_at: (0., 0.),
             row_actions: Vec::new(),
             more_actions: Vec::new(),
@@ -2487,6 +2586,7 @@ impl Nimbra {
             },
             undo_window: None,
             undo_sending: None,
+            on_its_way: Vec::new(),
             undo_gen: 0,
             undo_free: false,
             frame: None,
@@ -2616,6 +2716,9 @@ impl Nimbra {
             space_revealed: Default::default(),
             shortcuts_window: None,
             reader_scroll: gpui::ScrollHandle::new(),
+            reader_stops: Default::default(),
+            stops_now: Default::default(),
+            _stop_lost: None,
             reader_scrolled: Default::default(),
             reader_scrolled_for: None,
             found_scroll: Default::default(),
@@ -2743,6 +2846,28 @@ impl Nimbra {
             this.status = Status::SignedOut;
             this.mails.clear();
             this.settings.accounts.clear();
+        }
+        // NIMBRA_SCREEN=connect, signing-in or failed: the status screen past the welcome,
+        // its account kept (Connect your inbox, Waiting for Google, Couldn't connect).
+        match screen.as_str() {
+            "connect" => this.status = Status::SignedOut,
+            "signing-in" => this.status = Status::SigningIn,
+            "failed" => {
+                this.status = Status::Failed("The mail server didn't answer in time.".into())
+            }
+            _ => {}
+        }
+        if matches!(screen.as_str(), "connect" | "signing-in" | "failed") {
+            this.mails.clear();
+            // A Gmail account of the sample's, so it is not the first run's welcome.
+            if this.settings.accounts.is_empty()
+                && let Ok(account) = serde_json::from_value(serde_json::json!({
+                    "id": this.account_id.clone(),
+                    "email": "you@gmail.com",
+                }))
+            {
+                this.settings.accounts.push(account);
+            }
         }
         // NIMBRA_SCREEN=palette: the command palette open (screenshots).
         // NIMBRA_SCREEN=palette-move: Move to.
@@ -3061,6 +3186,12 @@ impl Nimbra {
         .detach();
         this.watch_for_updates(cx);
         this.greet_new_version(cx);
+        // A portable copy whose folders could not be kept to this user (a FAT or exFAT
+        // drive): said once (`folders::take_unguarded_notice`).
+        #[cfg(target_os = "windows")]
+        if crate::folders::take_unguarded_notice() {
+            this.notice = Some(t!("app-portable-unguarded"));
+        }
         this.watch_news(cx);
         // Already signed in on a previous run: go straight to the inbox. The keychain is
         // read off the main thread because macOS may show a permission prompt for it, and
@@ -3133,6 +3264,21 @@ impl Nimbra {
             this.load_certificates(cx);
         }
         this
+    }
+
+    /// Whether the main window's panes may claim the screen reader's focus
+    /// (`aria_active_descendant`) for their selected row: not while a menu, the finder,
+    /// the palette, a Space's menu or a sheet is over them, which claims its own lit item.
+    /// GPUI keeps a claim only under the focused node, and those menus are drawn under the
+    /// window's focused root too: two claims there in one frame panic in debug builds.
+    pub(super) fn panes_claim_a11y_focus(&self) -> bool {
+        self.menu.is_none()
+            && !self.menu_open()
+            && !self.finder_open
+            && !self.palette
+            && self.space_menu.is_none()
+            && self.home_menu.is_none()
+            && !self.modal_open()
     }
 
     /// A sheet or dialog is open over the main window's content (Add account or Sign in
@@ -3251,27 +3397,6 @@ impl Nimbra {
                 )
                 .unwrap_or_else(|| t!("app-view-label")),
         }
-    }
-
-    fn set_hint(
-        &mut self,
-        hovered: bool,
-        label: &'static str,
-        key: impl Into<SharedString>,
-        cx: &mut Context<Self>,
-    ) {
-        if hovered {
-            self.hint = Some((label, key.into()));
-        } else if self
-            .hint
-            .as_ref()
-            .is_some_and(|(current, _)| *current == label)
-        {
-            // Only clear our own hint: moving straight to the next button sets its hint
-            // first, and that one must stay.
-            self.hint = None;
-        }
-        cx.notify();
     }
 
     /// The store record (and sync point) of a mailbox. Labels are kept by their Gmail id,
@@ -3447,6 +3572,9 @@ impl Nimbra {
             .child(
                 div()
                     .id("confirm")
+                    .role(gpui::Role::AlertDialog)
+                    .aria_label(title.clone())
+                    .aria_description(body.clone())
                     .w(dp(width))
                     // A narrow window: narrower, its buttons wrapping (`ui::dialog_buttons`).
                     .max_w(gpui::relative(0.9))
@@ -3475,6 +3603,7 @@ impl Nimbra {
                                 Some(
                                     button(t, ButtonKind::Ghost, &t!("app-cancel"), Some("esc"))
                                         .id("confirm-cancel")
+                                        .a11y_button(t!("app-cancel"))
                                         .press_soft()
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.confirm = None;
@@ -3490,6 +3619,7 @@ impl Nimbra {
                                         None,
                                     )
                                     .id("confirm-edit")
+                                    .a11y_button(t!("app-assistant-edit"))
                                     .press_soft()
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if let Some(Ask::SendForAssistant(send)) =
@@ -3513,6 +3643,7 @@ impl Nimbra {
                                         None,
                                     )
                                     .id("confirm-yes")
+                                    .a11y_button(yes.clone())
                                     .press_soft()
                                     .when(!sending, |d| d.text_color(t.rose))
                                     // Nothing picked: nothing to delete.
@@ -3671,7 +3802,7 @@ impl Nimbra {
         let offset = self.message_windows.len() as f32 * 24.;
         // Opened after this update: the new window reads the app as it draws.
         cx.defer(move |cx| {
-            let size = gpui::size(to_screen(900.), to_screen(780.));
+            let size = crate::ui::window_size((900., 780.), cx);
             // Over the main window, on its display, each further one a step down and right.
             let (display_id, mut bounds) = crate::popup::over_main_window(size, cx);
             bounds.origin.x += to_screen(offset);
@@ -3679,7 +3810,7 @@ impl Nimbra {
             let me = owner.clone();
             let opened = cx.open_window_sync(
                 gpui::WindowOptions {
-                    window_min_size: Some(gpui::size(to_screen(520.), to_screen(420.))),
+                    window_min_size: Some(crate::ui::window_size((520., 420.), cx)),
                     ..crate::ui::app_window(
                         mail.subject.clone(),
                         gpui::WindowBounds::Windowed(bounds),
@@ -3705,6 +3836,9 @@ impl Nimbra {
             );
             if let Ok(handle) = opened {
                 me.update(cx, |n, _| n.message_windows.push(handle));
+                handle
+                    .update(cx, |view, window, cx| view.watch_front(window, cx))
+                    .ok();
                 // Shown by now whatever it drew (`MessageWindow::reveal`).
                 cx.spawn(async move |cx| {
                     cx.background_executor()
@@ -3728,7 +3862,7 @@ impl Nimbra {
     fn row_of(&self, key: &str, account: &str) -> Option<usize> {
         self.mails
             .iter()
-            .position(|m| message_window::key_of(m) == key && self.account_of(m) == account)
+            .position(|m| message_window::has_key(m, key) && self.account_of(m) == account)
     }
 
     fn thread_key(&self, mail: &Mail) -> ThreadKey {
@@ -3867,7 +4001,7 @@ impl Nimbra {
         account: Option<String>,
         cx: &mut Context<Self>,
     ) {
-        self.open_settings_with(tab, account, false, cx);
+        self.open_settings_with(tab, account, false, None, cx);
     }
 
     /// Settings › Accounts, on `account`'s page.
@@ -3876,16 +4010,31 @@ impl Nimbra {
             Some(settings_window::Tab::Accounts),
             Some(account),
             true,
+            None,
             cx,
         );
     }
 
-    /// `open_settings_on`; with `page`, on `account`'s page in Accounts.
+    /// Settings › Accounts, on `account`'s page with its Sent in Mailbox behaviors focused:
+    /// where a folder is chosen for an account with none (`NoticeAction::ChooseSent`).
+    pub(super) fn open_sent_setting(&mut self, account: String, cx: &mut Context<Self>) {
+        self.open_settings_with(
+            Some(settings_window::Tab::Accounts),
+            Some(account),
+            true,
+            Some("mailbox-sent"),
+            cx,
+        );
+    }
+
+    /// `open_settings_on`; with `page`, on `account`'s page in Accounts, and with `focus`,
+    /// the control of that setting focused and scrolled into view.
     fn open_settings_with(
         &mut self,
         tab: Option<settings_window::Tab>,
         account: Option<String>,
         page: bool,
+        focus: Option<&'static str>,
         cx: &mut Context<Self>,
     ) {
         self.menu = None;
@@ -3900,6 +4049,9 @@ impl Nimbra {
                     if page {
                         settings.open_account_page(account.clone());
                     }
+                    if let Some(focus) = focus {
+                        settings.focus_setting(focus, cx);
+                    }
                     window.activate_window()
                 })
                 .is_ok()
@@ -3912,11 +4064,11 @@ impl Nimbra {
         cx.defer(move |cx| {
             // Over the main window, on its display.
             let (display_id, bounds) =
-                crate::popup::over_main_window(gpui::size(to_screen(860.), to_screen(620.)), cx);
+                crate::popup::over_main_window(crate::ui::window_size((860., 620.), cx), cx);
             let me = owner.clone();
             let opened = cx.open_window_sync(
                 gpui::WindowOptions {
-                    window_min_size: Some(gpui::size(to_screen(720.), to_screen(480.))),
+                    window_min_size: Some(crate::ui::window_size((720., 480.), cx)),
                     ..crate::ui::app_window(
                         t!("app-settings-window"),
                         gpui::WindowBounds::Windowed(bounds),
@@ -3932,6 +4084,9 @@ impl Nimbra {
                         }
                         if page {
                             settings.open_account_page(account);
+                        }
+                        if let Some(focus) = focus {
+                            settings.focus_setting(focus, cx);
                         }
                         settings
                     })
@@ -3988,7 +4143,7 @@ impl Nimbra {
                 .iter()
                 .find(|a| a.id == out.account)
                 .map(|a| a.email.clone());
-            self.notice = Some(match whose {
+            self.say_failure(match whose {
                 Some(whose) => t!("app-other-sign-in-expired", whose = whose),
                 None => t!("app-another-sign-in-expired"),
             });
@@ -4001,6 +4156,7 @@ impl Nimbra {
             // sign-in checks) opens it where it was. Only signing out or removing the
             // account deletes it.
             self.store = None;
+            self.inbox_rows_saved = None;
             self.checks.forget();
             self.offline = false;
             self.stop_retrying();
@@ -4028,7 +4184,7 @@ impl Nimbra {
             self.selected = 0;
             self.palette = false;
             self.status = Status::SignedOut;
-            self.notice = Some(if self.is_microsoft(&self.account_id) {
+            self.say_failure(if self.is_microsoft(&self.account_id) {
                 t!("app-microsoft-expired")
             } else if self.jmap_password(&self.account_id) {
                 t!("app-password-refused")
@@ -4048,7 +4204,7 @@ impl Nimbra {
             self.status = Status::Failed(error_text(&error).into());
         // A rate limit while mail is shown: what asked is tried again later, quietly.
         } else if !self.limited(&self.account_id, &error) {
-            self.notice = Some(error_text(&error).into());
+            self.say_failure(error_text(&error));
         }
         cx.notify();
     }
@@ -4173,6 +4329,8 @@ impl Nimbra {
     }
 
     fn step(&mut self, delta: isize, cx: &mut Context<Self>) {
+        // A key moved the keys: where they are shows (`ui::focus_edge`) until a click.
+        crate::ui::set_keyboard_focus(true);
         if self.palette {
             self.palette_step(delta, cx);
         } else if self.pane == Pane::Sidebar {
@@ -4664,7 +4822,13 @@ impl Nimbra {
         // screen coming in one part after another.
         let welcome = self.status == Status::SignedOut && self.settings.accounts.is_empty();
         // On it, the providers' cards (Add account's), in place of a button that opens them.
-        let cards = welcome.then(|| self.welcome_choices(t, cx)).flatten();
+        let layout = StatusLayout::at(self.status_width());
+        // The cards' column: 560 wide, or the pane's width less its sides in a narrow tile
+        // (a definite width: one in percent left them as wide as their words).
+        let column = (self.status_width() - 2. * layout.side).clamp(0., 560.);
+        let cards = welcome
+            .then(|| self.welcome_choices(t, column, cx))
+            .flatten();
         let message = if cards.is_some() {
             t!("app-welcome-private")
         } else {
@@ -4686,15 +4850,22 @@ impl Nimbra {
                 element
             }
         };
-        let icon = welcome.then(|| enter(0, welcome_icon(t, motion)));
+        let icon = welcome.then(|| enter(0, welcome_icon(t, motion, layout.welcome_icon())));
+        // Narrow (a tiling window manager's tile): the buttons one above the other, as wide
+        // as each other; a little wider, side by side and wrapping when they must.
+        let stacked = !welcome && StatusLayout::at(self.status_width()).stacked;
         let action_row = action.map(|label| {
             div()
-                .pt(dp(10.))
+                .when(welcome, |d| d.pt(dp(10.)))
                 .flex()
                 .gap(dp(8.))
+                .when(!welcome, |d| d.flex_wrap().justify_center())
+                .when(stacked, |d| d.flex_col().w_full().max_w(dp(280.)))
                 .child(crate::ui::glow(
                     button(t, ButtonKind::Primary, &label, None)
+                        .when(stacked, |d| d.justify_center())
                         .id("status-action")
+                        .a11y_button(label.clone())
                         .press_soft()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if matches!(this.status, Status::Failed(_)) {
@@ -4717,7 +4888,9 @@ impl Nimbra {
                             &t!("app-status-other-address"),
                             None,
                         )
+                        .when(stacked, |d| d.justify_center())
                         .id("status-other")
+                        .a11y_button(t!("app-status-other-address"))
                         .press_soft()
                         .on_click(
                             cx.listener(|this, _, _, cx| this.open_account_sheet_for_address(cx)),
@@ -4743,6 +4916,8 @@ impl Nimbra {
                     .child(
                         div()
                             .id(id)
+                            .role(gpui::Role::Link)
+                            .aria_label(label.clone())
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(accent)
                             .cursor_pointer()
@@ -4771,35 +4946,340 @@ impl Nimbra {
                 ),
                 _ => div().into_any_element(),
             });
-        div()
-            .flex_1()
-            .min_w(dp(0.))
-            .h_full()
+        if welcome {
+            // Centred in the pane while it fits; in a short or narrow tile it scrolls, the
+            // icon and title step down and the cards take the width there is.
+            let content = div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(dp(14.))
+                // A title too long for one line wraps centred, clear of the pane's edges.
+                .px(dp(layout.side))
+                .text_center()
+                .children(icon)
+                .child(empty_heading(
+                    enter(
+                        1,
+                        title_text(&title, layout.welcome_title(), t.text).into_any_element(),
+                    ),
+                    enter(
+                        2,
+                        empty_line(message, t.text2)
+                            .max_w(dp(560.))
+                            .text_center()
+                            .into_any_element(),
+                    ),
+                ))
+                .children(action_row.map(|row| enter(3, row)))
+                .children(cards.map(|cards| {
+                    enter(
+                        3,
+                        div()
+                            .pt(dp(10.))
+                            .w_full()
+                            .min_w(dp(0.))
+                            .flex()
+                            .flex_col()
+                            .items_center()
+                            .child(cards)
+                            .into_any_element(),
+                    )
+                }))
+                .children(google_link.map(|link| enter(4, link)));
+            div()
+                .id("status-welcome")
+                .debug_selector(|| "status-welcome".into())
+                .relative()
+                .flex_1()
+                .min_w(dp(0.))
+                .h_full()
+                .overflow_hidden()
+                .bg(t.surface)
+                .child(
+                    div()
+                        .id("status-welcome-scroll")
+                        .absolute()
+                        .inset_0()
+                        .overflow_y_scroll()
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .items_center()
+                                .w_full()
+                                .min_h(gpui::relative(1.))
+                                .py(dp(32.))
+                                .child(div().flex_1())
+                                .child(content)
+                                .child(div().flex_1()),
+                        ),
+                )
+                .into_any_element()
+        } else {
+            self.status_pane(
+                t,
+                title,
+                message,
+                self.status_hero(t),
+                action_row,
+                google_link,
+            )
+            .into_any_element()
+        }
+    }
+
+    /// The pane's width, for the status screen's layout (`StatusLayout`): the window's,
+    /// less the room the sidebar takes (there is no list on this screen).
+    fn status_width(&self) -> f32 {
+        self.frame.map_or(f32::MAX, |f| {
+            from_screen(f.size.width) - self.sidebar_width(0.)
+        })
+    }
+
+    /// The status screen's tile: who it signs in with (Google's or Microsoft's logo), or
+    /// what it is doing (a key for a password or token, the alert on a failure, a lock
+    /// while it waits for the keyring, the inbox while it fetches), with a turning badge
+    /// while it waits on something.
+    fn status_hero(&self, t: &Theme) -> StatusHero {
+        let microsoft = self.is_microsoft(&self.account_id);
+        let jmap = self.kind_of(&self.account_id) == Some(AccountKind::Jmap);
+        let google = !microsoft && !jmap && !self.own_servers();
+        let glyph = |name: &'static str, color: Hsla| StatusHero {
+            face: StatusFace::Icon(name),
+            color,
+            busy: false,
+        };
+        let logo = |face: StatusFace| StatusHero {
+            face,
+            color: t.violet,
+            busy: false,
+        };
+        match &self.status {
+            Status::SignedOut | Status::SigningIn => {
+                let mut hero = if microsoft {
+                    logo(StatusFace::Microsoft)
+                } else if google {
+                    logo(StatusFace::Google)
+                } else {
+                    glyph("key", t.violet)
+                };
+                hero.busy = self.status == Status::SigningIn;
+                hero
+            }
+            Status::Failed(_) => glyph("alert", t.amber),
+            _ if self.waiting_for_keychain() => StatusHero {
+                busy: true,
+                ..glyph("lock", t.violet)
+            },
+            _ => StatusHero {
+                busy: true,
+                ..glyph("inbox", t.violet)
+            },
+        }
+    }
+
+    /// The status screen past the welcome: as an empty Space's pane, a wash and a glowing
+    /// tile over the headline and its line, then what to do. It fits any width a tiling
+    /// window manager gives it: the tile and headline step down, the buttons stack, and
+    /// the pane scrolls when it is shorter than what it holds.
+    fn status_pane(
+        &self,
+        t: &Theme,
+        title: SharedString,
+        message: SharedString,
+        hero: StatusHero,
+        action_row: Option<AnyElement>,
+        google_link: Option<AnyElement>,
+    ) -> impl IntoElement {
+        let layout = StatusLayout::at(self.status_width());
+        let (side, radius, glyph, title_size) = if layout.small {
+            (56., 18., 26., 19.)
+        } else {
+            (72., 22., 32., 22.)
+        };
+        let color = hero.color;
+        let face = match hero.face {
+            StatusFace::Icon(name) => (
+                empty_space::Face::Tinted,
+                icon(name, glyph, empty_space::hero_ink(color)).into_any_element(),
+            ),
+            StatusFace::Google => (
+                empty_space::Face::Raised,
+                gpui::img(add_account::GOOGLE_LOGO.clone())
+                    .size(dp(glyph))
+                    .into_any_element(),
+            ),
+            StatusFace::Microsoft => (
+                empty_space::Face::Raised,
+                add_account::microsoft_logo((glyph / 2.).floor() - 1.).into_any_element(),
+            ),
+        };
+        let badge = hero.busy.then(|| {
+            div()
+                .absolute()
+                .right(dp(-6.))
+                .bottom(dp(-6.))
+                .size(dp(24.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .bg(t.raised)
+                .border_1()
+                .border_color(t.border_strong)
+                .shadow(vec![shadow(
+                    c(0x000000, if t.dark { 0.35 } else { 0.12 }),
+                    4.,
+                    12.,
+                    -2.,
+                )])
+                .child(crate::ui::spinning(
+                    icon("loader-circle", 13., t.text2),
+                    Duration::from_millis(1100),
+                ))
+        });
+        let tile = empty_space::hero_tile(t, color, (side, radius), !layout.small, face.0, face.1)
+            .children(badge);
+        // The wash: from the top, gone at 55% of the height.
+        let wash = div().absolute().inset_0().bg(gpui::linear_gradient(
+            180.,
+            gpui::linear_color_stop(color.opacity(if t.dark { 0.05 } else { 0.10 }), 0.),
+            gpui::linear_color_stop(color.opacity(0.), 0.55),
+        ));
+        let heading = title_text(&title, title_size, t.text)
+            .id("status-title")
+            .role(gpui::Role::Heading)
+            .aria_level(1)
+            .aria_label(title.clone())
+            .max_w(dp(STATUS_COLUMN))
+            .text_center();
+        let line = empty_line(message.clone(), t.text2)
+            .id("status-line")
+            .role(gpui::Role::Paragraph)
+            .aria_label(message)
+            .max_w(dp(STATUS_COLUMN))
+            .text_center();
+        let content = div()
+            .debug_selector(|| "status-content".into())
             .flex()
             .flex_col()
             .items_center()
-            .justify_center()
-            .gap(dp(14.))
-            // A title too long for one line wraps centred, clear of the pane's edges.
-            .px(dp(EMPTY_SIDE))
-            .text_center()
+            .w_full()
+            .px(dp(layout.side))
+            .child(tile)
+            .child(div().h(dp(if layout.small { 20. } else { 26. })))
+            .child(heading)
+            .child(div().h(dp(8.)))
+            .child(line)
+            .children(action_row.map(|row| {
+                div()
+                    .pt(dp(if layout.small { 20. } else { 26. }))
+                    .w_full()
+                    .flex()
+                    .justify_center()
+                    .child(row)
+            }))
+            .children(google_link);
+        div()
+            .id("status-pane")
+            .debug_selector(|| "status-pane".into())
+            .relative()
+            .flex_1()
+            .min_w(dp(0.))
+            .h_full()
+            .overflow_hidden()
             .bg(t.surface)
-            .children(icon)
-            .child(empty_heading(
-                enter(1, title_text(&title, 34., t.text).into_any_element()),
-                enter(
-                    2,
-                    empty_line(message, t.text2)
-                        .max_w(dp(560.))
-                        .text_center()
-                        .into_any_element(),
-                ),
-            ))
-            .children(action_row.map(|row| enter(3, row)))
-            .children(
-                cards.map(|cards| enter(3, div().pt(dp(10.)).child(cards).into_any_element())),
+            .child(wash)
+            .child(
+                div()
+                    .id("status-scroll")
+                    .absolute()
+                    .inset_0()
+                    .overflow_y_scroll()
+                    .child(
+                        // At least the pane's height, the content centred in it; taller
+                        // than the pane, it scrolls from the top.
+                        div()
+                            .flex()
+                            .flex_col()
+                            .items_center()
+                            .w_full()
+                            .min_h(gpui::relative(1.))
+                            .py(dp(40.))
+                            .child(div().flex_1())
+                            .child(content)
+                            .child(div().flex_1()),
+                    ),
             )
-            .children(google_link.map(|link| enter(4, link)))
+    }
+}
+
+/// What the status screen's tile shows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum StatusFace {
+    Icon(&'static str),
+    Google,
+    Microsoft,
+}
+
+/// The status screen's tile: its face, its colour (the halo and the wash), and whether a
+/// turning badge says it waits on something.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct StatusHero {
+    face: StatusFace,
+    color: Hsla,
+    busy: bool,
+}
+
+/// The widest the status screen's headline and line get.
+const STATUS_COLUMN: f32 = 460.;
+
+/// How the status screen is laid out at a pane's width (design points).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct StatusLayout {
+    /// The tile and the headline at their smaller size.
+    small: bool,
+    /// The buttons one above the other, as wide as the column.
+    stacked: bool,
+    /// The least room at the pane's sides.
+    side: f32,
+}
+
+impl StatusLayout {
+    /// The welcome's app icon: smaller in a narrow pane.
+    fn welcome_icon(self) -> f32 {
+        if self.stacked {
+            80.
+        } else if self.small {
+            96.
+        } else {
+            112.
+        }
+    }
+
+    /// The welcome's title: smaller in a narrow pane.
+    fn welcome_title(self) -> f32 {
+        if self.stacked {
+            24.
+        } else if self.small {
+            28.
+        } else {
+            34.
+        }
+    }
+
+    fn at(width: f32) -> Self {
+        StatusLayout {
+            small: width < 480.,
+            stacked: width < 380.,
+            side: if width < 380. {
+                20.
+            } else {
+                EMPTY_SIDE.min(width / 10.)
+            },
+        }
     }
 }
 
@@ -4832,25 +5312,25 @@ fn welcome_entrance(part: usize, element: AnyElement) -> AnyElement {
 
 /// The app icon over a soft glow that slowly breathes (still when the Mac asks for less
 /// motion).
-fn welcome_icon(t: &Theme, motion: bool) -> AnyElement {
-    const SIZE: f32 = 112.;
+fn welcome_icon(t: &Theme, motion: bool, size: f32) -> AnyElement {
+    let scale = size / 112.;
     let image = gpui::img(if t.dark {
         settings_window::APP_ICON_DARK.clone()
     } else {
         settings_window::APP_ICON.clone()
     })
     .size_full();
-    let glow = |level: f32| {
+    let glow = move |level: f32| {
         shadow(
             c(crate::theme::primary().0, 0.28 + 0.2 * level),
-            16.,
-            40. + 16. * level,
-            -8.,
+            16. * scale,
+            (40. + 16. * level) * scale,
+            -8. * scale,
         )
     };
     let icon = div()
-        .size(dp(SIZE))
-        .rounded(dp(SIZE / 4.))
+        .size(dp(size))
+        .rounded(dp(size / 4.))
         .shadow(vec![glow(0.)])
         .child(image);
     let icon = if motion {
@@ -4887,6 +5367,8 @@ impl Render for Nimbra {
         self.ai_card_follow(cx);
         // Another conversation opens at its top, not where the last one was scrolled to.
         self.reader_follow();
+        // Before anything is built: whether to build what only a screen reader needs.
+        crate::a11y::note_listening(window);
         // The main window's own composer (`desk.rs`), whichever window has the keyboard.
         let main = self.on_desk(None, cx, |this, cx| this.render_main(window, cx));
         // A dragged card lands or flies back over everything once let go (`glide.rs`).
@@ -4945,9 +5427,20 @@ impl Nimbra {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
         self.fit_panes(window, cx);
+        if self._stop_lost.is_none() {
+            self._stop_lost = Some(cx.on_focus_lost(window, |this, window, cx| {
+                if window
+                    .focused(cx)
+                    .is_some_and(|focus| this.reader_stops.owns(&focus))
+                {
+                    window.focus(&this.focus, cx);
+                }
+            }));
+        }
         if self._activation.is_none() {
             self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
+                    this.front = None;
                     #[cfg(target_os = "macos")]
                     crate::notify::refresh_settings();
                     this.apple_contacts_activated(cx);
@@ -5126,6 +5619,7 @@ impl Nimbra {
             .filter(|_| crate::integration::app_is_active() && crate::blur::is_visible(window));
         if notice != self.notice_shown {
             self.notice_shown = notice.clone();
+            self.forget_gone_failure();
             let room = from_screen(window.bounds().size.width);
             let action = self
                 .notice_action
@@ -5179,13 +5673,16 @@ impl Nimbra {
             && self.pull == 0.;
         let reading = self.reader_loading();
         let searching = self.finder_open && self.finder_coming.server;
-        if self.zero_line.update(zero_waiting_now)
-            | self.checking_line.update(checking)
-            | self.reader_line.update(reading)
-            | self.finder_line.update(searching)
-        {
-            window.request_animation_frame();
-        }
+        let at = [
+            self.zero_line.update(zero_waiting_now),
+            self.checking_line.update(checking),
+            self.reader_line.update(reading),
+            self.finder_line.update(searching),
+        ]
+        .into_iter()
+        .flatten()
+        .min();
+        crate::ui::redraw_at(at, &mut self.line_timer, cx);
         self.frame = Some(crate::csd::content_bounds(window));
         // The update's progress stays on screen while Nimbra is the app in use. Asked of the
         // app, not of its key window: opening or clicking the card itself moves the key
@@ -5296,6 +5793,9 @@ impl Nimbra {
                 "Mail"
             })
             .track_focus(&self.focus)
+            // The node that holds keyboard focus in the main window: it needs a role to be
+            // in the tree, or GPUI ignores the selected row's `aria_active_descendant`.
+            .role(gpui::Role::Group)
             // A Space's menu takes the arrows, Return and Esc before anything else does.
             .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                 if (this.space_menu.is_some() && this.space_menu_key(&event.keystroke, cx))
@@ -5312,6 +5812,42 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &First, _, cx| this.step_to_end(false, cx)))
             .on_action(cx.listener(|this, _: &Last, _, cx| this.step_to_end(true, cx)))
             .on_action(cx.listener(|this, _: &FocusSidebar, _, cx| this.focus_sidebar(cx)))
+            // The context menu, the Unread filter and the sidebar's order by key.
+            .map(|d| keyboard_menus::on_keys(d, cx))
+            // Tab: into the open conversation and through it (`reader_keys`).
+            // The reading pane is drawn again for its ring (it is a cached view).
+            .on_action(
+                cx.listener(|this, _: &reader_keys::IntoReader, window, cx| {
+                    if this.reader_stops.enter(true, window, cx) {
+                        this.notify_reader(cx);
+                    }
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &reader_keys::IntoReaderLast, window, cx| {
+                    if this.reader_stops.enter(false, window, cx) {
+                        this.notify_reader(cx);
+                    }
+                }),
+            )
+            .on_action(cx.listener(|this, _: &reader_keys::StopNext, window, cx| {
+                if !this.reader_stops.step(true, window, cx) {
+                    window.focus(&this.focus, cx);
+                }
+                this.notify_reader(cx);
+            }))
+            .on_action(cx.listener(|this, _: &reader_keys::StopPrev, window, cx| {
+                if !this.reader_stops.step(false, window, cx) {
+                    window.focus(&this.focus, cx);
+                }
+                this.notify_reader(cx);
+            }))
+            // A click puts the reader's focus ring away until a key moves the keys again.
+            .capture_any_mouse_down(|_, window, _| {
+                if crate::ui::set_keyboard_focus(false) {
+                    window.refresh();
+                }
+            })
             .on_action(cx.listener(|this, _: &OpenSidebarRow, _, cx| {
                 if this.space_band_cursor().is_some() && !this.palette {
                     // In the Space switcher: the next Space.
@@ -5581,6 +6117,12 @@ impl Nimbra {
                     this.close_news(cx);
                 } else if this.account_sheet_over_main() {
                     this.close_account_sheet(cx);
+                } else if this.dismiss_notice(cx) {
+                    // The notice at the bottom, before the panes (`menus::notices`).
+                } else if this.reader_stops.has_focus(window) {
+                    // On a stop in the open conversation: the keys go back to the list.
+                    window.focus(&this.focus, cx);
+                    this.notify_reader(cx);
                 } else if this.pane == Pane::Sidebar && !this.palette {
                     this.leave_sidebar(cx);
                 } else if !this.picked.is_empty() && !this.palette {
@@ -5745,6 +6287,8 @@ impl Nimbra {
                 d.child(
                     div()
                         .id("offline-dot")
+                        .role(gpui::Role::Image)
+                        .aria_label(self.offline_label())
                         .absolute()
                         .left(dp(8.))
                         .top(dp(22.))
@@ -5894,7 +6438,7 @@ impl Nimbra {
             .when(self.palette && !empty, |d| d.child(self.palette(&t, cx)))
             .when(
                 self.compose.is_some() && !composing_elsewhere && !self.compose_docked(),
-                |d| d.child(self.compose_view(&t, viewport, None, cx)),
+                |d| d.child(self.compose_view(&t, viewport, None, false, cx)),
             )
             .when(self.new_label.is_some(), |d| {
                 d.child(self.new_label_view(&t, cx))

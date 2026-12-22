@@ -18,6 +18,7 @@ sidebar-offline-detail = Zmiany są zachowywane i wysyłane, gdy połączenie wr
 
 sidebar-search = Szukaj w poczcie
 sidebar-clear-search = Wyczyść wyszukiwanie
+sidebar-tree-a11y = Skrzynki
 
 ## Section titles, drawn in capitals
 

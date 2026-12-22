@@ -18,6 +18,7 @@ sidebar-offline-detail = 변경 사항은 보관되었다가 연결되면 전송
 
 sidebar-search = 메일 검색
 sidebar-clear-search = 검색 지우기
+sidebar-tree-a11y = 편지함
 
 ## Section titles, drawn in capitals
 

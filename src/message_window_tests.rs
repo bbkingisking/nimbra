@@ -2,8 +2,11 @@
 //! then the same keys as in the main window, sent to that window.
 
 use super::*;
-use crate::app::app_tests::{asked_of, launched_with, open_the_top, rows, server_with};
+use crate::app::app_tests::{
+    asked_of, fake_provider, launched_with, open_the_top, rows, server_with, signed_in_to,
+};
 use gpui::{VisualTestContext, WindowHandle};
+use nimbra_core::testing::Fake;
 
 /// `o` in the app's window: the open thread (the top one, if none is yet) in a window of
 /// its own.
@@ -283,4 +286,283 @@ fn an_answer_in_the_window_takes_the_place_of_its_reply_there_and_the_main_windo
         Some(("mira@example.com".to_string(), String::new())),
         "the main window's message as it was"
     );
+}
+
+#[test]
+fn a_thread_is_known_by_its_key_without_making_one() {
+    let row = |id: Option<&str>, subject: &str| {
+        Mail::from(nimbra_core::listing::Row {
+            id: id.map(str::to_string),
+            subject: subject.into(),
+            ..Default::default()
+        })
+    };
+    for mail in [row(Some("t1"), "Lunch"), row(None, "Lunch")] {
+        for key in ["t1", "Lunch", "t2"] {
+            assert_eq!(has_key(&mail, key), key_of(&mail) == key, "{key}");
+        }
+    }
+}
+
+/// An attached message that does not open (here the fake server's `file`, which is no
+/// email) says so over the window it was clicked in: the main window may be behind it.
+#[test]
+fn an_attached_message_that_does_not_open_says_so_over_its_window() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let window = open_in_window(&nimbra, cx);
+    let postacert = mail::Attachment {
+        message_id: "w1".into(),
+        attachment_id: "2".into(),
+        name: "postacert.eml".into(),
+        mime: "message/rfc822".into(),
+        size: 4,
+        rfc_message_id: None,
+    };
+    let over: gpui::AnyWindowHandle = window.into();
+    nimbra.update(cx, |n, cx| {
+        n.fetch_attachment(postacert, None, reading::Fetch::Open, Some(over), cx)
+    });
+    cx.run_until_parked();
+    let said = t!("system-eml-unreadable", name = "postacert.eml");
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.window_notice, Some((over, said.clone())));
+        assert_eq!(n.notice, None, "not in the main window");
+        assert!(n.attachment_busy.is_empty());
+    });
+    // Once that window is gone, a notice is the main window's again.
+    nimbra.update(cx, |n, cx| {
+        n.close_window_notice(cx);
+        n.message_windows.clear();
+        n.say_in(Some(over), said.clone());
+    });
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.window_notice, None);
+        assert_eq!(n.notice, Some(said));
+    });
+}
+
+/// The certified message inside an Italian PEC envelope (`postacert.eml`): a signed
+/// invoice (`.xml.p7m`) and two small files. As core's own PEC test has it.
+const POSTACERT: &str = "Date: Mon, 21 Dec 2026 10:15:00 +0100\n\
+     From: Mario Rossi <mario.rossi@pec.example.it>\n\
+     To: anna.bianchi@pec.example.it\n\
+     Subject: Fattura 42\n\
+     Message-ID: <fattura-42@pec.example.it>\n\
+     MIME-Version: 1.0\n\
+     Content-Type: multipart/mixed; boundary=\"----=_Part_7_1.1700000000000\"\n\
+     \n\
+     ------=_Part_7_1.1700000000000\n\
+     Content-Type: text/plain; charset=UTF-8\n\
+     \n\
+     In allegato la fattura.\n\
+     ------=_Part_7_1.1700000000000\n\
+     Content-Type: application/pkcs7-mime; name=\"IT01234567890_00042.xml.p7m\"\n\
+     Content-Transfer-Encoding: base64\n\
+     Content-Disposition: attachment; filename=\"IT01234567890_00042.xml.p7m\"\n\
+     \n\
+     MIIBAAYJKoZIhvcNAQcCoA==\n\
+     ------=_Part_7_1.1700000000000\n\
+     Content-Type: text/xml; name=\"metadati.xml\"\n\
+     Content-Disposition: attachment; filename=\"metadati.xml\"\n\
+     \n\
+     <metadati/>\n\
+     ------=_Part_7_1.1700000000000\n\
+     Content-Type: text/plain; name=\"note.txt\"\n\
+     Content-Disposition: attachment; filename=\"note.txt\"\n\
+     \n\
+     note\n\
+     ------=_Part_7_1.1700000000000--\n";
+
+/// A PEC envelope as Legalmail and other providers send it, with CRLFs: the provider's
+/// detached signature (here not a real one) over a notice, the certified message
+/// (`postacert.eml`) and its data (`daticert.xml`).
+fn pec_envelope() -> Vec<u8> {
+    let (outer, inner) = (
+        "----1D2E221CB4D59BAF8A8200BA3CCA9E55",
+        "----=_Part_1_1234.1700000000000",
+    );
+    format!(
+        "From: \"Per conto di: mario.rossi@pec.example.it\" <posta-certificata@pec.example.it>\n\
+         To: anna.bianchi@pec.example.it\n\
+         Subject: POSTA CERTIFICATA: Fattura 42\n\
+         Date: Mon, 21 Dec 2026 10:15:02 +0100\n\
+         Message-ID: <opec-42@pec.example.it>\n\
+         X-Trasporto: posta-certificata\n\
+         MIME-Version: 1.0\n\
+         Content-Type: multipart/signed; protocol=\"application/pkcs7-signature\"; \
+         micalg=\"sha-256\"; boundary=\"{outer}\"\n\
+         \n\
+         This is an S/MIME signed message\n\
+         \n\
+         --{outer}\n\
+         Content-Type: multipart/mixed; boundary=\"{inner}\"\n\
+         \n\
+         This is a multi-part message in MIME format.\n\
+         --{inner}\n\
+         Content-Type: multipart/alternative; boundary=\"{inner}-alt\"\n\
+         \n\
+         --{inner}-alt\n\
+         Content-Type: text/plain; charset=iso-8859-1\n\
+         \n\
+         Messaggio di posta certificata\n\
+         --{inner}-alt\n\
+         Content-Type: text/html; charset=iso-8859-1\n\
+         \n\
+         <html><body>Messaggio di posta certificata</body></html>\n\
+         --{inner}-alt--\n\
+         --{inner}\n\
+         Content-Type: message/rfc822; name=\"postacert.eml\"\n\
+         Content-Disposition: inline; filename=\"postacert.eml\"\n\
+         \n\
+         {POSTACERT}\
+         --{inner}\n\
+         Content-Type: application/xml; name=\"daticert.xml\"\n\
+         Content-Disposition: inline; filename=\"daticert.xml\"\n\
+         \n\
+         <postacert tipo=\"posta-certificata\"/>\n\
+         --{inner}--\n\
+         \n\
+         --{outer}\n\
+         Content-Type: application/pkcs7-signature; name=\"smime.p7s\"\n\
+         Content-Transfer-Encoding: base64\n\
+         Content-Disposition: attachment; filename=\"smime.p7s\"\n\
+         \n\
+         MIIBAAYJKoZIhvcNAQcCoA==\n\
+         --{outer}--\n"
+    )
+    .replace('\n', "\r\n")
+    .into_bytes()
+}
+
+/// `Fake` whose thread `pec` is the PEC envelope `self.1`, read and downloaded from as an
+/// account does (`mime`).
+struct Pec(Arc<Fake>, Vec<u8>);
+
+impl mail::Provider for Pec {
+    fake_provider!(but threads and downloads);
+
+    fn thread(&self, id: &str) -> anyhow::Result<Vec<mail::Message>> {
+        if id != "pec" {
+            return self.0.thread(id);
+        }
+        let keys = crate::smime::Keys::none();
+        let message = nimbra_core::mime::message(&self.1, "pec-1", &mail::Receiver::Nobody, &keys)
+            .ok_or_else(|| anyhow::anyhow!("not a message"))?;
+        Ok(vec![message])
+    }
+    fn download(&self, _: &str, attachment_id: &str) -> anyhow::Result<Vec<u8>> {
+        nimbra_core::mime::attachment(&self.1, attachment_id, &crate::smime::Keys::none())
+            .ok_or_else(|| anyhow::anyhow!("no such file"))
+    }
+    fn save_draft(
+        &self,
+        id: Option<&str>,
+        outgoing: &mail::Outgoing,
+    ) -> anyhow::Result<mail::SavedDraft> {
+        self.0.save_draft(id, outgoing)
+    }
+    fn send_draft(&self, id: &str, outgoing: &mail::Outgoing) -> anyhow::Result<()> {
+        self.0.send_draft(id, outgoing)
+    }
+    fn keep_as_draft(
+        &self,
+        id: Option<&str>,
+        outgoing: &mail::Outgoing,
+    ) -> anyhow::Result<mail::SavedDraft> {
+        self.0.keep_as_draft(id, outgoing)
+    }
+    fn send_message(&self, outgoing: &mail::Outgoing) -> anyhow::Result<()> {
+        self.0.send_message(outgoing)
+    }
+}
+
+/// Issue #1051: a PEC message opened from the list, and a click on its certified message
+/// (`postacert.eml`), in the reading pane or in the PEC's own window (`in_window`): the
+/// certified message opens in a window of its own, and shows.
+fn certified_email_opened_from_a_pec(in_window: bool) {
+    let me = "anna.bianchi@pec.example.it";
+    let fake = Fake::new(me);
+    fake.add(Fake::thread("pec", &["INBOX"], 1_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in_to(&mut app, me, Arc::new(Pec(fake, pec_envelope())));
+    open_the_top(cx);
+    let shown_in = in_window.then(|| gpui::AnyWindowHandle::from(open_in_window(&nimbra, cx)));
+    let (files, account, before) = nimbra.read_with(cx, |n, _| {
+        let m = &n.mails[n.selected];
+        let files = m.header.attachments.clone();
+        (files, m.account.clone(), n.message_windows.len())
+    });
+    let names: Vec<&str> = files.iter().map(|a| a.name.as_str()).collect();
+    assert_eq!(names, ["postacert.eml", "daticert.xml"]);
+    // What a click on its card does. (The notice before it says the tests' web views can't
+    // show the envelope's HTML.)
+    nimbra.update(cx, |n, cx| {
+        n.notice = None;
+        n.fetch_attachment(
+            files[0].clone(),
+            account.as_deref(),
+            reading::Fetch::Open,
+            shown_in,
+            cx,
+        )
+    });
+    cx.run_until_parked();
+    let opened = nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.notice, None);
+        assert_eq!(n.window_notice, None);
+        assert!(n.attachment_busy.is_empty());
+        assert_eq!(n.message_windows.len(), before + 1);
+        *n.message_windows.last().expect("a window of its own")
+    });
+    let (subject, seen) = opened
+        .update(cx, |w, _, cx| {
+            (
+                w.mail(cx).shown_subject().to_string(),
+                w.unseen_since.is_none(),
+            )
+        })
+        .expect("the window is open");
+    assert_eq!(subject, "Fattura 42");
+    assert!(seen, "the window shows");
+}
+
+#[test]
+fn a_pecs_certified_email_opens_from_the_reading_pane_in_a_window_of_its_own() {
+    certified_email_opened_from_a_pec(false);
+}
+
+#[test]
+fn a_pecs_certified_email_opens_from_the_pecs_window_in_a_window_of_its_own() {
+    certified_email_opened_from_a_pec(true);
+}
+
+#[test]
+fn an_assistant_is_told_the_window_used_last_is_where_the_email_is_open() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let window = open_in_window(&nimbra, cx);
+    let shown = |nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext| {
+        nimbra.update(cx, |n, cx| {
+            let screen = n.on_screen(cx);
+            (screen.open.map(|s| s.thread), screen.in_own_window)
+        })
+    };
+    cx.cx
+        .update_window(window.into(), |_, window, _| window.activate_window())
+        .expect("the window is open");
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx), (Some("w1".to_string()), true));
+    // Back in the main window: its reader's conversation (the same one here).
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx), (Some("w1".to_string()), false));
+    // The window used last, closed: the main window's again.
+    cx.cx
+        .update_window(window.into(), |_, window, _| window.activate_window())
+        .expect("the window is open");
+    cx.run_until_parked();
+    keys(window, cx, "e");
+    assert!(!is_open(window, cx));
+    assert!(!shown(&nimbra, cx).1);
 }

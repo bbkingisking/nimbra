@@ -59,16 +59,18 @@
 
 ## Veçoritë
 
-- **E shpejtë nga natyra.** Rust vendas i vizatuar në GPU, pa Electron. Hapet drejt e te posta juaj.
-- **Një tast për gjithçka.** `E` e kryer, `H` shtyj, `R` përgjigju, `/` kërko, dhe `⌘K` gjen çdo veprim.
-- **Të gjitha llogaritë në një kuti hyrëse.** Gmail, Microsoft, IMAP dhe JMAP, me një kërkim të vetëm në të gjitha.
-- **Hapësira.** Gruponi llogaritë tuaja në Puna, Personale e të tjera, secila me kutinë e vet hyrëse, kërkimin dhe menynë Nga, dhe kaloni nga njëra te tjetra me një rrëshqitje ose një tast.
-- **Kutia hyrëse e ndarë.** Kryesore, Përditësime, Promovime dhe Sociale të Gmail-it, secila me numëruesin e vet.
-- **Shtyrje dhe kujtesa,** zhbërje e dërgimit dhe dërgim më vonë, në çdo llogari.
-- **Posta juaj mbetet në kompjuterin tuaj,** e enkriptuar, dhe funksionon edhe pa internet.
-- **Punon me asistentin tuaj.** Claude, Cursor ose çdo aplikacion MCP, në llogaritë që lejoni.
-- **E çelët dhe e errët,** me email-et e errësuara për t’u përshtatur.
-- **Flet gjuhën tuaj,** atë të sistemit tuaj.
+- **E shpejtë nga natyra.** Rust vendas në GPU, pa Electron.
+- **Një tast për gjithçka.** `E` e kryer, `H` shtyj, `R` përgjigju, `⌘K` çdo veprim.
+- **Të gjitha llogaritë, një kuti.** Gmail, Microsoft, IMAP dhe JMAP, një kërkim.
+- **[Hapësira](https://nimbra.me/spaces).** Puna, Personale e më shumë, secila me kutinë e vet.
+- **Kutia hyrëse e ndarë.** Kryesore, Përditësime, Promovime, Sociale.
+- **Shtyrje dhe kujtesa,** zhbërje e dërgimit dhe dërgim më vonë.
+- **Private.** Posta mbetet në kompjuterin tuaj, e enkriptuar, edhe pa internet.
+- **[Ndihmë shkrimi me AI](https://nimbra.me/ai).** Me modelin që zgjidhni, e fikur deri sa ta doni.
+- **[Asistentë](https://nimbra.me/assistants).** Claude, Cursor ose çdo aplikacion MCP, në llogaritë që lejoni.
+- **E çelët dhe e errët,** me email-e të errësuara në përputhje.
+- **Flet gjuhën tuaj,** atë të sistemit.
+- **[I qasshëm për të gjithë](https://nimbra.me/accessibility).** Lexues ekrani dhe tastierë, kudo.
 
 [Gjithçka që bën](../../docs/guide.md#features)
 

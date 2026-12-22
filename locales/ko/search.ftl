@@ -55,3 +55,12 @@ search-hint-account = 계정
 search-hint-close = 닫기
 search-trash-and-spam = 휴지통 및 스팸
 search-trash-and-spam-tip = 휴지통과 스팸도 검색
+
+# For screen readers: the search panel and its field, its list of results, and how many
+# conversations it lists, said as it changes.
+search-a11y = 메일 검색
+search-results-a11y = 결과
+search-count-a11y =
+    { $n ->
+       *[other] 대화 { $n }개를 찾음
+    }

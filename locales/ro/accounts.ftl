@@ -173,3 +173,9 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = Folosiți { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Aveți încredere în acest certificat
+accounts-incoming-port-a11y = Port, Primire (IMAP)
+accounts-outgoing-port-a11y = Port, Trimitere (SMTP)
+accounts-incoming-security-a11y = Securitate, Primire (IMAP)
+accounts-outgoing-security-a11y = Securitate, Trimitere (SMTP)
+accounts-outgoing-user-name-a11y = Nume de utilizator, Trimitere (SMTP)
+accounts-outgoing-password-a11y = Parolă, Trimitere (SMTP)

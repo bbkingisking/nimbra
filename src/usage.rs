@@ -121,10 +121,17 @@ pub fn system_name() -> &'static str {
     }
 }
 
+/// The system's version (`read_system_version`), read once a run: it does not change
+/// while the app runs, and Settings › Diagnostics asks for it as it draws.
+pub fn system_version() -> String {
+    static VERSION: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    VERSION.get_or_init(read_system_version).clone()
+}
+
 /// The system's major version ("26" on a Mac, "11" or "10" on Windows), or empty when it
 /// cannot be read.
 #[cfg(target_os = "macos")]
-pub fn system_version() -> String {
+fn read_system_version() -> String {
     std::process::Command::new("/usr/bin/sw_vers")
         .arg("-productVersion")
         .output()
@@ -136,7 +143,7 @@ pub fn system_version() -> String {
 
 /// Windows 11 still calls itself 10.0; its builds start at 22000.
 #[cfg(target_os = "windows")]
-pub fn system_version() -> String {
+fn read_system_version() -> String {
     use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
     use windows::core::w;
 
@@ -163,7 +170,7 @@ pub fn system_version() -> String {
 
 /// The distribution and its version ("ubuntu 26.04", "fedora 43"), from os-release.
 #[cfg(target_os = "linux")]
-pub fn system_version() -> String {
+fn read_system_version() -> String {
     ["/etc/os-release", "/usr/lib/os-release"]
         .iter()
         .find_map(|path| std::fs::read_to_string(path).ok())
@@ -172,7 +179,7 @@ pub fn system_version() -> String {
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
-pub fn system_version() -> String {
+fn read_system_version() -> String {
     String::new()
 }
 

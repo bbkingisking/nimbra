@@ -14,6 +14,8 @@ use crate::ai::{
     settings::{self as ai_settings, Provider},
 };
 
+use gpui::Role;
+
 /// A tiny text with mistakes, for Try it.
 const TRY_TEXT: &str = "i can definately come tomorow";
 
@@ -106,8 +108,9 @@ impl SettingsWindow {
                 )
                 .label(),
                 &t!("settings-ai-on-detail"),
-                switch(t, settings.on)
-                    .id("ai-on")
+                switch(t, "ai-on", settings.on)
+                    .aria_label(t!("settings-ai-on"))
+                    .aria_description(t!("settings-ai-on-detail"))
                     .stop(self.stops.get("ai-on", cx).round(10.5), t)
                     .on_click(cx.listener(|this, _, _, cx| {
                         ai_settings::change(|s| s.on = !s.on);
@@ -124,13 +127,15 @@ impl SettingsWindow {
         // On, but it can't answer yet: say what's missing. Until it's fixed, none of it shows
         // in the mail.
         if let Some(missing) = settings.missing() {
+            let missing = crate::i18n::lookup(missing.message_key(), None);
             out.push(
                 div()
-                    .child(crate::ui::warning_callout(
-                        t,
-                        &crate::i18n::lookup(missing.message_key(), None),
-                        None,
-                    ))
+                    // What is missing, read out as the page shows it.
+                    .id("ai-missing")
+                    .role(Role::Status)
+                    .aria_live(gpui::Live::Polite)
+                    .aria_label(missing.clone())
+                    .child(crate::ui::warning_callout(t, &missing, None))
                     .into_any_element(),
             );
         }
@@ -165,6 +170,13 @@ impl SettingsWindow {
             )
         };
         let title = t!("settings-ai-provider");
+        // Named for a screen reader by its row: the choice has the row's width.
+        let choice = div()
+            .id("ai-provider-group")
+            .role(Role::Group)
+            .aria_label(t!("settings-ai-provider-label"))
+            .child(choice)
+            .into_any_element();
         out.push(group(
             t,
             Some(&title),
@@ -195,7 +207,12 @@ impl SettingsWindow {
                 div()
                     .px(dp(16.))
                     .py(dp(12.))
-                    .child(meta(where_text, where_color))
+                    .child(
+                        meta(where_text.clone(), where_color)
+                            .id("ai-where")
+                            .role(Role::Label)
+                            .aria_label(where_text),
+                    )
                     .into_any_element(),
             ],
         ));
@@ -210,7 +227,12 @@ impl SettingsWindow {
                     div()
                         .px(dp(16.))
                         .py(dp(12.))
-                        .child(meta(t!("settings-ai-gemini-note"), t.text3))
+                        .child(
+                            meta(t!("settings-ai-gemini-note"), t.text3)
+                                .id("ai-gemini-note")
+                                .role(Role::Label)
+                                .aria_label(t!("settings-ai-gemini-note")),
+                        )
                         .into_any_element(),
                 );
                 rows
@@ -242,6 +264,13 @@ impl SettingsWindow {
             return;
         }
         self.ai.filled_for = Some(provider);
+        // What a screen reader calls the fields: their rows' titles.
+        self.ai
+            .base
+            .update(cx, |i, _| i.set_label(t!("settings-ai-address")));
+        self.ai
+            .key
+            .update(cx, |i, _| i.set_label(t!("settings-ai-key")));
         let base = match provider {
             Provider::Local => settings.local_base.clone(),
             Provider::Custom => settings.custom_base.clone(),
@@ -318,9 +347,20 @@ impl SettingsWindow {
                 .gap(dp(4.))
                 .px(dp(16.))
                 .py(dp(12.))
-                .child(meta(detected, t.text3))
+                .child(
+                    meta(detected.clone(), t.text3)
+                        .id("ai-detected")
+                        .role(Role::Status)
+                        .aria_live(gpui::Live::Polite)
+                        .aria_label(detected),
+                )
                 .when(none, |d| {
-                    d.child(meta(t!("settings-ai-install-hint"), t.text3))
+                    d.child(
+                        meta(t!("settings-ai-install-hint"), t.text3)
+                            .id("ai-install-hint")
+                            .role(Role::Label)
+                            .aria_label(t!("settings-ai-install-hint")),
+                    )
                 })
                 .into_any_element(),
         );
@@ -366,10 +406,16 @@ impl SettingsWindow {
                 .child(
                     field_box(t, !valid)
                         .child(self.ai.base.clone())
-                        .child(self.stops.reveal_for(&focus)),
+                        .child(self.stops.reveal_for(&focus, 9., t)),
                 )
                 .when(!valid, |d| {
-                    d.child(meta(t!("settings-ai-address-invalid"), t.rose))
+                    d.child(
+                        meta(t!("settings-ai-address-invalid"), t.error)
+                            .id("ai-address-invalid")
+                            .role(Role::Alert)
+                            .aria_live(gpui::Live::Assertive)
+                            .aria_label(t!("settings-ai-address-invalid")),
+                    )
                 }),
         )
     }
@@ -430,11 +476,12 @@ impl SettingsWindow {
                         .flex_1()
                         .min_w(dp(0.))
                         .child(self.ai.key.clone())
-                        .child(self.stops.reveal_for(&focus)),
+                        .child(self.stops.reveal_for(&focus, 9., t)),
                 )
                 .child(
                     button(t, ButtonKind::Secondary, &t!("settings-ai-key-save"), None)
                         .id("ai-key-save")
+                        .a11y_button(t!("settings-ai-key-save"))
                         .stop(self.stops.get("ai-key-save", cx), t)
                         .h(dp(34.))
                         .press_soft()
@@ -444,6 +491,7 @@ impl SettingsWindow {
                     d.child(
                         button(t, ButtonKind::Ghost, &t!("settings-ai-key-forget"), None)
                             .id("ai-key-forget")
+                            .a11y_button(t!("settings-ai-key-forget"))
                             .stop(self.stops.get("ai-key-forget", cx), t)
                             .h(dp(34.))
                             .on_click(cx.listener(|this, _, _, cx| this.ai_forget_key(cx))),
@@ -550,6 +598,7 @@ impl SettingsWindow {
         };
         let refresh = button(t, ButtonKind::Secondary, &t!("settings-ai-refresh"), None)
             .id("ai-refresh")
+            .a11y_button(t!("settings-ai-refresh"))
             .stop(self.stops.get("ai-refresh", cx), t)
             .h(dp(30.))
             .on_click(cx.listener(|this, _, _, cx| this.ai_list_models(cx)));
@@ -581,7 +630,15 @@ impl SettingsWindow {
                         .child(div().flex_shrink(1.).min_w(dp(0.)).child(control))
                         .child(div().flex_none().child(refresh)),
                 )
-                .when_some(reason, |d, reason| d.child(meta(reason, t.text3))),
+                .when_some(reason, |d, reason| {
+                    d.child(
+                        meta(reason.clone(), t.text3)
+                            .id("ai-models-reason")
+                            .role(Role::Status)
+                            .aria_live(gpui::Live::Polite)
+                            .aria_label(reason),
+                    )
+                }),
         )
     }
 
@@ -684,7 +741,12 @@ impl SettingsWindow {
                 .min_w(dp(0.))
                 .truncate()
                 .into_any_element(),
-            None => meta(t!("settings-ai-cli-missing"), t.amber).into_any_element(),
+            None => meta(t!("settings-ai-cli-missing"), t.amber)
+                .id("ai-cli-missing")
+                .role(Role::Status)
+                .aria_live(gpui::Live::Polite)
+                .aria_label(t!("settings-ai-cli-missing"))
+                .into_any_element(),
         };
         // The CLI's own names, which stay right as its models change; Codex has no list
         // Nimbra can read without signing in to its app server, so it uses its default.
@@ -750,8 +812,24 @@ impl SettingsWindow {
             .gap(dp(8.))
             .w_full()
             .min_w(dp(0.))
-            .child(select)
-            .when_some(reason, |d, reason| d.child(meta(reason, t.text3)));
+            .child(
+                // Named by its row: it has no setting of its own.
+                div()
+                    .id("ai-cli-model-group")
+                    .role(Role::Group)
+                    .aria_label(t!("settings-ai-model"))
+                    .aria_description(detail.clone())
+                    .child(select),
+            )
+            .when_some(reason, |d, reason| {
+                d.child(
+                    meta(reason.clone(), t.text3)
+                        .id("ai-models-reason")
+                        .role(Role::Status)
+                        .aria_live(gpui::Live::Polite)
+                        .aria_label(reason),
+                )
+            });
         vec![
             stacked_row(
                 t,
@@ -770,26 +848,50 @@ impl SettingsWindow {
             div()
                 .px(dp(16.))
                 .py(dp(12.))
-                .child(meta(note, t.text3))
+                .child(
+                    meta(note.clone(), t.text3)
+                        .id("ai-cli-note")
+                        .role(Role::Label)
+                        .aria_label(note),
+                )
                 .into_any_element(),
         ]
     }
 
     fn ai_try_group(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let running = matches!(self.ai.trying, Some(Trying::Running(_)));
+        // What came of it, and its words for a screen reader: said as it changes, an
+        // error as an alert.
         let said = match &self.ai.trying {
             None => None,
-            Some(Trying::Running(_)) => Some(
+            Some(Trying::Running(_)) => Some((
+                Role::Status,
+                t!("settings-ai-try-running"),
                 crate::ui::ai_working(t, meta(t!("settings-ai-try-running"), t.text3))
                     .into_any_element(),
-            ),
-            Some(Trying::Worked(text)) => Some(
-                meta(t!("settings-ai-try-worked", answer = text.clone()), t.mint)
-                    .into_any_element(),
-            ),
+            )),
+            Some(Trying::Worked(text)) => {
+                let worked = t!("settings-ai-try-worked", answer = text.clone());
+                Some((
+                    Role::Status,
+                    worked.clone(),
+                    meta(worked, t.mint).into_any_element(),
+                ))
+            }
             // The limit is in this tab, just above: no button to it.
-            Some(Trying::Cut) => Some(limit_callout(t, None)),
-            Some(Trying::Failed(e)) => Some(crate::ui::error_callout(t, &error_text(*e), None)),
+            Some(Trying::Cut) => Some((
+                Role::Status,
+                t!(
+                    "ai-limit-reached",
+                    limit = crate::i18n::number(u64::from(ai_settings::load().answer_limit()))
+                ),
+                limit_callout(t, None),
+            )),
+            Some(Trying::Failed(e)) => Some((
+                Role::Alert,
+                error_text(*e),
+                crate::ui::error_callout(t, &error_text(*e), None),
+            )),
         };
         group(
             t,
@@ -813,13 +915,26 @@ impl SettingsWindow {
                     None,
                 )
                 .id("ai-try")
+                .a11y_button(t!("settings-ai-try-button"))
+                .aria_description(t!("settings-ai-try-detail"))
                 .stop(self.stops.get("ai-try", cx), t)
                 .press_soft()
+                .aria_disabled(running)
                 .when(running, |b| b.opacity(0.5))
                 .on_click(cx.listener(|this, _, _, cx| this.ai_try(cx))),
             )]
             .into_iter()
-            .chain(said.map(|s| div().px(dp(16.)).py(dp(12.)).child(s).into_any_element()))
+            .chain(said.map(|(role, words, s)| {
+                div()
+                    .id("ai-try-said")
+                    .role(role)
+                    .when_some(crate::a11y::live_of(role), |d, live| d.aria_live(live))
+                    .aria_label(words)
+                    .px(dp(16.))
+                    .py(dp(12.))
+                    .child(s)
+                    .into_any_element()
+            }))
             .collect(),
         )
     }
@@ -883,8 +998,12 @@ impl SettingsWindow {
                 t!("settings-ai-fact-tools"),
             ]
             .into_iter()
-            .map(|fact| {
+            .enumerate()
+            .map(|(i, fact)| {
                 div()
+                    .id(("ai-fact", i))
+                    .role(Role::Label)
+                    .aria_label(fact.clone())
                     .px(dp(16.))
                     .py(dp(12.))
                     .child(meta(fact, t.text2))
@@ -934,6 +1053,11 @@ fn models_failed(error: AiError, provider: Provider) -> SharedString {
 /// A Select that can't be opened, saying why (loading, or what's missing).
 fn greyed_select(t: &Theme, text: SharedString) -> AnyElement {
     div()
+        // The model's list, for a screen reader, with why there is nothing in it as its value.
+        .id("ai-model-greyed")
+        .role(Role::ComboBox)
+        .aria_label(t!("settings-ai-model"))
+        .aria_value(text.clone())
         .flex()
         .flex_shrink(1.)
         .min_w(dp(0.))
@@ -1175,5 +1299,61 @@ mod window_tests {
                 .iter()
                 .all(|asked| asked.path == "/v1/models")
         );
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod a11y_tests {
+    //! What a screen reader is told about Settings › AI (and, through `open_on`, the other
+    //! panes this agent's files draw).
+    use super::*;
+    use crate::app::a11y_tests::{A11yTree, redraw, screen_reader_on};
+    use crate::app::app_tests::{OneApp, launched_with, server_with};
+    use gpui::VisualTestContext;
+
+    /// The app on one account, its Settings window open on `tab` with a screen reader
+    /// connected: the app (hold it) and the window's own context.
+    pub(crate) fn open_on(
+        app: &mut gpui::TestAppContext,
+        tab: Tab,
+    ) -> (
+        OneApp,
+        gpui::WindowHandle<SettingsWindow>,
+        VisualTestContext,
+    ) {
+        let (one, _ids, nimbra, cx) = launched_with(app, &[server_with("me@example.com", "t1")]);
+        cx.simulate_keystrokes("secondary-,");
+        cx.run_until_parked();
+        let settings = nimbra
+            .read_with(cx, |n, _| n.settings_window)
+            .expect("the Settings window opens");
+        let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+        screen_reader_on(&mut scx);
+        settings
+            .update(&mut scx, |s, _, cx| {
+                s.show(tab, None, cx);
+                cx.notify();
+            })
+            .expect("the Settings window is open");
+        redraw(&mut scx);
+        (one, settings, scx)
+    }
+
+    #[test]
+    fn ai_off_is_a_named_switch_with_the_facts_read_as_text() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _settings, mut scx) = open_on(&mut app, Tab::Ai);
+        let tree = A11yTree::of(&mut scx);
+        let on = tree.expect("Switch", &t!("settings-ai-on"));
+        assert_eq!(on.toggled(), Some("False"));
+        assert_eq!(on.description(), Some(t!("settings-ai-on-detail").as_ref()));
+        assert!(on.actions().contains(&"Click"));
+        for fact in [
+            "settings-ai-fact-server",
+            "settings-ai-fact-review",
+            "settings-ai-fact-tools",
+        ] {
+            tree.expect("Label", &crate::i18n::lookup(fact, None));
+        }
     }
 }

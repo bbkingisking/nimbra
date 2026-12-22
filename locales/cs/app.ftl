@@ -68,6 +68,7 @@ app-list-changed = Seznam se mezitím změnil, takže se nic neprovedlo.
 # { $whose } is the account’s address.
 app-other-sign-in-expired = Přihlášení k účtu { $whose } vypršelo. Přepni se na něj a připoj se znovu.
 app-another-sign-in-expired = Přihlášení k jinému účtu vypršelo. Přepni se na něj a připoj se znovu.
+app-portable-unguarded = Nimbra nemohla na tomto disku zpřístupnit své složky jen tobě. Ostatní, kdo tento počítač používají, je mohou otevřít a změnit.
 app-microsoft-expired = Tvé přihlášení k Microsoftu vypršelo. Pokračuj novým přihlášením.
 app-password-refused = Server přestal přijímat heslo tohoto účtu. Pokračuj novým přihlášením.
 app-token-refused = Server přestal přijímat token API tohoto účtu. Pokračuj novým přihlášením.
@@ -297,3 +298,8 @@ app-cooldown-now = Zkouším znovu…
 # The notification when that starts.
 app-cooldown-title = Synchronizace pozastavena
 app-cooldown-body = Účet { $account } dosáhl limitu své poštovní služby. Nimbra to sama zkusí znovu za { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Konverzace

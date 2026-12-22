@@ -268,3 +268,9 @@ reading-source-truncated = Показаны первые 256 КБ, чтобы п
 reading-source-too-large = Это сообщение больше 10 МБ, поэтому оно не скопировано в буфер обмена. Используйте Сохранить исходный код.
 reading-source-copied = Исходный код скопирован
 reading-source-saved = Сохранено: { $name }
+
+## For screen readers (VoiceOver, Narrator, Orca)
+
+reading-message-a11y = Письмо от { $sender }, { $when }
+reading-attachments-a11y = Вложения
+reading-labels-a11y = Ярлыки

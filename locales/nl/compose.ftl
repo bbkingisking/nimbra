@@ -147,3 +147,19 @@ compose-answer-reply = Beantwoord
 compose-answer-reply-all = Beantwoord allen
 compose-answer-forward = Stuur door
 compose-answer-tip = Beantwoord, beantwoord allen of stuur door
+
+# Said only to screen readers: the message's text field, the formatting toolbar, the
+# button that takes a recipient off ({ $address } is their address), the list of attached
+# files, the list of address suggestions, and the signature's and the quoted message's
+# parts of the editor.
+compose-body-a11y = Bericht
+compose-toolbar-a11y = Opmaak
+compose-remove-recipient-a11y = Verwijder { $address }
+compose-attachments-a11y = Bijlagen
+compose-suggestions-a11y = Suggesties
+compose-signature-a11y = Handtekening
+compose-quoted-a11y = Geciteerd bericht
+# Said to a screen reader as the address suggestions' highlighted one changes: the person's
+# name and address (or the address alone), and its place in the list.
+compose-suggestion-a11y = { $name }, { $address }, { $position } van { $count }
+compose-suggestion-address-a11y = { $address }, { $position } van { $count }

@@ -58,3 +58,12 @@ search-hint-account = アカウント
 search-hint-close = 閉じる
 search-trash-and-spam = ゴミ箱と迷惑メール
 search-trash-and-spam-tip = ゴミ箱と迷惑メールも検索
+
+# For screen readers: the search panel and its field, its list of results, and how many
+# conversations it lists, said as it changes.
+search-a11y = メールを検索
+search-results-a11y = 結果
+search-count-a11y =
+    { $n ->
+       *[other] { $n }件の会話が見つかりました
+    }

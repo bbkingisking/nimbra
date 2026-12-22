@@ -60,6 +60,7 @@ app-list-changed = Listen endret seg i mellomtiden, så ingenting ble gjort.
 # { $whose } is the account’s address.
 app-other-sign-in-expired = Påloggingen for { $whose } er utløpt. Bytt til den for å koble til igjen.
 app-another-sign-in-expired = Påloggingen for en annen konto er utløpt. Bytt til den for å koble til igjen.
+app-portable-unguarded = Nimbra klarte ikke å gjøre mappene sine på denne disken private. Andre som bruker denne PC-en, kan åpne og endre dem.
 app-microsoft-expired = Microsoft-påloggingen din er utløpt. Logg på igjen for å fortsette.
 app-password-refused = Tjeneren godtar ikke lenger passordet til denne kontoen. Logg på igjen for å fortsette.
 app-token-refused = Tjeneren godtar ikke lenger API-tokenet til denne kontoen. Logg på igjen for å fortsette.
@@ -261,3 +262,8 @@ app-cooldown-now = Prøver igjen…
 # The notification when that starts.
 app-cooldown-title = Synkronisering satt på pause
 app-cooldown-body = { $account } har nådd grensen til e-posttjenesten sin. Nimbra prøver igjen av seg selv om { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Samtaler

@@ -126,3 +126,12 @@ palette-hint-close = 关闭
 menu-message-view-source = 查看源文件
 palette-view-source = 查看源文件
 palette-copy-source = 复制源文件
+
+# For screen readers: the command palette, its list of rows, and how many rows the words
+# found, said as it changes.
+palette-a11y = 命令面板
+palette-results-a11y = 结果
+palette-count-a11y =
+    { $n ->
+       *[other] { $n } 个匹配项
+    }

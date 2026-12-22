@@ -137,3 +137,30 @@ list-drag-other-account = Эти цепочки принадлежат друг�
 list-drag-already-in-inbox = Уже во входящих.
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = Я
+
+## Screen readers
+
+list-filters-a11y = Фильтр
+list-row-a11y = { $sender }, { $subject }, { $time }
+list-row-unread-a11y = Непрочитано
+list-row-starred-a11y = Помечено
+list-row-more-people-a11y =
+    { $n ->
+        [one] { $sender } и ещё { $n }
+        [few] { $sender } и ещё { $n }
+        [many] { $sender } и ещё { $n }
+       *[other] { $sender } и ещё { $n }
+    }
+list-row-snoozed-a11y = Отложено до { $when }
+list-row-reminder-a11y = Вернётся { $when }, если никто не ответит
+list-row-messages-a11y =
+    { $n ->
+        [one] { $n } сообщение
+        [few] { $n } сообщения
+        [many] { $n } сообщений
+       *[other] { $n } сообщения
+    }
+list-row-invite-a11y = Приглашение
+list-row-attachments-a11y = Вложения
+list-loading-a11y = Загрузка почты
+list-loading-more-a11y = Загрузка других цепочек

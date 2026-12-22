@@ -49,6 +49,8 @@ pub enum EditorEvent {
     Send,
     SendLater,
     Attach,
+    /// ⇧⌘⌫ (or the key Settings gives Discard draft): the composer's Discard.
+    Discard,
     Save,
     ToggleFull,
     /// ⇧⌘V or ⌥⇧⌘V: paste the clipboard's text without formatting (`insert_plain`).
@@ -229,6 +231,7 @@ fn parse(body: &str) -> Option<EditorEvent> {
             "save" => EditorEvent::Save,
             "later" => EditorEvent::SendLater,
             "attach" => EditorEvent::Attach,
+            "discard" => EditorEvent::Discard,
             "full" => EditorEvent::ToggleFull,
             "plain" => EditorEvent::PastePlain,
             "ai" => EditorEvent::Ai,
@@ -334,6 +337,10 @@ fn page(nonce: &str) -> String {
     // Filled in last, so nothing in a translation is taken for one of the page's own marks.
     let words = [
         ("__BODY_PLACEHOLDER__", t!("compose-body-placeholder")),
+        // What a screen reader calls the editable parts.
+        ("__BODY_LABEL__", t!("compose-body-a11y")),
+        ("__SIGNATURE_LABEL__", t!("compose-signature-a11y")),
+        ("__QUOTE_LABEL__", t!("compose-quoted-a11y")),
         (
             "__SOURCE_PLACEHOLDER__",
             t!("compose-editor-source-placeholder"),
@@ -364,6 +371,20 @@ fn page(nonce: &str) -> String {
         ("__COLOR_BACK__", t!("compose-color-background")),
         ("__COLOR_TEXT__", t!("compose-color-text")),
         ("__COLOR_DEFAULT__", t!("compose-color-default")),
+        // The toolbar's menus and the colours' names, for a screen reader.
+        ("__MENU_FONT__", t!("compose-format-font")),
+        ("__MENU_SIZE__", t!("compose-format-size")),
+        ("__MENU_COLOR__", t!("compose-format-color")),
+        ("__MENU_ALIGN__", t!("compose-format-align")),
+        ("__COLOR_GRAY__", t!("spaces-color-gray")),
+        ("__COLOR_RED__", t!("spaces-color-red")),
+        ("__COLOR_ORANGE__", t!("spaces-color-orange")),
+        ("__COLOR_YELLOW__", t!("spaces-color-yellow")),
+        ("__COLOR_GREEN__", t!("spaces-color-green")),
+        ("__COLOR_TEAL__", t!("spaces-color-teal")),
+        ("__COLOR_BLUE__", t!("spaces-color-blue")),
+        ("__COLOR_PURPLE__", t!("spaces-color-purple")),
+        ("__COLOR_PINK__", t!("spaces-color-pink")),
         ("__ALIGN_LEFT__", t!("compose-align-left")),
         ("__ALIGN_CENTER__", t!("compose-align-center")),
         ("__ALIGN_RIGHT__", t!("compose-align-right")),
@@ -416,6 +437,14 @@ mod platform {
         scale: std::cell::Cell<f32>,
         /// The page's zoom (`set_zoom`).
         zoom: std::cell::Cell<f32>,
+        /// The part of the window it may show in, top to bottom (`set_clip`).
+        clip: std::cell::Cell<(f32, f32)>,
+        /// Shown (`set_visible`), and cut away for being scrolled past the top of its clip.
+        shown: std::cell::Cell<bool>,
+        cut: std::cell::Cell<bool>,
+        /// The web view's id in the window's accessibility tree (`a11y_id`).
+        #[cfg(target_os = "macos")]
+        a11y_id: gpui::SharedString,
     }
 
     impl NativeEditor {
@@ -470,24 +499,34 @@ mod platform {
             let view =
                 gpui_platform_windows::hold_main_thread_tasks(|| builder.build_as_child(window))
                     .ok()?;
+            // Its pane in UI Automation's tree, named as the message's field (`composer`).
+            #[cfg(target_os = "windows")]
+            {
+                use wry::WebViewExtWindows as _;
+                crate::webview::name_for_screen_readers(view.hwnd(), &t!("compose-body-a11y"));
+            }
             #[cfg(target_os = "macos")]
             let view = builder.build_as_child(window).ok()?;
             #[cfg(target_os = "macos")]
-            {
+            let a11y_id = {
                 use wry::WebViewExtMacOS as _;
                 let webview = view.webview();
+                let webview = &*webview as *const _ as *mut objc2::runtime::AnyObject;
                 // SAFETY: main thread, the WKWebView wry has just made.
-                unsafe {
-                    crate::webkeys::mark_editor(
-                        &*webview as *const _ as *mut objc2::runtime::AnyObject,
-                    )
-                };
-            }
+                unsafe { crate::webkeys::mark_editor(webview) };
+                // SAFETY: as above.
+                unsafe { crate::appkit::name_for_a11y(webview, "editor") }
+            };
             Some(Self {
+                #[cfg(target_os = "macos")]
+                a11y_id,
                 view,
                 #[cfg(target_os = "windows")]
                 scale: std::cell::Cell::new(1.),
                 zoom: std::cell::Cell::new(1.),
+                clip: std::cell::Cell::new((f32::MIN, f32::MAX)),
+                shown: std::cell::Cell::new(false),
+                cut: std::cell::Cell::new(false),
             })
         }
 
@@ -534,6 +573,14 @@ mod platform {
             }
         }
 
+        /// The id that puts the editor's page in the window's accessibility tree at the
+        /// element with this `accessibility_id` (`appkit::name_for_a11y`), where VoiceOver
+        /// reads and writes it.
+        #[cfg(target_os = "macos")]
+        pub fn a11y_id(&self) -> gpui::SharedString {
+            self.a11y_id.clone()
+        }
+
         /// Puts the keyboard in the editor.
         fn take_keyboard(&self) {
             let _ = self.view.focus();
@@ -568,6 +615,13 @@ mod platform {
         /// What the empty editor says.
         pub fn placeholder(&self, text: &str) {
             self.call("placeholder", &[text.into()]);
+        }
+
+        /// What a screen reader calls the editable text: the message's (`compose-body-a11y`)
+        /// unless given another, as Settings' signature editor would.
+        #[allow(dead_code)] // For a page that edits something else (Settings' signature).
+        pub fn label(&self, text: &str) {
+            self.call("label", &[text.into()]);
         }
 
         /// Keeps the selection as it is now (writing help's menu opening) for
@@ -685,11 +739,25 @@ mod platform {
             self.scale.set(_scale);
         }
 
+        /// Where it is, in window points, cut short at the bottom of its clip; scrolled
+        /// past its top, where it would cover what is drawn above, it hides until back.
         pub fn set_bounds(&self, x: f32, y: f32, width: f32, height: f32) {
+            let (top, bottom) = self.clip.get();
+            let height = height.min(bottom - y);
             let _ = self.view.set_bounds(Rect {
                 position: LogicalPosition::new(x as f64, y as f64).into(),
                 size: LogicalSize::new(width.max(1.) as f64, height.max(1.) as f64).into(),
             });
+            let cut = y < top || height < 1.;
+            if self.cut.replace(cut) != cut {
+                let _ = self.view.set_visible(self.shown.get() && !cut);
+            }
+        }
+
+        /// The part of the window, top to bottom, it shows in (window points): a native
+        /// view is drawn over the app, so nothing else keeps it inside a scrolling column.
+        pub fn set_clip(&self, top: f32, bottom: f32) {
+            self.clip.set((top, bottom));
         }
 
         /// The app's notices open in windows of their own here, above the editor
@@ -697,7 +765,8 @@ mod platform {
         pub fn set_notches(&self, _: &[(f32, f32, f32, f32)]) {}
 
         pub fn set_visible(&self, visible: bool) {
-            let _ = self.view.set_visible(visible);
+            self.shown.set(visible);
+            let _ = self.view.set_visible(visible && !self.cut.get());
         }
 
         /// See-through (`false`) or not: the view stays on screen and keeps running (a
@@ -750,6 +819,8 @@ mod platform {
         pub fn reveal(&self) {}
         pub fn source(&self, _: u64, _: &str) {}
         pub fn placeholder(&self, _: &str) {}
+        #[allow(dead_code)]
+        pub fn label(&self, _: &str) {}
         pub fn exec(&self, _: &str) {}
         pub fn insert_plain(&self, _: &str) {}
         pub fn pin_selection(&self) {}
@@ -774,6 +845,7 @@ mod platform {
         pub fn blur(&self) {}
         pub fn set_scale(&self, _: f32) {}
         pub fn set_bounds(&self, _: f32, _: f32, _: f32, _: f32) {}
+        pub fn set_clip(&self, _: f32, _: f32) {}
         pub fn set_notches(&self, _: &[(f32, f32, f32, f32)]) {}
         pub fn set_visible(&self, _: bool) {}
         pub fn set_opaque(&self, _: bool) {}
@@ -831,6 +903,13 @@ mod drawn {
             })
         }
 
+        /// The body element once the page is bound (`webview::wpe::a11y::host`): the
+        /// `accessibility_id` it takes, and whether Orca reads and follows the message
+        /// there, so the element holds no copy of its text. `None` until bound.
+        pub fn a11y_host(&self) -> Option<(gpui::SharedString, bool)> {
+            self.view.a11y_host()
+        }
+
         fn call(&self, function: &str, args: &[serde_json::Value]) {
             self.view.evaluate(&script(function, args));
         }
@@ -865,6 +944,13 @@ mod drawn {
 
         pub fn placeholder(&self, text: &str) {
             self.call("placeholder", &[text.into()]);
+        }
+
+        /// What a screen reader calls the editable text: the message's (`compose-body-a11y`)
+        /// unless given another, as Settings' signature editor would.
+        #[allow(dead_code)] // For a page that edits something else (Settings' signature).
+        pub fn label(&self, text: &str) {
+            self.call("label", &[text.into()]);
         }
 
         pub fn pin_selection(&self) {
@@ -967,6 +1053,9 @@ mod drawn {
         pub fn set_bounds(&self, x: f32, y: f32, width: f32, height: f32) {
             self.view.set_bounds(x, y, width, height);
         }
+
+        /// The app draws the editor, cut to where it draws it (a scrolling column).
+        pub fn set_clip(&self, _: f32, _: f32) {}
 
         /// The app draws its notices over the editor itself: nothing to cut out.
         pub fn set_notches(&self, _: &[(f32, f32, f32, f32)]) {}

@@ -127,3 +127,26 @@ list-drag-other-account = Bu görüşmeler başka bir hesaba ait.
 list-drag-already-in-inbox = Zaten gelen kutusunda.
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = Ben
+
+## Screen readers
+
+list-filters-a11y = Filtre
+list-row-a11y = { $sender }, { $subject }, { $time }
+list-row-unread-a11y = Okunmamış
+list-row-starred-a11y = Yıldızlı
+list-row-more-people-a11y =
+    { $n ->
+        [one] { $sender } ve { $n } kişi daha
+       *[other] { $sender } ve { $n } kişi daha
+    }
+list-row-snoozed-a11y = { $when } zamanına kadar ertelendi
+list-row-reminder-a11y = Kimse yanıtlamazsa { $when } geri gelir
+list-row-messages-a11y =
+    { $n ->
+        [one] { $n } ileti
+       *[other] { $n } ileti
+    }
+list-row-invite-a11y = Davet
+list-row-attachments-a11y = Ekler
+list-loading-a11y = Posta yükleniyor
+list-loading-more-a11y = Daha fazla konuşma yükleniyor

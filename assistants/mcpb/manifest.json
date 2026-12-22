@@ -27,6 +27,7 @@
     { "name": "list_threads", "description": "A page of a mailbox's threads." },
     { "name": "search_threads", "description": "Searches mail with Gmail-style operators." },
     { "name": "read_thread", "description": "A thread's messages as plain text." },
+    { "name": "get_open", "description": "The email the user has open in Nimbra, and the ones picked in the list." },
     { "name": "list_attachments", "description": "The files attached to a thread." },
     { "name": "get_attachment", "description": "An attachment's content." },
     { "name": "change_threads", "description": "Archives, trashes, stars or marks threads read." },

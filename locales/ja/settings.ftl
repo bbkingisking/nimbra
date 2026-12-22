@@ -16,6 +16,7 @@ settings-tab-assistants = アシスタント MCP
 settings-tab-shortcuts = ショートカット
 settings-tab-about = 情報
 settings-tab-diagnostics = 診断
+settings-sections-a11y = 設定のセクション
 
 settings-cancel = キャンセル
 
@@ -41,6 +42,71 @@ settings-diagnostics-copy = コピー
 settings-diagnostics-copied = コピーしました。{ $address }宛てのメッセージか、GitHubの報告にペーストしてください。
 settings-diagnostics-log = ログファイルを表示
 settings-diagnostics-refresh = 更新
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Nimbraの状態をまとめたレポートです。読み込みが終わらないアカウントなどの問題の解決に役立ちます。レポートはこのコンピュータで作成され、送信またはコピーするまでどこにも送られません。
+settings-diagnostics-private = アドレス、パスワード、サインイン情報は伏せられ、メールは一切含まれません。
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = レポート作成
+settings-diagnostics-mailbox = 表示中のメールボックス
+settings-diagnostics-state-sample = サンプルメール
+settings-diagnostics-state-signed-out = サインアウト済み
+settings-diagnostics-state-signing-in = サインイン中
+settings-diagnostics-state-loading = 読み込み中
+settings-diagnostics-state-loaded = 読み込み済み
+settings-diagnostics-state-failed = 失敗
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+       *[other] サーバーを待機中（{ $count }回試行）
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = まだアカウントがありません
+settings-diagnostics-shown = 表示中
+settings-diagnostics-all-kept = すべて保存済み
+settings-diagnostics-downloading = ダウンロード中
+settings-diagnostics-paused = 一時停止中
+settings-diagnostics-stopped = 停止
+settings-diagnostics-not-started = 未開始
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+       *[other] { $count }件の会話
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = { $month }まで
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = 最後のエラー：{ $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = 送信待ち
+settings-diagnostics-changes =
+    { $n ->
+       *[other] { $count }件の変更
+    }
+settings-diagnostics-stuck =
+    { $n ->
+       *[other] { $count }回続けて停止
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = 最後の試行：{ $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = ログ
+settings-diagnostics-lines =
+    { $n ->
+       *[other] { $count }行
+    }
+settings-diagnostics-no-log = このシステムにはログがありません。
+settings-diagnostics-log-empty = ログは空です。
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = 行を折り返す
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = ログを消去
+settings-diagnostics-clear-title = ログを消去しますか？
+settings-diagnostics-clear-detail = このコンピュータにあるNimbraのログが空になり、新しい行はここから記録されます。この操作は取り消せません。
+settings-diagnostics-clear-confirm = 消去
+settings-diagnostics-clear-failed = ログを消去できませんでした。
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -177,9 +243,15 @@ settings-custom-low-contrast = 背景によっては読みにくいテキスト�
 settings-custom-send = 送信
 settings-interface-size = インターフェイスのサイズ
 settings-interface-size-detail = Nimbraのウインドウ内のすべて（{ -alt }{ -mod }+と{ -alt }{ -mod }−）
+settings-follow-text-size = システムの文字サイズに合わせる
+settings-follow-text-size-detail = システムのアクセシビリティ設定の文字サイズに合わせてインターフェイスのサイズが大きくなります
 settings-text-size = メールの文字サイズ
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = メール本文の文字：{ $size }（{ -mod }+と{ -mod }−）
+settings-contrast = コントラスト
+settings-contrast-detail = 高くすると文字と境界線がよりはっきり描かれます。システムはシステムのアクセシビリティ設定に従います。
+settings-contrast-system = システム
+settings-contrast-increased = 高く
 settings-scrollbars = スクロールバーを表示
 settings-scrollbars-detail = スクロールするリストやメールの横にバーを表示します。位置がわかり、ドラッグして移動できます。
 settings-app-icon = アプリのアイコン
@@ -236,7 +308,9 @@ settings-text-size-named = 文字サイズ：{ $size }
 settings-text-size-back-to-default = デフォルトに戻す
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = 自動
+settings-app-icon-nimbra-light = Nimbra ライト
+settings-app-icon-nimbra-dark = Nimbra ダーク
 settings-app-icon-daybreak = 夜明け
 settings-app-icon-borealis = オーロラ
 settings-app-icon-ember = 残り火
@@ -362,6 +436,7 @@ settings-signature-delete = 署名を削除
 settings-signature-text = テキスト
 settings-signature-html = HTML
 settings-signature-preview = プレビュー
+settings-signature-mode-a11y = 署名の形式
 settings-signature-text-hint = メッセージと同じように書式を設定できます：{ -mod }B、{ -mod }I、{ -mod }U、リンクは{ -mod }K。
 settings-signature-html-hint = 保存時にスクリプト、フォーム、安全でないリンクは取り除かれます。
 settings-signature-preview-hint = 画像はこの{ -device }に保存されます。
@@ -477,6 +552,10 @@ settings-sound-hear = 再生
 settings-notification-pictures = 送信者の画像を表示
 settings-notification-buttons = 通知のボタン
 settings-badge = アプリアイコンにバッジを表示
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = メニューバーに未読数を表示
+settings-menu-bar-count-off = 使用するには、「一般」で「メニューバーにNimbraを表示」をオンにしてください。
 settings-badge-counts = バッジの数
 settings-badge-spaces = バッジに含めるスペース
 
@@ -720,6 +799,7 @@ settings-assistants-did-mailboxes = { $name }がメールボックスを一覧�
 settings-assistants-did-list = { $name }が会話を一覧表示しました
 settings-assistants-did-search = { $name }がメールを検索しました
 settings-assistants-did-read = { $name }が会話を読みました
+settings-assistants-did-open = { $name }が開いているメールを確認しました
 settings-assistants-did-attachments = { $name }が添付ファイルを確認しました
 settings-assistants-did-change = { $name }が会話を整理しました
 settings-assistants-did-draft = { $name }が下書きを作成しました
@@ -769,3 +849,4 @@ settings-smime-expired = この証明書は有効期限が切れています。
 settings-smime-keychain = 証明書を{ -secrets }に保存できませんでした。
 settings-attachment-reminder = 添付ファイルのリマインダー
 settings-attachment-reminder-detail = 送信前に、本文で添付に触れているのに添付がない場合に確認します。
+settings-compose-in-window = 新規メッセージと返信を新しいウインドウで開く

@@ -18,6 +18,7 @@ sidebar-offline-detail = 變更會先保存，連線恢復後再送出
 
 sidebar-search = 搜尋郵件
 sidebar-clear-search = 清除搜尋
+sidebar-tree-a11y = 信箱
 
 ## Section titles, drawn in capitals
 

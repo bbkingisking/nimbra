@@ -57,3 +57,13 @@ search-hint-account = Tili
 search-hint-close = Sulje
 search-trash-and-spam = Roskakori ja roskaposti
 search-trash-and-spam-tip = Hae myös roskakorista ja roskapostista
+
+# For screen readers: the search panel and its field, its list of results, and how many
+# conversations it lists, said as it changes.
+search-a11y = Hae postista
+search-results-a11y = Tulokset
+search-count-a11y =
+    { $n ->
+        [one] { $n } keskustelu löytyi
+       *[other] { $n } keskustelua löytyi
+    }

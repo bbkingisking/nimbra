@@ -60,6 +60,7 @@ app-list-changed = Список тем временем изменился, по
 # { $whose } is the account’s address.
 app-other-sign-in-expired = Срок входа для { $whose } истёк. Переключитесь на этот аккаунт, чтобы подключиться снова.
 app-another-sign-in-expired = Срок входа в другой аккаунт истёк. Переключитесь на него, чтобы подключиться снова.
+app-portable-unguarded = Nimbra не удалось закрыть свои папки на этом диске от других. Другие пользователи этого компьютера могут открывать и изменять их.
 app-microsoft-expired = Срок входа в Microsoft истёк. Войдите снова, чтобы продолжить.
 app-password-refused = Сервер перестал принимать пароль этого аккаунта. Войдите снова, чтобы продолжить.
 app-token-refused = Сервер перестал принимать API-токен этого аккаунта. Войдите снова, чтобы продолжить.
@@ -285,3 +286,8 @@ app-cooldown-now = Повторная попытка…
 # The notification when that starts.
 app-cooldown-title = Синхронизация приостановлена
 app-cooldown-body = { $account } достиг лимита своего почтового сервиса. Nimbra сама повторит попытку через { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Цепочки

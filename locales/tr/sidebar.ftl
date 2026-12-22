@@ -18,6 +18,7 @@ sidebar-offline-detail = Değişiklikler tutulur ve bağlantı geri geldiğinde 
 
 sidebar-search = Postalarda ara
 sidebar-clear-search = Aramayı temizle
+sidebar-tree-a11y = Posta kutuları
 
 ## Section titles, drawn in capitals
 

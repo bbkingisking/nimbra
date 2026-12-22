@@ -173,3 +173,9 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = Bruk { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Stol på dette sertifikatet
+accounts-incoming-port-a11y = Port, Innkommende (IMAP)
+accounts-outgoing-port-a11y = Port, Utgående (SMTP)
+accounts-incoming-security-a11y = Sikkerhet, Innkommende (IMAP)
+accounts-outgoing-security-a11y = Sikkerhet, Utgående (SMTP)
+accounts-outgoing-user-name-a11y = Brukernavn, Utgående (SMTP)
+accounts-outgoing-password-a11y = Passord, Utgående (SMTP)

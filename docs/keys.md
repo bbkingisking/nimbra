@@ -17,11 +17,14 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `J` / `K` or `↓` / `↑` | Next / previous thread (with **No split**, moves through the list without opening it) |
 | `↵` | With **No split**, open the thread in the list's place; `esc` goes back to the list |
 | `←` | Move the keys to the sidebar (a hidden sidebar comes in until you leave it); `↑` `↓` or `J` `K` walk its rows, `→` or `↵` opens one, `esc` goes back to the list |
+| `⌥↑` / `⌥↓` | In the sidebar: move the row the keys are on up or down among the mailboxes, or the labels, beside it (as dragging it does). In the Space switcher, `⌥←` / `⌥→` move the Space |
+| `⌥→` / `⌥←` | In the sidebar: put the label the keys are on inside the one above it, or take it out of the one it is in (a rename on the server; `Z` undoes it) |
 | `Home` / `End` (or `⌘↑` / `⌘↓`) | First / last thread, or sidebar row |
 | `X` | Pick or unpick the open thread |
 | `⇧↑` / `⇧↓` (or `⇧K` / `⇧J`) | Pick more threads from the open one |
 | `O` | Open the thread in its own window |
 | `Space` / `⇧Space` | Page down / up through the message. With **Space opens the next unread** on (Settings › Reading), `Space` at the bottom of the message opens the next unread conversation below it, and with no conversation open, the first unread one, whose row is lit |
+| `Tab` / `⇧Tab` | Move the keys from the list into the open conversation (in its own window too) and through what can be pressed there, in the order it reads: Expand all, folded messages, each message's buttons, its links (in the original formatting too), invites, codes and files. A violet ring shows where the keys are. `↵` or `Space` presses it (`↵` follows a link, and `Space` still pages there); `esc`, or `Tab` past the last, goes back to the list. The list's own keys (`J`, `K`, `E`…) keep working |
 | `G` then `I` `S` `B` `T` `D` `A` | Go to Inbox, Starred, Snoozed, Sent, Drafts, All Mail |
 | `G` then `L` | Go to Scheduled (while something is scheduled to send) |
 | `⌘1` … `⌘9` | All inboxes, then each account (with one account, `⌘1` is the Inbox) |
@@ -42,12 +45,14 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `Z` or `⌘Z` | Undo the last archive, move, trash or spam report (an Undo pill also appears for a few seconds) |
 | `⌘A` | Pick every thread in the list |
 | `/` or `⌘F` | Search (`↵` runs it, `esc` clears it) |
+| `⇧U` | Show only unread conversations, or all again (the list's **Unread** filter) |
 | `⌘K` | Command palette: run any action, open a mailbox or label, or search, by typing |
 | `⇧V` | Switch between the reader view and the email's original formatting |
 | `⌘J` | Summarize the open thread with writing help (once it is set up in **Settings › AI**); again closes the summary |
 | No key | **Translate message** puts the newest message in the language you last chose (or the app's); **Translate message to…** picks the language first. Both are in `⌘K` and can be given a key, and each message's ⋯ menu has **Translate** for that message. Several translations can be open side by side; each stays until you close it, and `esc` closes the newest |
 | No key | **View source** shows the open message as it arrived, headers and body, to copy or save as an `.eml` file; **Copy source** copies it straight away. Both are in `⌘K`, View Source is in the Message menu, and each message's ⋯ menu has **View source** for that message |
-| Right-click a thread | More actions: mark read or unread, star, mark done, **Move to** and **Add a label** (point at one, or press `→` or `↵`, to pick a place; `←` goes back), find mail from the sender, open in Gmail, copy a link, report spam, trash |
+| Right-click a thread, or `⇧F10` / the Menu key | More actions: mark read or unread, star, mark done, **Move to** and **Add a label** (point at one, or press `→` or `↵`, to pick a place; `←` goes back), find mail from the sender, open in Gmail, copy a link, report spam, trash |
+| `⇧F10` / the Menu key in the sidebar | The menu of the label, mailbox or Space the keys are on, as a right-click opens it: edit, make one inside, **Move up**, **Move down** or delete a label; hide, move or empty a mailbox; rename, colour or delete a Space. `↑` `↓`, `↵` and `esc` work in it. With Orca, its own menu command opens it too (VoiceOver's `VO` `⇧` `M` doesn't yet) |
 | `→` / `←` in Labels or Move to | Show or fold away the labels inside the lit one |
 
 ## Write
@@ -70,8 +75,10 @@ The keys for writing, in the composer.
 | `⇧⌘↵` | Send later: opens its menu of times and Pick a date |
 | `⌘S` | Save the draft now (drafts also save themselves) |
 | `⇧⌘A` | Attach files |
+| `⇧⌘⌫` | Discard the draft (as the **Discard** button; `⌘Z` brings it back) |
 | `⌘J` | Writing help: write, reply, improve, fix grammar, shorten, expand, change the tone, translate or ask, on the selection or else the whole message. The answer shows on a card above the message: `↵` replaces (one step `⌘Z` undoes), `esc` discards |
-| `Tab` / `⇧Tab` | Move through the composer: From (with two or more accounts), To, the **Cc Bcc** pill, Cc, Bcc, Subject and the message, wrapping around; `⇧Tab` from the message goes back to Subject |
+| `Tab` / `⇧Tab` | Move through the composer: From (with two or more accounts), To, the **Cc Bcc** pill, Cc, Bcc, Subject, the formatting toolbar, the message, the attached files and the footer's buttons, wrapping around; `⇧Tab` from the message goes back to the toolbar |
+| `←` `→`, `↵` or `Space`, `⌫` | On the toolbar, the files and the footer: `←` `→` go along the buttons, `↵` or `Space` presses one, and on a file `⌫` takes it off. The toolbar's Font, Size, Colour and Align menus opened this way take the keys: `↑` `↓` (and `←` `→` in the colours) move, `↵` or `Space` picks, `esc` or `Tab` goes back to the message |
 | `⇧⌘F` | Full-page composer on or off |
 | `⌘B` / `⌘I` / `⌘U` | Bold / italic / underline (in the message) |
 | `⌘K` | Add a link (in the message) |
@@ -135,13 +142,21 @@ These keys can't be changed, and no shortcut can take them.
 | `⌥⌘H` | Hide others |
 | `⌥⇧⌘I` | Report a problem |
 
+## Labels and folders
+
+The sheet that makes or edits a label or folder (**New label…**, **Edit…** in its menu, `⇧F10` on it in the sidebar)
+works from the keyboard: `Tab` and `⇧Tab` go from its name to the accounts (from All inboxes), **Nest under**, the
+colours, **Cancel** and **Save**. On the accounts and the colours, `←` `→` pick; on Nest under, `↑` `↓` pick the label it
+goes in, its list showing, and `↵` or `Space` opens or closes the list. `↵` in the name saves, `esc` closes the sheet.
+
 ## Command palette and Move to
 
 `⌘K` opens one bar over the window for everything: type a few letters of what you want and press `↵`. With nothing
 typed it lists the actions for the open thread, then the rest, then your mailboxes, labels and accounts; as you type,
 it finds them by their letters in order (`mov` finds Move to…, `acm` finds Clients/Acme), and its last row searches
 your mail for what you typed. Each action shows its key, the one it has now in **Settings › Shortcuts**, so the
-palette also teaches them.
+palette also teaches them. With a label open, it also has **Edit label** and **Delete label…**
+for it, as the label's menu in the sidebar does.
 
 `V` (or **Move to…** in the palette) opens the same bar on the places the open or picked threads can go: their
 account's labels or folders, the inbox, Spam, and **New label…**. The last ones you moved to come first, on `1` `2`

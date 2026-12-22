@@ -147,3 +147,19 @@ compose-answer-reply = Yanıtla
 compose-answer-reply-all = Tümünü yanıtla
 compose-answer-forward = İlet
 compose-answer-tip = Yanıtla, tümünü yanıtla veya ilet
+
+# Said only to screen readers: the message's text field, the formatting toolbar, the
+# button that takes a recipient off ({ $address } is their address), the list of attached
+# files, the list of address suggestions, and the signature's and the quoted message's
+# parts of the editor.
+compose-body-a11y = İleti
+compose-toolbar-a11y = Biçimlendirme
+compose-remove-recipient-a11y = Kaldır: { $address }
+compose-attachments-a11y = Ekler
+compose-suggestions-a11y = Öneriler
+compose-signature-a11y = İmza
+compose-quoted-a11y = Alıntılanan ileti
+# Said to a screen reader as the address suggestions' highlighted one changes: the person's
+# name and address (or the address alone), and its place in the list.
+compose-suggestion-a11y = { $name }, { $address }, { $position } / { $count }
+compose-suggestion-address-a11y = { $address }, { $position } / { $count }

@@ -39,3 +39,8 @@ queue-footer-cancel = Η Ακύρωση σταματά ό,τι απομένει.
 queue-footer-undo = Η Αναίρεση αντιστρέφει και τα { $n }.
 queue-ago-now = μόλις τώρα
 queue-ago-minutes = πριν από { $n } λεπ.
+
+queue-item-waiting-a11y = Σε αναμονή
+queue-item-sending-a11y = Σε εξέλιξη
+queue-item-done-a11y = Ολοκληρώθηκε
+queue-item-failed-a11y = Απέτυχε

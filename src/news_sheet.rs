@@ -78,8 +78,11 @@ impl Nimbra {
             return;
         }
         let t = self.theme();
-        let input =
-            cx.new(|cx| TextInput::new(cx, &t!("news-address-placeholder"), t.faint, t.violet));
+        let input = cx.new(|cx| {
+            let mut input = TextInput::new(cx, &t!("news-address-placeholder"), t.faint, t.violet);
+            input.set_label(t!("news-address"));
+            input
+        });
         if let Some(email) = self.settings.default_email().map(str::to_string) {
             input.update(cx, |input, cx| input.set(email.clone(), email.len(), cx));
         }
@@ -182,6 +185,16 @@ impl Nimbra {
         let width = (window_w - 32.).clamp(220., 460.);
         let narrow = width < 400.;
         let pad = if narrow { 20. } else { 30. };
+        let title = if done {
+            t!("news-done-title")
+        } else {
+            t!("news-title")
+        };
+        let body_words = if done {
+            t!("news-done-body")
+        } else {
+            t!("news-body")
+        };
         let badge = div()
             .size(dp(44.))
             .flex_none()
@@ -189,7 +202,7 @@ impl Nimbra {
             .items_center()
             .justify_center()
             .rounded(dp(12.))
-            .bg(crate::ui::primary_fill(0.))
+            .bg(crate::ui::brand_fill())
             .shadow(vec![shadow(c(0x8b7cff, 0.4), 8., 22., -6.)])
             .child(icon(if done { "done" } else { "news" }, 20., gpui::white()));
         let heading = div()
@@ -205,55 +218,64 @@ impl Nimbra {
                 .to_uppercase(),
                 t.text3,
             ))
-            .child(title_text(
-                &if done {
-                    t!("news-done-title")
-                } else {
-                    t!("news-title")
-                },
-                if narrow { 20. } else { 22. },
-                t.text,
-            ));
+            .child(
+                title_text(&title, if narrow { 20. } else { 22. }, t.text)
+                    .id("news-title")
+                    .role(gpui::Role::Heading)
+                    .aria_level(1)
+                    .aria_label(title.clone()),
+            );
         let body = div()
+            .id("news-body")
+            .role(gpui::Role::Paragraph)
+            .aria_label(body_words.clone())
             .text_size(dp(14.))
             .line_height(dp(22.))
             .text_color(t.text2)
-            .child(if done {
-                t!("news-done-body")
-            } else {
-                t!("news-body")
-            });
+            .child(body_words.clone());
         let promises = (!done).then(|| {
-            div().flex().flex_col().gap(dp(8.)).children(
-                [
-                    t!("news-promise-rare"),
-                    t!("news-promise-private"),
-                    t!("news-promise-leave"),
-                ]
-                .into_iter()
-                .map(|promise| {
-                    // A long one wraps beside its check, which stays on its first line.
-                    div()
-                        .flex()
-                        .items_start()
-                        .gap(dp(10.))
-                        .child(
-                            div()
-                                .flex_none()
-                                .pt(dp(2.))
-                                .child(icon("done", 15., t.mint)),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .text_size(dp(13.))
-                                .line_height(dp(19.))
-                                .text_color(t.text)
-                                .child(promise),
-                        )
-                }),
-            )
+            div()
+                .id("news-promises")
+                .role(gpui::Role::List)
+                .flex()
+                .flex_col()
+                .gap(dp(8.))
+                .children(
+                    [
+                        t!("news-promise-rare"),
+                        t!("news-promise-private"),
+                        t!("news-promise-leave"),
+                    ]
+                    .into_iter()
+                    .enumerate()
+                    .map(|(n, promise)| {
+                        // A long one wraps beside its check, which stays on its first line.
+                        div()
+                            .id(("news-promise", n))
+                            .role(gpui::Role::ListItem)
+                            .aria_label(promise.clone())
+                            .aria_position_in_set(n + 1)
+                            .aria_size_of_set(3)
+                            .flex()
+                            .items_start()
+                            .gap(dp(10.))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .pt(dp(2.))
+                                    .child(icon("done", 15., t.mint)),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .text_size(dp(13.))
+                                    .line_height(dp(19.))
+                                    .text_color(t.text)
+                                    .child(promise),
+                            )
+                    }),
+                )
         });
         // The accounts to pick the address from, when there are several.
         let pills = (!done && self.settings.accounts.len() > 1).then(|| {
@@ -276,6 +298,9 @@ impl Nimbra {
                             ),
                             short(&email, 32),
                         )
+                        .role(gpui::Role::Button)
+                        .aria_label(email.clone())
+                        .aria_selected(typed.trim().eq_ignore_ascii_case(&email))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.pick_news_address(email.clone(), cx)
                         }))
@@ -310,7 +335,13 @@ impl Nimbra {
                         .child(div().flex_none().child(icon("mail", 15., t.text3)))
                         .child(div().flex_1().min_w_0().child(sheet.input.clone())),
                 )
-                .children(problem.map(|problem| meta(problem, t.rose)))
+                .children(problem.map(|problem| {
+                    meta(problem.clone(), t.error)
+                        .id("news-problem")
+                        .role(gpui::Role::Alert)
+                        .aria_live(gpui::Live::Assertive)
+                        .aria_label(problem)
+                }))
         });
         // The keys beside the buttons, when there is room for them.
         let key = |k: &'static str| (!narrow).then_some(k);
@@ -326,6 +357,11 @@ impl Nimbra {
                 key(if done { "esc" } else { "↵" }),
             )
             .id("news-yes")
+            .a11y_button(match sheet.state {
+                NewsState::Done => t!("news-done"),
+                NewsState::Sending => t!("news-sending"),
+                _ => t!("news-yes"),
+            })
             .press_soft()
             .when(narrow, |b| b.w_full().justify_center())
             .when(sending, |b| b.opacity(0.6))
@@ -343,6 +379,7 @@ impl Nimbra {
         let no = (!done).then(|| {
             button(t, ButtonKind::Ghost, &t!("news-no"), key("esc"))
                 .id("news-no")
+                .a11y_button(t!("news-no"))
                 .press_soft()
                 .when(narrow, |b| b.w_full().justify_center())
                 .on_click(cx.listener(|this, _, _, cx| this.close_news(cx)))
@@ -360,7 +397,12 @@ impl Nimbra {
         } else {
             crate::ui::dialog_buttons(None, no.into_iter().chain([primary])).pt(dp(4.))
         };
-        let once = (sheet.by_itself && !done).then(|| meta(t!("news-once"), t.text3));
+        let once = (sheet.by_itself && !done).then(|| {
+            meta(t!("news-once"), t.text3)
+                .id("news-once")
+                .role(gpui::Role::Paragraph)
+                .aria_label(t!("news-once"))
+        });
         div()
             .id("news-scrim")
             .absolute()
@@ -377,6 +419,13 @@ impl Nimbra {
             .child(
                 div()
                     .id("news")
+                    .role(gpui::Role::Dialog)
+                    .aria_label(title)
+                    .aria_description(if done {
+                        t!("news-done-overline")
+                    } else {
+                        t!("news-overline")
+                    })
                     .w(dp(width))
                     // A short window: as tall as it allows, scrolled.
                     .max_h(dp((window_h - 32.).max(160.)))

@@ -87,6 +87,20 @@ pub(super) fn slider<V: 'static>(
     cx: &mut Context<V>,
     pick: impl Fn(&mut V, TextSize, &mut Context<V>) + Clone + 'static,
 ) -> Div {
+    slider_in(t, id, size, state, false, cx, pick)
+}
+
+/// `slider`, its track said as focused when `keys` (the popover, whose arrows move it):
+/// a screen reader then lands on the slider, not the popover around it.
+fn slider_in<V: 'static>(
+    t: &Theme,
+    id: &'static str,
+    size: TextSize,
+    state: &SliderState,
+    keys: bool,
+    cx: &mut Context<V>,
+    pick: impl Fn(&mut V, TextSize, &mut Context<V>) + Clone + 'static,
+) -> Div {
     let at = size.index();
     let last = TextSize::ALL.len() - 1;
     let along = at as f32 / last as f32;
@@ -94,6 +108,12 @@ pub(super) fn slider<V: 'static>(
         let pick = pick.clone();
         div()
             .id((id, usize::from(by > 0)))
+            .role(gpui::Role::Button)
+            .aria_label(if by > 0 {
+                t!("menu-view-bigger-text")
+            } else {
+                t!("menu-view-smaller-text")
+            })
             .flex()
             .flex_none()
             .items_center()
@@ -133,8 +153,32 @@ pub(super) fn slider<V: 'static>(
                 t.text3.opacity(0.8)
             })
     });
+    // For a screen reader, a slider over the sizes, by name, that its increment and
+    // decrement actions step.
+    let me = cx.entity().downgrade();
+    let pick_step = pick.clone();
+    let step = move |by: isize| {
+        let (me, pick) = (me.clone(), pick_step.clone());
+        move |_: Option<&gpui::accesskit::ActionData>, _: &mut Window, cx: &mut App| {
+            me.update(cx, |this, cx| pick(this, size.step(by), cx)).ok();
+        }
+    };
+    // Only the popover's track is the slider: Settings' row is one around it already
+    // (`settings-text-size-keys`), and two would be said twice.
     let track = div()
         .id((id, 100usize))
+        .when(keys, |d| {
+            d.role(gpui::Role::Slider)
+                .aria_label(t!("reading-text-size"))
+                .aria_value(size_name(size))
+                .aria_numeric_value(at as f64)
+                .aria_min_numeric_value(0.)
+                .aria_max_numeric_value(last as f64)
+                .aria_numeric_value_step(1.)
+                .on_a11y_action(gpui::AccessibleAction::Increment, step(1))
+                .on_a11y_action(gpui::AccessibleAction::Decrement, step(-1))
+                .aria_active_descendant()
+        })
         .flex_1()
         .h(dp(18.))
         .px(dp(INSET))
@@ -298,17 +342,24 @@ impl Render for TextSizePopup {
         crate::ui::apply_zoom(window);
         let t = Theme::of(self.dark);
         let size = self.size(cx);
-        let slider = slider(
+        let slider = slider_in(
             &t,
             "popover-size",
             size,
             &self.slider,
+            true,
             cx,
             |this: &mut Self, size, cx| this.pick(size, cx),
         );
         let name = t!("settings-text-size-named", size = size_name(size));
         let label = div()
             .id("text-size-name")
+            // Back to the default size, while it is another (the slider says the size).
+            .when(size != TextSize::Default, |d| {
+                d.role(gpui::Role::Button)
+                    .aria_label(t!("settings-text-size-back-to-default"))
+                    .aria_keyshortcuts(crate::shortcuts::shown("⌘0"))
+            })
             .flex_1()
             .min_w(dp(0.))
             .text_size(dp(12.))
@@ -323,6 +374,9 @@ impl Render for TextSizePopup {
                     .on_click(cx.listener(|this, _, _, cx| this.pick(TextSize::Default, cx)))
             });
         div()
+            .id("text-size")
+            .role(gpui::Role::Dialog)
+            .aria_label(t!("reading-text-size"))
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
             .size_full()

@@ -39,3 +39,8 @@ queue-footer-cancel = Vazgeç, kalanları durdurur.
 queue-footer-undo = Geri al, { $n } değişikliğin tümünü geri alır.
 queue-ago-now = az önce
 queue-ago-minutes = { $n } dk önce
+
+queue-item-waiting-a11y = Bekliyor
+queue-item-sending-a11y = Sürüyor
+queue-item-done-a11y = Tamam
+queue-item-failed-a11y = Başarısız

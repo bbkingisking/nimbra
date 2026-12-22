@@ -126,3 +126,13 @@ palette-hint-close = Sulje
 menu-message-view-source = Näytä lähdekoodi
 palette-view-source = Näytä lähdekoodi
 palette-copy-source = Kopioi lähdekoodi
+
+# For screen readers: the command palette, its list of rows, and how many rows the words
+# found, said as it changes.
+palette-a11y = Komentopaletti
+palette-results-a11y = Tulokset
+palette-count-a11y =
+    { $n ->
+        [one] { $n } osuma
+       *[other] { $n } osumaa
+    }

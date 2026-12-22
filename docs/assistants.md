@@ -28,7 +28,7 @@ Each level includes the ones before it.
 | Level  | The assistant can                                                             |
 | ------ | ----------------------------------------------------------------------------- |
 | Off    | Nothing. It doesn't see the account at all.                                   |
-| Read   | List mailboxes and threads, search, read threads and their attachments.       |
+| Read   | List mailboxes and threads, search, read threads and their attachments, and see which email you have open. |
 | Triage | Also archive, trash, star and mark threads or single messages read or unread, and add or remove the account's labels. |
 | Drafts | Also write drafts, and change or delete the drafts it wrote.                  |
 | Send   | Also ask you to send a draft it wrote (see [Sending](#sending)).              |
@@ -79,6 +79,7 @@ Accounts are named by their email address.
 | `list_threads`     | Read   | A page of a mailbox, newest first, with a cursor.               |
 | `search_threads`   | Read   | Gmail-style search in one account or every readable one.        |
 | `read_thread`      | Read   | A thread's messages as plain text, quoted history left out.     |
+| `get_open`         | Read   | The conversation you have open in Nimbra, and the ones picked in the list ([The email you have open](#the-email-you-have-open)). |
 | `read_link`        | Read   | The thread of the email a link names ([Links](#links-to-an-email)), from whichever allowed account has it. |
 | `list_attachments` | Read   | Names, types and sizes of a thread's files.                     |
 | `get_attachment`   | Read   | Small text and pictures inline; larger files saved (up to 50 MB). |
@@ -112,6 +113,19 @@ writes, and clicking it opens the email in Nimbra. `read_link` takes a link you 
 reads that email's thread from whichever account you allowed has it: Nimbra asks each
 readable account in turn, its server for older mail, and stops at the first that has it.
 A link names an email and nothing else, so `read_link` only reads.
+
+## The email you have open
+
+`get_open` tells an assistant what you're looking at in Nimbra, so "summarize this",
+"reply to this email" or "archive these" need no search or link. It names the
+conversation open in the Nimbra window you used last (a message window of its own, or the
+reader beside the list), and the conversations picked in the list when two or more are,
+by account, thread id and subject; the assistant reads them with `read_thread`.
+
+It answers for the moment it's asked, and nothing else: Nimbra never tells an assistant
+what you open as you go, and keeps no history of it. A conversation in an account that
+doesn't allow reading is left out without being named, and when nothing is open the
+assistant is told to ask you which email you mean.
 
 ## Files
 

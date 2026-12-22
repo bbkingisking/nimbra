@@ -147,3 +147,19 @@ compose-answer-reply = Απάντηση
 compose-answer-reply-all = Απάντηση σε όλους
 compose-answer-forward = Προώθηση
 compose-answer-tip = Απάντηση, απάντηση σε όλους ή προώθηση
+
+# Said only to screen readers: the message's text field, the formatting toolbar, the
+# button that takes a recipient off ({ $address } is their address), the list of attached
+# files, the list of address suggestions, and the signature's and the quoted message's
+# parts of the editor.
+compose-body-a11y = Μήνυμα
+compose-toolbar-a11y = Μορφοποίηση
+compose-remove-recipient-a11y = Αφαίρεση { $address }
+compose-attachments-a11y = Συνημμένα
+compose-suggestions-a11y = Προτάσεις
+compose-signature-a11y = Υπογραφή
+compose-quoted-a11y = Μήνυμα σε παράθεση
+# Said to a screen reader as the address suggestions' highlighted one changes: the person's
+# name and address (or the address alone), and its place in the list.
+compose-suggestion-a11y = { $name }, { $address }, { $position } από { $count }
+compose-suggestion-address-a11y = { $address }, { $position } από { $count }

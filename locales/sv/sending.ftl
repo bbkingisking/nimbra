@@ -6,6 +6,10 @@ sending-sending = Skickar…
 sending-sent = Meddelandet har skickats.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = Skickade ”{ $subject }”, som väntade.
+sending-copy-later = Nimbra sparar en kopia och lägger den i Skickat när servern tillåter det.
+sending-copy-unconfirmed = Nimbra kunde inte kontrollera att Skickat har en kopia.
+sending-copy-no-sent = Det här kontot har ingen Skickat-mapp, så Nimbra sparar en kopia. Välj en i Inställningar › Konton så lägger Nimbra den där.
+sending-choose-sent = Välj Skickat-mapp
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = Bilagorna flyttas fortfarande till kontot du valde. Försök igen om en stund.

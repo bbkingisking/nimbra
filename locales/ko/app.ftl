@@ -60,6 +60,7 @@ app-list-changed = 그사이 목록이 변경되어 아무 작업도 하지 않�
 # { $whose } is the account’s address.
 app-other-sign-in-expired = { $whose } 계정의 로그인이 만료되었습니다. 다시 연결하려면 해당 계정으로 전환하십시오.
 app-another-sign-in-expired = 다른 계정의 로그인이 만료되었습니다. 다시 연결하려면 해당 계정으로 전환하십시오.
+app-portable-unguarded = Nimbra가 이 드라이브의 폴더를 나만 사용할 수 있도록 설정하지 못했습니다. 이 PC를 사용하는 다른 사람도 폴더를 열고 변경할 수 있습니다.
 app-microsoft-expired = Microsoft 로그인이 만료되었습니다. 계속하려면 다시 로그인하십시오.
 app-password-refused = 서버가 이 계정의 암호를 더 이상 받아들이지 않습니다. 계속하려면 다시 로그인하십시오.
 app-token-refused = 서버가 이 계정의 API 토큰을 더 이상 받아들이지 않습니다. 계속하려면 다시 로그인하십시오.
@@ -255,3 +256,8 @@ app-cooldown-now = 다시 시도하는 중…
 # The notification when that starts.
 app-cooldown-title = 동기화 일시 중지됨
 app-cooldown-body = { $account } 계정이 메일 서비스 한도에 도달했습니다. Nimbra가 { $time } 후 자동으로 다시 시도합니다.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = 대화

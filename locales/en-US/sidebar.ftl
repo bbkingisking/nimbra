@@ -22,6 +22,8 @@ sidebar-offline-detail = Changes are kept and sent when the connection is back
 
 sidebar-search = Search mail
 sidebar-clear-search = Clear search
+# For screen readers: the sidebar's sections, mailboxes, labels and accounts, under its search field.
+sidebar-tree-a11y = Mailboxes
 
 ## Section titles, drawn in capitals
 

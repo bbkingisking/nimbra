@@ -127,3 +127,26 @@ list-drag-other-account = Die gesprekken horen bij een ander account.
 list-drag-already-in-inbox = Staat al in de inbox.
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = Ik
+
+## Screen readers
+
+list-filters-a11y = Filter
+list-row-a11y = { $sender }, { $subject }, { $time }
+list-row-unread-a11y = Ongelezen
+list-row-starred-a11y = Met ster
+list-row-more-people-a11y =
+    { $n ->
+        [one] { $sender } en { $n } ander
+       *[other] { $sender } en { $n } anderen
+    }
+list-row-snoozed-a11y = Uitgesteld tot { $when }
+list-row-reminder-a11y = Komt { $when } terug als niemand antwoordt
+list-row-messages-a11y =
+    { $n ->
+        [one] { $n } bericht
+       *[other] { $n } berichten
+    }
+list-row-invite-a11y = Uitnodiging
+list-row-attachments-a11y = Bijlagen
+list-loading-a11y = E-mail laden
+list-loading-more-a11y = Meer gesprekken laden

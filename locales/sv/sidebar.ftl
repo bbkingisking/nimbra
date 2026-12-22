@@ -22,6 +22,7 @@ sidebar-offline-detail = Ändringar sparas och skickas när anslutningen är til
 
 sidebar-search = Sök i e-post
 sidebar-clear-search = Rensa sökning
+sidebar-tree-a11y = Brevlådor
 
 ## Section titles, drawn in capitals
 

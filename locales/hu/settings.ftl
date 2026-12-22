@@ -16,6 +16,7 @@ settings-tab-assistants = Asszisztensek MCP
 settings-tab-shortcuts = Billentyűparancsok
 settings-tab-about = Névjegy
 settings-tab-diagnostics = Diagnosztika
+settings-sections-a11y = Beállítások részei
 
 settings-cancel = Mégsem
 
@@ -41,6 +42,76 @@ settings-diagnostics-copy = Másolás
 settings-diagnostics-copied = Kimásolva. Illessze be egy üzenetbe ide: { $address }, vagy egy GitHub-jelentésbe.
 settings-diagnostics-log = Naplófájl mutatása
 settings-diagnostics-refresh = Frissítés
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Jelentés a Nimbra állapotáról, ami segít egy probléma megoldásában, például ha egy fiók nem tölt be teljesen. Ezen a számítógépen készül, és sehová sem kerül, amíg el nem küldi vagy ki nem másolja.
+settings-diagnostics-private = A címek, jelszavak és bejelentkezések rejtve vannak, és egyetlen levele sincs benne.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Jelentés ideje
+settings-diagnostics-mailbox = Megjelenített postafiók
+settings-diagnostics-state-sample = Mintalevelek
+settings-diagnostics-state-signed-out = Kijelentkezve
+settings-diagnostics-state-signing-in = Bejelentkezés
+settings-diagnostics-state-loading = Betöltés
+settings-diagnostics-state-loaded = Betöltve
+settings-diagnostics-state-failed = Sikertelen
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Várakozás a szerverre, 1 próbálkozás
+       *[other] Várakozás a szerverre, { $count } próbálkozás
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Még nincs fiók
+settings-diagnostics-shown = Megjelenítve
+settings-diagnostics-all-kept = Minden tárolva
+settings-diagnostics-downloading = Letöltés
+settings-diagnostics-paused = Szüneteltetve
+settings-diagnostics-stopped = Leállt
+settings-diagnostics-not-started = Nem indult el
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } beszélgetés
+       *[other] { $count } beszélgetés
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = eddig: { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Utolsó hiba: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Küldésre vár
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } módosítás
+       *[other] { $count } módosítás
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Egyszer leállt
+       *[other] { $count } alkalommal leállt egymás után
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Utolsó próbálkozás: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Napló
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } sor
+       *[other] { $count } sor
+    }
+settings-diagnostics-no-log = Ezen a rendszeren nincs napló.
+settings-diagnostics-log-empty = A napló üres.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Sortörés
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Napló törlése
+settings-diagnostics-clear-title = Törli a naplót?
+settings-diagnostics-clear-detail = A Nimbra naplója ezen a számítógépen kiürül, és az új sorok mostantól kezdődnek. Ez nem vonható vissza.
+settings-diagnostics-clear-confirm = Törlés
+settings-diagnostics-clear-failed = A naplót nem sikerült törölni.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -177,9 +248,15 @@ settings-custom-low-contrast = Egyes szövegek nehezen olvashatók a hátterük�
 settings-custom-send = Küldés
 settings-interface-size = Felület mérete
 settings-interface-size-detail = Minden a Nimbra ablakaiban ({ -alt }{ -mod }+ és { -alt }{ -mod }−)
+settings-follow-text-size = A rendszer szövegméretének követése
+settings-follow-text-size-detail = A felület mérete a rendszer akadálymentességi beállításaiban megadott szövegmérettel együtt nő
 settings-text-size = Levelek betűmérete
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Az e-mailek szövege: { $size } ({ -mod }+ és { -mod }−)
+settings-contrast = Kontraszt
+settings-contrast-detail = A Fokozott erősebben rajzolja a szöveget és a széleket. A Rendszer a rendszer akadálymentességi beállításait követi.
+settings-contrast-system = Rendszer
+settings-contrast-increased = Fokozott
 settings-scrollbars = Görgetősávok megjelenítése
 settings-scrollbars-detail = Sáv minden görgethető lista és e-mail mellett: látod, hol tartasz, és húzással mozoghatsz.
 settings-app-icon = Alkalmazásikon
@@ -236,7 +313,9 @@ settings-text-size-named = Betűméret: { $size }
 settings-text-size-back-to-default = Vissza az alapértelmezettre
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = Automatikus
+settings-app-icon-nimbra-light = Nimbra világos
+settings-app-icon-nimbra-dark = Nimbra sötét
 settings-app-icon-daybreak = Hajnal
 settings-app-icon-borealis = Sarki fény
 settings-app-icon-ember = Parázs
@@ -363,6 +442,7 @@ settings-signature-delete = Aláírás törlése
 settings-signature-text = Szöveg
 settings-signature-html = HTML
 settings-signature-preview = Előnézet
+settings-signature-mode-a11y = Aláírás formátuma
 settings-signature-text-hint = Úgy formázható, mint egy üzenet: { -mod }B, { -mod }I, { -mod }U, és { -mod }K a hivatkozásokhoz.
 settings-signature-html-hint = A szkriptek, űrlapok és nem biztonságos hivatkozások mentéskor eltávolításra kerülnek.
 settings-signature-preview-hint = A képek ezen a { -device } vannak tárolva.
@@ -482,6 +562,10 @@ settings-sound-hear = Meghallgatás
 settings-notification-pictures = Feladók képeinek mutatása
 settings-notification-buttons = Értesítések gombjai
 settings-badge = Jelvény az alkalmazásikonon
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Olvasatlanok számának megjelenítése a menüsorban
+settings-menu-bar-count-off = Használatához kapcsold be A Nimbra megjelenítése a menüsorban beállítást az Általános részben.
 settings-badge-counts = A jelvény számlálója
 settings-badge-spaces = Terek a jelvényen
 
@@ -730,6 +814,7 @@ settings-assistants-did-mailboxes = { $name } listázta a postafiókokat
 settings-assistants-did-list = { $name } listázta a beszélgetéseket
 settings-assistants-did-search = { $name } keresett a leveleiben
 settings-assistants-did-read = { $name } elolvasott egy beszélgetést
+settings-assistants-did-open = { $name } megnézte, mi van megnyitva
 settings-assistants-did-attachments = { $name } megnézte a mellékleteket
 settings-assistants-did-change = { $name } rendszerezte a beszélgetéseket
 settings-assistants-did-draft = { $name } írt egy piszkozatot
@@ -787,3 +872,4 @@ settings-smime-keychain = A tanúsítványt nem sikerült menteni { $os ->
     }.
 settings-attachment-reminder = Csatolmány-emlékeztető
 settings-attachment-reminder-detail = Küldés előtt rákérdez, ha az üzenet csatolmányt említ, de nincs benne.
+settings-compose-in-window = Új üzenetek és válaszok megnyitása új ablakban

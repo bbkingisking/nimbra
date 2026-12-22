@@ -250,3 +250,9 @@ reading-source-truncated = Näytetään ensimmäiset 256 KB sujuvuuden säilytt�
 reading-source-too-large = Tämä viesti on yli 10 MB, joten sitä ei kopioitu leikepöydälle. Käytä sen sijaan Tallenna lähdekoodi.
 reading-source-copied = Lähdekoodi kopioitu
 reading-source-saved = Tallennettu: { $name }
+
+## For screen readers (VoiceOver, Narrator, Orca)
+
+reading-message-a11y = Viesti lähettäjältä { $sender }, { $when }
+reading-attachments-a11y = Liitteet
+reading-labels-a11y = Tunnisteet

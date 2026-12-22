@@ -173,3 +173,9 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = { $name } を使う
 # The button under accounts-certificate-local.
 accounts-certificate-trust = この証明書を信頼
+accounts-incoming-port-a11y = ポート、受信（IMAP）
+accounts-outgoing-port-a11y = ポート、送信（SMTP）
+accounts-incoming-security-a11y = セキュリティ、受信（IMAP）
+accounts-outgoing-security-a11y = セキュリティ、送信（SMTP）
+accounts-outgoing-user-name-a11y = ユーザ名、送信（SMTP）
+accounts-outgoing-password-a11y = パスワード、送信（SMTP）

@@ -59,16 +59,18 @@
 
 ## Funktioner
 
-- **Snabb av naturen.** Inbyggd Rust ritad på GPU:n, ingen Electron. Den öppnar direkt i din e-post.
-- **En tangent för allt.** `E` klar, `H` snooza, `R` svara, `/` sök, och `⌘K` hittar vilken åtgärd som helst.
-- **Alla konton i en inkorg.** Gmail, Microsoft, IMAP och JMAP, med en sökning över alla.
-- **Områden.** Samla dina konton i Jobb, Privat och fler, vart och ett med egen inkorg, sökning och Från-meny, och byt med ett svep eller en tangent.
-- **Delad inkorg.** Gmails Primärt, Uppdateringar, Kampanjer och Socialt, var och en med sin egen räknare.
-- **Snooza och påminnelser,** ångra skicka och skicka senare, på alla konton.
-- **Din e-post stannar på din dator,** krypterad, och fungerar offline.
-- **Fungerar med din assistent.** Claude, Cursor eller valfri MCP-app, i de konton du tillåter.
+- **Snabb av naturen.** Inbyggd Rust på GPU:n, ingen Electron.
+- **En tangent för allt.** `E` klar, `H` snooza, `R` svara, `⌘K` vilken åtgärd som helst.
+- **Alla konton, en inkorg.** Gmail, Microsoft, IMAP och JMAP, en sökning.
+- **[Områden](https://nimbra.me/spaces).** Jobb, Privat och fler, vart och ett med egen inkorg.
+- **Delad inkorg.** Primärt, Uppdateringar, Kampanjer och Socialt, med räknare.
+- **Snooza och påminnelser,** ångra skicka och skicka senare.
+- **Privat.** Din e-post stannar på din dator, krypterad, även offline.
+- **[Skrivhjälp med AI](https://nimbra.me/ai).** Med modellen du väljer, av tills du vill.
+- **[Assistenter](https://nimbra.me/assistants).** Claude, Cursor eller valfri MCP-app, i konton du tillåter.
 - **Ljust och mörkt,** med mejl som mörkas för att passa.
 - **Talar ditt språk,** samma som systemets.
+- **[Tillgängligt för alla](https://nimbra.me/accessibility).** Skärmläsare och tangentbord, överallt.
 
 [Allt den kan](../../docs/guide.md#features)
 

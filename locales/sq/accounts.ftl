@@ -173,3 +173,9 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = Përdor { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Besoji kësaj certifikate
+accounts-incoming-port-a11y = Porta, Hyrëse (IMAP)
+accounts-outgoing-port-a11y = Porta, Dalëse (SMTP)
+accounts-incoming-security-a11y = Siguria, Hyrëse (IMAP)
+accounts-outgoing-security-a11y = Siguria, Dalëse (SMTP)
+accounts-outgoing-user-name-a11y = Emri i përdoruesit, Dalëse (SMTP)
+accounts-outgoing-password-a11y = Fjalëkalimi, Dalëse (SMTP)

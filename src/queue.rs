@@ -1770,6 +1770,7 @@ pub(super) fn queue_card(
         let press = press.clone();
         crate::ui::button(t, ButtonKind::Secondary, &label, None)
             .id(id)
+            .a11y_button(label.clone())
             .pl(dp(10.))
             .pr(dp(10.))
             .py(dp(4.))
@@ -1781,8 +1782,10 @@ pub(super) fn queue_card(
                 press(what.clone(), cx)
             })
     };
+    // Words only a screen reader needs are built only while one listens (no window here).
+    let listening = crate::a11y::listening();
     if let Some(detail) = &rows.detail {
-        return card(t).child(detail_view(t, detail, press.clone(), &button));
+        return card(t).child(detail_view(t, detail, listening, press.clone(), &button));
     }
     let row_view = |t: &Theme, index: usize, row: &Row| {
         let (badge_bg, badge_icon) = if row.alert {
@@ -1816,7 +1819,7 @@ pub(super) fn queue_card(
                     .text_ellipsis()
                     .text_size(dp(12.))
                     .line_height(dp(16.))
-                    .text_color(if row.alert { t.rose } else { t.text3 })
+                    .text_color(if row.alert { t.error } else { t.text3 })
                     .child(text.clone())
                     .into_any_element(),
             ),
@@ -1835,8 +1838,25 @@ pub(super) fn queue_card(
             move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| press(Press::Open(job), cx)
         });
         let hover = t.hover;
+        // For a screen reader, only while one listens: the action, then its line and how
+        // far it is. One that failed says so at once.
+        let said = listening.then(|| {
+            let line = match &row.line {
+                Line::Note(text) | Line::Alert(text) => text.as_str(),
+                Line::None | Line::Progress(_) => "",
+            };
+            crate::a11y::spoken_join([line, row.count.as_str()])
+        });
         div()
             .id(("queue-job", index))
+            .role(gpui::Role::ListItem)
+            .when_some(said, |d, said| {
+                d.aria_label(row.title.clone())
+                    .when(!said.is_empty(), |d| d.aria_description(said))
+                    .when(row.alert, |d| d.aria_live(gpui::Live::Assertive))
+            })
+            .aria_position_in_set(index + 1)
+            .aria_size_of_set(rows.now.len() + rows.done.len())
             .group("queue-row")
             .flex()
             .items_center()
@@ -1926,6 +1946,7 @@ pub(super) fn queue_card(
         let press = press.clone();
         div()
             .id("queue-cancel-all")
+            .a11y_button(t!("queue-cancel-all"))
             .px(dp(8.))
             .py(dp(5.))
             .rounded(dp(6.))
@@ -1957,6 +1978,12 @@ pub(super) fn queue_card(
                         .gap(dp(5.))
                         .child(
                             div()
+                                .id("queue-title")
+                                .role(gpui::Role::Heading)
+                                .aria_label(t!("queue-title"))
+                                .when(rows.offline, |d| {
+                                    d.aria_description(t!("queue-waiting-online"))
+                                })
                                 .flex_none()
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(t.text)
@@ -1981,6 +2008,8 @@ pub(super) fn queue_card(
         .child(
             div()
                 .id("queue-rows")
+                .role(gpui::Role::List)
+                .aria_label(t!("queue-title"))
                 .flex()
                 .flex_col()
                 .flex_1()
@@ -1992,6 +2021,9 @@ pub(super) fn queue_card(
                 .when(!has_now && !has_done, |d| {
                     d.child(
                         div()
+                            .id("queue-empty")
+                            .role(gpui::Role::Label)
+                            .aria_label(t!("queue-empty"))
                             .h(dp(ROW_BAR_H))
                             .flex()
                             .items_center()
@@ -2055,6 +2087,7 @@ fn loader(t: &Theme, size: f32) -> impl IntoElement {
 fn detail_view<B: IntoElement>(
     t: &Theme,
     detail: &Detail,
+    listening: bool,
     press: impl Fn(Press, &mut App) + Clone + 'static,
     button: &impl Fn(&Theme, (&'static str, usize), SharedString, Press) -> B,
 ) -> impl IntoElement {
@@ -2073,7 +2106,8 @@ fn detail_view<B: IntoElement>(
             .rounded(dp(8.))
             .cursor_pointer()
             .hover(move |s| s.bg(hover))
-            .tooltip(tip(t.dark, label, ""))
+            .role(gpui::Role::Button)
+            .labelled_tip(t.dark, label, "")
             .child(icon("back", 16., t.text2))
             .on_click(move |_, _, cx| press(Press::Back, cx))
     };
@@ -2086,6 +2120,9 @@ fn detail_view<B: IntoElement>(
         .child(back)
         .child(
             div()
+                .id("queue-detail-title")
+                .role(gpui::Role::Heading)
+                .aria_label(detail.title.clone())
                 .flex_1()
                 .min_w(dp(0.))
                 .overflow_hidden()
@@ -2120,7 +2157,7 @@ fn detail_view<B: IntoElement>(
         counts = counts.child(
             div()
                 .flex_none()
-                .text_color(if *alert { t.rose } else { t.text2 })
+                .text_color(if *alert { t.error } else { t.text2 })
                 .child(text),
         );
     }
@@ -2134,6 +2171,24 @@ fn detail_view<B: IntoElement>(
         .px(dp(10.))
         .child(
             div()
+                // How far it is, and where its threads are, for a screen reader.
+                .id("queue-progress")
+                .role(gpui::Role::ProgressIndicator)
+                .aria_label(detail.title.clone())
+                .when(listening, |d| {
+                    d.aria_value(crate::a11y::spoken_join(
+                        detail
+                            .summary
+                            .iter()
+                            .map(|(part, _)| part.as_str())
+                            .chain([detail.count.as_str()]),
+                    ))
+                    // Said as it moves on, without taking over.
+                    .aria_live(gpui::Live::Polite)
+                })
+                .aria_numeric_value(f64::from(detail.progress.clamp(0., 1.)) * 100.)
+                .aria_min_numeric_value(0.)
+                .aria_max_numeric_value(100.)
                 .h(dp(4.))
                 .w_full()
                 .rounded(dp(2.))
@@ -2152,6 +2207,7 @@ fn detail_view<B: IntoElement>(
                 .child(div().flex_1())
                 .child(mono(detail.count.clone(), t.text3).flex_none()),
         );
+    let total = detail.items.len();
     let items: Vec<AnyElement> = detail
         .items
         .iter()
@@ -2177,7 +2233,7 @@ fn detail_view<B: IntoElement>(
                 ItemState::Cancelled => icon("undo", 16., t.text3).into_any_element(),
             };
             let note = match &item.state {
-                ItemState::Failed(reason) if !reason.is_empty() => Some((reason.clone(), t.rose)),
+                ItemState::Failed(reason) if !reason.is_empty() => Some((reason.clone(), t.error)),
                 ItemState::Cancelled => Some((t!("queue-put-back").to_string(), t.faint)),
                 _ => None,
             };
@@ -2195,11 +2251,38 @@ fn detail_view<B: IntoElement>(
                     .rounded(dp(8.))
                     .cursor_pointer()
                     .hover(move |s| s.bg(hover))
-                    .tooltip(tip(t.dark, t!("queue-thread-cancel"), ""))
+                    .role(gpui::Role::Button)
+                    .labelled_tip(t.dark, t!("queue-thread-cancel"), "")
                     .child(icon("x", 16., t.text3))
                     .on_click(move |_, _, cx| press(what.clone(), cx))
             });
+            // For a screen reader, only while one listens: who, what, and where it is (with
+            // why it failed).
+            let said = listening.then(|| {
+                let state = match &item.state {
+                    ItemState::Waiting => t!("queue-item-waiting-a11y"),
+                    ItemState::Sending => t!("queue-item-sending-a11y"),
+                    ItemState::Sent => t!("queue-item-done-a11y"),
+                    ItemState::Failed(_) => t!("queue-item-failed-a11y"),
+                    ItemState::Cancelled => t!("queue-put-back"),
+                };
+                let reason = match &item.state {
+                    ItemState::Failed(reason) => reason.as_str(),
+                    _ => "",
+                };
+                crate::a11y::spoken_join([
+                    item.from.as_str(),
+                    item.subject.as_str(),
+                    &state,
+                    reason,
+                ])
+            });
             div()
+                .id(("queue-thread", index))
+                .role(gpui::Role::ListItem)
+                .when_some(said, |d, said| d.aria_label(said))
+                .aria_position_in_set(index + 1)
+                .aria_size_of_set(total)
                 .flex()
                 .flex_none()
                 .items_center()
@@ -2284,6 +2367,8 @@ fn detail_view<B: IntoElement>(
         .child(
             div()
                 .id("queue-threads")
+                .role(gpui::Role::List)
+                .aria_label(detail.title.clone())
                 .flex()
                 .flex_col()
                 .flex_1()

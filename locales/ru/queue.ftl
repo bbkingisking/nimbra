@@ -39,3 +39,8 @@ queue-footer-cancel = «Отменить» остановит то, что ос�
 queue-footer-undo = «Вернуть» отменит все ({ $n }).
 queue-ago-now = только что
 queue-ago-minutes = { $n } мин назад
+
+queue-item-waiting-a11y = Ждёт
+queue-item-sending-a11y = Выполняется
+queue-item-done-a11y = Готово
+queue-item-failed-a11y = Ошибка

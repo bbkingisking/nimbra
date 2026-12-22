@@ -93,7 +93,7 @@ system-login-item-save-failed = No se pudo guardar el elemento de inicio.
 system-mail-app-not-installed = Nimbra no está instalado para este escritorio.
 system-mail-app-failed = No se pudo convertir Nimbra en la app de correo predeterminada.
 
-# Windows: what the taskbar button's badge says to a screen reader; $n is the unread count.
+# Windows: what the taskbar button's badge says to a screen reader; macOS: the menu bar icon's tooltip, under Nimbra. $n is the unread count.
 system-taskbar-unread = { $n } sin leer
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.

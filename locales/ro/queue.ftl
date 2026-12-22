@@ -39,3 +39,8 @@ queue-footer-cancel = Anulează oprește ce a rămas.
 queue-footer-undo = Anulează acțiunea le inversează pe toate cele { $n }.
 queue-ago-now = chiar acum
 queue-ago-minutes = acum { $n } min
+
+queue-item-waiting-a11y = În așteptare
+queue-item-sending-a11y = În curs
+queue-item-done-a11y = Gata
+queue-item-failed-a11y = Eșuat

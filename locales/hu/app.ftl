@@ -60,6 +60,7 @@ app-list-changed = A lista közben megváltozott, ezért nem történt semmi.
 # { $whose } is the account’s address.
 app-other-sign-in-expired = Lejárt a bejelentkezés ehhez: { $whose }. Váltson rá az újracsatlakozáshoz.
 app-another-sign-in-expired = Egy másik fiók bejelentkezése lejárt. Váltson rá az újracsatlakozáshoz.
+app-portable-unguarded = A Nimbra nem tudta ezen a meghajtón csak az Ön számára elérhetővé tenni a mappáit. A gép többi felhasználója megnyithatja és módosíthatja őket.
 app-microsoft-expired = Lejárt a Microsoft-bejelentkezése. A folytatáshoz jelentkezzen be újra.
 app-password-refused = A szerver már nem fogadja el a fiók jelszavát. A folytatáshoz jelentkezzen be újra.
 app-token-refused = A szerver már nem fogadja el a fiók API-tokenjét. A folytatáshoz jelentkezzen be újra.
@@ -261,3 +262,8 @@ app-cooldown-now = Újrapróbálkozás…
 # The notification when that starts.
 app-cooldown-title = A szinkronizálás szünetel
 app-cooldown-body = A(z) { $account } elérte a levelezőszolgáltatása korlátját. A Nimbra { $time } múlva magától újrapróbálkozik.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Beszélgetések

@@ -22,6 +22,7 @@ sidebar-offline-detail = Ndryshimet ruhen dhe dërgohen kur të kthehet lidhja
 
 sidebar-search = Kërko në postë
 sidebar-clear-search = Pastro kërkimin
+sidebar-tree-a11y = Kutitë postare
 
 ## Section titles, drawn in capitals
 

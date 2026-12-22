@@ -22,6 +22,7 @@ sidebar-offline-detail = Le modifiche vengono salvate e inviate quando torna la 
 
 sidebar-search = Cerca nella posta
 sidebar-clear-search = Cancella ricerca
+sidebar-tree-a11y = Caselle
 
 ## Section titles, drawn in capitals
 

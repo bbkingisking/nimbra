@@ -126,3 +126,13 @@ palette-hint-close = Mbyll
 menu-message-view-source = Shfaq burimin
 palette-view-source = Shfaq burimin
 palette-copy-source = Kopjo burimin
+
+# For screen readers: the command palette, its list of rows, and how many rows the words
+# found, said as it changes.
+palette-a11y = Paleta e komandave
+palette-results-a11y = Rezultate
+palette-count-a11y =
+    { $n ->
+        [one] { $n } përputhje
+       *[other] { $n } përputhje
+    }

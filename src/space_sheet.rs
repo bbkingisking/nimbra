@@ -247,6 +247,9 @@ impl Nimbra {
             .map(|(n, name)| cell(FIRST_ROW + n, *name, cx))
             .collect();
         let icons = div()
+            .id("space-sheet-icons")
+            .role(gpui::Role::RadioGroup)
+            .aria_label(t!("spaces-icon"))
             .flex()
             .flex_col()
             .gap(dp(4.))
@@ -313,6 +316,8 @@ impl Nimbra {
                         .id(("space-sheet-account", n))
                         .role(gpui::Role::CheckBox)
                         .aria_label(account.shown_name().to_string())
+                        // The Space it is in now, as the row says.
+                        .aria_description(now.clone())
                         .aria_toggled(if ticked {
                             gpui::Toggled::True
                         } else {
@@ -388,8 +393,15 @@ impl Nimbra {
             Some("↵"),
         )
         .id("space-sheet-create")
+        .a11y_button(if editing {
+            t!("spaces-save")
+        } else {
+            t!("spaces-create")
+        })
         .press_soft()
         .when(name_empty, |d| d.opacity(0.4).cursor_default())
+        // Greyed until it has a name.
+        .aria_disabled(name_empty)
         .on_click(cx.listener(|this, _, _, cx| this.submit_space_sheet(cx)));
         let panel = div()
             .id("space-sheet")
@@ -458,6 +470,9 @@ impl Nimbra {
             )
             .child(
                 div()
+                    .id("space-sheet-colors")
+                    .role(gpui::Role::RadioGroup)
+                    .aria_label(t!("spaces-color"))
                     .flex()
                     .flex_col()
                     .gap(dp(8.))
@@ -470,6 +485,7 @@ impl Nimbra {
                 [
                     button(t, ButtonKind::Ghost, &t!("app-cancel"), None)
                         .id("space-sheet-cancel")
+                        .a11y_button(t!("app-cancel"))
                         .press_soft()
                         .on_click(cx.listener(|this, _, _, cx| this.close_space_sheet(cx)))
                         .into_any_element(),

@@ -164,6 +164,14 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// Opened by a key (`keyboard_menus`): the keys on its first row, as a screen reader
+    /// says it.
+    pub(super) fn space_menu_from_keys(&mut self) {
+        if let Some(menu) = &mut self.space_menu {
+            menu.active = Some(0);
+        }
+    }
+
     pub(super) fn close_space_menu(&mut self, cx: &mut Context<Self>) {
         if self.space_menu.take().is_some() {
             cx.notify();
@@ -294,6 +302,8 @@ impl Nimbra {
         let off_badge = self.settings.unbadged_spaces.contains(&space.id);
         let hover = t.hover;
         let keyed = |row: MenuRow| menu.active.map(|a| ROWS[a]) == Some(row);
+        // The row the keys are on is what a screen reader is told has the focus
+        // (`aria_active_descendant`): in the icons, the cell; in Color, the picked swatch.
         let row = |id: &'static str, glyph: &'static str, label: SharedString, ink: Hsla| {
             div()
                 .id(id)
@@ -320,7 +330,9 @@ impl Nimbra {
             t!("spaces-menu-rename"),
             t.text,
         )
-        .when(keyed(MenuRow::Rename), |d| d.bg(hover))
+        .when(keyed(MenuRow::Rename), |d| {
+            d.bg(hover).aria_active_descendant()
+        })
         .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
             if *hovered {
                 this.space_menu_icons(false, cx)
@@ -335,6 +347,9 @@ impl Nimbra {
         }));
         let icon_row = row("space-menu-icon", "smile", t!("spaces-menu-icon"), t.text)
             .when(menu.icons || keyed(MenuRow::Icon), |d| d.bg(hover))
+            .when(keyed(MenuRow::Icon) && menu.cell.is_none(), |d| {
+                d.aria_active_descendant()
+            })
             .aria_expanded(menu.icons)
             .child(icon("next", 14., t.text3))
             .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
@@ -367,6 +382,9 @@ impl Nimbra {
                         .role(gpui::Role::RadioButton)
                         .aria_label(name)
                         .aria_selected(picked)
+                        .when(picked && keyed(MenuRow::Color), |d| {
+                            d.aria_active_descendant()
+                        })
                         .on_click(cx.listener(move |this, event, _, cx| {
                             // Not after a press that panned the row.
                             if side.clicks(event) {
@@ -378,6 +396,8 @@ impl Nimbra {
         .mx(dp(-edge));
         let color_block = div()
             .id("space-menu-color")
+            .role(gpui::Role::RadioGroup)
+            .aria_label(t!("spaces-menu-color"))
             .flex()
             .flex_col()
             .gap(dp(COLOR_GAP))
@@ -412,7 +432,9 @@ impl Nimbra {
                 t.text,
             )
         }
-        .when(keyed(MenuRow::Mute), |d| d.bg(hover))
+        .when(keyed(MenuRow::Mute), |d| {
+            d.bg(hover).aria_active_descendant()
+        })
         .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
             if *hovered {
                 this.space_menu_icons(false, cx)
@@ -441,7 +463,9 @@ impl Nimbra {
                 t.text,
             )
         }
-        .when(keyed(MenuRow::Badge), |d| d.bg(hover))
+        .when(keyed(MenuRow::Badge), |d| {
+            d.bg(hover).aria_active_descendant()
+        })
         .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
             if *hovered {
                 this.space_menu_icons(false, cx)
@@ -460,7 +484,9 @@ impl Nimbra {
             t!("spaces-menu-delete"),
             t.rose,
         )
-        .when(keyed(MenuRow::Delete), |d| d.bg(hover))
+        .when(keyed(MenuRow::Delete), |d| {
+            d.bg(hover).aria_active_descendant()
+        })
         .on_click(cx.listener({
             let id = id.clone();
             move |this, _, _, cx| {
@@ -540,7 +566,9 @@ impl Nimbra {
                             .when(picked, |d| d.bg(accent.opacity(super::spaces::CHIP_FILL)))
                             .when(menu.cell == Some(n) && !picked, |d| d.bg(hover))
                             .when(menu.cell == Some(n), |d| {
-                                d.border_1().border_color(t.border_strong)
+                                d.border_1()
+                                    .border_color(t.border_strong)
+                                    .aria_active_descendant()
                             })
                             .when(!picked, |d| d.hover(move |s| s.bg(hover)))
                             .role(gpui::Role::RadioButton)
@@ -688,7 +716,7 @@ impl Nimbra {
             .pr(dp(8.))
             .rounded(dp(8.))
             .cursor_pointer()
-            .when(menu.active, |d| d.bg(hover))
+            .when(menu.active, |d| d.bg(hover).aria_active_descendant())
             .hover(move |s| s.bg(hover))
             .role(gpui::Role::MenuItem)
             .aria_label(label.clone())

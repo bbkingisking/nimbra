@@ -268,3 +268,9 @@ reading-source-truncated = Pokazano pierwsze 256 KB, aby zachować płynność. 
 reading-source-too-large = Ta wiadomość ma więcej niż 10 MB, więc nie została skopiowana do schowka. Użyj Zapisz źródło.
 reading-source-copied = Skopiowano źródło
 reading-source-saved = Zapisano: { $name }
+
+## For screen readers (VoiceOver, Narrator, Orca)
+
+reading-message-a11y = Wiadomość od { $sender }, { $when }
+reading-attachments-a11y = Załączniki
+reading-labels-a11y = Etykiety

@@ -36,6 +36,7 @@ actions-menu-checking = Verifica di Nimbra { $version }…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = Chiudi
+actions-notice-in-palette-a11y = { $action } è anche nella tavolozza comandi, { $key }.
 actions-menu-undo = Annulla
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -77,6 +78,8 @@ actions-menu-delete-folder = Elimina cartella…
 actions-menu-new-label-inside = Nuova etichetta all’interno…
 actions-menu-delete-label = Elimina etichetta…
 actions-menu-delete-tag = Elimina tag…
+actions-menu-move-up = Sposta su
+actions-menu-move-down = Sposta giù
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Mostra nella barra laterale
@@ -221,3 +224,12 @@ actions-menu-send-now = Invia ora
 
 actions-menu-view-source = Visualizza sorgente
 actions-menu-appearance = Aspetto
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = Azioni della conversazione
+actions-menu-mailbox-a11y = Azioni della casella
+actions-menu-label-a11y = Azioni dell’etichetta
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = Mese precedente
+actions-snooze-next-month-a11y = Mese successivo

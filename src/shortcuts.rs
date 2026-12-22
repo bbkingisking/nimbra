@@ -19,6 +19,10 @@ use gpui::{
     Action, KeyBinding, KeyBindingContextPredicate, Keystroke, OperatingSystem, SharedString,
 };
 
+use crate::app::keyboard_menus::{
+    ContextMenu, DiscardDraft, SidebarMoveDown, SidebarMoveUp, SidebarNest, SidebarUnnest,
+    ToggleUnreadOnly,
+};
 use crate::app::{
     AddLabel, AiCompose, AiSummarize, AiTranslateMessage, AiTranslateTo, AttachFiles, Back,
     Compose, Confirm, FindFromSender, FindSameSubject, FindWithSender, First, FocusSearch,
@@ -134,6 +138,12 @@ const M: Option<&str> = Some(MAIL);
 const C: Option<&str> = Some(COMPOSER);
 const E: Option<&str> = Some(EDITOR);
 
+/// The context menu's keys: Shift+F10 and the Menu key on every system (a PC keyboard on a
+/// Mac has the Menu key too). Not ⌃↩, macOS's Show Contextual Menu: on a Mac that is one of
+/// Send's keys, and the composer sits in the mail view, so it would open a menu or send by
+/// where the keys are.
+const CONTEXT_MENU: &[&str] = &["shift-f10", "menu"];
+
 /// Every action whose keys can be changed, in the order Settings lists them.
 pub static TABLE: &[Shortcut] = {
     use Section::*;
@@ -190,6 +200,13 @@ pub static TABLE: &[Shortcut] = {
         s("go-sent", Reading, &["g t"], M, boxed::<GoSent>),
         s("go-drafts", Reading, &["g d"], M, boxed::<GoDrafts>),
         s("go-all-mail", Reading, &["g a"], M, boxed::<GoAllMail>),
+        s(
+            "unread-only",
+            Reading,
+            &["shift-u"],
+            M,
+            boxed::<ToggleUnreadOnly>,
+        ),
         s("mark-done", Organising, &["e"], M, boxed::<MarkDone>),
         s("mark-unread", Organising, &["u"], M, boxed::<MarkUnread>),
         s("toggle-star", Organising, &["s"], M, boxed::<ToggleStar>),
@@ -227,6 +244,35 @@ pub static TABLE: &[Shortcut] = {
             &["z", "cmd-z", "ctrl-z"],
             Some("Mail"),
             boxed::<Undo>,
+        ),
+        // In the sidebar, on the row the keys are on (elsewhere they do nothing).
+        s(
+            "sidebar-move-up",
+            Organising,
+            &["alt-up"],
+            M,
+            boxed::<SidebarMoveUp>,
+        ),
+        s(
+            "sidebar-move-down",
+            Organising,
+            &["alt-down"],
+            M,
+            boxed::<SidebarMoveDown>,
+        ),
+        s(
+            "sidebar-nest",
+            Organising,
+            &["alt-right"],
+            M,
+            boxed::<SidebarNest>,
+        ),
+        s(
+            "sidebar-unnest",
+            Organising,
+            &["alt-left"],
+            M,
+            boxed::<SidebarUnnest>,
         ),
         s("pick-thread", Organising, &["x"], M, boxed::<PickThread>),
         s(
@@ -296,6 +342,13 @@ pub static TABLE: &[Shortcut] = {
             boxed::<SaveDraft>,
         ),
         s(
+            "discard-draft",
+            Writing,
+            &["cmd-shift-backspace", "ctrl-shift-backspace"],
+            C,
+            boxed::<DiscardDraft>,
+        ),
+        s(
             "attach-files",
             Writing,
             &["cmd-shift-a", "ctrl-shift-a"],
@@ -351,6 +404,7 @@ pub static TABLE: &[Shortcut] = {
             None,
             boxed::<TogglePalette>,
         ),
+        s("context-menu", App, CONTEXT_MENU, M, boxed::<ContextMenu>),
         s(
             "focus-search",
             App,
@@ -610,6 +664,7 @@ pub fn editor_keys() -> serde_json::Value {
         "save": of("save-draft"),
         "later": of("send-later"),
         "attach": of("attach-files"),
+        "discard": of("discard-draft"),
         "full": of("full-compose"),
         "bold": of("bold"),
         "italic": of("italic"),
@@ -1017,8 +1072,15 @@ impl Preset {
         self.changes()
             .iter()
             .fold(Overrides::new(), |overrides, (id, keys)| {
-                let keys: Vec<String> = keys.iter().filter_map(|k| normalize(k)).collect();
-                set_keys(&overrides, id, &keys)
+                // Once each: off a Mac, ⌘ and Ctrl are one key (cmd-backspace is
+                // ctrl-backspace), as a saved file reads them.
+                let mut once: Vec<String> = Vec::new();
+                for key in keys.iter().filter_map(|k| normalize(k)) {
+                    if !once.contains(&key) {
+                        once.push(key);
+                    }
+                }
+                set_keys(&overrides, id, &once)
             })
     }
 
@@ -1117,20 +1179,50 @@ fn path() -> Option<PathBuf> {
 /// (a file that is not JSON, say) is left out, and leaves the defaults.
 pub fn parse(bytes: &[u8]) -> Option<Overrides> {
     let raw: BTreeMap<String, Vec<String>> = serde_json::from_slice(bytes).ok()?;
-    Some(
-        raw.into_iter()
-            .filter_map(|(id, keys)| {
-                let shortcut = find(&id)?;
-                let mut clean: Vec<String> = Vec::new();
-                for key in keys.iter().filter_map(|k| normalize(k)) {
-                    if !clean.contains(&key) && !retired(&id, &key) {
-                        clean.push(key);
-                    }
+    let saved = raw
+        .into_iter()
+        .filter_map(|(id, keys)| {
+            let shortcut = find(&id)?;
+            let mut clean: Vec<String> = Vec::new();
+            for key in keys.iter().filter_map(|k| normalize(k)) {
+                if !clean.contains(&key) && !retired(&id, &key) {
+                    clean.push(key);
                 }
-                (clean != defaults_of(shortcut)).then_some((id, clean))
+            }
+            (clean != defaults_of(shortcut)).then_some((id, clean))
+        })
+        .collect();
+    Some(saved_keys_win(saved))
+}
+
+/// The saved keys over defaults that came after them. A change in Settings (or a preset)
+/// takes its keys from every other action, so saved keys never clash with each other; but
+/// an action, or a default key, added since the file was saved can clash with one of them
+/// (the Gmail preset's Shift+U for Mark as unread, and Unread only's newer default). The
+/// user's key wins: the clashing default is taken from the action that has it out of the
+/// box, as a change made now would take it, so no key does two things or shows twice.
+fn saved_keys_win(saved: Overrides) -> Overrides {
+    let mut next = saved.clone();
+    for shortcut in TABLE.iter().filter(|s| !saved.contains_key(s.id)) {
+        let had = defaults_of(shortcut);
+        let kept: Vec<String> = had
+            .iter()
+            .filter(|key| {
+                !TABLE.iter().any(|other| {
+                    other.id != shortcut.id
+                        && meet(shortcut, other)
+                        && saved
+                            .get(other.id)
+                            .is_some_and(|keys| keys.iter().any(|k| clashes(k, key)))
+                })
             })
-            .collect(),
-    )
+            .cloned()
+            .collect();
+        if kept != had {
+            put(&mut next, shortcut, kept);
+        }
+    }
+    next
 }
 
 /// Keys an action had out of the box once and another has now, which a file saved before
@@ -1366,6 +1458,17 @@ mod tests {
         ("pageup", M, "PageUp"),
         // And L, the tag button's menu.
         ("l", M, "AddLabel"),
+        // And without a mouse: the context menu, the Unread filter, the sidebar's order and
+        // nesting, and the composer's Discard (`keyboard_menus`).
+        ("shift-f10", M, "ContextMenu"),
+        ("menu", M, "ContextMenu"),
+        ("shift-u", M, "ToggleUnreadOnly"),
+        ("alt-up", M, "SidebarMoveUp"),
+        ("alt-down", M, "SidebarMoveDown"),
+        ("alt-right", M, "SidebarNest"),
+        ("alt-left", M, "SidebarUnnest"),
+        ("cmd-shift-backspace", Some("Composer"), "DiscardDraft"),
+        ("ctrl-shift-backspace", Some("Composer"), "DiscardDraft"),
     ];
 
     #[test]
@@ -1451,6 +1554,8 @@ mod tests {
             "ctrl-shift-enter",
             "cmd-j",
             "ctrl-j",
+            "cmd-shift-backspace",
+            "ctrl-shift-backspace",
         ] {
             expected.push((
                 spelled(key),
@@ -1604,6 +1709,42 @@ mod tests {
         // ⌘K on a Mac, Ctrl+K elsewhere (cmd- reads as ctrl- there).
         assert_eq!(keys_in(&parsed, palette), defaults_of(palette));
         assert!(keys_in(&parsed, palette).contains(&"ctrl-k".to_string()));
+    }
+
+    #[test]
+    fn a_saved_key_wins_over_a_newer_default_that_clashes() {
+        // The Gmail preset as saved before Unread only had ⇧U out of the box.
+        let mut before = Preset::Gmail.overrides();
+        before.remove("unread-only");
+        let parsed = parse(&serde_json::to_vec(&before).unwrap()).unwrap();
+        let unread_only = find("unread-only").unwrap();
+        assert_eq!(keys_in(&parsed, unread_only), Vec::<String>::new());
+        assert!(keys_in(&parsed, find("mark-unread").unwrap()).contains(&"shift-u".to_string()));
+        // It is the Gmail preset, exactly, as choosing it now gives.
+        assert_eq!(parsed, Preset::Gmail.overrides());
+        assert_eq!(Preset::nearest(&parsed), (Preset::Gmail, 0));
+        // No key is any two actions' that meet (Settings would show it twice).
+        for a in TABLE {
+            for b in TABLE.iter().filter(|b| b.id != a.id && meet(a, b)) {
+                for key in keys_in(&parsed, a) {
+                    assert!(
+                        !keys_in(&parsed, b).iter().any(|k| clashes(k, &key)),
+                        "{} and {} both have {key}",
+                        a.id,
+                        b.id
+                    );
+                }
+            }
+        }
+        // Generally: a saved key takes a clashing default (a sequence's start too).
+        let parsed = parse(br#"{"reply": ["g"]}"#).unwrap();
+        assert_eq!(
+            keys_in(&parsed, find("go-inbox").unwrap()),
+            Vec::<String>::new()
+        );
+        assert_eq!(parsed["go-inbox"], Vec::<String>::new());
+        // Keys that clash with nothing saved stay defaults, and nothing more is written.
+        assert_eq!(parse(br#"{"mark-done": ["d"]}"#).unwrap().len(), 1);
     }
 
     #[test]

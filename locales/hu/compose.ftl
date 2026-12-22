@@ -147,3 +147,19 @@ compose-answer-reply = Válasz
 compose-answer-reply-all = Válasz mindenkinek
 compose-answer-forward = Továbbítás
 compose-answer-tip = Válasz, válasz mindenkinek vagy továbbítás
+
+# Said only to screen readers: the message's text field, the formatting toolbar, the
+# button that takes a recipient off ({ $address } is their address), the list of attached
+# files, the list of address suggestions, and the signature's and the quoted message's
+# parts of the editor.
+compose-body-a11y = Üzenet
+compose-toolbar-a11y = Formázás
+compose-remove-recipient-a11y = { $address } eltávolítása
+compose-attachments-a11y = Mellékletek
+compose-suggestions-a11y = Javaslatok
+compose-signature-a11y = Aláírás
+compose-quoted-a11y = Idézett üzenet
+# Said to a screen reader as the address suggestions' highlighted one changes: the person's
+# name and address (or the address alone), and its place in the list.
+compose-suggestion-a11y = { $name }, { $address }, { $position } / { $count }
+compose-suggestion-address-a11y = { $address }, { $position } / { $count }

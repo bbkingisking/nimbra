@@ -6,6 +6,10 @@ sending-sending = Se trimite…
 sending-sent = Mesaj trimis.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = „{ $subject }”, care aștepta, a fost trimis.
+sending-copy-later = Nimbra păstrează o copie și o pune în Trimise când serverul permite.
+sending-copy-unconfirmed = Nimbra nu a putut verifica dacă Trimise are o copie.
+sending-copy-no-sent = Acest cont nu are un dosar Trimise, așa că Nimbra păstrează o copie. Alegeți unul în Setări › Conturi și Nimbra o va pune acolo.
+sending-choose-sent = Alege dosarul Trimise
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = Atașamentele încă se mută în contul ales. Încercați din nou peste câteva momente.

@@ -197,9 +197,8 @@ fn notifier() -> Option<ToastNotifier> {
 }
 
 /// Whether Windows is taking notifications now: not in a presentation, a full-screen game
-/// or Do not disturb. The chime keeps quiet otherwise, and so do Nimbra's notices
-/// (`popup::held_back`).
-pub fn accepts_notifications() -> bool {
+/// or Do not disturb. The chime keeps quiet otherwise.
+fn accepts_notifications() -> bool {
     // SAFETY: a plain query.
     unsafe { SHQueryUserNotificationState() }.is_ok_and(|state| state == QUNS_ACCEPTS_NOTIFICATIONS)
 }
@@ -354,6 +353,24 @@ fn parse(link: &str, key: Option<&str>) -> Option<crate::integration::Event> {
         thread: about.thread,
         action: action_of(action.as_deref().unwrap_or_default()),
     })
+}
+
+/// Whether the running Nimbra comes forward for `link`: for all but a notification's
+/// buttons (Archive, Mark as Read, Trash), which act in the background. Asked by the second
+/// Nimbra that hands it over (`one_instance`), which has no key: the running one still
+/// checks it before acting.
+pub fn brings_forward(link: &str) -> bool {
+    let Ok(url) = url::Url::parse(link) else {
+        return true;
+    };
+    if !url.scheme().eq_ignore_ascii_case(SCHEME) || url.path() != "notification" {
+        return true;
+    }
+    let action = url
+        .query_pairs()
+        .find(|(name, _)| name == "action")
+        .map(|(_, value)| value.into_owned());
+    action_of(action.as_deref().unwrap_or_default()).brings_forward()
 }
 
 /// Compares in the same time whatever the bytes, so the key cannot be guessed piece by piece.
@@ -618,6 +635,23 @@ mod tests {
         assert_eq!(account.as_deref(), Some("me@example.com"));
         assert_eq!(thread, "18c2f");
         assert_eq!(action, NoteAction::Archive);
+    }
+
+    #[test]
+    fn only_a_click_on_the_toast_brings_nimbra_forward() {
+        assert!(brings_forward("nimbra:notification?action=open&id=t&key=k"));
+        assert!(brings_forward("nimbra:notification?id=t&key=k"));
+        assert!(!brings_forward(
+            "nimbra:notification?action=archive&id=t&key=k"
+        ));
+        assert!(!brings_forward(
+            "nimbra:notification?action=read&id=t&key=k"
+        ));
+        assert!(!brings_forward(
+            "nimbra:notification?action=trash&id=t&key=k"
+        ));
+        assert!(brings_forward("mailto:ann@example.com"));
+        assert!(brings_forward("nimbra://message/abc"));
     }
 
     #[test]

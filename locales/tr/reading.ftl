@@ -250,3 +250,9 @@ reading-source-truncated = Görüntüleyicinin akıcı kalması için ilk 256 KB
 reading-source-too-large = Bu ileti 10 MB boyutundan büyük olduğu için panoya kopyalanmadı. Bunun yerine Kaynağı kaydet kullanın.
 reading-source-copied = Kaynak kopyalandı
 reading-source-saved = { $name } kaydedildi
+
+## For screen readers (VoiceOver, Narrator, Orca)
+
+reading-message-a11y = { $sender } kişisinden ileti, { $when }
+reading-attachments-a11y = Ekler
+reading-labels-a11y = Etiketler

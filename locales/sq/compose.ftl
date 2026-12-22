@@ -147,3 +147,19 @@ compose-answer-reply = Përgjigju
 compose-answer-reply-all = Përgjigju të gjithëve
 compose-answer-forward = Përcill
 compose-answer-tip = Përgjigju, përgjigju të gjithëve ose përcill
+
+# Said only to screen readers: the message's text field, the formatting toolbar, the
+# button that takes a recipient off ({ $address } is their address), the list of attached
+# files, the list of address suggestions, and the signature's and the quoted message's
+# parts of the editor.
+compose-body-a11y = Mesazhi
+compose-toolbar-a11y = Formatimi
+compose-remove-recipient-a11y = Hiq { $address }
+compose-attachments-a11y = Bashkëngjitjet
+compose-suggestions-a11y = Sugjerimet
+compose-signature-a11y = Nënshkrimi
+compose-quoted-a11y = Mesazhi i cituar
+# Said to a screen reader as the address suggestions' highlighted one changes: the person's
+# name and address (or the address alone), and its place in the list.
+compose-suggestion-a11y = { $name }, { $address }, { $position } nga { $count }
+compose-suggestion-address-a11y = { $address }, { $position } nga { $count }

@@ -127,3 +127,26 @@ list-drag-other-account = Nuo keskustelut kuuluvat toiselle tilille.
 list-drag-already-in-inbox = Jo saapuneissa.
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = Minä
+
+## Screen readers
+
+list-filters-a11y = Suodatin
+list-row-a11y = { $sender }, { $subject }, { $time }
+list-row-unread-a11y = Lukematon
+list-row-starred-a11y = Tähdellinen
+list-row-more-people-a11y =
+    { $n ->
+        [one] { $sender } ja { $n } muu
+       *[other] { $sender } ja { $n } muuta
+    }
+list-row-snoozed-a11y = Torkutettu { $when } asti
+list-row-reminder-a11y = Palaa { $when }, jos kukaan ei vastaa
+list-row-messages-a11y =
+    { $n ->
+        [one] { $n } viesti
+       *[other] { $n } viestiä
+    }
+list-row-invite-a11y = Kutsu
+list-row-attachments-a11y = Liitteet
+list-loading-a11y = Ladataan postia
+list-loading-more-a11y = Ladataan lisää keskusteluja

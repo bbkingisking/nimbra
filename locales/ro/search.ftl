@@ -59,3 +59,14 @@ search-hint-account = Cont
 search-hint-close = Închide
 search-trash-and-spam = Coș și spam
 search-trash-and-spam-tip = Caută și în coș și în spam
+
+# For screen readers: the search panel and its field, its list of results, and how many
+# conversations it lists, said as it changes.
+search-a11y = Căutați în mesaje
+search-results-a11y = Rezultate
+search-count-a11y =
+    { $n ->
+        [one] { $n } conversație găsită
+        [few] { $n } conversații găsite
+       *[other] { $n } de conversații găsite
+    }

@@ -38,6 +38,7 @@ actions-menu-checking = Перевірка Nimbra { $version }…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = Закрити
+actions-notice-in-palette-a11y = «{ $action }» є і в палітрі команд, { $key }.
 actions-menu-undo = Скасувати
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -79,6 +80,8 @@ actions-menu-delete-folder = Видалити папку…
 actions-menu-new-label-inside = Нова вкладена мітка…
 actions-menu-delete-label = Видалити мітку…
 actions-menu-delete-tag = Видалити тег…
+actions-menu-move-up = Перемістити вгору
+actions-menu-move-down = Перемістити вниз
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Показувати на бічній панелі
@@ -227,3 +230,12 @@ actions-menu-send-now = Надіслати зараз
 
 actions-menu-view-source = Показати вихідний код
 actions-menu-appearance = Оформлення
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = Дії з розмовою
+actions-menu-mailbox-a11y = Дії зі скринькою
+actions-menu-label-a11y = Дії з міткою
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = Попередній місяць
+actions-snooze-next-month-a11y = Наступний місяць

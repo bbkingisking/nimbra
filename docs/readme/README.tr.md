@@ -59,16 +59,18 @@
 
 ## Özellikler
 
-- **Doğası gereği hızlı.** GPU üzerinde çizilen yerel Rust, Electron yok. Doğrudan postalarınızla açılır.
-- **Her şey için tek tuş.** `E` bitti, `H` ertele, `R` yanıtla, `/` ara ve `⌘K` her işlemi bulur.
-- **Tüm hesaplar tek gelen kutusunda.** Gmail, Microsoft, IMAP ve JMAP, hepsinde tek bir aramayla.
-- **Alanlar.** Hesaplarınızı İş, Kişisel ve daha fazlası olarak gruplayın; her birinin kendi gelen kutusu, araması ve Kimden menüsü olur. Bir kaydırmayla ya da bir tuşla geçiş yapın.
-- **Bölünmüş gelen kutusu.** Gmail’in Birincil, Güncellemeler, Promosyonlar ve Sosyal sekmeleri, her biri kendi sayacıyla.
-- **Erteleme ve anımsatıcılar,** göndermeyi geri alma ve daha sonra gönderme, her hesapta.
-- **Postalarınız bilgisayarınızda kalır,** şifrelenmiş olarak, ve çevrimdışı da çalışır.
-- **Asistanınızla çalışır.** Claude, Cursor ya da herhangi bir MCP uygulaması, izin verdiğiniz hesaplarda.
-- **Açık ve koyu,** e-postalar da uyumlu şekilde koyulaşır.
-- **Sizin dilinizi konuşur,** sisteminizin dilini izleyerek.
+- **Doğası gereği hızlı.** GPU’da yerel Rust, Electron yok.
+- **Her şey için tek tuş.** `E` bitti, `H` ertele, `R` yanıtla, `⌘K` her işlem.
+- **Tüm hesaplar, tek gelen kutusu.** Gmail, Microsoft, IMAP ve JMAP, tek arama.
+- **[Alanlar](https://nimbra.me/spaces).** İş, Kişisel ve daha fazlası, her birinin kendi gelen kutusu.
+- **Bölünmüş gelen kutusu.** Birincil, Güncellemeler, Promosyonlar, Sosyal.
+- **Erteleme, anımsatıcılar,** göndermeyi geri alma ve sonra gönderme.
+- **Gizli.** Postalarınız bilgisayarınızda kalır, şifreli, çevrimdışı da.
+- **[Yapay zekâyla yazma yardımı](https://nimbra.me/ai).** Seçtiğiniz modelle, siz isteyene kadar kapalı.
+- **[Asistanlar](https://nimbra.me/assistants).** Claude, Cursor ya da MCP uygulaması, izinli hesaplarda.
+- **Açık ve koyu,** e-postalar da uyumlu koyulaşır.
+- **Sizin dilinizi konuşur,** sistemin dilini izler.
+- **[Herkes için erişilebilir](https://nimbra.me/accessibility).** Ekran okuyucular ve klavye, her yerde.
 
 [Yapabildiği her şey](../../docs/guide.md#features)
 

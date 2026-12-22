@@ -126,6 +126,8 @@ pub enum Event {
     Retry(u64),
     /// The link under the pointer in that view, or none.
     Link(u64, Option<String>),
+    /// Where that view's links are, for the keyboard (`Slot::links`).
+    Links(u64, Vec<crate::webview::PageLink>),
 }
 
 /// The link under the pointer in an email, for the window to show where it goes, and
@@ -267,6 +269,11 @@ pub struct Slot {
     gave_up: Cell<bool>,
     /// Where the first word a search found is in it, in points (`Event::Found`).
     found: Cell<Option<f32>>,
+    /// Its links, for the keyboard (`reader_keys`): asked for whenever its height changes,
+    /// as they move with it (`Event::Links`).
+    links: std::cell::RefCell<Rc<[crate::webview::PageLink]>>,
+    /// The link its page rings for the keyboard (`mark_link`).
+    marked: Cell<Option<usize>>,
     tell: UnboundedSender<Event>,
 }
 
@@ -487,6 +494,38 @@ impl Slot {
                 }
             }
         });
+    }
+
+    /// Asks its page where its links are (`webview::LINKS`); the answer is the mail's, and
+    /// is checked (`webview::page_links`).
+    fn ask_links(&self) {
+        let (id, tell) = (self.id, self.tell.clone());
+        self.view.run_script(crate::webview::LINKS, move |answer| {
+            let _ = tell.unbounded_send(Event::Links(id, crate::webview::page_links(&answer)));
+        });
+    }
+
+    /// Its links, where they are in its page (CSS pixels; `zoom` makes them points).
+    pub fn links(&self) -> Rc<[crate::webview::PageLink]> {
+        self.links.borrow().clone()
+    }
+
+    /// The zoom its page is shown at: CSS pixels to points.
+    pub fn zoom(&self) -> f32 {
+        self.zoom.get()
+    }
+
+    /// Rings its link `index` (`PageLink::index`) for the keyboard, in `color`, or none.
+    pub fn mark_link(&self, index: Option<usize>, color: (u8, u8, u8)) {
+        if self.marked.replace(index) != index {
+            self.view
+                .run_script(&crate::webview::mark_link(index, color), |_| {});
+        }
+    }
+
+    /// The link its page rings (`mark_link`).
+    pub fn marked_link(&self) -> Option<usize> {
+        self.marked.get()
     }
 
     fn measure(&self) {
@@ -746,6 +785,8 @@ impl MailViews {
                         has_history: Cell::new(false),
                         gave_up: Cell::new(false),
                         found: Cell::new(None),
+                        links: Default::default(),
+                        marked: Cell::new(None),
                         tell,
                     });
                     // The open email's view, made at launch: last time's picture of it, as
@@ -963,6 +1004,14 @@ impl MailViews {
                 }
                 changed
             }
+            Event::Links(id, links) => {
+                let Some(slot) = self.slots.values().find(|s| s.id == id) else {
+                    return false;
+                };
+                let changed = **slot.links.borrow() != *links;
+                *slot.links.borrow_mut() = links.into();
+                changed
+            }
             Event::Found(id, found) => {
                 let Some(slot) = self.slots.values().find(|s| s.id == id) else {
                     return false;
@@ -987,6 +1036,8 @@ impl MailViews {
                 let old = slot.height.replace(height);
                 if (old - height).abs() > 0.5 {
                     slot.steady_since.set(std::time::Instant::now());
+                    // Its links moved with its text.
+                    slot.ask_links();
                 }
                 // Its first height: a message opened opens to it (unless motion is reduced);
                 // the latest, which the conversation opens on, is there at once.

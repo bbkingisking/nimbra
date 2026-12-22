@@ -6,6 +6,10 @@ sending-sending = 보내는 중…
 sending-sent = 메시지를 보냈습니다.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = 대기 중이던 “{ $subject }” 메시지를 보냈습니다.
+sending-copy-later = 사본을 보관해 두었다가 서버가 허용하면 보낸 편지함에 넣습니다.
+sending-copy-unconfirmed = 보낸 편지함에 사본이 있는지 확인할 수 없었습니다.
+sending-copy-no-sent = 이 계정에는 보낸 편지함 폴더가 없어 사본을 보관해 둡니다. 설정 › 계정에서 폴더를 선택하면 그곳에 넣습니다.
+sending-choose-sent = 보낸 편지함 폴더 선택
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = 첨부 파일을 아직 선택한 계정으로 옮기는 중입니다. 잠시 후 다시 시도하십시오.

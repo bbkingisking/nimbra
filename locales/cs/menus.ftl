@@ -128,3 +128,15 @@ palette-hint-close = Zavřít
 menu-message-view-source = Zobrazit zdroj
 palette-view-source = Zobrazit zdroj
 palette-copy-source = Kopírovat zdroj
+
+# For screen readers: the command palette, its list of rows, and how many rows the words
+# found, said as it changes.
+palette-a11y = Paleta příkazů
+palette-results-a11y = Výsledky
+palette-count-a11y =
+    { $n ->
+        [one] { $n } shoda
+        [few] { $n } shody
+        [many] { $n } shody
+       *[other] { $n } shod
+    }

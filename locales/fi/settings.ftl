@@ -16,6 +16,7 @@ settings-tab-assistants = Avustajat MCP
 settings-tab-shortcuts = Pikanäppäimet
 settings-tab-about = Tietoja
 settings-tab-diagnostics = Diagnostiikka
+settings-sections-a11y = Asetusten osiot
 
 settings-cancel = Peruuta
 
@@ -41,6 +42,76 @@ settings-diagnostics-copy = Kopioi
 settings-diagnostics-copied = Kopioitu. Liitä se viestiin osoitteeseen { $address } tai raporttiin GitHubissa.
 settings-diagnostics-log = Näytä lokitiedosto
 settings-diagnostics-refresh = Päivitä
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Raportti Nimbran tilasta avuksi ongelmiin, kuten tiliin, jonka lataus ei valmistu. Se tehdään tällä tietokoneella eikä lähde minnekään, ennen kuin lähetät tai kopioit sen.
+settings-diagnostics-private = Osoitteet, salasanat ja kirjautumiset on piilotettu, eikä siinä ole yhtään viestiäsi.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Raportti tehty
+settings-diagnostics-mailbox = Näytetty postilaatikko
+settings-diagnostics-state-sample = Esimerkkiposti
+settings-diagnostics-state-signed-out = Kirjauduttu ulos
+settings-diagnostics-state-signing-in = Kirjaudutaan
+settings-diagnostics-state-loading = Ladataan
+settings-diagnostics-state-loaded = Ladattu
+settings-diagnostics-state-failed = Epäonnistui
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Odottaa palvelinta, 1 yritys
+       *[other] Odottaa palvelinta, { $count } yritystä
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Ei vielä tilejä
+settings-diagnostics-shown = Näytetty
+settings-diagnostics-all-kept = Kaikki tallessa
+settings-diagnostics-downloading = Ladataan
+settings-diagnostics-paused = Keskeytetty
+settings-diagnostics-stopped = Pysähtynyt
+settings-diagnostics-not-started = Ei aloitettu
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } keskustelu
+       *[other] { $count } keskustelua
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = alkaen { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Viimeisin virhe: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Odottaa lähetystä
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } muutos
+       *[other] { $count } muutosta
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Pysähtyi kerran
+       *[other] Pysähtyi { $count } kertaa peräkkäin
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Viimeisin yritys: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Loki
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } rivi
+       *[other] { $count } riviä
+    }
+settings-diagnostics-no-log = Tässä järjestelmässä ei ole lokia.
+settings-diagnostics-log-empty = Loki on tyhjä.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Rivitä
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Tyhjennä loki
+settings-diagnostics-clear-title = Tyhjennetäänkö loki?
+settings-diagnostics-clear-detail = Nimbran loki tällä tietokoneella tyhjennetään, ja uudet rivit alkavat tästä hetkestä. Tätä ei voi kumota.
+settings-diagnostics-clear-confirm = Tyhjennä
+settings-diagnostics-clear-failed = Lokia ei voitu tyhjentää.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -177,9 +248,15 @@ settings-custom-low-contrast = Osa tekstistä voi olla vaikealukuista taustaansa
 settings-custom-send = Lähetä
 settings-interface-size = Käyttöliittymän koko
 settings-interface-size-detail = Kaikki Nimbran ikkunoissa ({ -alt }{ -mod }+ ja { -alt }{ -mod }−)
+settings-follow-text-size = Seuraa järjestelmän tekstikokoa
+settings-follow-text-size-detail = Käyttöliittymän koko kasvaa järjestelmän esteettömyysasetuksissa valitun tekstikoon mukana
 settings-text-size = Viestien tekstin koko
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Viestiesi teksti: { $size } ({ -mod }+ ja { -mod }−)
+settings-contrast = Kontrasti
+settings-contrast-detail = Lisätty piirtää tekstin ja reunat voimakkaammin. Järjestelmä seuraa järjestelmän esteettömyysasetuksia.
+settings-contrast-system = Järjestelmä
+settings-contrast-increased = Lisätty
 settings-scrollbars = Näytä vierityspalkit
 settings-scrollbars-detail = Palkki jokaisen vieritettävän listan ja viestin vieressä: näet, missä olet, ja voit vetää sitä.
 settings-app-icon = Sovelluksen kuvake
@@ -236,7 +313,9 @@ settings-text-size-named = Tekstin koko: { $size }
 settings-text-size-back-to-default = Palauta oletus
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = Automaattinen
+settings-app-icon-nimbra-light = Nimbra vaalea
+settings-app-icon-nimbra-dark = Nimbra tumma
 settings-app-icon-daybreak = Aamunkoitto
 settings-app-icon-borealis = Revontulet
 settings-app-icon-ember = Hiillos
@@ -363,6 +442,7 @@ settings-signature-delete = Poista allekirjoitus
 settings-signature-text = Teksti
 settings-signature-html = HTML
 settings-signature-preview = Esikatselu
+settings-signature-mode-a11y = Allekirjoituksen muoto
 settings-signature-text-hint = Muotoillaan kuten viesti: { -mod }B, { -mod }I, { -mod }U ja { -mod }K linkeille.
 settings-signature-html-hint = Skriptit, lomakkeet ja vaaralliset linkit poistetaan tallennettaessa.
 settings-signature-preview-hint = Kuvat säilytetään tässä { -device }.
@@ -482,6 +562,10 @@ settings-sound-hear = Kuuntele
 settings-notification-pictures = Näytä lähettäjien kuvat
 settings-notification-buttons = Ilmoitusten painikkeet
 settings-badge = Merkki sovelluksen kuvakkeessa
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Näytä lukemattomien määrä valikkorivillä
+settings-menu-bar-count-off = Käytä tätä laittamalla päälle Näytä Nimbra valikkorivillä kohdassa Yleiset.
 settings-badge-counts = Merkin lukumäärä
 settings-badge-spaces = Tilat merkissä
 
@@ -730,6 +814,7 @@ settings-assistants-did-mailboxes = { $name } listasi postilaatikot
 settings-assistants-did-list = { $name } listasi keskusteluja
 settings-assistants-did-search = { $name } haki viesteistäsi
 settings-assistants-did-read = { $name } luki keskustelun
+settings-assistants-did-open = { $name } katsoi, mitä sinulla on auki
 settings-assistants-did-attachments = { $name } katsoi liitteitä
 settings-assistants-did-change = { $name } järjesti keskusteluja
 settings-assistants-did-draft = { $name } kirjoitti luonnoksen
@@ -787,3 +872,4 @@ settings-smime-keychain = Varmennetta ei voitu tallentaa { $os ->
     }.
 settings-attachment-reminder = Liitemuistutus
 settings-attachment-reminder-detail = Kysyy ennen lähettämistä, jos viesti mainitsee liitteen mutta siinä ei ole sitä.
+settings-compose-in-window = Avaa uudet viestit ja vastaukset uudessa ikkunassa

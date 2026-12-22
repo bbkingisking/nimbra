@@ -144,7 +144,7 @@ mod tests {
     }
 
     /// A server on this machine that answers anything in plain HTTP. What it was sent
-    /// first, once the request is over.
+    /// first (its first 4 bytes), once the request is over.
     fn plain_server() -> (u16, std::thread::JoinHandle<Vec<u8>>) {
         use std::io::Write as _;
         let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
@@ -155,10 +155,23 @@ mod tests {
             socket
                 .set_read_timeout(Some(std::time::Duration::from_secs(10)))
                 .expect("a read timeout");
-            let mut sent = [0u8; 4];
-            socket.read_exact(&mut sent).expect("a request");
+            // The whole request is read before the answer: closing a connection with some
+            // of it unread makes Windows reset it, and the reset could reach the client
+            // before the answer did. A TLS handshake (a record of type 22) has no end of
+            // headers, and is answered as it comes.
+            let mut sent = Vec::new();
+            let mut chunk = [0u8; 1024];
+            while sent.first() != Some(&0x16) && !sent.windows(4).any(|end| end == b"\r\n\r\n") {
+                let read = socket.read(&mut chunk).expect("a request");
+                if read == 0 {
+                    break;
+                }
+                sent.extend_from_slice(&chunk[..read]);
+            }
             let _ = socket.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nok");
-            sent.to_vec()
+            let _ = socket.shutdown(std::net::Shutdown::Write);
+            sent.truncate(4);
+            sent
         });
         (port, server)
     }

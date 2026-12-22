@@ -60,6 +60,7 @@ app-list-changed = La liste a changé entre-temps, rien n’a donc été fait.
 # { $whose } is the account’s address.
 app-other-sign-in-expired = La connexion de { $whose } a expiré. Passez à ce compte pour vous reconnecter.
 app-another-sign-in-expired = La connexion d’un autre compte a expiré. Passez à ce compte pour vous reconnecter.
+app-portable-unguarded = Nimbra n’a pas pu rendre ses dossiers privés sur ce lecteur. Les autres personnes qui utilisent ce PC peuvent les ouvrir et les modifier.
 app-microsoft-expired = Votre connexion Microsoft a expiré. Reconnectez-vous pour continuer.
 app-password-refused = Le serveur n’accepte plus le mot de passe de ce compte. Reconnectez-vous pour continuer.
 app-token-refused = Le serveur n’accepte plus le jeton d’API de ce compte. Reconnectez-vous pour continuer.
@@ -261,3 +262,8 @@ app-cooldown-now = Nouvel essai…
 # The notification when that starts.
 app-cooldown-title = Synchronisation suspendue
 app-cooldown-body = { $account } a atteint la limite de son service de messagerie. Nimbra réessaie de lui-même dans { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Conversations

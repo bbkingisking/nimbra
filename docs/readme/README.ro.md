@@ -59,16 +59,18 @@
 
 ## Funcții
 
-- **Rapid prin natura sa.** Rust nativ desenat pe GPU, fără Electron. Se deschide direct în e-mailurile dvs.
-- **O tastă pentru orice.** `E` finalizat, `H` amânare, `R` răspuns, `/` căutare, iar `⌘K` găsește orice acțiune.
-- **Toate conturile într-un singur inbox.** Gmail, Microsoft, IMAP și JMAP, cu o singură căutare în toate.
-- **Spații.** Grupați-vă conturile în Muncă, Personal și altele, fiecare cu propria căsuță de intrare, căutare și meniu De la, și comutați cu o glisare sau o tastă.
-- **Inbox împărțit.** Principale, Noutăți, Promoții și Social din Gmail, fiecare cu propriul contor.
-- **Amânare și mementouri,** anularea trimiterii și trimitere mai târziu, pe fiecare cont.
-- **E-mailurile rămân pe computerul dvs.,** criptate, și funcționează offline.
-- **Funcționează cu asistentul dvs.** Claude, Cursor sau orice aplicație MCP, în conturile pe care le permiteți.
+- **Rapid prin natura sa.** Rust nativ pe GPU, fără Electron.
+- **O tastă pentru orice.** `E` finalizat, `H` amânare, `R` răspuns, `⌘K` orice acțiune.
+- **Toate conturile, un inbox.** Gmail, Microsoft, IMAP și JMAP, o căutare.
+- **[Spații](https://nimbra.me/spaces).** Muncă, Personal și altele, fiecare cu propriul inbox.
+- **Inbox împărțit.** Principale, Noutăți, Promoții și Social, cu contor.
+- **Amânare, mementouri,** anularea trimiterii și trimitere mai târziu.
+- **Privat.** E-mailurile rămân pe computerul dvs., criptate, și offline.
+- **[Ajutor la scris cu AI](https://nimbra.me/ai).** Cu modelul ales de dvs., oprit până îl doriți.
+- **[Asistenți](https://nimbra.me/assistants).** Claude, Cursor sau orice aplicație MCP, în conturile permise.
 - **Temă luminoasă și întunecată,** cu e-mailurile întunecate pe măsură.
 - **Vorbește limba dvs.,** după cea a sistemului.
+- **[Accesibil pentru toți](https://nimbra.me/accessibility).** Cititoare de ecran și tastatură, peste tot.
 
 [Tot ce poate face](../../docs/guide.md#features)
 

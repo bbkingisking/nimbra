@@ -6,6 +6,10 @@ sending-sending = A enviar…
 sending-sent = Mensagem enviada.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = “{ $subject }”, que estava em espera, foi enviada.
+sending-copy-later = O Nimbra guarda uma cópia e coloca-a em Enviados quando o servidor o permitir.
+sending-copy-unconfirmed = O Nimbra não conseguiu verificar se Enviados tem uma cópia.
+sending-copy-no-sent = Esta conta não tem pasta de Enviados, por isso o Nimbra guarda uma cópia. Escolha uma em Definições › Contas e o Nimbra coloca-a lá.
+sending-choose-sent = Escolher pasta de Enviados
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = Os anexos ainda estão a passar para a conta escolhida. Tente novamente daqui a pouco.

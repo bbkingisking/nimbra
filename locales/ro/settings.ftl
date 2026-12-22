@@ -16,6 +16,7 @@ settings-tab-assistants = Asistenți MCP
 settings-tab-shortcuts = Scurtături
 settings-tab-about = Despre
 settings-tab-diagnostics = Diagnosticare
+settings-sections-a11y = Secțiunile setărilor
 
 settings-cancel = Anulează
 
@@ -41,6 +42,81 @@ settings-diagnostics-copy = Copiază
 settings-diagnostics-copied = Copiat. Lipiți-l într-un mesaj către { $address } sau într-un raport pe GitHub.
 settings-diagnostics-log = Afișează fișierul jurnal
 settings-diagnostics-refresh = Reîmprospătează
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Un raport despre funcționarea Nimbra, util pentru o problemă precum un cont care nu termină de încărcat. Este creat pe acest computer și nu pleacă nicăieri până nu îl trimiteți sau copiați.
+settings-diagnostics-private = Adresele, parolele și datele de conectare sunt ascunse și nu conține niciun e-mail.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Raport creat
+settings-diagnostics-mailbox = Căsuța afișată
+settings-diagnostics-state-sample = E-mailuri exemplu
+settings-diagnostics-state-signed-out = Deconectat
+settings-diagnostics-state-signing-in = Se conectează
+settings-diagnostics-state-loading = Se încarcă
+settings-diagnostics-state-loaded = Încărcată
+settings-diagnostics-state-failed = Eșuat
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Se așteaptă serverul, { $count } încercare
+        [few] Se așteaptă serverul, { $count } încercări
+       *[other] Se așteaptă serverul, { $count } de încercări
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Încă niciun cont
+settings-diagnostics-shown = Afișat
+settings-diagnostics-all-kept = Toate păstrate
+settings-diagnostics-downloading = Se descarcă
+settings-diagnostics-paused = Întrerupt
+settings-diagnostics-stopped = Oprit
+settings-diagnostics-not-started = Neînceput
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } conversație
+        [few] { $count } conversații
+       *[other] { $count } de conversații
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = până în { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Ultima eroare: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Așteaptă să fie trimise
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } modificare
+        [few] { $count } modificări
+       *[other] { $count } de modificări
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Oprit o dată
+        [few] Oprit de { $count } ori la rând
+       *[other] Oprit de { $count } de ori la rând
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Ultima încercare: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Jurnal
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } rând
+        [few] { $count } rânduri
+       *[other] { $count } de rânduri
+    }
+settings-diagnostics-no-log = Pe acest sistem nu există jurnal.
+settings-diagnostics-log-empty = Jurnalul este gol.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Încadrează rândurile
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Golește jurnalul
+settings-diagnostics-clear-title = Goliți jurnalul?
+settings-diagnostics-clear-detail = Jurnalul Nimbra de pe acest computer este golit, iar rândurile noi încep de acum. Acțiunea nu poate fi anulată.
+settings-diagnostics-clear-confirm = Golește
+settings-diagnostics-clear-failed = Jurnalul nu a putut fi golit.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -177,9 +253,15 @@ settings-custom-low-contrast = Unele texte pot fi greu de citit pe fundalul lor
 settings-custom-send = Trimite
 settings-interface-size = Mărimea interfeței
 settings-interface-size-detail = Tot ce este în ferestrele Nimbra ({ -alt }{ -mod }+ și { -alt }{ -mod }−)
+settings-follow-text-size = Urmează mărimea textului din sistem
+settings-follow-text-size-detail = Mărimea interfeței crește odată cu mărimea textului aleasă în setările de accesibilitate ale sistemului
 settings-text-size = Mărimea textului din e-mailuri
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Textul e-mailurilor: { $size } ({ -mod }+ și { -mod }−)
+settings-contrast = Contrast
+settings-contrast-detail = Mărit desenează textul și marginile mai puternic. Sistem urmează setările de accesibilitate ale sistemului.
+settings-contrast-system = Sistem
+settings-contrast-increased = Mărit
 settings-scrollbars = Afișează barele de derulare
 settings-scrollbars-detail = O bară lângă fiecare listă și e-mail care se derulează, ca să vezi unde ești și s-o tragi.
 settings-app-icon = Pictograma aplicației
@@ -236,7 +318,9 @@ settings-text-size-named = Mărimea textului: { $size }
 settings-text-size-back-to-default = Înapoi la implicit
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = Automată
+settings-app-icon-nimbra-light = Nimbra luminoasă
+settings-app-icon-nimbra-dark = Nimbra întunecată
 settings-app-icon-daybreak = Zori
 settings-app-icon-borealis = Aurora
 settings-app-icon-ember = Jar
@@ -364,6 +448,7 @@ settings-signature-delete = Șterge semnătura
 settings-signature-text = Text
 settings-signature-html = HTML
 settings-signature-preview = Previzualizare
+settings-signature-mode-a11y = Formatul semnăturii
 settings-signature-text-hint = Formatată ca un mesaj: { -mod }B, { -mod }I, { -mod }U și { -mod }K pentru linkuri.
 settings-signature-html-hint = Scripturile, formularele și linkurile nesigure sunt eliminate la salvare.
 settings-signature-preview-hint = Imaginile sunt păstrate pe acest { -device }.
@@ -487,6 +572,10 @@ settings-sound-hear = Ascultă
 settings-notification-pictures = Afișează pozele expeditorilor
 settings-notification-buttons = Butoanele notificărilor
 settings-badge = Insignă pe pictograma aplicației
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Afișează numărul necitite în bara de meniuri
+settings-menu-bar-count-off = Activează Afișează Nimbra în bara de meniuri, în General, ca să-l folosești.
 settings-badge-counts = Numărul din insignă
 settings-badge-spaces = Spații în insignă
 
@@ -740,6 +829,7 @@ settings-assistants-did-mailboxes = { $name } a listat căsuțele
 settings-assistants-did-list = { $name } a listat conversațiile
 settings-assistants-did-search = { $name } a căutat în e-mailuri
 settings-assistants-did-read = { $name } a citit o conversație
+settings-assistants-did-open = { $name } a văzut ce aveți deschis
 settings-assistants-did-attachments = { $name } a consultat atașamentele
 settings-assistants-did-change = { $name } a organizat conversații
 settings-assistants-did-draft = { $name } a scris o ciornă
@@ -789,3 +879,4 @@ settings-smime-expired = Acest certificat a expirat.
 settings-smime-keychain = Certificatul nu a putut fi salvat în { -secrets }.
 settings-attachment-reminder = Memento pentru atașamente
 settings-attachment-reminder-detail = Înainte de trimitere, întreabă când mesajul pomenește un atașament, dar nu are.
+settings-compose-in-window = Deschide mesajele noi și răspunsurile într-o fereastră nouă

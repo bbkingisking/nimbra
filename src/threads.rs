@@ -491,7 +491,7 @@ impl Nimbra {
     pub(super) fn snooze(&mut self, choice: SnoozeChoice, cx: &mut Context<Self>) {
         if self.connection.is_some() && self.store.is_none() {
             // It would leave the Inbox with nothing to bring it back.
-            self.notice = Some(crate::app::store_unavailable());
+            self.say_failure(crate::app::store_unavailable());
             cx.notify();
             return;
         }
@@ -1254,7 +1254,7 @@ impl Nimbra {
         };
         let source = match at {
             0 => Some(Source::latest(mail)),
-            k => mail.earlier.get(k - 1).map(|e| Source::earlier(mail, e)),
+            k => Source::earlier(mail, k - 1),
         };
         let kind = ComposeKind::ForwardAsAttachment;
         match self
@@ -1913,6 +1913,7 @@ impl Nimbra {
             if let Some(composer) = self.composer_mut(serial) {
                 composer.error = None;
             }
+            self.drop_on_its_way(serial, cx);
             self.unpark(serial, cx);
             return;
         }

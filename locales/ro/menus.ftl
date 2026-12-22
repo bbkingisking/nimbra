@@ -127,3 +127,14 @@ palette-hint-close = Închide
 menu-message-view-source = Vezi sursa
 palette-view-source = Vezi sursa
 palette-copy-source = Copiază sursa
+
+# For screen readers: the command palette, its list of rows, and how many rows the words
+# found, said as it changes.
+palette-a11y = Paleta de comenzi
+palette-results-a11y = Rezultate
+palette-count-a11y =
+    { $n ->
+        [one] { $n } rezultat
+        [few] { $n } rezultate
+       *[other] { $n } de rezultate
+    }

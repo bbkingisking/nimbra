@@ -137,3 +137,30 @@ list-drag-other-account = Ці розмови належать іншому об
 list-drag-already-in-inbox = Уже у «Вхідних».
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = Я
+
+## Screen readers
+
+list-filters-a11y = Фільтр
+list-row-a11y = { $sender }, { $subject }, { $time }
+list-row-unread-a11y = Непрочитане
+list-row-starred-a11y = Із зірочкою
+list-row-more-people-a11y =
+    { $n ->
+        [one] { $sender } і ще { $n }
+        [few] { $sender } і ще { $n }
+        [many] { $sender } і ще { $n }
+       *[other] { $sender } і ще { $n }
+    }
+list-row-snoozed-a11y = Відкладено до { $when }
+list-row-reminder-a11y = Повернеться { $when }, якщо ніхто не відповість
+list-row-messages-a11y =
+    { $n ->
+        [one] { $n } повідомлення
+        [few] { $n } повідомлення
+        [many] { $n } повідомлень
+       *[other] { $n } повідомлення
+    }
+list-row-invite-a11y = Запрошення
+list-row-attachments-a11y = Вкладення
+list-loading-a11y = Завантаження пошти
+list-loading-more-a11y = Завантаження інших розмов

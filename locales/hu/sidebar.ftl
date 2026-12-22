@@ -18,6 +18,7 @@ sidebar-offline-detail = A módosítások megmaradnak, és a kapcsolat visszaté
 
 sidebar-search = Keresés a levelekben
 sidebar-clear-search = Keresés törlése
+sidebar-tree-a11y = Postafiókok
 
 ## Section titles, drawn in capitals
 

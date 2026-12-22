@@ -300,6 +300,31 @@ fn point_stderr_at(_: std::io::PipeWriter) -> bool {
     false
 }
 
+/// Settings › Diagnostics › Clear log: the log and the one kept before it emptied, so a
+/// report holds only what comes after. Each is cut to nothing in place, not deleted: the
+/// copying thread (`copy_lines`) keeps the current one open for appending, so its next line
+/// lands at the new start (Windows lets another handle cut a file open for appending, and
+/// refuses to delete one).
+pub fn clear() -> std::io::Result<()> {
+    match file() {
+        Some(path) => clear_at(&path),
+        None => Ok(()),
+    }
+}
+
+/// `clear` on the log at `path` and the one beside it (`old.log`). A file not there is
+/// already clear.
+fn clear_at(path: &std::path::Path) -> std::io::Result<()> {
+    for path in [path.to_path_buf(), path.with_extension("old.log")] {
+        match std::fs::OpenOptions::new().write(true).open(&path) {
+            Ok(file) => file.set_len(0)?,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
+}
+
 /// Settings › About › Debug log: the log file shown in the Finder or Explorer (its folder
 /// elsewhere), to attach to a report. Made empty first if there is none yet.
 pub fn reveal() {
@@ -350,5 +375,33 @@ mod tests {
             String::from_utf8(out).unwrap(),
             "10:00:01 nimbra: one\n10:00:01 nimbra: two\n10:00:03 three\n"
         );
+    }
+
+    #[test]
+    fn clearing_empties_both_logs_and_the_next_line_still_goes_in() {
+        use std::io::Write as _;
+        let dir = std::env::temp_dir().join(format!("nimbra-log-clear-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("nimbra.log");
+        let old = path.with_extension("old.log");
+        std::fs::write(&old, "09:00:00 before\n").unwrap();
+        // Held open for appending, as the copying thread holds it.
+        let mut log = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+            .unwrap();
+        log.write_all(b"09:41:07 a line\n09:41:08 another\n")
+            .unwrap();
+        clear_at(&path).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "");
+        assert_eq!(std::fs::read_to_string(&old).unwrap(), "");
+        log.write_all(b"09:42:00 after\n").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "09:42:00 after\n");
+        // Nothing there is nothing to clear.
+        std::fs::remove_file(&old).unwrap();
+        clear_at(&path).unwrap();
+        assert!(!old.exists());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

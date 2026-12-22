@@ -126,3 +126,13 @@ palette-hint-close = Sluit
 menu-message-view-source = Bron weergeven
 palette-view-source = Bron weergeven
 palette-copy-source = Bron kopiëren
+
+# For screen readers: the command palette, its list of rows, and how many rows the words
+# found, said as it changes.
+palette-a11y = Opdrachtenpalet
+palette-results-a11y = Resultaten
+palette-count-a11y =
+    { $n ->
+        [one] { $n } overeenkomst
+       *[other] { $n } overeenkomsten
+    }

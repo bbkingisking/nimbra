@@ -47,3 +47,8 @@ queue-footer-cancel = Annulla ferma ciò che resta.
 queue-footer-undo = Annulla azione ripristina tutte le { $n }.
 queue-ago-now = adesso
 queue-ago-minutes = { $n } min fa
+
+queue-item-waiting-a11y = In attesa
+queue-item-sending-a11y = In corso
+queue-item-done-a11y = Fatto
+queue-item-failed-a11y = Non riuscito

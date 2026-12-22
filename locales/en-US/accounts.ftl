@@ -173,3 +173,11 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = Use { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Trust this certificate
+# Screen readers: the names of the server fields that repeat a label (Port, Security,
+# and the outgoing server's own User name and Password), with the server they are for.
+accounts-incoming-port-a11y = Port, Incoming (IMAP)
+accounts-outgoing-port-a11y = Port, Outgoing (SMTP)
+accounts-incoming-security-a11y = Security, Incoming (IMAP)
+accounts-outgoing-security-a11y = Security, Outgoing (SMTP)
+accounts-outgoing-user-name-a11y = User name, Outgoing (SMTP)
+accounts-outgoing-password-a11y = Password, Outgoing (SMTP)

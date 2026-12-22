@@ -127,3 +127,26 @@ list-drag-other-account = De konversationerna hör till ett annat konto.
 list-drag-already-in-inbox = Redan i inkorgen.
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = Jag
+
+## Screen readers
+
+list-filters-a11y = Filter
+list-row-a11y = { $sender }, { $subject }, { $time }
+list-row-unread-a11y = Oläst
+list-row-starred-a11y = Stjärnmärkt
+list-row-more-people-a11y =
+    { $n ->
+        [one] { $sender } och { $n } till
+       *[other] { $sender } och { $n } till
+    }
+list-row-snoozed-a11y = Snoozad till { $when }
+list-row-reminder-a11y = Kommer tillbaka { $when } om ingen svarar
+list-row-messages-a11y =
+    { $n ->
+        [one] { $n } meddelande
+       *[other] { $n } meddelanden
+    }
+list-row-invite-a11y = Inbjudan
+list-row-attachments-a11y = Bilagor
+list-loading-a11y = Läser in e-post
+list-loading-more-a11y = Läser in fler konversationer

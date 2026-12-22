@@ -22,6 +22,7 @@ sidebar-offline-detail = Les modifications sont conservées et envoyées au reto
 
 sidebar-search = Rechercher
 sidebar-clear-search = Effacer la recherche
+sidebar-tree-a11y = Boîtes aux lettres
 
 ## Section titles, drawn in capitals
 

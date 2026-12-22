@@ -10,7 +10,9 @@
 //!
 //! On Windows (`update_windows.rs`) the feed and the download are the Windows release's:
 //! its installer, which must match its SHA-256 and carry Nimbra's own Ed25519 signature
-//! for that version, then runs quietly once Nimbra quits.
+//! for that version, then runs quietly once Nimbra quits. A portable copy takes the same
+//! feed's zip instead, checked the same way, and puts its programs in place itself; in a
+//! folder it can't write to, it only says the new version is there, to download.
 //!
 //! On Linux (`update_linux.rs`) the system installs the .deb's and the .rpm's updates from
 //! Nimbra's repositories: the check only finds the newer version, and once it is asked to,
@@ -135,6 +137,39 @@ pub struct Manifest {
     /// ID signature.
     #[serde(default)]
     pub signature: String,
+    /// Windows: the portable copy's zip, beside the installer (`update_windows.rs`). Feeds
+    /// from before it have none, and Nimbras from before it skip it as a field they don't
+    /// know.
+    #[serde(default)]
+    pub portable: Option<PortableZip>,
+}
+
+/// The Windows release's zip for a portable copy: its address, its SHA-256, and Nimbra's
+/// Ed25519 signature of a text of its own (`update_windows.rs`), so neither the zip nor the
+/// installer passes for the other.
+#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
+pub struct PortableZip {
+    pub url: String,
+    pub sha256: String,
+    #[serde(default)]
+    pub signature: String,
+}
+
+impl Manifest {
+    /// The same release with the portable zip as its download, for the checks every download
+    /// goes through (`checked`, `download`); `None` when the feed has no zip.
+    #[cfg(any(target_os = "windows", test))]
+    fn for_portable(&self) -> Option<Manifest> {
+        let zip = self.portable.as_ref()?;
+        Some(Manifest {
+            version: self.version.clone(),
+            url: zip.url.clone(),
+            sha256: zip.sha256.clone(),
+            notes: self.notes.clone(),
+            signature: zip.signature.clone(),
+            portable: None,
+        })
+    }
 }
 
 /// How far a new version has got on its way in, for the window to show meanwhile.
@@ -157,7 +192,8 @@ pub enum Stage {
     /// this one; the app shows it once `check` says the version is ready.
     Ready,
     /// Linux: there is a newer version, and the system installs it once asked to (the
-    /// card's Update). `check` never reports this one either.
+    /// card's Update); on Windows, a portable copy that can't replace itself opens the
+    /// download page. `check` never reports this one either.
     Available,
     /// Asked for, and there is nothing newer: the version is the one running. `check`
     /// never reports this one either.
@@ -186,7 +222,8 @@ fn report(reporter: &Reporter, progress: Option<Progress>) {
     }
 }
 
-/// Whether this build can update itself at all.
+/// Whether this build can update itself at all: a release build, installed (on Windows, by
+/// the installer, or a portable copy).
 pub fn enabled() -> bool {
     #[cfg(target_os = "linux")]
     if FORK_BUILD {
@@ -195,6 +232,9 @@ pub fn enabled() -> bool {
     FEED.is_some() && bundle().is_some()
 }
 
+/// Where a copy that can't update itself is sent for the newest version (Windows).
+pub const DOWNLOAD_PAGE: &str = "https://nimbra.me/downloads";
+
 /// What a check found.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Found {
@@ -202,8 +242,9 @@ pub enum Found {
     Current,
     /// A newer version, downloaded and checked: it opens with a restart.
     Ready(String),
-    /// Linux: a newer version the system can install, once asked to (`install`).
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    /// Linux: a newer version the system can install, once asked to (`install`). Windows: a
+    /// portable copy that can't replace itself, to download by hand (`DOWNLOAD_PAGE`).
+    #[cfg_attr(not(any(target_os = "linux", target_os = "windows")), allow(dead_code))]
     Available(String),
 }
 
@@ -440,6 +481,7 @@ fn fork_manifest(release: GitHubRelease) -> Result<Option<Manifest>> {
         sha256,
         notes: format!("{FORK_RELEASES}/tag/{}", release.tag_name),
         signature: String::new(),
+        portable: None,
     };
     checked(manifest, true).map(Some)
 }
@@ -459,7 +501,27 @@ fn get_ready(
     download_ready(agent, manifest, install, reporter)
 }
 
-#[cfg(not(target_os = "linux"))]
+/// Windows: the installer's copy runs the new installer; a portable copy takes the zip and
+/// replaces its own programs, when its folder lets it. One that can't (a folder it can't
+/// write to, or a feed with no zip) says the new version is there, to download by hand.
+#[cfg(target_os = "windows")]
+fn get_ready(
+    agent: &ureq::Agent,
+    manifest: Manifest,
+    install: &Path,
+    reporter: &Reporter,
+) -> Result<Found> {
+    if !windows::portable(install) {
+        return download_ready(agent, manifest, install, reporter);
+    }
+    let can_replace = install.parent().is_some_and(writable);
+    match manifest.for_portable() {
+        Some(zip) if can_replace => download_ready(agent, checked(zip, false)?, install, reporter),
+        _ => Ok(Found::Available(manifest.version)),
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
 fn get_ready(
     agent: &ureq::Agent,
     manifest: Manifest,
@@ -718,7 +780,7 @@ mod windows;
 #[cfg(target_os = "windows")]
 use windows::fetch_and_unpack;
 #[cfg(target_os = "windows")]
-pub use windows::{bundle, install_on_quit, staged};
+pub use windows::{bundle, install_on_quit, remove_replaced, staged, wait_for_previous};
 
 #[cfg(target_os = "linux")]
 #[path = "update_linux.rs"]
@@ -768,7 +830,74 @@ mod tests {
             sha256: sha.into(),
             notes: "https://github.com/nimbra-mail/desktop/releases/tag/v0.1.1".into(),
             signature: String::new(),
+            portable: None,
         }
+    }
+
+    /// A feed as the Windows release writes it, with or without the portable zip.
+    fn windows_feed(with_zip: bool) -> String {
+        let zip = r#", "portable": {
+            "url": "https://github.com/nimbra-mail/desktop/releases/download/v0.2.0/Nimbra-Portable-0.2.0.zip",
+            "sha256": "ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+            "signature": "c2lnbmVk"
+        }"#;
+        format!(
+            r#"{{"version": "0.2.0",
+            "url": "https://github.com/nimbra-mail/desktop/releases/download/v0.2.0/Nimbra-Setup-0.2.0.exe",
+            "sha256": "{SHA}",
+            "notes": "https://github.com/nimbra-mail/desktop/releases/tag/v0.2.0",
+            "signature": "aW5zdGFsbGVy"{}}}"#,
+            if with_zip { zip } else { "" }
+        )
+    }
+
+    #[test]
+    fn a_feed_without_the_portable_zip_reads_as_before() {
+        let manifest: Manifest = serde_json::from_str(&windows_feed(false)).unwrap();
+        assert_eq!(manifest.portable, None);
+        assert_eq!(manifest.for_portable(), None);
+        assert_eq!(manifest.signature, "aW5zdGFsbGVy");
+        assert!(checked(manifest, false).is_ok());
+    }
+
+    #[test]
+    fn the_portable_zip_is_its_own_download_of_the_same_version() {
+        let manifest: Manifest = serde_json::from_str(&windows_feed(true)).unwrap();
+        // The installer's fields are untouched, for the installed copies.
+        assert!(manifest.url.ends_with("/Nimbra-Setup-0.2.0.exe"));
+        assert_eq!(manifest.sha256, SHA);
+        assert_eq!(manifest.signature, "aW5zdGFsbGVy");
+        let zip = manifest.for_portable().expect("the zip");
+        assert_eq!(zip.version, "0.2.0");
+        assert!(zip.url.ends_with("/v0.2.0/Nimbra-Portable-0.2.0.zip"));
+        assert_eq!(&zip.sha256[..6], "ABCDEF");
+        assert_eq!(zip.signature, "c2lnbmVk");
+        assert_eq!(zip.portable, None);
+        // Checked as every download is: from Nimbra's releases, with a checksum.
+        assert!(checked(zip.clone(), false).is_ok());
+        let elsewhere = Manifest {
+            url: "https://example.com/Nimbra-Portable-0.2.0.zip".into(),
+            ..zip
+        };
+        assert!(checked(elsewhere, false).is_err());
+    }
+
+    #[test]
+    fn a_feed_older_nimbras_read_still_reads_with_the_zip_in_it() {
+        // The fields an older Nimbra knows, and nothing it fails on: serde skips the rest.
+        #[derive(serde::Deserialize)]
+        #[allow(dead_code)]
+        struct Before {
+            version: String,
+            url: String,
+            sha256: String,
+            notes: String,
+            #[serde(default)]
+            signature: String,
+        }
+        let before: Before = serde_json::from_str(&windows_feed(true)).unwrap();
+        assert_eq!(before.version, "0.2.0");
+        assert!(before.url.ends_with("/Nimbra-Setup-0.2.0.exe"));
     }
 
     const SHA: &str = "d0d8030a50fa031a48be09b83a7d431be96e9d6581c54e85a04cc4da604fc81a";
@@ -892,6 +1021,7 @@ mod tests {
         assert_eq!(latest.version, "0.1.67");
         assert_eq!(latest.sha256, SHA);
         assert!(latest.signature.is_empty());
+        assert!(latest.portable.is_none());
 
         for field in ["draft", "prerelease"] {
             let mut value = github_fixture();

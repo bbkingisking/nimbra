@@ -62,6 +62,28 @@ pub struct SendAsked {
     pub answer: oneshot::Sender<Result<String, String>>,
 }
 
+/// A conversation on screen in Nimbra, for `get_open`: the account it is in (Nimbra's id,
+/// never shown to an assistant), its thread id and its subject.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Shown {
+    pub account: String,
+    pub thread: String,
+    pub subject: String,
+}
+
+/// What the user has on screen in Nimbra, as an assistant may ask (`get_open`): the
+/// conversation open in the window they used last, and the rows picked in the list. Asked
+/// at the moment, never followed or kept.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct OnScreen {
+    /// In a message window of its own (the one used last), else in the main window's reader.
+    pub open: Option<Shown>,
+    /// True when `open` is in a message window of its own.
+    pub in_own_window: bool,
+    /// Two or more rows picked in the list.
+    pub picked: Vec<Shown>,
+}
+
 /// How long to wait for the main thread to name the accounts.
 #[cfg(not(test))]
 const ACCOUNTS_WAIT: Duration = Duration::from_secs(10);
@@ -81,6 +103,30 @@ pub async fn accounts() -> Result<Vec<Linked>, String> {
         Ok(Ok(accounts)) => Ok(accounts),
         _ => Err("Nimbra is busy: try again in a moment".into()),
     }
+}
+
+/// What the user has on screen, from the app (`Nimbra::on_screen`).
+#[cfg(not(test))]
+pub async fn on_screen() -> Result<OnScreen, String> {
+    let (answer, answered) = oneshot::channel();
+    integration::post(Event::McpOnScreen(answer));
+    match tokio::time::timeout(ACCOUNTS_WAIT, answered).await {
+        Ok(Ok(shown)) => Ok(shown),
+        _ => Err("Nimbra is busy: try again in a moment".into()),
+    }
+}
+
+/// Tests' screen.
+#[cfg(test)]
+pub static TEST_ON_SCREEN: Mutex<Option<OnScreen>> = Mutex::new(None);
+
+#[cfg(test)]
+pub async fn on_screen() -> Result<OnScreen, String> {
+    Ok(TEST_ON_SCREEN
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+        .unwrap_or_default())
 }
 
 /// Tests' accounts: (id, email, connection).

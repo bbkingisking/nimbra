@@ -57,3 +57,13 @@ search-hint-account = Account
 search-hint-close = Chiudi
 search-trash-and-spam = Cestino e spam
 search-trash-and-spam-tip = Cerca anche nel cestino e nello spam
+
+# For screen readers: the search panel and its field, its list of results, and how many
+# conversations it lists, said as it changes.
+search-a11y = Cerca nella posta
+search-results-a11y = Risultati
+search-count-a11y =
+    { $n ->
+        [one] { $n } conversazione trovata
+       *[other] { $n } conversazioni trovate
+    }

@@ -241,3 +241,9 @@ reading-source-truncated = 뷰어 속도를 유지하기 위해 처음 256 KB만
 reading-source-too-large = 이 메시지는 10 MB를 초과하여 클립보드에 복사하지 않았습니다. 대신 원본 저장을 사용하세요.
 reading-source-copied = 원본을 복사했습니다
 reading-source-saved = { $name } 저장됨
+
+## For screen readers (VoiceOver, Narrator, Orca)
+
+reading-message-a11y = { $sender }님의 메시지, { $when }
+reading-attachments-a11y = 첨부 파일
+reading-labels-a11y = 라벨

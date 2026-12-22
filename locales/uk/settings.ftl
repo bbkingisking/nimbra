@@ -16,6 +16,7 @@ settings-tab-assistants = Асистенти MCP
 settings-tab-shortcuts = Скорочення
 settings-tab-about = Про програму
 settings-tab-diagnostics = Діагностика
+settings-sections-a11y = Розділи параметрів
 
 settings-cancel = Скасувати
 
@@ -41,6 +42,86 @@ settings-diagnostics-copy = Копіювати
 settings-diagnostics-copied = Скопійовано. Вставте його в лист на { $address } або у звіт на GitHub.
 settings-diagnostics-log = Показати файл журналу
 settings-diagnostics-refresh = Оновити
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Звіт про роботу Nimbra, який допоможе з проблемою, наприклад, коли обліковий запис не завершує завантаження. Він створюється на цьому комп’ютері й нікуди не йде, доки ви його не надішлете чи не скопіюєте.
+settings-diagnostics-private = Адреси, паролі й дані входу приховано, вашої пошти в ньому немає.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Звіт створено
+settings-diagnostics-mailbox = Показана скринька
+settings-diagnostics-state-sample = Приклад пошти
+settings-diagnostics-state-signed-out = Вихід виконано
+settings-diagnostics-state-signing-in = Вхід
+settings-diagnostics-state-loading = Завантаження
+settings-diagnostics-state-loaded = Завантажено
+settings-diagnostics-state-failed = Помилка
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Очікування сервера, { $count } спроба
+        [few] Очікування сервера, { $count } спроби
+        [many] Очікування сервера, { $count } спроб
+       *[other] Очікування сервера, { $count } спроби
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Облікових записів ще немає
+settings-diagnostics-shown = Показано
+settings-diagnostics-all-kept = Усе збережено
+settings-diagnostics-downloading = Завантаження
+settings-diagnostics-paused = Призупинено
+settings-diagnostics-stopped = Зупинено
+settings-diagnostics-not-started = Не розпочато
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } розмова
+        [few] { $count } розмови
+        [many] { $count } розмов
+       *[other] { $count } розмови
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = з { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Остання помилка: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Чекає на надсилання
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } зміна
+        [few] { $count } зміни
+        [many] { $count } змін
+       *[other] { $count } зміни
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Зупинено { $count } раз поспіль
+        [few] Зупинено { $count } рази поспіль
+        [many] Зупинено { $count } разів поспіль
+       *[other] Зупинено { $count } рази поспіль
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Остання спроба: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Журнал
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } рядок
+        [few] { $count } рядки
+        [many] { $count } рядків
+       *[other] { $count } рядка
+    }
+settings-diagnostics-no-log = У цій системі немає журналу.
+settings-diagnostics-log-empty = Журнал порожній.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Переносити рядки
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Очистити журнал
+settings-diagnostics-clear-title = Очистити журнал?
+settings-diagnostics-clear-detail = Журнал Nimbra на цьому комп’ютері буде очищено, нові рядки почнуться з цієї миті. Цю дію не можна скасувати.
+settings-diagnostics-clear-confirm = Очистити
+settings-diagnostics-clear-failed = Не вдалося очистити журнал.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -177,9 +258,15 @@ settings-custom-low-contrast = Частина тексту може погано
 settings-custom-send = Надіслати
 settings-interface-size = Розмір інтерфейсу
 settings-interface-size-detail = Усе у вікнах Nimbra ({ -alt }{ -mod }+ і { -alt }{ -mod }−)
+settings-follow-text-size = Дотримуватися розміру тексту системи
+settings-follow-text-size-detail = Розмір інтерфейсу зростає разом із розміром тексту з налаштувань доступності системи
 settings-text-size = Розмір тексту листів
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Текст ваших листів: { $size } ({ -mod }+ і { -mod }−)
+settings-contrast = Контраст
+settings-contrast-detail = Підвищений малює текст і краї чіткіше. Системний дотримується налаштувань доступності системи.
+settings-contrast-system = Системний
+settings-contrast-increased = Підвищений
 settings-scrollbars = Показувати смуги прокрутки
 settings-scrollbars-detail = Смуга біля кожного списку й листа, що прокручується: видно, де ви, і її можна перетягувати.
 settings-app-icon = Іконка програми
@@ -236,7 +323,9 @@ settings-text-size-named = Розмір тексту: { $size }
 settings-text-size-back-to-default = Повернути стандартний
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = Автоматично
+settings-app-icon-nimbra-light = Nimbra світла
+settings-app-icon-nimbra-dark = Nimbra темна
 settings-app-icon-daybreak = Світанок
 settings-app-icon-borealis = Сяйво
 settings-app-icon-ember = Жар
@@ -365,6 +454,7 @@ settings-signature-delete = Видалити підпис
 settings-signature-text = Текст
 settings-signature-html = HTML
 settings-signature-preview = Перегляд
+settings-signature-mode-a11y = Формат підпису
 settings-signature-text-hint = Форматується як лист: { -mod }B, { -mod }I, { -mod }U і { -mod }K для посилань.
 settings-signature-html-hint = Скрипти, форми й небезпечні посилання вилучаються під час збереження.
 settings-signature-preview-hint = Зображення зберігаються на цьому { -device }.
@@ -496,6 +586,10 @@ settings-sound-hear = Прослухати
 settings-notification-pictures = Показувати зображення відправників
 settings-notification-buttons = Кнопки сповіщень
 settings-badge = Значок на іконці програми
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Показувати кількість непрочитаних на смузі меню
+settings-menu-bar-count-off = Щоб скористатися, увімкніть «Показувати Nimbra на смузі меню» в розділі «Загальні».
 settings-badge-counts = Що рахує значок
 settings-badge-spaces = Простори на значку
 
@@ -754,6 +848,7 @@ settings-assistants-did-mailboxes = { $name }: список поштових с�
 settings-assistants-did-list = { $name }: список розмов
 settings-assistants-did-search = { $name }: пошук у вашій пошті
 settings-assistants-did-read = { $name }: читання розмови
+settings-assistants-did-open = { $name }: перегляд відкритого
 settings-assistants-did-attachments = { $name }: перегляд вкладень
 settings-assistants-did-change = { $name }: упорядкування розмов
 settings-assistants-did-draft = { $name }: створення чернетки
@@ -811,3 +906,4 @@ settings-smime-keychain = Не вдалося зберегти сертифік�
     }.
 settings-attachment-reminder = Нагадування про вкладення
 settings-attachment-reminder-detail = Перед надсиланням питає, якщо лист згадує вкладення, але його немає.
+settings-compose-in-window = Відкривати нові листи й відповіді в новому вікні

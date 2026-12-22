@@ -33,6 +33,7 @@ use gpui::{
 
 use gpui::prelude::FluentBuilder;
 
+use crate::a11y::Accessible as _;
 use crate::theme::Theme;
 use crate::ui::{OwnPress, dp, icon, to_screen};
 
@@ -224,6 +225,9 @@ pub fn content_bounds(window: &Window) -> gpui::Bounds<Pixels> {
 /// around it, so it stands apart from a window of the same colours under it. Anywhere else
 /// the content as it is.
 pub fn window(window: &mut Window, t: &Theme, content: impl IntoElement) -> AnyElement {
+    // Every window with a frame comes here once a frame: a screen reader on for it is
+    // noted, for the builders with no window at hand (`a11y::listening`).
+    crate::a11y::note_listening(window);
     let handle = window.window_handle();
     let tiling = match window.window_decorations() {
         Decorations::Client { tiling } if crate::session::wayland() => tiling,
@@ -475,7 +479,7 @@ pub fn frame(
 }
 
 /// One of the window's buttons: round, its glyph in the secondary text color, and its
-/// name as a tooltip.
+/// name as a tooltip and for a screen reader.
 fn window_button(
     t: &Theme,
     id: &'static str,
@@ -493,7 +497,8 @@ fn window_button(
         .rounded_full()
         .cursor_pointer()
         .hover(move |s| s.bg(hover))
-        .tooltip(crate::ui::tip(t.dark, name, ""))
+        .role(gpui::Role::Button)
+        .labelled_tip(t.dark, name, "")
         .own_press()
         .on_click(move |_, window, cx| press(window, cx))
         .child(icon(glyph, 15., t.text2))

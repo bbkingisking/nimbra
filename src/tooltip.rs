@@ -1,5 +1,7 @@
-//! Tooltips. On the Mac each is a small click-through window of its own: the email is a
-//! native web view, above all GPUI draws, and would cut a tooltip off where the two meet.
+//! Tooltips. On the Mac and Windows each is a small click-through window of its own: the
+//! email and the message being written are native web views, above all GPUI draws, and
+//! would cut a tooltip off where the two meet. Linux draws its web views itself, so its
+//! tooltips are drawn in the window.
 //!
 //! GPUI still decides when one shows and goes. The view it shows is empty; that view opens
 //! the window, and takes it away when GPUI lets go of it. GPUI does not always let go: when
@@ -28,6 +30,8 @@ const MISSES: u8 = 2;
 /// How far the pointer may go before the tooltip gives up. GPUI hears nothing once the
 /// pointer is over the email, so would otherwise leave it showing.
 const REACH: (f32, f32) = (260., 60.);
+/// Each tooltip is a window of its own (see the module).
+const OWN_WINDOW: bool = cfg!(any(target_os = "macos", target_os = "windows"));
 
 pub struct Tip {
     dark: bool,
@@ -63,7 +67,7 @@ pub fn build(
             drawn: Rc::new(Cell::new(true)),
         }
     });
-    if cfg!(target_os = "macos") {
+    if OWN_WINDOW {
         let (weak, at) = (tip.downgrade(), window.mouse_position());
         // Never while a window draws: opening one clears the elements being drawn.
         window.defer(cx, move |window, cx| {
@@ -133,8 +137,20 @@ impl Tip {
         if y + height > view_h {
             y = (from_screen(at.y) - height - GAP).max(0.);
         }
-        let Some(corner) = crate::blur::screen_point(owner, x - MARGIN, y - MARGIN) else {
-            return;
+        // Where the window's top left goes. On the Mac, on the screen as AppKit has it: the
+        // window is moved there once open. On Windows, in GPUI's coordinates for the owner's
+        // display, and the window opens there (as the address suggestions do).
+        let (x, y) = (x - MARGIN, y - MARGIN);
+        let (origin, corner) = if cfg!(target_os = "macos") {
+            let Some(corner) = crate::blur::screen_point(owner, x, y) else {
+                return;
+            };
+            (point(px(0.), px(0.)), Some(corner))
+        } else {
+            (
+                owner.bounds().origin + point(to_screen(x), to_screen(y)),
+                None,
+            )
         };
 
         let (parent, dark) = (owner.window_handle(), self.dark);
@@ -145,7 +161,7 @@ impl Tip {
         let opened = crate::popup::open(
             cx,
             Bounds::new(
-                point(px(0.), px(0.)),
+                origin,
                 size(
                     to_screen(width + 2. * MARGIN),
                     to_screen(height + 2. * MARGIN),
@@ -157,7 +173,9 @@ impl Tip {
             |window, cx| {
                 crate::blur::click_through(window);
                 // GPUI's window coordinates are per display; the screen's own are not.
-                crate::blur::move_to(window, corner);
+                if let Some(corner) = corner {
+                    crate::blur::move_to(window, corner);
+                }
                 cx.new(|cx| {
                     let from = crate::blur::screen_pointer();
                     cx.spawn_in(window, async move |this, cx| {
@@ -203,7 +221,7 @@ impl Render for Tip {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
         self.drawn.set(true);
-        if cfg!(target_os = "macos") {
+        if OWN_WINDOW {
             div() // the window shows it
         } else {
             // The outer padding keeps the tooltip off the pointer.

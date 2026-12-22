@@ -6,6 +6,10 @@ sending-sending = Надсилання…
 sending-sent = Лист надіслано.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = Надіслано «{ $subject }», що чекав у черзі.
+sending-copy-later = Копію збережено, і вона потрапить у «Надіслані», щойно сервер це дозволить.
+sending-copy-unconfirmed = Не вдалося перевірити, чи є копія в «Надісланих».
+sending-copy-no-sent = Цей обліковий запис не має папки «Надіслані», тому копію збережено. Виберіть папку в розділі «Параметри › Облікові записи», і копія потрапить туди.
+sending-choose-sent = Вибрати папку «Надіслані»
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = Вкладення ще переміщуються до вибраного облікового запису. Спробуйте ще раз за мить.

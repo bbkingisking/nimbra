@@ -215,6 +215,12 @@ extern "C" fn answered(data: *mut c_void, result: *const c_char) {
 }
 
 impl WpeView {
+    /// Its node once its page is bound (`super::a11y::host`): the `accessibility_id` it
+    /// takes, and whether a screen reader reads the page there; `None` until bound.
+    pub fn a11y_host(&self) -> Option<(gpui::SharedString, bool)> {
+        super::a11y::host(self.shared.id)
+    }
+
     /// Creates the (hidden) web view, with `loaded` called each time a page has loaded.
     pub fn with_loaded(window: &gpui::Window, loaded: impl Fn() + 'static) -> Option<Self> {
         Self::with_events(window, loaded, || {}, |_| {})
@@ -394,6 +400,16 @@ impl WpeView {
     /// itself, in step with everything else.
     pub fn snapshot(&self, _per_point: f32, answer: impl Fn(Option<Vec<u8>>) + 'static) {
         answer(None);
+    }
+
+    /// Runs one of the app's own fixed scripts in the page (`LINKS`, `mark_link`); `answer`
+    /// gets what it returns. Never a script made from the mail.
+    pub fn run_script(&self, script: &str, answer: impl Fn(String) + Send + 'static) {
+        self.evaluate(script, move |result| {
+            if let Some(result) = result {
+                answer(result);
+            }
+        });
     }
 
     /// Asks how tall the email is (points, at the current zoom); `answer` gets it once the
@@ -734,6 +750,7 @@ impl Drop for WpeView {
         let s = &self.shared;
         VIEWS.with(|views| views.borrow_mut().remove(&s.id));
         let id = s.id;
+        super::a11y::unplug(id);
         run(move || {
             let Some((view, sink)) = MADE.with(|made| made.borrow_mut().remove(&id)) else {
                 return;

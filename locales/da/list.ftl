@@ -127,3 +127,26 @@ list-drag-other-account = De samtaler hører til en anden konto.
 list-drag-already-in-inbox = Allerede i indbakken.
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = Mig
+
+## Screen readers
+
+list-filters-a11y = Filter
+list-row-a11y = { $sender }, { $subject }, { $time }
+list-row-unread-a11y = Ulæst
+list-row-starred-a11y = Stjernemarkeret
+list-row-more-people-a11y =
+    { $n ->
+        [one] { $sender } og { $n } mere
+       *[other] { $sender } og { $n } flere
+    }
+list-row-snoozed-a11y = Udsat til { $when }
+list-row-reminder-a11y = Kommer tilbage { $when }, hvis ingen svarer
+list-row-messages-a11y =
+    { $n ->
+        [one] { $n } besked
+       *[other] { $n } beskeder
+    }
+list-row-invite-a11y = Invitation
+list-row-attachments-a11y = Vedhæftede filer
+list-loading-a11y = Indlæser mail
+list-loading-more-a11y = Indlæser flere samtaler

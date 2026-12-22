@@ -770,7 +770,7 @@ fn sample_threads() -> Vec<Mail> {
                 ),
             );
             m.body = rich::from_html(&html).into();
-            m.html = Some(html);
+            m.html = Some(html.into());
             m
         },
     ]

@@ -285,3 +285,9 @@ reading-source-truncated = Zobrazuje se prvních 256 KB pro plynulé prohlížen
 reading-source-too-large = Tato zpráva je větší než 10 MB, proto nebyla zkopírována do schránky. Použijte raději Uložit zdroj.
 reading-source-copied = Zdroj zkopírován
 reading-source-saved = Uloženo: { $name }
+
+## For screen readers (VoiceOver, Narrator, Orca)
+
+reading-message-a11y = Zpráva od { $sender }, { $when }
+reading-attachments-a11y = Přílohy
+reading-labels-a11y = Štítky

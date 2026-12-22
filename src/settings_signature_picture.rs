@@ -10,6 +10,7 @@
 
 use super::*;
 use crate::paste_media::{self, ClipboardMedia, InlineImage};
+use gpui::Role;
 use nimbra_core::signature_pictures::{self, PictureError};
 use std::path::PathBuf;
 
@@ -43,16 +44,6 @@ impl SettingsWindow {
         } else {
             t!("settings-signature-picture-add")
         };
-        let pick = button(t, ButtonKind::Secondary, &label, None)
-            .id("sig-picture-pick")
-            .stop(self.stops.get("sig-picture-pick", cx), t)
-            .press_soft()
-            .when(busy, |d| d.opacity(0.6))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                if this.sig_picture_busy.is_none() {
-                    this.pick_signature_picture(id.clone(), cx);
-                }
-            }));
         let picture = setting!(
             Composing,
             "signature-picture",
@@ -62,6 +53,21 @@ impl SettingsWindow {
             target_id = |_| "signatures".into(),
             available = |n| !n.signature_accounts().is_empty()
         );
+        let pick = button(t, ButtonKind::Secondary, &label, None)
+            .id("sig-picture-pick")
+            // Add picture (Adding… while it works), the row's explanation after it.
+            .role(Role::Button)
+            .aria_label(label.clone())
+            .aria_description(picture.detail())
+            .stop(self.stops.get("sig-picture-pick", cx), t)
+            .press_soft()
+            .aria_disabled(busy)
+            .when(busy, |d| d.opacity(0.6))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if this.sig_picture_busy.is_none() {
+                    this.pick_signature_picture(id.clone(), cx);
+                }
+            }));
         let row = match note {
             Some(note) => row_with(
                 t,
@@ -70,7 +76,14 @@ impl SettingsWindow {
                     .flex_col()
                     .gap(dp(2.))
                     .child(div().font_weight(FontWeight::MEDIUM).child(picture.label()))
-                    .child(meta(note, t.rose))
+                    // Why the picture chosen didn't work, said when it shows.
+                    .child(
+                        meta(note.clone(), t.error)
+                            .id("sig-picture-note")
+                            .role(Role::Alert)
+                            .aria_live(gpui::Live::Assertive)
+                            .aria_label(note),
+                    )
                     .into_any_element(),
                 "",
                 pick,

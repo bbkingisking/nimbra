@@ -58,16 +58,18 @@
 
 ## Fonctionnalités
 
-- **Rapide par nature.** Du Rust natif dessiné sur le GPU, sans Electron. Il s’ouvre directement sur vos e-mails.
-- **Une touche pour tout.** `E` terminé, `H` reporter, `R` répondre, `/` rechercher, et `⌘K` trouve n’importe quelle action.
-- **Tous les comptes dans une seule boîte.** Gmail, Microsoft, IMAP et JMAP, avec une seule recherche pour tous.
-- **Espaces.** Regroupez vos comptes en Travail, Personnel et plus, chacun avec sa boîte de réception, sa recherche et son menu De, et passez de l’un à l’autre d’un glissement ou d’une touche.
-- **Boîte de réception répartie.** Principale, Notifications, Promotions et Réseaux sociaux de Gmail, chacune avec son propre compteur.
-- **Reporter et rappels,** annuler l’envoi et envoyer plus tard, sur tous les comptes.
-- **Vos e-mails restent sur votre ordinateur,** chiffrés, et fonctionnent hors ligne.
-- **Fonctionne avec votre assistant.** Claude, Cursor ou toute app MCP, dans les comptes que vous autorisez.
+- **Rapide par nature.** Du Rust natif sur le GPU, sans Electron.
+- **Une touche pour tout.** `E` terminé, `H` reporter, `R` répondre, `⌘K` toute action.
+- **Tous les comptes, une boîte.** Gmail, Microsoft, IMAP et JMAP, une recherche.
+- **[Espaces](https://nimbra.me/spaces).** Travail, Personnel et plus, chacun avec sa boîte de réception.
+- **Boîte répartie.** Principale, Notifications, Promotions, Réseaux sociaux.
+- **Reporter et rappels,** annuler l’envoi et envoyer plus tard.
+- **Privé.** Vos e-mails restent sur votre ordinateur, chiffrés, même hors ligne.
+- **[Écriture par IA](https://nimbra.me/ai).** Avec le modèle de votre choix, désactivée par défaut.
+- **[Assistants](https://nimbra.me/assistants).** Claude, Cursor ou toute app MCP, dans les comptes autorisés.
 - **Clair et sombre,** avec des e-mails assombris en conséquence.
 - **Parle votre langue,** celle de votre système.
+- **[Accessible à tous](https://nimbra.me/accessibility).** Lecteurs d’écran et clavier, partout.
 
 [Tout ce qu’il fait](../../docs/guide.md#features)
 

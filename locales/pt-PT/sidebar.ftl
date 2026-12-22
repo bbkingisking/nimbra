@@ -22,6 +22,7 @@ sidebar-offline-detail = As alterações ficam guardadas e são enviadas quando 
 
 sidebar-search = Pesquisar correio
 sidebar-clear-search = Limpar pesquisa
+sidebar-tree-a11y = Caixas de correio
 
 ## Section titles, drawn in capitals
 

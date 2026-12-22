@@ -59,16 +59,18 @@
 
 ## Funksjoner
 
-- **Rask av natur.** Innebygd Rust tegnet på GPU-en, ingen Electron. Den åpner rett i e-posten din.
-- **Én tast for alt.** `E` ferdig, `H` slumre, `R` svar, `/` søk, og `⌘K` finner enhver handling.
-- **Alle kontoer i én innboks.** Gmail, Microsoft, IMAP og JMAP, med ett søk på tvers av alle.
-- **Områder.** Samle kontoene dine i Jobb, Privat og flere, hvert med sin egen innboks, søk og Fra-meny, og bytt med et sveip eller en tast.
-- **Delt innboks.** Gmails Primær, Oppdateringer, Kampanjer og Sosialt, hver med sitt eget antall.
-- **Slumre og påminnelser,** angre sending og send senere, på alle kontoer.
-- **E-posten din blir på datamaskinen din,** kryptert, og fungerer uten nett.
-- **Fungerer med assistenten din.** Claude, Cursor eller en hvilken som helst MCP-app, i kontoene du tillater.
-- **Lyst og mørkt,** med e-poster som gjøres mørke så de passer.
-- **Snakker språket ditt,** det samme som systemet.
+- **Rask av natur.** Innebygd Rust på GPU-en, ingen Electron.
+- **Én tast for alt.** `E` ferdig, `H` slumre, `R` svar, `⌘K` enhver handling.
+- **Alle kontoer, én innboks.** Gmail, Microsoft, IMAP og JMAP, ett søk.
+- **[Områder](https://nimbra.me/spaces).** Jobb, Privat og flere, hvert med sin egen innboks.
+- **Delt innboks.** Primær, Oppdateringer, Kampanjer og Sosialt, hver med antall.
+- **Slumre og påminnelser,** angre sending og send senere.
+- **Privat.** E-posten din blir på datamaskinen, kryptert, også uten nett.
+- **[Skrivehjelp med KI](https://nimbra.me/ai).** Med modellen du velger, av til du vil ha den.
+- **[Assistenter](https://nimbra.me/assistants).** Claude, Cursor eller MCP-app, i kontoer du tillater.
+- **Lyst og mørkt,** med e-poster som mørkes så de passer.
+- **Snakker språket ditt,** som systemet.
+- **[Tilgjengelig for alle](https://nimbra.me/accessibility).** Skjermlesere og tastatur, overalt.
 
 [Alt den kan](../../docs/guide.md#features)
 

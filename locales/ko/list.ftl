@@ -122,3 +122,24 @@ list-drag-other-account = 해당 대화는 다른 계정에 속합니다.
 list-drag-already-in-inbox = 이미 받은 편지함에 있습니다.
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = 나
+
+## Screen readers
+
+list-filters-a11y = 필터
+list-row-a11y = { $sender }, { $subject }, { $time }
+list-row-unread-a11y = 읽지 않음
+list-row-starred-a11y = 별표 표시됨
+list-row-more-people-a11y =
+    { $n ->
+       *[other] { $sender } 외 { $n }명
+    }
+list-row-snoozed-a11y = { $when }까지 다시 알림
+list-row-reminder-a11y = 아무도 답장하지 않으면 { $when }에 돌아옴
+list-row-messages-a11y =
+    { $n ->
+       *[other] 메시지 { $n }개
+    }
+list-row-invite-a11y = 초대
+list-row-attachments-a11y = 첨부 파일
+list-loading-a11y = 메일 불러오는 중
+list-loading-more-a11y = 대화 더 불러오는 중

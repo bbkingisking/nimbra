@@ -402,6 +402,116 @@ pub fn placed_a_frame_ahead() -> bool {
 
 // Tests run GPUI's test app off the main thread, where WebKit stops the process: there the
 // Mac gets the stand-in.
+/// A link in an email shown in its own formatting, for the keyboard (`reader_keys`): where it
+/// goes, its words, and where it is in the page (CSS pixels from the page's top left).
+/// `index` is its place among the page's links, to ring it (`mark_link`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PageLink {
+    pub index: usize,
+    /// Shared, as the words are: every frame of the conversation hands each link's to its
+    /// stop (up to `MOST_LINKS` of them, `LONGEST_HREF` each), cloning a pointer.
+    pub href: gpui::SharedString,
+    pub text: gpui::SharedString,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+/// The most links of one email the keyboard stops on, and how long their words and
+/// addresses may be: the page is the sender's, and says whatever it likes.
+const MOST_LINKS: usize = 500;
+const LONGEST_TEXT: usize = 300;
+const LONGEST_HREF: usize = 2048;
+
+/// The email's links that are shown, in the page's order, as `[href, words, x, y, width,
+/// height, index]`, already cut to `MOST_LINKS` and their lengths. Run by the app, not the
+/// mail; fixed text.
+pub const LINKS: &str = "(function(){var o=[],l=document.links,X=window.scrollX,Y=window.scrollY;\
+for(var i=0;i<l.length&&o.length<500;i++){var a=l[i],r=a.getBoundingClientRect();\
+if(!(r.width>0&&r.height>0))continue;\
+o.push([String(a.href).slice(0,2048),String(a.innerText||a.textContent||'').slice(0,300),\
+r.left+X,r.top+Y,r.width,r.height,i])}return JSON.stringify(o)})()";
+
+/// What `LINKS` answered, as links the keyboard may stop on: only web and mail links, cut
+/// to their limits again, at a place in the page. Anything else in the answer is dropped.
+pub fn page_links(answer: &str) -> Vec<PageLink> {
+    // A string the platform may hand back quoted (as JSON), or as it is.
+    let value: serde_json::Value = match serde_json::from_str(answer.trim()) {
+        Ok(serde_json::Value::String(inner)) => serde_json::from_str(&inner).unwrap_or_default(),
+        Ok(value) => value,
+        Err(_) => return Vec::new(),
+    };
+    let Some(items) = value.as_array() else {
+        return Vec::new();
+    };
+    let number = |v: &serde_json::Value| {
+        v.as_f64()
+            .map(|n| n as f32)
+            .filter(|n| n.is_finite() && n.abs() < 1e7)
+    };
+    items
+        .iter()
+        .filter_map(|item| {
+            let item = item.as_array()?;
+            let href: String = item.first()?.as_str()?.chars().take(LONGEST_HREF).collect();
+            if !is_external_link(&href) {
+                return None;
+            }
+            let text: String = item
+                .get(1)?
+                .as_str()?
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .chars()
+                .take(LONGEST_TEXT)
+                .collect();
+            let (x, y) = (number(item.get(2)?)?, number(item.get(3)?)?);
+            let (width, height) = (number(item.get(4)?)?, number(item.get(5)?)?);
+            if width <= 0. || height <= 0. {
+                return None;
+            }
+            let index = usize::try_from(item.get(6)?.as_u64()?).ok()?;
+            Some(PageLink {
+                index,
+                href: href.into(),
+                text: text.into(),
+                x,
+                y,
+                width,
+                height,
+            })
+        })
+        .take(MOST_LINKS)
+        .collect()
+}
+
+/// Rings link `index` of the page (`PageLink::index`) in `color` (red, green and blue,
+/// 0 to 255) as the app rings what the keyboard is on, or none: the page's own outline, as
+/// the app cannot draw over a web view. Run by the app; only numbers go into it.
+pub fn mark_link(index: Option<usize>, color: (u8, u8, u8)) -> String {
+    let at = index.map_or(-1, |i| i as i64);
+    let (r, g, b) = color;
+    format!(
+        "(function(){{var w=window,p=w.__nimbraRing;if(p){{p[0].style.outline=p[1];\
+p[0].style.outlineOffset=p[2];w.__nimbraRing=null}}var a=document.links[{at}];if(!a)return;\
+w.__nimbraRing=[a,a.style.outline,a.style.outlineOffset];\
+a.style.outline='2px solid rgb({r},{g},{b})';a.style.outlineOffset='2px'}})()"
+    )
+}
+
+/// A link the keyboard pressed in an email (Return on its stop): followed as a click on it
+/// is, only if it may leave the app (`leaves_app`).
+pub fn follow_pressed_link(link: &str, account: Option<String>, window: gpui::AnyWindowHandle) {
+    if leaves_app(link, true) {
+        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+        follow_link(link, account, window);
+        #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+        let _ = (account, window);
+    }
+}
+
 #[cfg(all(target_os = "macos", not(test)))]
 mod macos;
 #[cfg(all(target_os = "macos", not(test)))]
@@ -409,6 +519,8 @@ pub use macos::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_
 
 #[cfg(target_os = "windows")]
 mod windows;
+#[cfg(target_os = "windows")]
+pub(crate) use windows::name_for_screen_readers;
 #[cfg(target_os = "windows")]
 pub use windows::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
 

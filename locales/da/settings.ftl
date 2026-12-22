@@ -16,6 +16,7 @@ settings-tab-assistants = Assistenter MCP
 settings-tab-shortcuts = Genveje
 settings-tab-about = Om
 settings-tab-diagnostics = Diagnosticering
+settings-sections-a11y = Indstillingernes sektioner
 
 settings-cancel = Annuller
 
@@ -41,6 +42,76 @@ settings-diagnostics-copy = Kopiér
 settings-diagnostics-copied = Kopieret. Indsæt den i en besked til { $address } eller i en rapport på GitHub.
 settings-diagnostics-log = Vis logfil
 settings-diagnostics-refresh = Opdater
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = En rapport om, hvordan Nimbra har det, som kan hjælpe med et problem, f.eks. en konto, der ikke bliver færdig med at indlæse. Den laves på denne computer og sendes ingen steder hen, før du sender eller kopierer den.
+settings-diagnostics-private = Adresser, adgangskoder og logins er skjult, og ingen af dine mails er med.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Rapport lavet
+settings-diagnostics-mailbox = Viste postkasse
+settings-diagnostics-state-sample = Eksempelmail
+settings-diagnostics-state-signed-out = Logget ud
+settings-diagnostics-state-signing-in = Logger ind
+settings-diagnostics-state-loading = Indlæser
+settings-diagnostics-state-loaded = Indlæst
+settings-diagnostics-state-failed = Mislykkedes
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Venter på serveren, 1 forsøg
+       *[other] Venter på serveren, { $count } forsøg
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Ingen konti endnu
+settings-diagnostics-shown = Vist
+settings-diagnostics-all-kept = Alt gemt
+settings-diagnostics-downloading = Henter
+settings-diagnostics-paused = Sat på pause
+settings-diagnostics-stopped = Stoppet
+settings-diagnostics-not-started = Ikke startet
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } samtale
+       *[other] { $count } samtaler
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = tilbage til { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Seneste fejl: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Venter på at blive sendt
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } ændring
+       *[other] { $count } ændringer
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Stoppet én gang
+       *[other] Stoppet { $count } gange i træk
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Seneste forsøg: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Log
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } linje
+       *[other] { $count } linjer
+    }
+settings-diagnostics-no-log = Der er ingen log på dette system.
+settings-diagnostics-log-empty = Loggen er tom.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Ombryd linjer
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Ryd log
+settings-diagnostics-clear-title = Ryd loggen?
+settings-diagnostics-clear-detail = Nimbras log på denne computer tømmes, og nye linjer starter fra nu. Det kan ikke fortrydes.
+settings-diagnostics-clear-confirm = Ryd
+settings-diagnostics-clear-failed = Loggen kunne ikke ryddes.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -177,9 +248,15 @@ settings-custom-low-contrast = Noget tekst kan være svær at læse på sin bagg
 settings-custom-send = Send
 settings-interface-size = Størrelse på brugerflade
 settings-interface-size-detail = Alt i Nimbras vinduer ({ -alt }{ -mod }+ og { -alt }{ -mod }−)
+settings-follow-text-size = Følg systemets tekststørrelse
+settings-follow-text-size-detail = Størrelse på brugerflade vokser med den tekststørrelse, der er valgt i systemets tilgængelighedsindstillinger
 settings-text-size = Tekststørrelse i mail
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Teksten i dine mails: { $size } ({ -mod }+ og { -mod }−)
+settings-contrast = Kontrast
+settings-contrast-detail = Øget tegner tekst og kanter kraftigere. System følger systemets tilgængelighedsindstillinger.
+settings-contrast-system = System
+settings-contrast-increased = Øget
 settings-scrollbars = Vis rullepaneler
 settings-scrollbars-detail = En bjælke ved hver liste og mail, der kan rulles, så du kan se, hvor du er, og trække for at flytte dig.
 settings-app-icon = Appsymbol
@@ -236,7 +313,9 @@ settings-text-size-named = Tekststørrelse: { $size }
 settings-text-size-back-to-default = Tilbage til standard
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = Automatisk
+settings-app-icon-nimbra-light = Nimbra lys
+settings-app-icon-nimbra-dark = Nimbra mørk
 settings-app-icon-daybreak = Daggry
 settings-app-icon-borealis = Borealis
 settings-app-icon-ember = Glød
@@ -363,6 +442,7 @@ settings-signature-delete = Slet signatur
 settings-signature-text = Tekst
 settings-signature-html = HTML
 settings-signature-preview = Eksempel
+settings-signature-mode-a11y = Signaturformat
 settings-signature-text-hint = Formateres som en besked: { -mod }B, { -mod }I, { -mod }U og { -mod }K til links.
 settings-signature-html-hint = Scripts, formularer og usikre links fjernes, når den gemmes.
 settings-signature-preview-hint = Billeder gemmes på denne { -device }.
@@ -482,6 +562,10 @@ settings-sound-hear = Lyt
 settings-notification-pictures = Vis afsenderbilleder
 settings-notification-buttons = Knapper i notifikationer
 settings-badge = Kendetegn på appsymbol
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Vis antal ulæste på menulinjen
+settings-menu-bar-count-off = Slå Vis Nimbra på menulinjen til under Generelt for at bruge det.
 settings-badge-counts = Tæl i kendetegn
 settings-badge-spaces = Områder i kendetegnet
 
@@ -730,6 +814,7 @@ settings-assistants-did-mailboxes = { $name } viste postkasser
 settings-assistants-did-list = { $name } viste samtaler
 settings-assistants-did-search = { $name } søgte i din mail
 settings-assistants-did-read = { $name } læste en samtale
+settings-assistants-did-open = { $name } så, hvad du har åbent
 settings-assistants-did-attachments = { $name } kiggede på bilag
 settings-assistants-did-change = { $name } organiserede samtaler
 settings-assistants-did-draft = { $name } skrev en kladde
@@ -779,3 +864,4 @@ settings-smime-expired = Certifikatet er udløbet.
 settings-smime-keychain = Certifikatet kunne ikke gemmes i { -secrets }.
 settings-attachment-reminder = Påmindelse om vedhæftning
 settings-attachment-reminder-detail = Spørger før afsendelse, når beskeden nævner en vedhæftning, men ikke har nogen.
+settings-compose-in-window = Åbn nye beskeder og svar i et nyt vindue

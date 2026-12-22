@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::smime::{self, ImportError, Protection};
+use gpui::Role;
 
 /// A certificate file picked, waiting for its password.
 pub(super) struct Picked {
@@ -40,6 +41,9 @@ impl SettingsWindow {
                     detail,
                     button(t, ButtonKind::Secondary, &t!("settings-smime-remove"), None)
                         .id("smime-remove")
+                        // Remove, the certificate's owner and details as its description.
+                        .a11y_button(t!("settings-smime-remove"))
+                        .aria_description(crate::a11y::spoken_lines(&shown))
                         .stop(self.stops.get("smime-remove", cx), t)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.smime_removing = Some(asked.clone());
@@ -70,6 +74,8 @@ impl SettingsWindow {
                         &t!("settings-smime-certificate-detail"),
                         button(t, ButtonKind::Secondary, &t!("settings-smime-import"), None)
                             .id("smime-import")
+                            .a11y_button(t!("settings-smime-import"))
+                            .aria_description(t!("settings-smime-certificate-detail"))
                             .stop(self.stops.get("smime-import", cx), t)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.pick_certificate(asked.clone(), cx)
@@ -79,7 +85,16 @@ impl SettingsWindow {
             },
         }
         if let Some((_, note)) = self.smime_note.as_ref().filter(|(at, _)| *at == id) {
-            rows.push(crate::ui::error_callout(t, note, None));
+            // Why it didn't work, said when it shows.
+            rows.push(
+                div()
+                    .id("smime-note")
+                    .role(Role::Alert)
+                    .aria_live(gpui::Live::Assertive)
+                    .aria_label(note.clone())
+                    .child(crate::ui::error_callout(t, note, None))
+                    .into_any_element(),
+            );
         }
         group(t, Some(&t!("settings-smime")), rows)
     }
@@ -137,7 +152,9 @@ impl SettingsWindow {
                     Switch::Encrypt => asked.encrypt ^= true,
                 }
                 n.settings.set_smime_of(&account, asked);
-            }),
+            })
+            .aria_label(label.clone())
+            .aria_description(detail.clone()),
         )
     }
 
@@ -201,9 +218,12 @@ impl SettingsWindow {
     /// "Password for <file>": the secure field, Cancel and Import.
     fn password_row(&mut self, t: &Theme, name: &str, cx: &mut Context<Self>) -> AnyElement {
         let focus = self.smime_password.read(cx).focus_handle(cx);
+        let asked = t!("settings-smime-password", file = name);
+        self.smime_password
+            .update(cx, |input, _| input.set_label(asked.clone()));
         row(
             t,
-            &t!("settings-smime-password", file = name),
+            &asked,
             &t!("settings-smime-password-detail"),
             div()
                 .flex()
@@ -224,11 +244,12 @@ impl SettingsWindow {
                         .border_1()
                         .border_color(t.border)
                         .child(div().w_full().child(self.smime_password.clone()))
-                        .child(self.stops.reveal_for(&focus)),
+                        .child(self.stops.reveal_for(&focus, 9., t)),
                 )
                 .child(
                     button(t, ButtonKind::Ghost, &t!("settings-smime-cancel"), None)
                         .id("smime-cancel")
+                        .a11y_button(t!("settings-smime-cancel"))
                         .stop(self.stops.get("smime-cancel", cx), t)
                         .on_click(cx.listener(|this, _, _, cx| this.cancel_certificate(cx))),
                 )
@@ -240,6 +261,7 @@ impl SettingsWindow {
                         None,
                     )
                     .id("smime-import-now")
+                    .a11y_button(t!("settings-smime-import-button"))
                     .stop(self.stops.get("smime-import-now", cx), t)
                     .on_click(cx.listener(|this, _, _, cx| this.import_certificate(cx))),
                 ),
@@ -323,9 +345,10 @@ impl SettingsWindow {
             .first()
             .cloned()
             .unwrap_or_else(|| certificate.name.clone());
+        let ask = t!("settings-smime-remove-ask", address = who.as_str());
         row(
             t,
-            &t!("settings-smime-remove-ask", address = who.as_str()),
+            &ask,
             &t!("settings-smime-remove-detail"),
             div()
                 .flex()
@@ -334,6 +357,8 @@ impl SettingsWindow {
                 .child(
                     button(t, ButtonKind::Ghost, &t!("settings-smime-cancel"), None)
                         .id("smime-keep")
+                        .a11y_button(t!("settings-smime-cancel"))
+                        .aria_description(ask.clone())
                         .stop(self.stops.get("smime-keep", cx), t)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.smime_removing = None;
@@ -343,6 +368,8 @@ impl SettingsWindow {
                 .child(
                     button(t, ButtonKind::Primary, &t!("settings-smime-remove"), None)
                         .id("smime-remove-now")
+                        .a11y_button(t!("settings-smime-remove"))
+                        .aria_description(ask.clone())
                         .bg(t.rose)
                         .stop(self.stops.get("smime-remove-now", cx), t)
                         .on_click(cx.listener(move |this, _, _, cx| {

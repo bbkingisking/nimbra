@@ -93,7 +93,7 @@ system-login-item-save-failed = Giriş öğesi kaydedilemedi.
 system-mail-app-not-installed = Nimbra bu masaüstü için yüklü değil.
 system-mail-app-failed = Nimbra varsayılan posta uygulaması yapılamadı.
 
-# Windows: what the taskbar button's badge says to a screen reader; $n is the unread count.
+# Windows: what the taskbar button's badge says to a screen reader; macOS: the menu bar icon's tooltip, under Nimbra. $n is the unread count.
 system-taskbar-unread = { $n } okunmamış
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.

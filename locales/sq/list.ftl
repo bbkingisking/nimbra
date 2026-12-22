@@ -127,3 +127,26 @@ list-drag-other-account = Ato biseda i përkasin një llogarie tjetër.
 list-drag-already-in-inbox = Është tashmë në kutinë hyrëse.
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = Unë
+
+## Screen readers
+
+list-filters-a11y = Filtër
+list-row-a11y = { $sender }, { $subject }, { $time }
+list-row-unread-a11y = E palexuar
+list-row-starred-a11y = E preferuar
+list-row-more-people-a11y =
+    { $n ->
+        [one] { $sender } dhe { $n } tjetër
+       *[other] { $sender } dhe { $n } të tjerë
+    }
+list-row-snoozed-a11y = E shtyrë deri { $when }
+list-row-reminder-a11y = Kthehet { $when } nëse nuk përgjigjet askush
+list-row-messages-a11y =
+    { $n ->
+        [one] { $n } mesazh
+       *[other] { $n } mesazhe
+    }
+list-row-invite-a11y = Ftesë
+list-row-attachments-a11y = Bashkëngjitje
+list-loading-a11y = Po ngarkohet posta
+list-loading-more-a11y = Po ngarkohen më shumë biseda

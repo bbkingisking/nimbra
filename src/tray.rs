@@ -53,8 +53,15 @@ thread_local! {
     static AWAY: RefCell<Option<Entity<Nimbra>>> = const { RefCell::new(None) };
     /// The icon shows: there is a tray to go back to.
     static SHOWN: Cell<bool> = const { Cell::new(false) };
-    /// The setting, as loaded at launch and changed since (`TrayPrefs::keep_in_tray`).
-    static KEPT: Cell<bool> = const { Cell::new(true) };
+    /// The settings, as loaded at launch and changed since.
+    static PREFS: Cell<TrayPrefs> = const {
+        Cell::new(TrayPrefs {
+            keep_in_tray: true,
+            unread_count: false,
+        })
+    };
+    /// The unread count for the icon (`set_count`), kept while it doesn't show.
+    static COUNT: Cell<u32> = const { Cell::new(0) };
     /// The app set the tray up at launch (`install`). Until then a change of the setting is
     /// only kept: the tests never install it, and the system's tray (AppKit's status bar on
     /// a Mac) must not be touched from them.
@@ -68,11 +75,17 @@ pub struct TrayPrefs {
     /// Nimbra's icon in the tray (the menu bar on macOS), and closing the window leaves
     /// Nimbra running there. On unless turned off.
     pub keep_in_tray: bool,
+    /// The unread count beside the icon (macOS only, for now): the Dock badge's number.
+    /// Off unless turned on.
+    pub unread_count: bool,
 }
 
 impl Default for TrayPrefs {
     fn default() -> Self {
-        TrayPrefs { keep_in_tray: true }
+        TrayPrefs {
+            keep_in_tray: true,
+            unread_count: false,
+        }
     }
 }
 
@@ -112,28 +125,77 @@ fn save(prefs: TrayPrefs) {
 /// Shows the icon in the tray as the app starts, unless turned off.
 pub fn install() {
     INSTALLED.with(|i| i.set(true));
-    let on = load().keep_in_tray;
-    KEPT.with(|k| k.set(on));
-    if on {
+    let prefs = load();
+    PREFS.with(|p| p.set(prefs));
+    if prefs.keep_in_tray {
         show_icon();
     }
+}
+
+/// The settings as they are now, for a settings backup.
+pub fn prefs() -> TrayPrefs {
+    PREFS.with(Cell::get)
 }
 
 /// Whether Nimbra is kept in the tray (the setting, whether or not this desktop has one).
 pub fn kept_in_tray() -> bool {
-    KEPT.with(Cell::get)
+    prefs().keep_in_tray
 }
 
-/// Turns keeping Nimbra in the tray on or off (Settings › General, or a settings backup
-/// imported): the icon comes or goes at once, once the tray is set up (`install`).
+/// Whether the icon shows the unread count: the setting, on a system that can show it.
+pub fn counts_unread() -> bool {
+    cfg!(target_os = "macos") && prefs().unread_count
+}
+
+/// Turns the unread count beside the icon on or off (Settings › Notifications). The app
+/// works the number out again after (`update_badge`).
+#[cfg(target_os = "macos")]
+pub fn set_counts_unread(on: bool) {
+    set_prefs(TrayPrefs {
+        unread_count: on,
+        ..prefs()
+    });
+}
+
+/// The unread count for the icon, as the badge counts it; shown when the setting is on.
+pub fn set_count(count: u32) {
+    if COUNT.with(|c| c.replace(count)) != count {
+        show_count();
+    }
+}
+
+/// Puts the count, or none, beside the icon while it shows.
+fn show_count() {
+    #[cfg(target_os = "macos")]
+    if SHOWN.with(Cell::get) {
+        let count = if counts_unread() {
+            COUNT.with(Cell::get)
+        } else {
+            0
+        };
+        platform::set_count(count, &t!("system-taskbar-unread", n = count));
+    }
+}
+
+/// Turns keeping Nimbra in the tray on or off (Settings › General): the icon comes or goes
+/// at once, once the tray is set up (`install`).
 pub fn set_kept_in_tray(on: bool) {
-    KEPT.with(|k| k.set(on));
-    save(TrayPrefs { keep_in_tray: on });
+    set_prefs(TrayPrefs {
+        keep_in_tray: on,
+        ..prefs()
+    });
+}
+
+/// Puts the settings in effect and saves them (a settings backup imported sets them all).
+pub fn set_prefs(prefs: TrayPrefs) {
+    PREFS.with(|p| p.set(prefs));
+    save(prefs);
     if !INSTALLED.with(Cell::get) {
         return;
     }
-    if on {
+    if prefs.keep_in_tray {
         show_icon();
+        show_count();
     } else {
         hide_icon();
     }
@@ -155,6 +217,7 @@ fn show_icon() {
         quit: t!("tray-quit").to_string(),
     });
     SHOWN.with(|s| s.set(shown));
+    show_count();
 }
 
 fn hide_icon() {
@@ -235,6 +298,15 @@ mod tests {
         assert!(parse(b"{}").keep_in_tray);
         assert!(!parse(br#"{"keep_in_tray":false}"#).keep_in_tray);
         assert!(parse(b"not json").keep_in_tray);
+    }
+
+    #[test]
+    fn the_unread_count_is_off_unless_turned_on() {
+        assert!(!TrayPrefs::default().unread_count);
+        // Saved before the count was a setting.
+        assert!(!parse(br#"{"keep_in_tray":false}"#).unread_count);
+        let prefs = parse(br#"{"keep_in_tray":true,"unread_count":true}"#);
+        assert!(prefs.keep_in_tray && prefs.unread_count);
     }
 
     #[test]

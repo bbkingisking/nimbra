@@ -126,3 +126,13 @@ palette-hint-close = Bezárás
 menu-message-view-source = Forrás megtekintése
 palette-view-source = Forrás megtekintése
 palette-copy-source = Forrás másolása
+
+# For screen readers: the command palette, its list of rows, and how many rows the words
+# found, said as it changes.
+palette-a11y = Parancspaletta
+palette-results-a11y = Találatok
+palette-count-a11y =
+    { $n ->
+        [one] { $n } találat
+       *[other] { $n } találat
+    }

@@ -146,3 +146,19 @@ compose-answer-reply = 답장
 compose-answer-reply-all = 전체 답장
 compose-answer-forward = 전달
 compose-answer-tip = 답장, 전체 답장 또는 전달
+
+# Said only to screen readers: the message's text field, the formatting toolbar, the
+# button that takes a recipient off ({ $address } is their address), the list of attached
+# files, the list of address suggestions, and the signature's and the quoted message's
+# parts of the editor.
+compose-body-a11y = 메시지
+compose-toolbar-a11y = 서식
+compose-remove-recipient-a11y = { $address } 제거
+compose-attachments-a11y = 첨부 파일
+compose-suggestions-a11y = 추천
+compose-signature-a11y = 서명
+compose-quoted-a11y = 인용된 메시지
+# Said to a screen reader as the address suggestions' highlighted one changes: the person's
+# name and address (or the address alone), and its place in the list.
+compose-suggestion-a11y = { $name }, { $address }, { $position } / { $count }
+compose-suggestion-address-a11y = { $address }, { $position } / { $count }

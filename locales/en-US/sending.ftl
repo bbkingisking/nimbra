@@ -6,6 +6,14 @@ sending-sending = Sending…
 sending-sent = Message sent.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = Sent “{ $subject }”, which was waiting.
+# Added after a notice that mail was sent, when its copy is not in Sent yet: the server
+# (IMAP) did not take it there, so it is kept and filed later, or it could not be checked.
+sending-copy-later = Nimbra keeps a copy and files it in Sent when the server allows it.
+sending-copy-unconfirmed = Nimbra could not check that Sent has a copy.
+# Instead, when the account (IMAP) has no Sent folder at all: the copy waits until one is
+# chosen in Settings › Accounts › the account › Mailbox behaviors. The notice's button opens it.
+sending-copy-no-sent = This account has no Sent folder, so Nimbra keeps a copy. Choose one in Settings › Accounts, and Nimbra files it there.
+sending-choose-sent = Choose Sent folder
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = The attachments are still moving to the account you picked. Try again in a moment.

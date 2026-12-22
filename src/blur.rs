@@ -237,7 +237,7 @@ pub fn set_visible(window: &gpui::Window, visible: bool) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
-        IsIconic, IsWindowVisible, SW_HIDE, SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow,
+        IsIconic, IsWindowVisible, SW_HIDE, SW_RESTORE, SW_SHOW, ShowWindow,
     };
     let Ok(handle) = HasWindowHandle::window_handle(window) else {
         return;
@@ -258,8 +258,12 @@ pub fn set_visible(window: &gpui::Window, visible: bool) {
         if IsIconic(hwnd).as_bool() {
             let _ = ShowWindow(hwnd, SW_RESTORE);
         }
-        let _ = SetForegroundWindow(hwnd);
     }
+    // To the front through GPUI, not `SetForegroundWindow` alone: Windows refuses that to a
+    // process nobody just clicked or typed in (a click on a toast starts a second Nimbra,
+    // not this one), and only flashes the taskbar button. GPUI first presses and lets go
+    // of Alt for it, which Windows takes as this process's input.
+    window.activate_window();
 }
 
 /// On Linux too only showing is asked for (closing the window quits, as on Windows):
@@ -359,7 +363,64 @@ mod screen {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Windows: a tooltip's window opens where it goes (`tooltip`), so only the pointer and
+/// click-through are here.
+#[cfg(target_os = "windows")]
+mod screen {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows::Win32::Foundation::{COLORREF, HWND, POINT};
+    use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromPoint};
+    use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GWL_EXSTYLE, GetCursorPos, GetWindowLongPtrW, LWA_ALPHA, SetLayeredWindowAttributes,
+        SetWindowLongPtrW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TRANSPARENT,
+    };
+
+    pub fn screen_point(_window: &gpui::Window, _x: f32, _y: f32) -> Option<(f64, f64)> {
+        None
+    }
+    pub fn move_to(_window: &gpui::Window, _to: (f64, f64)) {}
+
+    /// The window takes no mouse at all: clicks and hovers reach what is under it. Windows
+    /// passes the pointer through a top-level window only when it is layered and
+    /// transparent; a layered window shows only once given its opacity, here all of it.
+    pub fn click_through(window: &gpui::Window) {
+        let Ok(handle) = HasWindowHandle::window_handle(window) else {
+            return;
+        };
+        let RawWindowHandle::Win32(handle) = handle.as_raw() else {
+            return;
+        };
+        let hwnd = HWND(handle.hwnd.get() as *mut _);
+        // SAFETY: the live window's own handle, on the main thread.
+        unsafe {
+            let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            let through = (WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0 | WS_EX_NOACTIVATE.0) as isize;
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | through);
+            let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
+        }
+    }
+
+    /// The pointer in points, by the scale of the display it is on. Only ever compared with
+    /// itself a moment before (how far it went), so the origin does not matter.
+    pub fn screen_pointer() -> (f64, f64) {
+        let mut at = POINT::default();
+        // SAFETY: only fills the point given.
+        if unsafe { GetCursorPos(&mut at) }.is_err() {
+            return (0., 0.);
+        }
+        let (mut dpi, mut _dpi_y) = (96u32, 96u32);
+        // SAFETY: plain queries; the monitor is the nearest one, never null.
+        unsafe {
+            let monitor = MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST);
+            let _ = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut _dpi_y);
+        }
+        let scale = f64::from(dpi.max(1)) / 96.;
+        (f64::from(at.x) / scale, f64::from(at.y) / scale)
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 mod screen {
     pub fn screen_point(_window: &gpui::Window, _x: f32, _y: f32) -> Option<(f64, f64)> {
         None

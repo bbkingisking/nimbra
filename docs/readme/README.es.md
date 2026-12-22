@@ -58,16 +58,18 @@
 
 ## Funciones
 
-- **Rápido por naturaleza.** Rust nativo dibujado en la GPU, sin Electron. Se abre directamente en tu correo.
-- **Una tecla para todo.** `E` hecho, `H` posponer, `R` responder, `/` buscar, y `⌘K` encuentra cualquier acción.
-- **Todas las cuentas en una bandeja.** Gmail, Microsoft, IMAP y JMAP, con una sola búsqueda para todas.
-- **Espacios.** Agrupa tus cuentas en Trabajo, Personal y más, cada uno con su propia bandeja de entrada, búsqueda y menú De, y cambia con un deslizamiento o una tecla.
-- **Bandeja dividida.** Principal, Notificaciones, Promociones y Social de Gmail, cada una con su propio contador.
-- **Posponer y recordatorios,** deshacer envío y enviar más tarde, en todas las cuentas.
-- **Tu correo se queda en tu equipo,** cifrado, y funciona sin conexión.
-- **Funciona con tu asistente.** Claude, Cursor o cualquier app MCP, en las cuentas que permitas.
+- **Rápido por naturaleza.** Rust nativo en la GPU, sin Electron.
+- **Una tecla para todo.** `E` hecho, `H` posponer, `R` responder, `⌘K` cualquier acción.
+- **Todas las cuentas, una bandeja.** Gmail, Microsoft, IMAP, JMAP, una búsqueda.
+- **[Espacios](https://nimbra.me/spaces).** Trabajo, Personal y más, cada uno con su bandeja.
+- **Bandeja dividida.** Principal, Notificaciones, Promociones y Social.
+- **Posponer y recordatorios,** deshacer envío y enviar más tarde.
+- **Privado.** Tu correo se queda en tu equipo, cifrado y también sin conexión.
+- **[Escritura con IA](https://nimbra.me/ai).** Con el modelo que elijas, apagada hasta que quieras.
+- **[Asistentes](https://nimbra.me/assistants).** Claude, Cursor o cualquier app MCP, en las cuentas permitidas.
 - **Claro y oscuro,** con los correos oscurecidos a juego.
-- **Habla tu idioma,** el mismo que tu sistema.
+- **Habla tu idioma,** el de tu sistema.
+- **[Accesible para todos](https://nimbra.me/accessibility).** Lectores de pantalla y teclado, en todas partes.
 
 [Todo lo que hace](../../docs/guide.md#features)
 

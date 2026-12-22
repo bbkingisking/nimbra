@@ -60,6 +60,7 @@ app-list-changed = Lista w międzyczasie się zmieniła, więc nic nie zrobiono.
 # { $whose } is the account’s address.
 app-other-sign-in-expired = Logowanie do { $whose } wygasło. Przełącz się na to konto, aby połączyć je ponownie.
 app-another-sign-in-expired = Logowanie do innego konta wygasło. Przełącz się na nie, aby połączyć je ponownie.
+app-portable-unguarded = Nimbra nie mogła ograniczyć dostępu do swoich folderów na tym dysku tylko do Ciebie. Inne osoby korzystające z tego komputera mogą je otwierać i zmieniać.
 app-microsoft-expired = Twoje logowanie Microsoft wygasło. Zaloguj się ponownie, aby kontynuować.
 app-password-refused = Serwer przestał przyjmować hasło tego konta. Zaloguj się ponownie, aby kontynuować.
 app-token-refused = Serwer przestał przyjmować token API tego konta. Zaloguj się ponownie, aby kontynuować.
@@ -281,3 +282,8 @@ app-cooldown-now = Ponawianie…
 # The notification when that starts.
 app-cooldown-title = Synchronizacja wstrzymana
 app-cooldown-body = Konto { $account } osiągnęło limit swojej usługi poczty. Nimbra sama spróbuje ponownie za { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Wątki

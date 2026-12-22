@@ -18,6 +18,7 @@ sidebar-offline-detail = Modificările sunt păstrate și trimise când revine c
 
 sidebar-search = Caută în e-mailuri
 sidebar-clear-search = Șterge căutarea
+sidebar-tree-a11y = Căsuțe poștale
 
 ## Section titles, drawn in capitals
 

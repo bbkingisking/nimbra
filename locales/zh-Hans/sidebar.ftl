@@ -18,6 +18,7 @@ sidebar-offline-detail = 更改会被保留，并在连接恢复后发送
 
 sidebar-search = 搜索邮件
 sidebar-clear-search = 清除搜索
+sidebar-tree-a11y = 邮箱
 
 ## Section titles, drawn in capitals
 

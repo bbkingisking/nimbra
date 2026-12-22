@@ -147,3 +147,19 @@ compose-answer-reply = Vastaa
 compose-answer-reply-all = Vastaa kaikille
 compose-answer-forward = Välitä
 compose-answer-tip = Vastaa, vastaa kaikille tai välitä
+
+# Said only to screen readers: the message's text field, the formatting toolbar, the
+# button that takes a recipient off ({ $address } is their address), the list of attached
+# files, the list of address suggestions, and the signature's and the quoted message's
+# parts of the editor.
+compose-body-a11y = Viesti
+compose-toolbar-a11y = Muotoilu
+compose-remove-recipient-a11y = Poista { $address }
+compose-attachments-a11y = Liitteet
+compose-suggestions-a11y = Ehdotukset
+compose-signature-a11y = Allekirjoitus
+compose-quoted-a11y = Lainattu viesti
+# Said to a screen reader as the address suggestions' highlighted one changes: the person's
+# name and address (or the address alone), and its place in the list.
+compose-suggestion-a11y = { $name }, { $address }, { $position }/{ $count }
+compose-suggestion-address-a11y = { $address }, { $position }/{ $count }

@@ -22,6 +22,7 @@ sidebar-offline-detail = Endringer lagres og sendes når tilkoblingen er tilbake
 
 sidebar-search = Søk i e-post
 sidebar-clear-search = Tøm søk
+sidebar-tree-a11y = Postbokser
 
 ## Section titles, drawn in capitals
 

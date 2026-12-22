@@ -39,3 +39,8 @@ queue-footer-cancel = 「取消」會停止剩下的部分。
 queue-footer-undo = 「復原」會還原全部 { $n } 封。
 queue-ago-now = 剛剛
 queue-ago-minutes = { $n } 分鐘前
+
+queue-item-waiting-a11y = 等待中
+queue-item-sending-a11y = 進行中
+queue-item-done-a11y = 已完成
+queue-item-failed-a11y = 失敗

@@ -64,3 +64,15 @@ search-hint-account = Konto
 search-hint-close = Zamknij
 search-trash-and-spam = Kosz i spam
 search-trash-and-spam-tip = Szukaj także w koszu i spamie
+
+# For screen readers: the search panel and its field, its list of results, and how many
+# conversations it lists, said as it changes.
+search-a11y = Przeszukaj pocztę
+search-results-a11y = Wyniki
+search-count-a11y =
+    { $n ->
+        [one] Znaleziono { $n } wątek
+        [few] Znaleziono { $n } wątki
+        [many] Znaleziono { $n } wątków
+       *[other] Znaleziono { $n } wątku
+    }

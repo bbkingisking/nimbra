@@ -149,3 +149,19 @@ compose-answer-reply = 返信
 compose-answer-reply-all = 全員に返信
 compose-answer-forward = 転送
 compose-answer-tip = 返信、全員に返信、または転送
+
+# Said only to screen readers: the message's text field, the formatting toolbar, the
+# button that takes a recipient off ({ $address } is their address), the list of attached
+# files, the list of address suggestions, and the signature's and the quoted message's
+# parts of the editor.
+compose-body-a11y = メッセージ
+compose-toolbar-a11y = 書式
+compose-remove-recipient-a11y = { $address } を削除
+compose-attachments-a11y = 添付ファイル
+compose-suggestions-a11y = 候補
+compose-signature-a11y = 署名
+compose-quoted-a11y = 引用されたメッセージ
+# Said to a screen reader as the address suggestions' highlighted one changes: the person's
+# name and address (or the address alone), and its place in the list.
+compose-suggestion-a11y = { $name }、{ $address }、{ $position } / { $count }
+compose-suggestion-address-a11y = { $address }、{ $position } / { $count }

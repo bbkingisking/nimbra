@@ -742,7 +742,10 @@ impl Nimbra {
 
     /// The card above the message, when there is one.
     pub(super) fn review_card_view(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let card = self.compose.as_ref()?.ai.card.as_ref()?;
+        let composer = self.compose.as_ref()?;
+        // The answer is copied for a screen reader only while one listens.
+        let listening = composer.listening;
+        let card = composer.ai.card.as_ref()?;
         let running = matches!(card.state, ReviewState::Running(_));
         let done = matches!(card.state, ReviewState::Done);
         let title = match (&card.action, &card.state) {
@@ -755,14 +758,17 @@ impl Nimbra {
             _ => t!("ai-card-title"),
         };
         let small = |id: &'static str, kind: ButtonKind, label: SharedString| {
-            button(t, kind, &label, None).id(id).press_soft()
+            button(t, kind, &label, None)
+                .id(id)
+                .a11y_button(label)
+                .press_soft()
         };
         let head = div()
             .flex()
             .items_center()
             .gap(dp(8.))
             .child(icon("sparkles", 15., t.mint))
-            .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(title.clone()))
             .child(
                 meta(
                     if matches!(card.state, ReviewState::Words(_) | ReviewState::Empty) {
@@ -781,7 +787,8 @@ impl Nimbra {
                     .id("ai-review-close")
                     .size(dp(24.))
                     .press(t)
-                    .tooltip(tip(t.dark, t!("ai-review-discard"), "Esc"))
+                    .role(gpui::Role::Button)
+                    .labelled_tip(t.dark, t!("ai-review-discard"), "Esc")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.review_discard(cx);
                     })),
@@ -800,7 +807,12 @@ impl Nimbra {
                 .flex_col()
                 .items_start()
                 .gap(dp(10.))
-                .child(words(t!("ai-review-nothing"), t.text2))
+                .child(
+                    words(t!("ai-review-nothing"), t.text2)
+                        .id("ai-review-nothing")
+                        .role(gpui::Role::Label)
+                        .aria_label(t!("ai-review-nothing")),
+                )
                 .child(
                     small(
                         "ai-review-empty-ok",
@@ -904,15 +916,27 @@ impl Nimbra {
                 };
                 let mut column = div().flex().flex_col().gap(dp(10.));
                 if running && text.is_none() {
-                    column = column.child(crate::ui::ai_working(
-                        t,
-                        words(t!("ai-card-thinking"), t.text3),
-                    ));
+                    column = column.child(
+                        div()
+                            .id("ai-review-thinking")
+                            .role(gpui::Role::Status)
+                            .aria_live(gpui::Live::Polite)
+                            .aria_label(t!("ai-card-thinking"))
+                            .child(crate::ui::ai_working(
+                                t,
+                                words(t!("ai-card-thinking"), t.text3),
+                            )),
+                    );
                 }
                 if let Some(text) = text {
                     column = column.child(
                         div()
                             .id("ai-review-text")
+                            // The answer so far, as a screen reader reads it.
+                            .when(listening, |d| {
+                                d.role(gpui::Role::Label)
+                                    .aria_label(SharedString::from(card.text.clone()))
+                            })
                             .max_h(dp(220.))
                             .overflow_y_scroll()
                             .child(text),
@@ -923,11 +947,24 @@ impl Nimbra {
                 }
                 if let Some(e) = failed {
                     let message = settings_window::settings_ai::error_text(e);
-                    // Stopped is no error: said plainly. Anything else in the error's box.
+                    // Stopped is no error: said plainly. Anything else in the error's box,
+                    // an alert to a screen reader.
                     column = if e == AiError::Cancelled {
-                        column.child(words(message, t.text3))
+                        column.child(
+                            words(message.clone(), t.text3)
+                                .id("ai-review-stopped")
+                                .role(gpui::Role::Label)
+                                .aria_label(message),
+                        )
                     } else {
-                        column.child(crate::ui::error_callout(t, &message, None))
+                        column.child(
+                            div()
+                                .id("ai-review-error")
+                                .role(gpui::Role::Alert)
+                                .aria_live(gpui::Live::Assertive)
+                                .aria_label(message.clone())
+                                .child(crate::ui::error_callout(t, &message, None)),
+                        )
                     };
                 }
                 let set_up = failed.is_some_and(|e| {
@@ -1014,6 +1051,13 @@ impl Nimbra {
         Some(
             div()
                 .id("ai-review")
+                // For a screen reader, a group named by what it does, its source after.
+                .role(gpui::Role::Group)
+                .aria_label(title.clone())
+                .when(!card.source.is_empty(), |d| {
+                    d.aria_description(SharedString::from(card.source.clone()))
+                })
+                .accessibility_id("ai-review")
                 .track_focus(&card.focus)
                 // Return does the card's first button: Continue on the notice, else
                 // Replace; the field takes its own. Under the composer Return is bound to

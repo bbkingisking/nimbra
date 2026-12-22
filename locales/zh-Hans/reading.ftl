@@ -241,3 +241,9 @@ reading-source-truncated = 为保持流畅，仅显示前 256 KB。请使用“�
 reading-source-too-large = 此邮件大于 10 MB，未复制到剪贴板。请改用“保存源文件”。
 reading-source-copied = 已复制源文件
 reading-source-saved = 已保存 { $name }
+
+## For screen readers (VoiceOver, Narrator, Orca)
+
+reading-message-a11y = 来自 { $sender } 的邮件，{ $when }
+reading-attachments-a11y = 附件
+reading-labels-a11y = 标签

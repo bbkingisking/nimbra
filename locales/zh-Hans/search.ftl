@@ -55,3 +55,12 @@ search-hint-account = 账户
 search-hint-close = 关闭
 search-trash-and-spam = 废纸篓和垃圾邮件
 search-trash-and-spam-tip = 也搜索废纸篓和垃圾邮件
+
+# For screen readers: the search panel and its field, its list of results, and how many
+# conversations it lists, said as it changes.
+search-a11y = 搜索邮件
+search-results-a11y = 结果
+search-count-a11y =
+    { $n ->
+       *[other] 找到 { $n } 个对话
+    }

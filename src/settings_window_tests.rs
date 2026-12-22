@@ -2497,3 +2497,512 @@ fn the_results_keep_their_gap_above_the_first_and_below_the_last_while_scrolling
         first.top() - list.top()
     );
 }
+
+/// Settings › Diagnostics on the sample report (an account in each state, the log shown)
+/// at widths from a wide window down to past the narrowest page, which zoomed in is the
+/// same as a wider window at a larger interface size: nothing reaches past its card or
+/// its row, nothing overlaps, and each account's logo, words and pill share one middle.
+#[test]
+fn diagnostics_fits_and_lines_up_at_every_width() {
+    use gpui::px;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    settings
+        .update(cx, |s, _, cx| {
+            s.diagnostics_sample = true;
+            s.diagnostics_log = true;
+            s.diagnostics_accounts = true;
+            s.show(Tab::Diagnostics, None, cx);
+        })
+        .unwrap();
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    let accounts = super::super::diagnostics::Facts::sample().accounts.len();
+    let half = px(0.5);
+    for (width, wrap) in [860., 720., 560., 420., PAGE_FLOOR, 300.]
+        .into_iter()
+        .flat_map(|width| [(width, false), (width, true)])
+    {
+        settings
+            .update(&mut scx, |s, _, cx| {
+                s.diagnostics_wrap = wrap;
+                cx.notify();
+            })
+            .unwrap();
+        scx.simulate_resize(gpui::size(crate::ui::to_screen(width), px(3000.)));
+        settle(&mut scx, 3);
+        let card = bounds_of(&mut scx, "diagnostics-summary".into());
+        // Narrower than the page's floor, the page scrolls sideways instead.
+        if width >= PAGE_FLOOR {
+            assert!(
+                card.right() <= crate::ui::to_screen(width) + half,
+                "{width}: {card:?}"
+            );
+        }
+        let within = |what: &str, b: gpui::Bounds<gpui::Pixels>, of: gpui::Bounds<gpui::Pixels>| {
+            assert!(
+                b.left() >= of.left() - half && b.right() <= of.right() + half,
+                "{width}: {what} {b:?} outside {of:?}"
+            );
+        };
+        let mut inside = vec![
+            "diagnostics-accounts".to_string(),
+            "diagnostics-accounts-header".into(),
+            "diagnostics-log-header".into(),
+            "diagnostics-log-lines".into(),
+            "diagnostics-file".into(),
+            "diagnostics-refresh".into(),
+            "diagnostics-clear".into(),
+            "diagnostics-wrap".into(),
+            "diagnostics-actions".into(),
+            "diagnostics-email".into(),
+            "diagnostics-copy".into(),
+        ];
+        inside.extend((0..4).map(|i| format!("diagnostics-fact-{i}")));
+        for what in inside {
+            let b = bounds_of(&mut scx, what.clone());
+            within(&what, b, card);
+        }
+        for i in 0..accounts {
+            let row = bounds_of(&mut scx, format!("diagnostics-account-{i}"));
+            let logo = bounds_of(&mut scx, format!("diagnostics-account-logo-{i}"));
+            let kind = bounds_of(&mut scx, format!("diagnostics-account-kind-{i}"));
+            let state = bounds_of(&mut scx, format!("diagnostics-account-state-{i}"));
+            within("row", row, card);
+            for (what, b) in [("logo", logo), ("kind", kind), ("state", state)] {
+                within(what, b, row);
+            }
+            assert!(
+                logo.right() <= kind.left() && kind.right() <= state.left() + half,
+                "{width}: account {i} overlaps: {logo:?} {kind:?} {state:?}"
+            );
+            assert!(
+                (logo.center().y - state.center().y).abs() <= px(1.),
+                "{width}: account {i}'s pill is off the logo's middle"
+            );
+        }
+        // Unwrapped, the lines may be wider than their block, which scrolls sideways
+        // inside the card; wrapped, they keep to it.
+        let block = bounds_of(&mut scx, "diagnostics-log-lines".into());
+        let text = bounds_of(&mut scx, "diagnostics-log-text".into());
+        assert!(
+            text.left() >= block.left() - half,
+            "{width}: {text:?} {block:?}"
+        );
+        if wrap {
+            assert!(
+                text.right() <= block.right() + half,
+                "{width}: {text:?} {block:?}"
+            );
+        } else if width <= 420. {
+            assert!(
+                text.right() > block.right(),
+                "{width}: unwrapped lines kept in"
+            );
+        }
+        // The log's buttons on its title's line.
+        let header = bounds_of(&mut scx, "diagnostics-log-header".into());
+        for what in [
+            "diagnostics-wrap",
+            "diagnostics-file",
+            "diagnostics-refresh",
+            "diagnostics-clear",
+        ] {
+            let b = bounds_of(&mut scx, what.into());
+            assert!(
+                (b.center().y - header.center().y).abs() <= px(1.),
+                "{width}: {what} off the log's title"
+            );
+        }
+        // In order: the summary, the log, the accounts, the buttons.
+        let order = [
+            "diagnostics-summary",
+            "diagnostics-log-header",
+            "diagnostics-log-lines",
+            "diagnostics-accounts-header",
+            "diagnostics-accounts",
+            "diagnostics-actions",
+        ]
+        .map(|what| bounds_of(&mut scx, what.into()));
+        for pair in order.windows(2) {
+            assert!(
+                pair[0].bottom() <= pair[1].top(),
+                "{width}: out of order {pair:?}"
+            );
+        }
+        // The account with nothing kept yet has its kind alone: in the logo's middle.
+        let last = accounts - 1;
+        let logo = bounds_of(&mut scx, format!("diagnostics-account-logo-{last}"));
+        let kind = bounds_of(&mut scx, format!("diagnostics-account-kind-{last}"));
+        assert!(
+            (logo.center().y - kind.center().y).abs() <= px(1.),
+            "{width}: the kind {kind:?} is off the logo's middle {logo:?}"
+        );
+    }
+    // Both folded: only their titles, each in line with its row and in the card.
+    settings
+        .update(&mut scx, |s, _, cx| {
+            s.diagnostics_log = false;
+            s.diagnostics_accounts = false;
+            cx.notify();
+        })
+        .unwrap();
+    for width in [860., PAGE_FLOOR] {
+        scx.simulate_resize(gpui::size(crate::ui::to_screen(width), px(3000.)));
+        settle(&mut scx, 3);
+        assert!(scx.debug_bounds("diagnostics-log-lines").is_none());
+        assert!(scx.debug_bounds("diagnostics-accounts").is_none());
+        let card = bounds_of(&mut scx, "diagnostics-summary".into());
+        let log = bounds_of(&mut scx, "diagnostics-log-header".into());
+        let accounts = bounds_of(&mut scx, "diagnostics-accounts-header".into());
+        assert!(card.bottom() <= log.top() && log.bottom() <= accounts.top());
+        for (fold, row) in [
+            ("diagnostics-log-fold", log),
+            ("diagnostics-accounts-fold", accounts),
+        ] {
+            let b = bounds_of(&mut scx, fold.into());
+            assert!(
+                b.left() >= card.left() - half && row.right() <= card.right() + half,
+                "{width}: {fold} {b:?} outside {card:?}"
+            );
+            assert!(
+                (b.center().y - row.center().y).abs() <= px(1.),
+                "{width}: {fold} off its row"
+            );
+        }
+        // Folded or not, the log's buttons stay on its title's line.
+        let clear = bounds_of(&mut scx, "diagnostics-clear".into());
+        assert!((clear.center().y - log.center().y).abs() <= px(1.));
+    }
+}
+
+/// Diagnostics › Log on a real log's length (hundreds of lines, some wider than the block):
+/// shown at its newest lines; the wheel over the block scrolls the block, up and down and,
+/// unwrapped, sideways, with the page staying where it is, and the page only once the block
+/// is at its end; in a wide window and in the narrow one that scrolls both ways.
+#[test]
+fn diagnostics_log_scrolls_inside_its_block() {
+    use gpui::{Modifiers, ScrollDelta, ScrollEvent, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    settings
+        .update(cx, |s, _, cx| {
+            s.diagnostics_sample = true;
+            s.diagnostics_log = true;
+            s.show(Tab::Diagnostics, None, cx);
+        })
+        .unwrap();
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    settle(&mut scx, 3);
+    let lines: Vec<String> = (0..200)
+        .map(|i| {
+            let long = if i % 9 == 0 {
+                "and on ".repeat(30)
+            } else {
+                String::new()
+            };
+            format!("09:{:02}:{:02} nimbra: line {i} {long}", i / 60, i % 60)
+        })
+        .collect();
+    let wheel = |scx: &mut VisualTestContext, x: f32, y: f32| {
+        let at = bounds_of(scx, "diagnostics-log-lines".into()).center();
+        scx.simulate_mouse_move(at, None, Modifiers::none());
+        scx.simulate_event(ScrollEvent {
+            position: at,
+            delta: ScrollDelta::Pixels(point(px(x), px(y))),
+            ..Default::default()
+        });
+        settle(scx, 2);
+    };
+    let text = |scx: &mut VisualTestContext| bounds_of(scx, "diagnostics-log-text".into());
+    let page = |scx: &mut VisualTestContext| bounds_of(scx, "diagnostics-summary".into()).origin;
+    // Its last line at the block's foot, in its padding (10, inside its border of 1; GPUI
+    // scrolls a block as far as its padding, leaving the border out).
+    let at_end = |scx: &mut VisualTestContext| {
+        let block = bounds_of(scx, "diagnostics-log-lines".into());
+        let foot = block.bottom() - text(scx).bottom();
+        foot >= crate::ui::to_screen(1.) && foot <= crate::ui::to_screen(11.) + px(0.5)
+    };
+    for (n, (width, wrap)) in [(860., false), (860., true), (420., false), (420., true)]
+        .into_iter()
+        .enumerate()
+    {
+        settings
+            .update(&mut scx, |s, _, cx| {
+                let (_, report) = s.diagnostics.as_mut().expect("the report is made");
+                report.log = super::super::diagnostics::Log::Lines(lines.clone());
+                s.diagnostics_wrap = wrap;
+                // As a log read anew is shown.
+                s.diagnostics_log_scroll.scroll_to_bottom();
+                s.stops.scroll.set_offset(point(px(0.), px(0.)));
+                cx.notify();
+            })
+            .unwrap();
+        scx.simulate_resize(gpui::size(crate::ui::to_screen(width), px(720.)));
+        settle(&mut scx, 3);
+        if n == 0 {
+            // Folded at the top and shown again: at the newest lines.
+            settings
+                .update(&mut scx, |s, _, _| {
+                    s.diagnostics_log_scroll.set_offset(point(px(0.), px(0.)))
+                })
+                .unwrap();
+            for _ in 0..2 {
+                let fold = bounds_of(&mut scx, "diagnostics-log-fold".into()).center();
+                scx.simulate_click(fold, Modifiers::none());
+                settle(&mut scx, 2);
+            }
+        }
+        let block = bounds_of(&mut scx, "diagnostics-log-lines".into());
+        let start = text(&mut scx);
+        let top = page(&mut scx);
+        assert!(
+            at_end(&mut scx),
+            "{width} {wrap}: not at the newest lines: {start:?} in {block:?}"
+        );
+        // The page could scroll too: it is the log that takes the wheel, not a page with
+        // nowhere to go.
+        let room = settings
+            .read_with(&scx, |s, _| s.stops.scroll.max_offset())
+            .unwrap();
+        assert!(
+            room.y > px(0.),
+            "{width} {wrap}: the page has no room to scroll"
+        );
+        assert!(
+            block.size.height < start.size.height,
+            "{width} {wrap}: the block {block:?} holds all of {start:?}"
+        );
+        // Up: the lines move down under the wheel, the page does not.
+        wheel(&mut scx, 0., 120.);
+        let up = text(&mut scx);
+        assert!(
+            up.top() >= start.top() + px(100.),
+            "{width} {wrap}: the log did not scroll up: {start:?} then {up:?}"
+        );
+        assert_eq!(
+            page(&mut scx),
+            top,
+            "{width} {wrap}: the page scrolled with the log"
+        );
+        // And down to its end again, still without the page.
+        wheel(&mut scx, 0., -120.);
+        assert!(at_end(&mut scx), "{width} {wrap}: not back at the end");
+        assert_eq!(
+            page(&mut scx),
+            top,
+            "{width} {wrap}: the page scrolled with the log"
+        );
+        // Unwrapped, sideways (a touchpad, or Shift with the wheel, which the platform
+        // turns into a sideways scroll): the long lines come into view, the page stays.
+        // Wrapped, a sideways swipe does not move the lines up or down in their block.
+        let within = |scx: &mut VisualTestContext| {
+            text(scx).origin - bounds_of(scx, "diagnostics-log-lines".into()).origin
+        };
+        let (before, held) = (text(&mut scx), within(&mut scx));
+        wheel(&mut scx, -80., 0.);
+        let side = text(&mut scx);
+        if wrap {
+            assert_eq!(within(&mut scx), held, "{width}: wrapped lines moved");
+            // Whatever the page made of the swipe, the rest starts from the top again.
+            settings
+                .update(&mut scx, |s, _, cx| {
+                    s.stops.scroll.set_offset(point(px(0.), px(0.)));
+                    cx.notify();
+                })
+                .unwrap();
+            settle(&mut scx, 2);
+        } else {
+            assert!(
+                before.right() > block.right(),
+                "{width}: lines wider than the block"
+            );
+            assert!(
+                side.left() <= before.left() - px(60.),
+                "{width}: the log did not scroll sideways: {before:?} then {side:?}"
+            );
+            assert_eq!(page(&mut scx), top, "{width}: the page scrolled sideways");
+        }
+        // At its end, the wheel goes on to the page.
+        wheel(&mut scx, 0., -120.);
+        assert!(
+            page(&mut scx).y < top.y,
+            "{width} {wrap}: the page did not scroll past the log's end"
+        );
+    }
+}
+
+/// Diagnostics is laid out as it will be from its first frame: the cards from the app's
+/// state at once, the log's place held while it is read, and with a log that fills its
+/// block nothing on the page moves when it comes. Refresh keeps everything shown while the
+/// new report is made.
+#[test]
+fn diagnostics_opens_without_a_jump_and_refreshes_in_place() {
+    use gpui::px;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    scx.simulate_resize(gpui::size(crate::ui::to_screen(860.), px(3000.)));
+    settle(&mut scx, 2);
+    let parts = [
+        "diagnostics-summary",
+        "diagnostics-log-header",
+        "diagnostics-log-lines",
+        "diagnostics-accounts-header",
+        "diagnostics-accounts",
+        "diagnostics-actions",
+        "diagnostics-email",
+        "diagnostics-copy",
+    ];
+    // One frame drawn, nothing else run: the log is not read yet.
+    let frame = |scx: &mut VisualTestContext| {
+        scx.update(|window, cx| window.simulate_next_frame(cx));
+    };
+    let reading = |scx: &mut VisualTestContext| {
+        settings
+            .read_with(scx, |s, _| s.diagnostics_reading)
+            .unwrap()
+    };
+    settings
+        .update(&mut scx, |s, _, cx| {
+            s.diagnostics_sample = true;
+            s.diagnostics_log = true;
+            s.diagnostics_accounts = true;
+            s.show(Tab::Diagnostics, None, cx);
+        })
+        .unwrap();
+    frame(&mut scx);
+    assert!(
+        settings
+            .read_with(&scx, |s, _| s.diagnostics.is_none())
+            .unwrap(),
+        "the first frame is drawn before the log is read"
+    );
+    let loading = bounds_of(&mut scx, "diagnostics-log-loading".into());
+    let first: Vec<_> = parts
+        .iter()
+        .map(|part| {
+            let what = if *part == "diagnostics-log-lines" {
+                "diagnostics-log-loading"
+            } else {
+                part
+            };
+            bounds_of(&mut scx, what.into())
+        })
+        .collect();
+    assert_eq!(first[2], loading);
+    // The log comes, as long as a real one (a few hundred lines).
+    settle(&mut scx, 3);
+    assert!(!reading(&mut scx));
+    assert!(scx.debug_bounds("diagnostics-log-loading").is_none());
+    let lines: Vec<String> = (0..200)
+        .map(|i| format!("09:{:02}:{:02} nimbra: line {i}", i / 60, i % 60))
+        .collect();
+    settings
+        .update(&mut scx, |s, _, cx| {
+            let (_, report) = s.diagnostics.as_mut().unwrap();
+            report.log = super::super::diagnostics::Log::Lines(lines);
+            s.diagnostics_log_scroll.scroll_to_bottom();
+            cx.notify();
+        })
+        .unwrap();
+    settle(&mut scx, 2);
+    let after: Vec<_> = parts
+        .iter()
+        .map(|part| bounds_of(&mut scx, part.to_string()))
+        .collect();
+    for ((part, was), now) in parts.iter().zip(&first).zip(&after) {
+        assert_eq!(was, now, "{part} moved when the log came");
+    }
+    // Refresh: everything stays, the same, while the new report is made.
+    settings
+        .update(&mut scx, |s, _, cx| s.read_diagnostics(cx))
+        .unwrap();
+    frame(&mut scx);
+    assert!(reading(&mut scx), "the new report is still being made");
+    assert!(scx.debug_bounds("diagnostics-log-loading").is_none());
+    for (part, was) in parts.iter().zip(&after) {
+        assert_eq!(
+            &bounds_of(&mut scx, part.to_string()),
+            was,
+            "{part} changed on Refresh"
+        );
+    }
+    settle(&mut scx, 3);
+    assert!(!reading(&mut scx));
+}
+
+/// A search result on Diagnostics opens the fold its control is in.
+#[test]
+fn a_search_result_opens_its_fold_on_diagnostics() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    settings
+        .update(cx, |s, _, cx| {
+            s.show(Tab::Diagnostics, None, cx);
+            s.diagnostics_log = false;
+            s.diagnostics_accounts = false;
+            s.focus_setting("diagnostics-accounts-fold", cx);
+            assert!(s.diagnostics_accounts && !s.diagnostics_log);
+            s.focus_setting("diagnostics-wrap", cx);
+            assert!(s.diagnostics_log);
+        })
+        .unwrap();
+}
+
+/// Clear log asks first: Cancel leaves the log and the one before it as they were, Clear
+/// empties both, and the page shows the log empty after.
+#[test]
+fn clear_log_asks_first_and_empties_both_logs() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    // The tests' own folder (`folders::sandbox`), never the app's.
+    let path = crate::logging::file().expect("a log file");
+    let old = path.with_extension("old.log");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, "09:41:07 nimbra: listed Inbox\n").unwrap();
+    std::fs::write(&old, "09:00:00 nimbra: started\n").unwrap();
+    let settings = open_settings(&nimbra, cx);
+    settings
+        .update(cx, |s, _, cx| {
+            s.diagnostics_log = true;
+            s.show(Tab::Diagnostics, None, cx);
+        })
+        .unwrap();
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    scx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(2400.)));
+    settle(&mut scx, 3);
+    let click = |scx: &mut VisualTestContext, what: &str| {
+        let at = bounds_of(scx, what.to_string()).center();
+        scx.simulate_click(at, gpui::Modifiers::none());
+        settle(scx, 3);
+    };
+    let asking =
+        |scx: &mut VisualTestContext| settings.read_with(scx, |s, _| s.confirm_clear_log).unwrap();
+    click(&mut scx, "diagnostics-clear");
+    assert!(asking(&mut scx));
+    click(&mut scx, "cancel-clear-log");
+    assert!(!asking(&mut scx));
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "09:41:07 nimbra: listed Inbox\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&old).unwrap(),
+        "09:00:00 nimbra: started\n"
+    );
+    click(&mut scx, "diagnostics-clear");
+    click(&mut scx, "confirm-clear-log");
+    assert!(!asking(&mut scx));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "");
+    assert_eq!(std::fs::read_to_string(&old).unwrap(), "");
+    let log = settings
+        .read_with(&scx, |s, _| {
+            s.diagnostics.as_ref().map(|(_, r)| r.log.clone())
+        })
+        .unwrap();
+    assert_eq!(log, Some(super::super::diagnostics::Log::Empty));
+}

@@ -173,3 +173,9 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = { $name } adını kullan
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Bu sertifikaya güven
+accounts-incoming-port-a11y = Bağlantı noktası, Gelen (IMAP)
+accounts-outgoing-port-a11y = Bağlantı noktası, Giden (SMTP)
+accounts-incoming-security-a11y = Güvenlik, Gelen (IMAP)
+accounts-outgoing-security-a11y = Güvenlik, Giden (SMTP)
+accounts-outgoing-user-name-a11y = Kullanıcı adı, Giden (SMTP)
+accounts-outgoing-password-a11y = Parola, Giden (SMTP)

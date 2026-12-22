@@ -6,6 +6,10 @@ sending-sending = Lähetetään…
 sending-sent = Viesti lähetetty.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = Odottanut viesti ”{ $subject }” lähetettiin.
+sending-copy-later = Kopio säilytetään, ja se viedään Lähetettyihin, kun palvelin sallii sen.
+sending-copy-unconfirmed = Ei voitu tarkistaa, onko Lähetetyissä kopio.
+sending-copy-no-sent = Tällä tilillä ei ole Lähetetyt-kansiota, joten kopio säilytetään. Valitse kansio kohdassa Asetukset › Tilit, niin kopio viedään sinne.
+sending-choose-sent = Valitse Lähetetyt-kansio
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = Liitteitä siirretään vielä valitsemallesi tilille. Yritä hetken päästä uudelleen.

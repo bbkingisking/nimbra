@@ -204,6 +204,12 @@ impl WpeEditor {
         Some(Self { shared })
     }
 
+    /// Its node once its page is bound (`super::a11y::host`): the `accessibility_id` it
+    /// takes, and whether a screen reader reads the page there; `None` until bound.
+    pub fn a11y_host(&self) -> Option<(gpui::SharedString, bool)> {
+        super::a11y::host(self.shared.id)
+    }
+
     /// Runs one of the editor's own calls in the page.
     pub fn evaluate(&self, script: &str) {
         let script = c_string(script);
@@ -716,7 +722,8 @@ pub(super) fn handle(
         | Event::Caret(id, _)
         | Event::Editable(id, _)
         | Event::ImReset(id)
-        | Event::Guesses(id, _) => *id,
+        | Event::Guesses(id, _)
+        | Event::Plugged(id) => *id,
         Event::Copied(_) | Event::CopiedHtml(_) => return Some(event),
     };
     if id < FIRST_ID {
@@ -736,6 +743,7 @@ pub(super) fn handle(
             }
         }
         Event::Ended(_) => editor.reload(),
+        Event::Plugged(_) => redraw_of(&editor),
         Event::Ipc(_, message) => (editor.on_message)(&message),
         Event::Caret(_, caret) => {
             if editor.caret.replace(Some(caret)) != Some(caret) {
@@ -772,6 +780,7 @@ impl Drop for WpeEditor {
         let s = &self.shared;
         EDITORS.with(|editors| editors.borrow_mut().remove(&s.id));
         let id = s.id;
+        super::a11y::unplug(id);
         run(move || {
             let Some((view, sink)) = MADE.with(|made| made.borrow_mut().remove(&id)) else {
                 return;

@@ -18,6 +18,7 @@ sidebar-offline-detail = Зміни збережено, їх буде надіс
 
 sidebar-search = Пошук у пошті
 sidebar-clear-search = Очистити пошук
+sidebar-tree-a11y = Скриньки
 
 ## Section titles, drawn in capitals
 

@@ -137,3 +137,30 @@ list-drag-other-account = Te wątki należą do innego konta.
 list-drag-already-in-inbox = Już w Odebranych.
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = Ja
+
+## Screen readers
+
+list-filters-a11y = Filtr
+list-row-a11y = { $sender }, { $subject }, { $time }
+list-row-unread-a11y = Nieprzeczytane
+list-row-starred-a11y = Oznaczone gwiazdką
+list-row-more-people-a11y =
+    { $n ->
+        [one] { $sender } i { $n } inna osoba
+        [few] { $sender } i { $n } inne osoby
+        [many] { $sender } i { $n } innych osób
+       *[other] { $sender } i { $n } innej osoby
+    }
+list-row-snoozed-a11y = Odłożone do { $when }
+list-row-reminder-a11y = Wróci { $when }, jeśli nikt nie odpowie
+list-row-messages-a11y =
+    { $n ->
+        [one] { $n } wiadomość
+        [few] { $n } wiadomości
+        [many] { $n } wiadomości
+       *[other] { $n } wiadomości
+    }
+list-row-invite-a11y = Zaproszenie
+list-row-attachments-a11y = Załączniki
+list-loading-a11y = Wczytywanie poczty
+list-loading-more-a11y = Wczytywanie kolejnych wątków

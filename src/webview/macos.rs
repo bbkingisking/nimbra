@@ -94,6 +94,8 @@ pub struct HtmlView {
     account: std::rc::Rc<std::cell::RefCell<Option<String>>>,
     /// The view that clips it to a scrolling column (`place`), made the first time.
     clip: std::cell::Cell<Option<usize>>,
+    /// Its id in the window's accessibility tree (`a11y_id`).
+    a11y_id: gpui::SharedString,
 }
 
 impl HtmlView {
@@ -156,7 +158,7 @@ impl HtmlView {
             }
         });
         let view = builder.build_as_child(window).ok()?;
-        {
+        let a11y_id = {
             use wry::WebViewExtMacOS as _;
             let webview = view.webview();
             let webview = &*webview as *const _ as *mut objc2::runtime::AnyObject;
@@ -166,8 +168,11 @@ impl HtmlView {
             unsafe { hover::watch(webview, std::rc::Rc::new(hovered)) };
             // SAFETY: a live object; the pointer is weak and reads as nil once it is gone.
             LAST.with(|last| last.replace(Some(objc2::rc::Weak::new(unsafe { &*webview }))));
-        }
+            // SAFETY: main thread, a live WKWebView.
+            unsafe { crate::appkit::name_for_a11y(webview, "email") }
+        };
         Some(Self {
+            a11y_id,
             view,
             shown: std::cell::Cell::new(false),
             placed: std::cell::Cell::new(false),
@@ -179,6 +184,12 @@ impl HtmlView {
             account,
             clip: std::cell::Cell::new(None),
         })
+    }
+
+    /// The id that puts the email's page in the window's accessibility tree at the element
+    /// with this `accessibility_id` (`appkit::name_for_a11y`), where VoiceOver reads it.
+    pub fn a11y_id(&self) -> gpui::SharedString {
+        self.a11y_id.clone()
     }
 
     /// The app's notices are pop-up windows of their own here, above the view
@@ -378,6 +389,12 @@ impl HtmlView {
             let _: () = msg_send![config, setRect: rect];
             take_snapshot(webview, config, answer);
         }
+    }
+
+    /// Runs one of the app's own fixed scripts in the page (`LINKS`, `mark_link`); `answer`
+    /// gets what it returns. Never a script made from the mail.
+    pub fn run_script(&self, script: &str, answer: impl Fn(String) + Send + 'static) {
+        let _ = self.view.evaluate_script_with_callback(script, answer);
     }
 
     /// Asks how tall the email is (points, at the current zoom); `answer` gets it once

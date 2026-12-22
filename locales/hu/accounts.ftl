@@ -173,3 +173,9 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = { $name } használata
 # The button under accounts-certificate-local.
 accounts-certificate-trust = A tanúsítvány elfogadása
+accounts-incoming-port-a11y = Port, Bejövő (IMAP)
+accounts-outgoing-port-a11y = Port, Kimenő (SMTP)
+accounts-incoming-security-a11y = Biztonság, Bejövő (IMAP)
+accounts-outgoing-security-a11y = Biztonság, Kimenő (SMTP)
+accounts-outgoing-user-name-a11y = Felhasználónév, Kimenő (SMTP)
+accounts-outgoing-password-a11y = Jelszó, Kimenő (SMTP)

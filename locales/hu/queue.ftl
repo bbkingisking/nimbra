@@ -39,3 +39,8 @@ queue-footer-cancel = A Mégse leállítja, ami még hátravan.
 queue-footer-undo = A Visszavonás mind a(z) { $n } változást visszaállítja.
 queue-ago-now = az imént
 queue-ago-minutes = { $n } perce
+
+queue-item-waiting-a11y = Várakozik
+queue-item-sending-a11y = Folyamatban
+queue-item-done-a11y = Kész
+queue-item-failed-a11y = Sikertelen

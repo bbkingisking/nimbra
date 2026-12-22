@@ -127,3 +127,26 @@ list-drag-other-account = Αυτές οι συζητήσεις ανήκουν σ
 list-drag-already-in-inbox = Βρίσκεται ήδη στα Εισερχόμενα.
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = Εγώ
+
+## Screen readers
+
+list-filters-a11y = Φίλτρο
+list-row-a11y = { $sender }, { $subject }, { $time }
+list-row-unread-a11y = Μη αναγνωσμένο
+list-row-starred-a11y = Με αστέρι
+list-row-more-people-a11y =
+    { $n ->
+        [one] { $sender } και { $n } ακόμη
+       *[other] { $sender } και { $n } ακόμη
+    }
+list-row-snoozed-a11y = Σε αναβολή έως { $when }
+list-row-reminder-a11y = Επιστρέφει { $when } αν δεν απαντήσει κανείς
+list-row-messages-a11y =
+    { $n ->
+        [one] { $n } μήνυμα
+       *[other] { $n } μηνύματα
+    }
+list-row-invite-a11y = Πρόσκληση
+list-row-attachments-a11y = Συνημμένα
+list-loading-a11y = Φόρτωση αλληλογραφίας
+list-loading-more-a11y = Φόρτωση περισσότερων συνομιλιών

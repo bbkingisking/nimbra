@@ -126,3 +126,12 @@ palette-hint-close = 닫기
 menu-message-view-source = 원본 보기
 palette-view-source = 원본 보기
 palette-copy-source = 원본 복사
+
+# For screen readers: the command palette, its list of rows, and how many rows the words
+# found, said as it changes.
+palette-a11y = 명령 팔레트
+palette-results-a11y = 결과
+palette-count-a11y =
+    { $n ->
+       *[other] 일치 항목 { $n }개
+    }

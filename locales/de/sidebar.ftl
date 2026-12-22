@@ -22,6 +22,7 @@ sidebar-offline-detail = Änderungen werden behalten und gesendet, sobald die Ve
 
 sidebar-search = E-Mails durchsuchen
 sidebar-clear-search = Suche löschen
+sidebar-tree-a11y = Postfächer
 
 ## Section titles, drawn in capitals
 

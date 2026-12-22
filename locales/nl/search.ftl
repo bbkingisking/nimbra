@@ -57,3 +57,13 @@ search-hint-account = Account
 search-hint-close = Sluit
 search-trash-and-spam = Prullenbak en spam
 search-trash-and-spam-tip = Ook in prullenbak en spam zoeken
+
+# For screen readers: the search panel and its field, its list of results, and how many
+# conversations it lists, said as it changes.
+search-a11y = E-mail doorzoeken
+search-results-a11y = Resultaten
+search-count-a11y =
+    { $n ->
+        [one] { $n } gesprek gevonden
+       *[other] { $n } gesprekken gevonden
+    }

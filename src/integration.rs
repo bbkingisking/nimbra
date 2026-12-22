@@ -5,7 +5,6 @@
 //! that launched it) waits in the channel.
 
 use std::cell::RefCell;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 use futures::channel::{mpsc, oneshot};
@@ -34,7 +33,8 @@ pub enum Event {
     QuitPutOff,
     Woke,
     Online,
-    /// Reduce Motion, Reduce Transparency or Increase Contrast changed.
+    /// Reduce Motion, Reduce Transparency, Increase Contrast or the system's text size
+    /// changed (read them again: `read_display_options`).
     DisplayOptions,
     /// The system switched between light and dark.
     Appearance,
@@ -43,6 +43,9 @@ pub enum Event {
     /// The assistants' server (`mcp`) asks for the signed-in accounts and their connections.
     #[cfg_attr(test, allow(dead_code))]
     McpAccounts(oneshot::Sender<Vec<crate::mcp::Linked>>),
+    /// The assistants' server asks what the user has on screen (`get_open`).
+    #[cfg_attr(test, allow(dead_code))]
+    McpOnScreen(oneshot::Sender<crate::mcp::OnScreen>),
     /// An assistant connects for the first time: may it? Dropping `answer` is a no for now
     /// (asked again next time).
     McpPair {
@@ -160,43 +163,120 @@ pub fn end_pauses() {
     }
 }
 
-/// Reduce Motion, Reduce Transparency and Increase Contrast, as last read.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// The system's accessibility display settings, as last read: Reduce Motion, Reduce
+/// Transparency, Increase Contrast (Windows: a contrast theme), the system's text size, and
+/// on Windows the colours of the contrast theme that is on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DisplayOptions {
     pub reduce_motion: bool,
     pub reduce_transparency: bool,
     pub increase_contrast: bool,
+    /// The system's text size, in percent (100 where it has none: macOS, KDE): Windows'
+    /// Settings › Accessibility › Text size, GNOME's Large Text and text scaling factor (on
+    /// Wayland: X11 has it in its scale already).
+    pub text_scale: u16,
+    /// Windows' contrast theme, while one is on: the interface takes its colours.
+    pub forced_colors: Option<ForcedColors>,
 }
 
-static REDUCE_MOTION: AtomicBool = AtomicBool::new(false);
-static REDUCE_TRANSPARENCY: AtomicBool = AtomicBool::new(false);
-static INCREASE_CONTRAST: AtomicBool = AtomicBool::new(false);
-static OPTIONS_READ: AtomicBool = AtomicBool::new(false);
+impl Default for DisplayOptions {
+    fn default() -> Self {
+        DisplayOptions {
+            reduce_motion: false,
+            reduce_transparency: false,
+            increase_contrast: false,
+            text_scale: 100,
+            forced_colors: None,
+        }
+    }
+}
+
+/// A Windows contrast theme's colours (`GetSysColor`), each `0xRRGGBB`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ForcedColors {
+    /// Behind text: COLOR_WINDOW.
+    pub window: u32,
+    /// Text: COLOR_WINDOWTEXT.
+    pub text: u32,
+    /// Buttons and panels: COLOR_BTNFACE.
+    pub button: u32,
+    /// What is selected: COLOR_HIGHLIGHT.
+    pub highlight: u32,
+    /// Words on what is selected: COLOR_HIGHLIGHTTEXT.
+    pub highlight_text: u32,
+    /// Links: COLOR_HOTLIGHT.
+    pub link: u32,
+    /// What can't be used: COLOR_GRAYTEXT.
+    pub disabled: u32,
+}
+
+impl ForcedColors {
+    /// Whether the theme is a dark one: light text on a dark window.
+    pub fn dark(&self) -> bool {
+        let luma = |hex: u32| {
+            let [r, g, b] = [hex >> 16, hex >> 8, hex].map(|c| (c & 0xff) as f32 / 255.);
+            0.2126 * r + 0.7152 * g + 0.0722 * b
+        };
+        luma(self.window) < luma(self.text)
+    }
+}
+
+/// The system's text sizes that are followed, in percent: Windows goes up to 225%, GNOME's
+/// factor from 0.5 to 3.
+const TEXT_SCALE_RANGE: (u16, u16) = (50, 300);
+
+/// A text scale factor (1.25) as a percent within `TEXT_SCALE_RANGE`. A Mac has none to read.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+pub fn text_scale_percent(factor: f64) -> u16 {
+    if !factor.is_finite() || factor <= 0. {
+        return 100;
+    }
+    ((factor * 100.).round() as u16).clamp(TEXT_SCALE_RANGE.0, TEXT_SCALE_RANGE.1)
+}
+
+/// A Windows `COLORREF` (`0x00BBGGRR`) as `0xRRGGBB`.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub fn colorref_to_rgb(color: u32) -> u32 {
+    let (r, g, b) = (color & 0xff, (color >> 8) & 0xff, (color >> 16) & 0xff);
+    (r << 16) | (g << 8) | b
+}
+
+static OPTIONS: Mutex<Option<DisplayOptions>> = Mutex::new(None);
+
+#[cfg(test)]
+thread_local! {
+    static TEST_OPTIONS: std::cell::Cell<DisplayOptions> =
+        std::cell::Cell::new(DisplayOptions::default());
+}
 
 pub fn display_options() -> DisplayOptions {
-    if !OPTIONS_READ.load(Ordering::Relaxed) {
-        read_display_options();
+    if cfg!(test) {
+        #[cfg(test)]
+        return TEST_OPTIONS.with(|options| options.get());
     }
-    DisplayOptions {
-        reduce_motion: REDUCE_MOTION.load(Ordering::Relaxed),
-        reduce_transparency: REDUCE_TRANSPARENCY.load(Ordering::Relaxed),
-        increase_contrast: INCREASE_CONTRAST.load(Ordering::Relaxed),
-    }
+    let known = *OPTIONS.lock().unwrap_or_else(PoisonError::into_inner);
+    known.unwrap_or_else(read_display_options)
 }
 
-/// Main thread. Tests never read the machine's: they run with every option off, as the
-/// Mac or desktop running them may be set otherwise (a CI Mac reducing motion would stop
-/// every slide and flying card they check).
-pub fn read_display_options() {
+/// Reads the system's options again, keeps them and returns them. Main thread. Tests never
+/// read the machine's: they run with every option off, as the Mac or desktop running them
+/// may be set otherwise (a CI Mac reducing motion would stop every slide and flying card
+/// they check).
+pub fn read_display_options() -> DisplayOptions {
     let options = if cfg!(test) {
         DisplayOptions::default()
     } else {
         platform::display_options()
     };
-    REDUCE_MOTION.store(options.reduce_motion, Ordering::Relaxed);
-    REDUCE_TRANSPARENCY.store(options.reduce_transparency, Ordering::Relaxed);
-    INCREASE_CONTRAST.store(options.increase_contrast, Ordering::Relaxed);
-    OPTIONS_READ.store(true, Ordering::Relaxed);
+    *OPTIONS.lock().unwrap_or_else(PoisonError::into_inner) = Some(options);
+    options
+}
+
+/// Tests: this thread draws as if the system were set to `options` (each test's own, so
+/// tests running side by side never see another's).
+#[cfg(test)]
+pub fn set_display_options_for_tests(options: DisplayOptions) {
+    TEST_OPTIONS.with(|o| o.set(options));
 }
 
 /// Starts listening to the Mac. Main thread, once the app has launched.
@@ -485,10 +565,14 @@ mod platform {
             let transparency: bool =
                 msg_send![workspace, accessibilityDisplayShouldReduceTransparency];
             let contrast: bool = msg_send![workspace, accessibilityDisplayShouldIncreaseContrast];
+            // macOS has no text size an app can read: Accessibility › Display › Text size
+            // reaches only the apps it lists, and Larger Text is the display's scaling,
+            // which GPUI follows.
             DisplayOptions {
                 reduce_motion: motion,
                 reduce_transparency: transparency,
                 increase_contrast: contrast,
+                ..DisplayOptions::default()
             }
         }
     }
@@ -518,8 +602,12 @@ mod platform {
     }
 
     /// Nimbra is the app in use: also while one of its pop-ups, not a main window, has the
-    /// keyboard for a moment. Main thread.
+    /// keyboard for a moment. Main thread. Always in tests, as on Windows: a test process is
+    /// no app AppKit makes active (a CI runner, a terminal), and the notices wait for one.
     pub fn app_is_active() -> bool {
+        if cfg!(test) {
+            return true;
+        }
         // SAFETY: main thread; NSApp exists once the app runs.
         unsafe {
             let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
@@ -703,18 +791,39 @@ mod platform {
     pub fn install() {
         #[cfg(target_os = "linux")]
         crate::freedesktop::install();
+        #[cfg(target_os = "windows")]
+        crate::display_windows::install();
     }
 
     pub fn display_options() -> DisplayOptions {
         #[cfg(target_os = "linux")]
         return crate::freedesktop::display_options();
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(target_os = "windows")]
+        return crate::display_windows::display_options();
+        #[cfg(not(any(target_os = "linux", target_os = "windows")))]
         DisplayOptions::default()
     }
 
     pub fn set_app_appearance(_dark: Option<bool>) {}
 
+    /// On Windows, whether a window of Nimbra's is the one in front. Not in tests: they run
+    /// with no window of theirs in front (a CI runner's service session, a terminal).
+    /// Linux has no way to ask (Wayland never says), and its notices are drawn in the main
+    /// window, so it is taken as always.
     pub fn app_is_active() -> bool {
+        #[cfg(target_os = "windows")]
+        if !cfg!(test) {
+            use windows::Win32::System::Threading::GetCurrentProcessId;
+            use windows::Win32::UI::WindowsAndMessaging::{
+                GetForegroundWindow, GetWindowThreadProcessId,
+            };
+            // SAFETY: plain queries.
+            return unsafe {
+                let mut process = 0u32;
+                GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut process));
+                process == GetCurrentProcessId()
+            };
+        }
         true
     }
 
@@ -772,5 +881,32 @@ mod tests {
             futures::executor::block_on(pause(futures::future::ready(())));
         }
         assert!(PAUSES.with(|pauses| pauses.borrow().len()) <= 1);
+    }
+
+    #[test]
+    fn windows_colours_and_text_sizes_are_read_as_the_app_keeps_them() {
+        // COLORREF is blue, green, red from the top.
+        assert_eq!(super::colorref_to_rgb(0x00ff_8000), 0x0080ff);
+        assert_eq!(super::colorref_to_rgb(0x0012_3456), 0x563412);
+        let theme = |window, text| super::ForcedColors {
+            window,
+            text,
+            button: window,
+            highlight: 0x1aebff,
+            highlight_text: 0x000000,
+            link: 0xffff00,
+            disabled: 0x3ff23f,
+        };
+        // Windows' Night sky and Desert themes.
+        assert!(theme(0x000000, 0xffffff).dark());
+        assert!(!theme(0xfffaef, 0x3d3d3d).dark());
+        // Text sizes as percents, kept within what is followed.
+        assert_eq!(super::text_scale_percent(1.), 100);
+        assert_eq!(super::text_scale_percent(1.25), 125);
+        assert_eq!(super::text_scale_percent(2.25), 225);
+        assert_eq!(super::text_scale_percent(0.2), 50);
+        assert_eq!(super::text_scale_percent(9.), 300);
+        assert_eq!(super::text_scale_percent(f64::NAN), 100);
+        assert_eq!(super::text_scale_percent(0.), 100);
     }
 }

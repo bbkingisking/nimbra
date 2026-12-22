@@ -134,6 +134,41 @@ uploads `nimbra.exe` (unsigned). Building on a PC needs Rust (MSVC), the Visual 
 Tools, Strawberry Perl and NASM: `cargo build --release --features vendored-openssl`. From a Mac, `cargo xwin clippy --target x86_64-pc-windows-msvc` type-checks
 the Windows build without linking it.
 
+### Portable copy
+
+On Windows, Nimbra can keep everything in one folder of its own instead of `%APPDATA%` and
+`%LOCALAPPDATA%`, for someone who wants it on another drive or a USB stick, or who doesn't
+want programs in their profile. Each release has `Nimbra-Portable-<version>.zip` (and
+`Nimbra-Portable.zip`, always the newest): `nimbra.exe`, `nimbra-mcp.exe` and an empty file
+named `portable`. Unzipped into a folder, Nimbra keeps its settings and the encrypted mail
+store in `Data` in that folder, and the cache, the log and WebView2's files in `Cache`. Or
+set `NIMBRA_HOME` to an absolute folder, which is then used the same way, with or without
+the file. `src/folders.rs` (`portable_root`) decides it once at start; everything that writes
+asks `folders::data()` and `folders::cache()`, so nothing else changes, and assistants are
+kept out of those folders as out of the usual ones (`src/mcp/local.rs`). It is Windows only:
+on a Mac the engine keeps its own folders (`folders::install` tells it none), so the store
+would not follow, and Linux has the tarball.
+
+The copy works on this PC, not carried to another. The sign-ins and passwords, and the key
+that opens the encrypted store, stay in Windows' Credential Manager, for this Windows user:
+on another PC, or as another Windows user, the folder's store can't be opened and its
+sign-ins aren't there. Also outside the folder: the `HKCU` entries for notifications and `nimbra:`
+links, and short-lived files in `%TEMP%`. A portable copy doesn't register as a mail app.
+
+The profile's access list keeps `%APPDATA%` to its user, but a portable copy's folders would
+inherit theirs from wherever the copy is, and a drive's root lets every signed-in user
+change what is in it (`settings.json` names the servers a password is sent to). So at start
+`Data` and `Cache` get an access list of their own: this user, the system and
+administrators, and no one else (`folders::keep_to_this_user`). That is done once; a folder
+whose list is already its own is left as it is. A drive with no access lists (FAT, exFAT)
+can't keep one: that goes in the log, the window says so once (`app-portable-unguarded`,
+then `Data\unguarded-told` keeps it from saying it again), and the folders are used as they
+are.
+
+A portable copy updates itself from the same feed as the installer's (below), from the zip.
+When its folder can't be written to, it only says a new version is there, and its Update
+opens the download page.
+
 ### Installer
 
 CI builds `Nimbra-Setup-<version>.exe` from `windows/installer.iss` (Inno Setup 6) and
@@ -183,8 +218,9 @@ nimbra.me are unchanged.
 
 - On a release tag, the `publish` job in `.github/workflows/windows.yml` attaches
   `Nimbra-Setup-<version>.exe`, a copy named `Nimbra-Setup.exe` (the website's download,
-  through `releases/latest/download/`) and `latest-windows.json` to the release, and adds
-  both installers to its `SHA256SUMS.txt`. The manifest holds
+  through `releases/latest/download/`), the portable copy's `Nimbra-Portable-<version>.zip`
+  and `Nimbra-Portable.zip`, and `latest-windows.json` to the release, and adds the
+  installers and the zips to its `SHA256SUMS.txt`. The manifest holds
   the version, the installer's address and SHA-256, and an Ed25519 signature of
   `nimbra-windows-update\nversion=<version>\nsha256=<sha256>\n`. The job waits for
   the macOS release workflow to make the release first. The tag only builds once this workflow is
@@ -196,7 +232,17 @@ nimbra.me are unchanged.
   installing the next version by hand once.
 - Nimbra downloads the installer, keeps it only if the checksum and the signature match,
   and runs it quietly once it quits. Only a copy the installer put in place updates itself
-  (it has `unins000.exe` beside it).
+  this way (it has `unins000.exe` beside it).
+- A portable copy reads the manifest's `portable` entry instead: the zip's address,
+  SHA-256 and an Ed25519 signature of `nimbra-windows-portable\nversion=<version>\nsha256=<sha256>\n`
+  (a text of its own, so the installer's signature never passes for the zip's). Nimbras
+  from before the entry skip it. The checked zip's two programs wait in `Cache\update`; once
+  Nimbra quits, each old program is renamed to `<name>.old` (Windows lets a running program
+  be renamed, not replaced) and the new one renamed in, all or none: a step that fails puts
+  every old one back (`swap` in `src/update_windows.rs`). Asked to restart, it starts the new
+  `nimbra.exe`, which waits for the old one to end (`NIMBRA_UPDATED_FROM`). The `.old` files
+  are removed at the next start. The programs in the zip are the `sign` job's when signing
+  is on.
 - This stands apart from Microsoft signing below: once that is on, the installer is
   signed as well, and the update check stays the same.
 
@@ -256,6 +302,16 @@ OpenGL driver passes GPUI's surface check but never presents a frame, so the win
 empty. `main` sets `LIBGL_ALWAYS_SOFTWARE=1` there (software OpenGL, llvmpipe), unless it is
 set already, and logs it (Settings › Diagnostics). A VM Vulkan driver (Venus) is still taken
 first when there is one. Physical hardware never reports that vendor, so nothing changes there.
+
+WPE WebKit draws the emails and the editor on a GPU of its own choosing unless the app names
+one, and its choice (Mesa's default render node) can be the processor's graphics on a PC that
+also has a graphics card. With more than one GPU, the app names the windows' one
+(`webview::wpe::gpu`): `GPUI_DEVICE_ID`'s when set, else the display server's (GPUI's
+`compositor_gpu`, Nimbra's patch). WebKit then hands frames over as linear ARGB8888 GPU
+buffers (`glue.c` offers that one format) instead of shared memory, read the same way. With
+one GPU nothing is named and frames come in shared memory, as before. The log says which
+(`emails' frames come in …`). WebKit's own `WPE_DRM_DEVICE=/dev/dri/renderD128` forces the
+GPU-buffer path on any machine, to try it.
 
 ### Wayland
 

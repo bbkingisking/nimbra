@@ -60,6 +60,7 @@ app-list-changed = Η λίστα άλλαξε στο μεταξύ, οπότε δ
 # { $whose } is the account’s address.
 app-other-sign-in-expired = Η σύνδεση για το { $whose } έληξε. Μεταβείτε σε αυτόν τον λογαριασμό για να συνδεθείτε ξανά.
 app-another-sign-in-expired = Η σύνδεση ενός άλλου λογαριασμού έληξε. Μεταβείτε σε αυτόν για να συνδεθείτε ξανά.
+app-portable-unguarded = Το Nimbra δεν μπόρεσε να κάνει ιδιωτικούς τους φακέλους του σε αυτή τη μονάδα δίσκου. Άλλα άτομα που χρησιμοποιούν αυτόν τον υπολογιστή μπορούν να τους ανοίξουν και να τους αλλάξουν.
 app-microsoft-expired = Η σύνδεσή σας στη Microsoft έληξε. Συνδεθείτε ξανά για να συνεχίσετε.
 app-password-refused = Ο διακομιστής δεν δέχεται πια το συνθηματικό αυτού του λογαριασμού. Συνδεθείτε ξανά για να συνεχίσετε.
 app-token-refused = Ο διακομιστής δεν δέχεται πια το διακριτικό API αυτού του λογαριασμού. Συνδεθείτε ξανά για να συνεχίσετε.
@@ -261,3 +262,8 @@ app-cooldown-now = Νέα προσπάθεια…
 # The notification when that starts.
 app-cooldown-title = Ο συγχρονισμός σε παύση
 app-cooldown-body = Ο λογαριασμός { $account } έφτασε το όριο της υπηρεσίας αλληλογραφίας του. Το Nimbra θα ξαναπροσπαθήσει μόνο του σε { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Συζητήσεις

@@ -59,16 +59,18 @@
 
 ## Funkciók
 
-- **Természeténél fogva gyors.** Natív Rust a GPU-n rajzolva, Electron nélkül. Rögtön a leveleivel nyílik meg.
-- **Egy billentyű mindenre.** `E` kész, `H` halasztás, `R` válasz, `/` keresés, a `⌘K` pedig bármely műveletet megtalálja.
-- **Minden fiók egy postafiókban.** Gmail, Microsoft, IMAP és JMAP, egyetlen kereséssel mindegyikben.
-- **Terek.** Csoportosítsa fiókjait Munka, Személyes és további terekbe, mindegyik saját beérkezett mappával, kereséssel és Feladó menüvel, és váltson egy húzással vagy egy billentyűvel.
-- **Felosztott bejövő.** A Gmail Elsődleges, Frissítések, Promóciók és Közösségi lapja, mindegyik saját számlálóval.
-- **Halasztás és emlékeztetők,** küldés visszavonása és küldés később, minden fióknál.
-- **A levelei a számítógépén maradnak,** titkosítva, és offline is elérhetők.
-- **Együttműködik az asszisztensével.** A Claude, a Cursor vagy bármely MCP-alkalmazás, az Ön által engedélyezett fiókokban.
+- **Természeténél fogva gyors.** Natív Rust a GPU-n, Electron nélkül.
+- **Egy billentyű mindenre.** `E` kész, `H` halasztás, `R` válasz, `⌘K` bármely művelet.
+- **Minden fiók, egy postafiók.** Gmail, Microsoft, IMAP és JMAP, egy keresés.
+- **[Terek](https://nimbra.me/spaces).** Munka, Személyes és több, mindegyik saját postafiókkal.
+- **Felosztott bejövő.** Elsődleges, Frissítések, Promóciók, Közösségi.
+- **Halasztás, emlékeztetők,** küldés visszavonása és későbbi küldés.
+- **Privát.** A levelei a gépén maradnak, titkosítva, offline is.
+- **[Írássegéd MI-vel](https://nimbra.me/ai).** Az Ön választotta modellel, kikapcsolva, amíg nem kéri.
+- **[Asszisztensek](https://nimbra.me/assistants).** Claude, Cursor vagy MCP-app, az engedélyezett fiókokban.
 - **Világos és sötét,** a levelek is ehhez igazodva sötétednek.
 - **Az Ön nyelvén beszél,** a rendszeréhez igazodva.
+- **[Mindenki számára elérhető](https://nimbra.me/accessibility).** Képernyőolvasók és billentyűzet, mindenütt.
 
 [Minden, amire képes](../../docs/guide.md#features)
 

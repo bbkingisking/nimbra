@@ -93,7 +93,7 @@ system-login-item-save-failed = Elementi i hyrjes nuk u ruajt dot.
 system-mail-app-not-installed = Nimbra nuk është instaluar për këtë desktop.
 system-mail-app-failed = Nimbra nuk u bë dot aplikacioni i parazgjedhur i postës.
 
-# Windows: what the taskbar button's badge says to a screen reader; $n is the unread count.
+# Windows: what the taskbar button's badge says to a screen reader; macOS: the menu bar icon's tooltip, under Nimbra. $n is the unread count.
 system-taskbar-unread = { $n } të palexuara
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.

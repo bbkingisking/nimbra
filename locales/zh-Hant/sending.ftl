@@ -6,6 +6,10 @@ sending-sending = 正在寄出…
 sending-sent = 郵件已寄出。
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = 已寄出等待中的「{ $subject }」。
+sending-copy-later = Nimbra 會保留一份副本，並在伺服器允許時放入寄件備份。
+sending-copy-unconfirmed = Nimbra 無法確認寄件備份中是否有副本。
+sending-copy-no-sent = 此帳號沒有寄件備份資料夾，因此 Nimbra 會保留一份副本。在「設定 › 帳號」中選擇一個，Nimbra 就會放入其中。
+sending-choose-sent = 選擇寄件備份資料夾
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = 附件仍在移至你選擇的帳號。請稍後再試一次。

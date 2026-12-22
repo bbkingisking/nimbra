@@ -16,6 +16,7 @@ use crate::ai::{
     prompt::{self, Job},
     settings as ai_settings,
 };
+use gpui::Role;
 
 /// The chat, open in place of the signature's body.
 pub(super) struct SigAi {
@@ -382,6 +383,8 @@ impl SettingsWindow {
         let hover = t.hover;
         div()
             .id("sig-ai-open")
+            .role(Role::Button)
+            .aria_expanded(self.sig_ai.is_some())
             .stop(self.stops.get("sig-ai-open", cx), t)
             .press(t)
             .flex()
@@ -393,7 +396,7 @@ impl SettingsWindow {
             .cursor_pointer()
             .hover(move |s| s.bg(hover))
             .child(icon("sparkles", 15., t.mint))
-            .tooltip(tip(t.dark, t!("settings-signature-ai-tip"), ""))
+            .labelled_tip(t.dark, t!("settings-signature-ai-tip"), "")
             .on_click(cx.listener(|this, _, _, cx| this.toggle_sig_ai(cx)))
     }
 
@@ -417,6 +420,10 @@ impl SettingsWindow {
             .child(icon("sparkles", 15., t.mint))
             .child(
                 div()
+                    .id("sig-ai-title")
+                    .role(Role::Heading)
+                    .aria_level(3)
+                    .aria_label(t!("ai-card-title"))
                     .flex_1()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_size(dp(13.))
@@ -427,12 +434,17 @@ impl SettingsWindow {
                     .id("sig-ai-close")
                     .stop(self.stops.get("sig-ai-close", cx), t)
                     .press(t)
-                    .tooltip(tip(t.dark, t!("ai-card-close"), "esc"))
+                    .role(Role::Button)
+                    .labelled_tip(t.dark, t!("ai-card-close"), "esc")
                     .on_click(cx.listener(|this, _, _, cx| this.close_sig_ai(cx))),
             );
         // What was asked, as a chat's own lines, then where the latest is.
-        let bubble = |text: &str| {
+        let bubble = |(i, text): (usize, &String)| {
             div()
+                // What was asked, read as text.
+                .id(("sig-ai-ask", i))
+                .role(Role::Label)
+                .aria_label(text.clone())
                 .flex()
                 .justify_end()
                 .child(
@@ -449,48 +461,73 @@ impl SettingsWindow {
                 )
                 .into_any_element()
         };
+        // Where it is, said as it changes; an error as an alert.
+        let said = |role: Role, words: SharedString, element: AnyElement| {
+            div()
+                .id("sig-ai-status")
+                .role(role)
+                .when_some(crate::a11y::live_of(role), |d, live| d.aria_live(live))
+                .aria_label(words)
+                .child(element)
+                .into_any_element()
+        };
         let status: Option<AnyElement> = match &chat.state {
-            SigAiState::Asking if asks.is_empty() => {
-                Some(meta(t!("settings-signature-ai-hint"), t.text3).into_any_element())
-            }
+            SigAiState::Asking if asks.is_empty() => Some(said(
+                Role::Label,
+                t!("settings-signature-ai-hint"),
+                meta(t!("settings-signature-ai-hint"), t.text3).into_any_element(),
+            )),
             SigAiState::Asking => None,
-            SigAiState::Running(_) => Some(
+            SigAiState::Running(_) => Some(said(
+                Role::Status,
+                t!("settings-signature-ai-writing"),
                 crate::ui::ai_working(t, meta(t!("settings-signature-ai-writing"), t.text2))
                     .into_any_element(),
-            ),
-            SigAiState::Cut => Some(settings_ai::limit_callout(
-                t,
-                Some(
-                    button(t, ButtonKind::Secondary, &t!("ai-limit-change"), None)
-                        .id("sig-ai-change-limit")
-                        .stop(self.stops.get("sig-ai-change-limit", cx), t)
-                        .press_soft()
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.show(Tab::Ai, None, cx);
-                            cx.notify();
-                        }))
-                        .into_any_element(),
+            )),
+            SigAiState::Cut => Some(said(
+                Role::Status,
+                t!(
+                    "ai-limit-reached",
+                    limit = crate::i18n::number(u64::from(ai_settings::load().answer_limit()))
+                ),
+                settings_ai::limit_callout(
+                    t,
+                    Some(
+                        button(t, ButtonKind::Secondary, &t!("ai-limit-change"), None)
+                            .id("sig-ai-change-limit")
+                            .a11y_button(t!("ai-limit-change"))
+                            .stop(self.stops.get("sig-ai-change-limit", cx), t)
+                            .press_soft()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.show(Tab::Ai, None, cx);
+                                cx.notify();
+                            }))
+                            .into_any_element(),
+                    ),
                 ),
             )),
-            SigAiState::Failed(error) => Some(crate::ui::error_callout(
-                t,
-                &settings_ai::error_text(*error),
-                None,
+            SigAiState::Failed(error) => Some(said(
+                Role::Alert,
+                settings_ai::error_text(*error),
+                crate::ui::error_callout(t, &settings_ai::error_text(*error), None),
             )),
             SigAiState::Notice => {
                 let settings = ai_settings::load();
+                let notice = t!(
+                    "settings-signature-ai-notice",
+                    provider = settings_ai::where_to(&settings)
+                );
                 Some(
                     div()
                         .flex()
                         .flex_col()
                         .gap(dp(10.))
-                        .child(meta(
-                            t!(
-                                "settings-signature-ai-notice",
-                                provider = settings_ai::where_to(&settings)
-                            ),
-                            t.text2,
-                        ))
+                        .child(
+                            meta(notice.clone(), t.text2)
+                                .id("sig-ai-notice")
+                                .role(Role::Label)
+                                .aria_label(notice),
+                        )
                         .child(
                             div()
                                 .flex()
@@ -498,6 +535,7 @@ impl SettingsWindow {
                                 .child(
                                     button(t, ButtonKind::Primary, &t!("ai-card-continue"), None)
                                         .id("sig-ai-continue")
+                                        .a11y_button(t!("ai-card-continue"))
                                         .stop(self.stops.get("sig-ai-continue", cx), t)
                                         .press_soft()
                                         .on_click(
@@ -507,6 +545,7 @@ impl SettingsWindow {
                                 .child(
                                     button(t, ButtonKind::Secondary, &t!("ai-card-cancel"), None)
                                         .id("sig-ai-cancel")
+                                        .a11y_button(t!("ai-card-cancel"))
                                         .stop(self.stops.get("sig-ai-cancel", cx), t)
                                         .press_soft()
                                         .on_click(
@@ -528,7 +567,7 @@ impl SettingsWindow {
             .gap(dp(8.))
             .px(dp(12.))
             .py(dp(12.))
-            .children(asks.iter().map(|ask| bubble(ask)))
+            .children(asks.iter().enumerate().map(bubble))
             .children(status);
         let go = if running {
             button(
@@ -538,6 +577,7 @@ impl SettingsWindow {
                 None,
             )
             .id("sig-ai-stop")
+            .a11y_button(t!("settings-signature-ai-stop"))
             .stop(self.stops.get("sig-ai-stop", cx), t)
             .py(dp(3.))
             .px(dp(10.))
@@ -553,6 +593,8 @@ impl SettingsWindow {
                     Some("↵"),
                 )
                 .id("sig-ai-go")
+                .a11y_button(t!("settings-signature-ai-go"))
+                .aria_keyshortcuts(crate::shortcuts::shown("↵"))
                 .stop(self.stops.get("sig-ai-go", cx), t)
                 .py(dp(3.))
                 .pl(dp(10.))
@@ -593,6 +635,9 @@ impl SettingsWindow {
         );
         div()
             .id("sig-ai")
+            // The chat, a region named by its title, in the signature's place.
+            .role(Role::Region)
+            .aria_label(t!("ai-card-title"))
             .flex()
             .flex_col()
             .h(dp(height))

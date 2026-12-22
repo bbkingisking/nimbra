@@ -250,3 +250,9 @@ reading-source-truncated = Εμφανίζονται τα πρώτα 256 KB γι�
 reading-source-too-large = Αυτό το μήνυμα είναι μεγαλύτερο από 10 MB, οπότε δεν αντιγράφηκε στο πρόχειρο. Χρησιμοποιήστε Αποθήκευση πηγαίου κώδικα.
 reading-source-copied = Ο πηγαίος κώδικας αντιγράφηκε
 reading-source-saved = Αποθηκεύτηκε: { $name }
+
+## For screen readers (VoiceOver, Narrator, Orca)
+
+reading-message-a11y = Μήνυμα από { $sender }, { $when }
+reading-attachments-a11y = Συνημμένα
+reading-labels-a11y = Ετικέτες

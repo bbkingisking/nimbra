@@ -21,7 +21,7 @@ impl Nimbra {
     /// network). Not a link this version reads, or not found: a notice.
     pub(super) fn open_message_link(&mut self, link: &str, cx: &mut Context<Self>) {
         let Some(Link::Message(message_id)) = links::parse(link) else {
-            self.tell(t!("system-link-not-understood"));
+            self.tell_failure(t!("system-link-not-understood"));
             cx.notify();
             return;
         };
@@ -45,7 +45,7 @@ impl Nimbra {
             this.update(cx, |this, cx| {
                 match found {
                     Some(row) => this.open_mail_window(Mail::from(row), cx),
-                    None => this.tell(t!("system-link-not-found")),
+                    None => this.tell_failure(t!("system-link-not-found")),
                 }
                 cx.notify();
             })

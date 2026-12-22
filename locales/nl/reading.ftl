@@ -250,3 +250,9 @@ reading-source-truncated = De eerste 256 KB worden getoond om de weergave soepel
 reading-source-too-large = Dit bericht is groter dan 10 MB en is daarom niet naar het klembord gekopieerd. Gebruik Bron opslaan.
 reading-source-copied = Bron gekopieerd
 reading-source-saved = { $name } opgeslagen
+
+## For screen readers (VoiceOver, Narrator, Orca)
+
+reading-message-a11y = Bericht van { $sender }, { $when }
+reading-attachments-a11y = Bijlagen
+reading-labels-a11y = Labels

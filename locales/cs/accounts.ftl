@@ -193,3 +193,9 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = Použít { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Důvěřovat tomuto certifikátu
+accounts-incoming-port-a11y = Port, Příchozí (IMAP)
+accounts-outgoing-port-a11y = Port, Odchozí (SMTP)
+accounts-incoming-security-a11y = Zabezpečení, Příchozí (IMAP)
+accounts-outgoing-security-a11y = Zabezpečení, Odchozí (SMTP)
+accounts-outgoing-user-name-a11y = Uživatelské jméno, Odchozí (SMTP)
+accounts-outgoing-password-a11y = Heslo, Odchozí (SMTP)

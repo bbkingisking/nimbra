@@ -36,6 +36,7 @@ actions-menu-checking = Kontrollerar Nimbra { $version }…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = Stäng
+actions-notice-in-palette-a11y = { $action } finns också i kommandopaletten, { $key }.
 actions-menu-undo = Ångra
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -77,6 +78,8 @@ actions-menu-delete-folder = Radera mapp…
 actions-menu-new-label-inside = Ny etikett i den…
 actions-menu-delete-label = Radera etikett…
 actions-menu-delete-tag = Radera tagg…
+actions-menu-move-up = Flytta upp
+actions-menu-move-down = Flytta ned
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Visa i sidofältet
@@ -221,3 +224,12 @@ actions-menu-send-now = Skicka nu
 
 actions-menu-view-source = Visa källkod
 actions-menu-appearance = Utseende
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = Åtgärder för konversation
+actions-menu-mailbox-a11y = Åtgärder för brevlåda
+actions-menu-label-a11y = Åtgärder för etikett
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = Föregående månad
+actions-snooze-next-month-a11y = Nästa månad

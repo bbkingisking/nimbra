@@ -57,3 +57,13 @@ search-hint-account = Account
 search-hint-close = Close
 search-trash-and-spam = Trash and Spam
 search-trash-and-spam-tip = Search Trash and Spam too
+
+# For screen readers: the search panel and its field, its list of results, and how many
+# conversations it lists, said as it changes.
+search-a11y = Search mail
+search-results-a11y = Results
+search-count-a11y =
+    { $n ->
+        [one] { $n } conversation found
+       *[other] { $n } conversations found
+    }

@@ -38,6 +38,7 @@ actions-menu-checking = Ověřování Nimbry { $version }…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = Zavřít
+actions-notice-in-palette-a11y = { $action } najdete také v paletě příkazů, { $key }.
 actions-menu-undo = Zpět
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -79,6 +80,8 @@ actions-menu-delete-folder = Smazat složku…
 actions-menu-new-label-inside = Nový vnořený štítek…
 actions-menu-delete-label = Smazat štítek…
 actions-menu-delete-tag = Smazat značku…
+actions-menu-move-up = Posunout nahoru
+actions-menu-move-down = Posunout dolů
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Zobrazit v postranním panelu
@@ -229,3 +232,12 @@ actions-menu-send-now = Odeslat hned
 
 actions-menu-view-source = Zobrazit zdroj
 actions-menu-appearance = Vzhled
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = Akce konverzace
+actions-menu-mailbox-a11y = Akce schránky
+actions-menu-label-a11y = Akce štítku
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = Předchozí měsíc
+actions-snooze-next-month-a11y = Další měsíc

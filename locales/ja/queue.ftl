@@ -39,3 +39,8 @@ queue-footer-cancel = キャンセルすると残りを止めます。
 queue-footer-undo = 取り消すと{ $n }件すべてを元に戻します。
 queue-ago-now = たった今
 queue-ago-minutes = { $n }分前
+
+queue-item-waiting-a11y = 待機中
+queue-item-sending-a11y = 処理中
+queue-item-done-a11y = 完了
+queue-item-failed-a11y = 失敗

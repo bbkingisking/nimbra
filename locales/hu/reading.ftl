@@ -250,3 +250,9 @@ reading-source-truncated = Az első 256 KB látszik a gyors megjelenítéshez. A
 reading-source-too-large = Ez az üzenet nagyobb mint 10 MB, ezért nem került a vágólapra. Használd inkább a Forrás mentése gombot.
 reading-source-copied = Forrás másolva
 reading-source-saved = Mentve: { $name }
+
+## For screen readers (VoiceOver, Narrator, Orca)
+
+reading-message-a11y = Üzenet tőle: { $sender }, { $when }
+reading-attachments-a11y = Mellékletek
+reading-labels-a11y = Címkék

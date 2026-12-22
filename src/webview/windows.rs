@@ -322,6 +322,7 @@ impl HtmlView {
             unsafe { windows::Win32::UI::WindowsAndMessaging::GetParent(view.hwnd()) }
                 .unwrap_or_default(),
         );
+        name_for_screen_readers(view.hwnd(), &t!("reading-print-message"));
         Some(Self {
             view,
             loads,
@@ -556,6 +557,12 @@ impl HtmlView {
         }
     }
 
+    /// Runs one of the app's own fixed scripts in the page (`LINKS`, `mark_link`); `answer`
+    /// gets what it returns. Never a script made from the mail.
+    pub fn run_script(&self, script: &str, answer: impl Fn(String) + Send + 'static) {
+        let _ = self.view.evaluate_script_with_callback(script, answer);
+    }
+
     /// Asks how tall the email is (points, at the current zoom); `answer` gets it once
     /// the page has worked it out.
     pub fn measure(&self, answer: impl Fn(f32, Option<f32>) + Send + 'static) {
@@ -673,6 +680,21 @@ fn devtools(view: &WebView, method: &str, parameters: &str) {
             &HSTRING::from(parameters),
             &handler,
         )
+    };
+}
+
+/// Names a web view's window (`name`, the words its stand-in node in the app's tree has) for
+/// screen readers. UI Automation shows every visible child window as a pane of the window it
+/// is in, here beside the app's own tree (AccessKit's) rather than at the email's or the
+/// editor's place in it, and names that pane by the window's text, which wry leaves empty.
+/// The page's own tree (WebView2's) is inside the pane: Narrator reaches it there, NVDA and
+/// JAWS through the page's window when the keyboard is in it. The app's tree keeps its own
+/// copy of the email's text (`reading::speak`) and the message's field (`composer`), as the
+/// keyboard never enters a shown email, so Narrator's scan mode meets an email's words twice.
+pub(crate) fn name_for_screen_readers(window: HWND, name: &str) {
+    // SAFETY: a live window of this thread's (wry's), and a string that lives for the call.
+    let _ = unsafe {
+        windows::Win32::UI::WindowsAndMessaging::SetWindowTextW(window, &HSTRING::from(name))
     };
 }
 

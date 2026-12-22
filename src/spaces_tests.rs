@@ -99,6 +99,33 @@ fn all_inboxes_lists_only_the_accounts_of_the_space_shown() {
 }
 
 #[test]
+fn new_mail_of_another_space_never_shows_in_the_space_shown() {
+    let servers = [
+        server_with("me@work.example", "w1"),
+        server_with("team@work.example", "w2"),
+        server_with("me@home.example", "h1"),
+    ];
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, _, home) = launched_in_spaces_on(&mut app, &servers);
+    assert_eq!(sorted(&nimbra, cx), ["w1", "w2"]);
+    // Home's account gets new mail while Work's All inboxes is on screen.
+    let news = Fake::thread("h2", &["INBOX", "UNREAD"], 9_000);
+    servers[2].add(news.clone());
+    nimbra.update(cx, |n, cx| {
+        n.arrived(&ids[2], vec![Mail::from_summary(news)], cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(sorted(&nimbra, cx), ["w1", "w2"]);
+    // Nor once All inboxes is listed again, while the arrival is still pending.
+    nimbra.update(cx, |n, cx| n.refresh(cx));
+    cx.run_until_parked();
+    assert_eq!(sorted(&nimbra, cx), ["w1", "w2"]);
+    // Home shows it.
+    switch(&nimbra, cx, &home);
+    assert_eq!(sorted(&nimbra, cx), ["h1", "h2*"]);
+}
+
+#[test]
 fn switching_keeps_every_account_connected_and_counted() {
     let mut app = gpui::TestAppContext::single();
     let (_one, ids, nimbra, cx, _, home) = launched_in_spaces(&mut app);
@@ -1826,12 +1853,30 @@ fn an_empty_space_shows_its_hero_and_both_columns_and_its_header_on_the_inset() 
     );
     // Its edges are the search field's elsewhere: the sidebar's inset on the left, and on
     // the right the switcher's + (which sits on the search field's right edge).
-    let header = cx.debug_bounds("empty-space-header").expect("the header");
-    let add = cx.debug_bounds("space-new").expect("the switcher's +");
+    // Measured once the sidebar has stopped moving: a few more frames, until the header
+    // and the + are where they were the frame before.
+    let measure = |cx: &mut gpui::VisualTestContext| {
+        (
+            cx.debug_bounds("empty-space-header").expect("the header"),
+            cx.debug_bounds("space-new").expect("the switcher's +"),
+        )
+    };
+    let mut was = measure(cx);
+    for _ in 0..30 {
+        frames(cx, 1);
+        let now = measure(cx);
+        if now == was {
+            break;
+        }
+        was = now;
+    }
+    let (header, add) = was;
     let inset = f32::from(crate::ui::to_screen(super::sidebar::SIDEBAR_INSET));
     assert!((f32::from(header.left()) - inset).abs() < 0.5, "{header:?}");
+    // Within a point: on a Mac the switcher's + can land a point short of the header's
+    // edge (223 against 224), from how the two rows' widths round there.
     assert!(
-        (f32::from(header.right() - add.right())).abs() < 0.5,
+        (f32::from(header.right() - add.right())).abs() <= 1.0,
         "{header:?} {add:?}"
     );
 }
@@ -2679,4 +2724,211 @@ fn a_label_made_on_the_server_later_grows_into_the_sidebar() {
         assert!(n.label_arriving("receipts").is_some(), "it grows in");
         assert_eq!(n.label_arriving("blocked"), None);
     });
+}
+
+#[test]
+fn the_keys_keep_the_sidebars_row_clear_of_its_fades_and_rest_it_at_its_ends() {
+    use crate::ui::to_screen;
+    use gpui::px;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, ..) = launched_with_kept_labels(&mut app, true);
+    // As the owner's window: tall, with more labels than fit, the Space switcher under the
+    // rows and the account's footer under it.
+    nimbra.update(cx, |n, cx| {
+        for i in 0..40 {
+            n.every_labels.push(nimbra_core::listing::NamedLabel {
+                name: format!("Label {i:02}"),
+                ids: vec![(ids[0].clone(), format!("label-{i}"))],
+            });
+        }
+        cx.notify();
+    });
+    cx.simulate_resize(gpui::size(px(994.), px(688.)));
+    cx.simulate_scale_factor_change(1.6);
+    // Past the new labels growing into their places.
+    frames(cx, 2);
+    std::thread::sleep(std::time::Duration::from_millis(800));
+    frames(cx, 2);
+    let scroll = nimbra.read_with(cx, |n, _| n.sidebar_scroll.clone());
+    assert!(scroll.max_offset().y > px(200.), "more rows than fit");
+    assert!(
+        nimbra.read_with(cx, |n, _| n.band_shown()),
+        "the switcher under the rows"
+    );
+    let near = px(0.5);
+    // Where the search field rests with the sidebar at its top.
+    assert_eq!(scroll.offset().y, px(0.));
+    let first = cx.debug_bounds("sidebar-search").expect("the search field");
+    nimbra.update(cx, |n, cx| n.focus_sidebar(cx));
+    frames(cx, 1);
+    let row = |n: &Nimbra| n.sidebar_now().rows()[n.sidebar_cursor].clone();
+    let in_rows = |r: &SidebarRow| !matches!(r, SidebarRow::Settings | SidebarRow::Spaces);
+    let ring = |cx: &mut gpui::VisualTestContext| {
+        cx.debug_bounds("sidebar-cursor")
+            .expect("the cursor's ring")
+    };
+    // After each step: the row whole, ring and all, clear of the fade at each end that
+    // shows (anything past it), and never a sliver less than a fade deep past an end.
+    let fade = px(SIDEBAR_FADE);
+    let clear = |on: &SidebarRow, ring: gpui::Bounds<gpui::Pixels>| {
+        let (view, at, max) = (scroll.bounds(), scroll.offset().y, scroll.max_offset().y);
+        assert!(
+            ring.top() >= view.top() && ring.bottom() <= view.bottom(),
+            "{on:?} in view: {ring:?} in {view:?}"
+        );
+        if at < -near {
+            assert!(-at >= fade - near, "{on:?}: a sliver past the top, {at:?}");
+            assert!(
+                ring.top() >= view.top() + fade - near,
+                "{on:?} clear of the top fade: {ring:?} in {view:?} at {at:?}"
+            );
+        }
+        if at > -max + near {
+            assert!(
+                max + at >= fade - near,
+                "{on:?}: a sliver past the end, {at:?} of {max:?}"
+            );
+            assert!(
+                ring.bottom() <= view.bottom() - fade + near,
+                "{on:?} clear of the fade over the switcher: {ring:?} in {view:?} at {at:?}"
+            );
+        }
+    };
+    // ↓ to the last row, and on to the Space switcher.
+    let mut last = None;
+    loop {
+        nimbra.update(cx, |n, cx| n.step(1, cx));
+        frames(cx, 1);
+        let on = nimbra.read_with(cx, |n, _| row(n));
+        if !in_rows(&on) {
+            // The switcher, under the rows: ringed as they are.
+            assert_eq!(on, SidebarRow::Spaces);
+            let ring = ring(cx);
+            assert!(
+                ring.top() >= scroll.bounds().bottom(),
+                "on the switcher: {ring:?}"
+            );
+            break;
+        }
+        let at = ring(cx);
+        clear(&on, at);
+        last = Some((on, at));
+    }
+    // The last row: the sidebar at its end, the row where the last rests.
+    let (on, at) = last.expect("rows to step through");
+    let end = -scroll.max_offset().y;
+    assert!(
+        (scroll.offset().y - end).abs() < near,
+        "at the end on {on:?}: {:?} of {end:?}",
+        scroll.offset().y
+    );
+    let rest = scroll.bounds().bottom() - to_screen(SIDEBAR_END);
+    assert!((at.bottom() - rest).abs() < near, "{on:?} at rest: {at:?}");
+    // ↑ to the search field.
+    let mut scrolled = 0;
+    loop {
+        let was = scroll.offset().y;
+        nimbra.update(cx, |n, cx| n.step(-1, cx));
+        frames(cx, 1);
+        let on = nimbra.read_with(cx, |n, _| row(n));
+        if on == SidebarRow::Search {
+            break;
+        }
+        if !in_rows(&on) {
+            continue;
+        }
+        clear(&on, ring(cx));
+        if was != scroll.offset().y {
+            scrolled += 1;
+        }
+    }
+    assert!(scrolled > 5, "going up scrolls");
+    assert_eq!(
+        scroll.offset().y,
+        px(0.),
+        "all the way up on the search field"
+    );
+    let field = cx.debug_bounds("sidebar-search").expect("the search field");
+    assert_eq!(field, first, "the field where it rests");
+}
+
+/// Rows in a scroll, the keys' cursor on one, revealed as the sidebar reveals its rows.
+struct Revealing {
+    scroll: gpui::ScrollHandle,
+    armed: std::rc::Rc<std::cell::Cell<bool>>,
+    cursor: usize,
+}
+
+impl gpui::Render for Revealing {
+    fn render(&mut self, _: &mut gpui::Window, _: &mut Context<Self>) -> impl IntoElement {
+        use gpui::px;
+        let rows = (0..40).map(|i| {
+            let row = div().flex_none().h(px(30.));
+            if i != self.cursor {
+                return row;
+            }
+            row.relative()
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .debug_selector(|| "revealed".into()),
+                )
+                .child(super::sidebar::reveal(
+                    self.scroll.clone(),
+                    self.armed.clone(),
+                    (SIDEBAR_FADE, SIDEBAR_FADE),
+                ))
+        });
+        div().flex().flex_col().h(px(300.)).child(
+            div()
+                .id("rows")
+                .track_scroll(&self.scroll)
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h(px(0.))
+                .overflow_y_scroll()
+                .children(rows),
+        )
+    }
+}
+
+#[test]
+fn a_row_the_keys_reveal_is_drawn_where_it_is_scrolled_to_with_no_other_frame() {
+    use gpui::px;
+    let mut app = gpui::TestAppContext::single();
+    let scroll = gpui::ScrollHandle::new();
+    let armed = std::rc::Rc::new(std::cell::Cell::new(false));
+    let (view, cx) = app.add_window_view(|_, _| Revealing {
+        scroll: scroll.clone(),
+        armed: armed.clone(),
+        cursor: 0,
+    });
+    cx.run_until_parked();
+    let fade = px(SIDEBAR_FADE);
+    for cursor in (1..40).chain((0..39).rev()) {
+        view.update(cx, |v, cx| {
+            v.cursor = cursor;
+            v.armed.set(true);
+            cx.notify();
+        });
+        // Only the frames the window asks for, as on a screen with nothing else moving.
+        for _ in 0..10 {
+            cx.run_until_parked();
+            if cx.update(|window, cx| window.simulate_next_frame(cx)) == 0 {
+                break;
+            }
+        }
+        let ring = cx.debug_bounds("revealed").expect("the row");
+        let (view, at, max) = (scroll.bounds(), scroll.offset().y, scroll.max_offset().y);
+        assert!(
+            ring.top() >= view.top() + if at < px(0.) { fade } else { px(0.) },
+            "row {cursor} drawn clear of the top: {ring:?} in {view:?} at {at:?}"
+        );
+        assert!(
+            ring.bottom() <= view.bottom() - if at > -max { fade } else { px(0.) },
+            "row {cursor} drawn clear of the bottom: {ring:?} in {view:?} at {at:?}"
+        );
+    }
 }

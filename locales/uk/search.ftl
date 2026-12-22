@@ -61,3 +61,15 @@ search-hint-account = Обліковий запис
 search-hint-close = Закрити
 search-trash-and-spam = Кошик і спам
 search-trash-and-spam-tip = Шукати також у кошику та спамі
+
+# For screen readers: the search panel and its field, its list of results, and how many
+# conversations it lists, said as it changes.
+search-a11y = Шукати в пошті
+search-results-a11y = Результати
+search-count-a11y =
+    { $n ->
+        [one] Знайдено { $n } розмову
+        [few] Знайдено { $n } розмови
+        [many] Знайдено { $n } розмов
+       *[other] Знайдено { $n } розмови
+    }

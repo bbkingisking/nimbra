@@ -22,6 +22,7 @@ sidebar-offline-detail = Οι αλλαγές φυλάσσονται και στ�
 
 sidebar-search = Αναζήτηση μηνυμάτων
 sidebar-clear-search = Απαλοιφή αναζήτησης
+sidebar-tree-a11y = Γραμματοκιβώτια
 
 ## Section titles, drawn in capitals
 

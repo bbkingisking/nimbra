@@ -39,6 +39,7 @@ pub struct Host {
     pub im_reset: extern "C" fn(ctx: *mut c_void),
     pub copied_html: extern "C" fn(html: *const c_char),
     pub guesses: extern "C" fn(ctx: *mut c_void, words: *const c_char),
+    pub accessible: extern "C" fn(ctx: *mut c_void, plug: *const c_char),
 }
 
 /// A view of the glue's (`NimbraWpeView`), only ever touched on WebKit's thread.
@@ -69,7 +70,7 @@ macro_rules! functions {
 }
 
 functions! {
-    nimbra_wpe_init: fn(*const Host) -> c_int;
+    nimbra_wpe_init: fn(*const Host, *const c_char, *const c_char) -> c_int;
     nimbra_wpe_set_dark: fn(c_int);
     nimbra_wpe_set_clipboard_text: fn(*const c_char);
     nimbra_wpe_set_clipboard_rich: fn(*const c_char, *const c_char, *const c_char, *const u8, usize);

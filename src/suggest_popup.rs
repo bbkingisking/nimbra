@@ -263,11 +263,27 @@ impl Render for SuggestPopup {
         let t = Theme::of(self.dark);
         let hover = t.hover;
         let selected = self.selected;
+        let count = self.people.len();
+        // Named for a screen reader only while one listens.
+        let listening = window.is_a11y_active();
         let rows = self.people.iter().enumerate().map(|(i, p)| {
             let owner = self.owner.clone();
             let composer_window = self.composer_window;
+            // For a screen reader, an option named by the person, their address after; the
+            // one Return takes is selected.
             div()
                 .id(("suggest", i))
+                .role(gpui::Role::ListBoxOption)
+                .when(listening, |d| {
+                    d.aria_label(SharedString::from(p.label().to_string()))
+                        .when(!p.name.is_empty(), |d| {
+                            d.aria_description(SharedString::from(p.address.clone()))
+                        })
+                })
+                .aria_selected(i == selected)
+                .aria_position_in_set(i + 1)
+                .aria_size_of_set(count)
+                .when(i == selected, |d| d.aria_active_descendant())
                 .press(&t)
                 .flex_none()
                 .h(dp(ROW))
@@ -312,6 +328,10 @@ impl Render for SuggestPopup {
             .text_color(t.text)
             .child(
                 div()
+                    .id("suggestions")
+                    .role(gpui::Role::ListBox)
+                    .aria_label(t!("compose-suggestions-a11y"))
+                    .accessibility_id("compose-suggestions")
                     .size_full()
                     .flex()
                     .flex_col()

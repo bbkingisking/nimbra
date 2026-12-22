@@ -70,10 +70,14 @@ mod platform {
         }
         // To the running one's link window (`notify::forward`), which takes a `nimbra:` link
         // from a notification, a `mailto:` one or an `.eml` file's path.
-        let handed = crate::notify::launch_link()
-            .or(mailto)
-            .is_some_and(|link| crate::notify::forward(&link));
-        if !handed {
+        let link = crate::notify::launch_link().or(mailto);
+        let handed = link
+            .as_deref()
+            .is_some_and(|link| crate::notify::forward(link));
+        // Brought forward from here too: this process is the one the person's click started,
+        // which Windows lets put a window in front, while the running one may be refused and
+        // only flash its taskbar button. A notification's buttons act in the background.
+        if !handed || link.as_deref().is_some_and(crate::notify::brings_forward) {
             bring_forward();
         }
         false

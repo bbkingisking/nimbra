@@ -126,3 +126,13 @@ palette-hint-close = Kapat
 menu-message-view-source = Kaynağı görüntüle
 palette-view-source = Kaynağı görüntüle
 palette-copy-source = Kaynağı kopyala
+
+# For screen readers: the command palette, its list of rows, and how many rows the words
+# found, said as it changes.
+palette-a11y = Komut Paleti
+palette-results-a11y = Sonuçlar
+palette-count-a11y =
+    { $n ->
+        [one] { $n } eşleşme
+       *[other] { $n } eşleşme
+    }

@@ -386,9 +386,9 @@ fn reveal(scroll: &ScrollHandle, ix: usize, margins: (f32, f32)) {
     scroll.set_offset(point(to_screen(x), at.y));
 }
 
-/// The offset (0 down to `-max`) that shows an item laid out at `item` (its left and right
-/// as if not scrolled) in a row shown at `view`, `margins` in from the ends (left, right)
-/// where it can be, moving it the least from `offset`.
+/// The offset (0 down to `-max`) that shows an item laid out at `item` (its start and end
+/// as if not scrolled, left and right in a row, top and bottom in a column) in a view shown
+/// at `view`, `margins` in from the ends where it can be, moving it the least from `offset`.
 pub fn revealed(
     offset: f32,
     view: (f32, f32),
@@ -409,11 +409,86 @@ pub fn revealed(
     x.clamp(-max.max(0.), 0.)
 }
 
+/// As `revealed`, for a view whose ends fade (`margins` deep) while anything is past them:
+/// never scrolls to leave a sliver, less than a fade deep, past either end. Where that would
+/// be, it goes all the way to that end, where the fade is gone, if the item still shows
+/// clear of the other fade there; else a whole fade's depth past it. An item already clear
+/// of the fades stays where it is: in a view that scrolls less than a fade's depth, either
+/// end leaves a sliver at the other, and each step of the keys jumped it from end to end.
+pub fn revealed_clear(
+    offset: f32,
+    view: (f32, f32),
+    item: (f32, f32),
+    max: f32,
+    margins: (f32, f32),
+) -> f32 {
+    let max = max.max(0.);
+    let x = revealed(offset, view, item, max, margins);
+    if (x - offset).abs() < 0.5 {
+        return offset;
+    }
+    let (top, bottom) = margins;
+    if x < 0. && -x < top {
+        // At the start the item rests where it is laid out.
+        let fits = max == 0. || item.1 <= view.1 - bottom;
+        return if fits { 0. } else { (-top).max(-max) };
+    }
+    if x > -max && max + x < bottom {
+        let fits = item.0 - max >= view.0 + top;
+        return if fits { -max } else { (bottom - max).min(0.) };
+    }
+    x
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const MARGINS: (f32, f32) = (16., 16.);
+
+    #[test]
+    fn a_fading_view_leaves_no_sliver_under_a_fade() {
+        let view = (0., 300.);
+        // Clear of the top fade with 10 past it: all the way up instead.
+        assert_eq!(
+            revealed_clear(-200., view, (38., 68.), 500., (28., 28.)),
+            0.
+        );
+        // Clear of the bottom fade with 10 left below: all the way down instead.
+        assert_eq!(
+            revealed_clear(0., view, (740., 770.), 500., (28., 28.)),
+            -500.
+        );
+        // Well inside: just clear of the fade.
+        assert_eq!(
+            revealed_clear(0., view, (400., 430.), 500., (28., 28.)),
+            -158.
+        );
+        assert_eq!(
+            revealed_clear(-300., view, (200., 230.), 500., (28., 28.)),
+            -172.
+        );
+        // The first scroll from the top would leave a sliver there, and the item would
+        // sit under the bottom fade at the top: a whole fade's depth down.
+        assert_eq!(
+            revealed_clear(0., view, (250., 280.), 500., (28., 28.)),
+            -28.
+        );
+    }
+
+    #[test]
+    fn a_view_scrolled_a_little_moves_only_for_an_item_under_a_fade() {
+        // The sidebar a few points taller than its window: it scrolls 9.
+        let (view, max, margins) = ((0., 300.), 9., (28., 28.));
+        // An item clear of both fades stays put, scrolled or not.
+        assert_eq!(revealed_clear(-9., view, (100., 130.), max, margins), -9.);
+        assert_eq!(revealed_clear(0., view, (100., 130.), max, margins), 0.);
+        assert_eq!(revealed_clear(-4., view, (150., 180.), max, margins), -4.);
+        // The first item, under the top fade: all the way up.
+        assert_eq!(revealed_clear(-9., view, (0., 30.), max, margins), 0.);
+        // The last, under the bottom one: all the way down.
+        assert_eq!(revealed_clear(0., view, (270., 300.), max, margins), -9.);
+    }
 
     #[test]
     fn an_end_fades_only_with_more_past_it() {

@@ -22,6 +22,7 @@ sidebar-offline-detail = Ændringer gemmes og sendes, når forbindelsen er tilba
 
 sidebar-search = Søg i mail
 sidebar-clear-search = Ryd søgning
+sidebar-tree-a11y = Postkasser
 
 ## Section titles, drawn in capitals
 

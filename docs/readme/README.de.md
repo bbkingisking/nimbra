@@ -58,16 +58,18 @@
 
 ## Funktionen
 
-- **Von Natur aus schnell.** Natives Rust, auf der GPU gezeichnet, kein Electron. Es öffnet sich direkt mit deinen E-Mails.
-- **Eine Taste für alles.** `E` erledigt, `H` zurückstellen, `R` antworten, `/` suchen, und `⌘K` findet jede Aktion.
-- **Alle Konten in einem Posteingang.** Gmail, Microsoft, IMAP und JMAP, mit einer Suche über alle hinweg.
-- **Bereiche.** Fasse deine Konten in Arbeit, Privat und mehr zusammen, jeder mit eigenem Posteingang, eigener Suche und eigenem Von-Menü, und wechsle mit einem Wischen oder einer Taste.
-- **Geteilter Posteingang.** Allgemein, Benachrichtigungen, Werbung und Soziale Netzwerke von Gmail, jeweils mit eigener Anzahl.
-- **Zurückstellen und Erinnerungen,** Senden widerrufen und später senden, bei jedem Konto.
-- **Deine E-Mails bleiben auf deinem Computer,** verschlüsselt, und funktionieren offline.
-- **Arbeitet mit deinem Assistenten.** Claude, Cursor oder jede MCP-App, in den Konten, die du freigibst.
+- **Von Natur aus schnell.** Natives Rust auf der GPU, kein Electron.
+- **Eine Taste für alles.** `E` erledigt, `H` zurückstellen, `R` antworten, `⌘K` alles.
+- **Alle Konten, ein Posteingang.** Gmail, Microsoft, IMAP und JMAP, eine Suche.
+- **[Bereiche](https://nimbra.me/spaces).** Arbeit, Privat und mehr, jeder mit eigenem Posteingang.
+- **Geteilter Posteingang.** Allgemein, Benachrichtigungen, Werbung, Soziales.
+- **Zurückstellen, Erinnerungen,** Senden widerrufen und später senden.
+- **Privat.** Deine E-Mails bleiben bei dir, verschlüsselt, auch offline.
+- **[Schreibhilfe mit KI](https://nimbra.me/ai).** Mit dem Modell deiner Wahl, aus, bis du sie willst.
+- **[Assistenten](https://nimbra.me/assistants).** Claude, Cursor oder MCP-App, in den Konten, die du freigibst.
 - **Hell und dunkel,** mit passend abgedunkelten E-Mails.
 - **Spricht deine Sprache,** die deines Systems.
+- **[Für alle zugänglich](https://nimbra.me/accessibility).** Screenreader und Tastatur, überall.
 
 [Alles, was es kann](../../docs/guide.md#features)
 

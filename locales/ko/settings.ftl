@@ -16,6 +16,7 @@ settings-tab-assistants = 어시스턴트 MCP
 settings-tab-shortcuts = 단축키
 settings-tab-about = 정보
 settings-tab-diagnostics = 진단
+settings-sections-a11y = 설정 섹션
 
 settings-cancel = 취소
 
@@ -41,6 +42,71 @@ settings-diagnostics-copy = 복사
 settings-diagnostics-copied = 복사했습니다. { $address }에 보내는 메시지나 GitHub 보고서에 붙여넣으십시오.
 settings-diagnostics-log = 로그 파일 보기
 settings-diagnostics-refresh = 새로 고침
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Nimbra의 작동 상태에 대한 보고서로, 계정 불러오기가 끝나지 않는 등의 문제 해결에 도움이 됩니다. 이 컴퓨터에서 만들어지며, 직접 보내거나 복사하기 전에는 어디에도 전송되지 않습니다.
+settings-diagnostics-private = 주소, 암호 및 로그인 정보는 가려지며 메일 내용은 포함되지 않습니다.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = 보고서 작성
+settings-diagnostics-mailbox = 표시 중인 메일함
+settings-diagnostics-state-sample = 샘플 메일
+settings-diagnostics-state-signed-out = 로그아웃됨
+settings-diagnostics-state-signing-in = 로그인 중
+settings-diagnostics-state-loading = 불러오는 중
+settings-diagnostics-state-loaded = 불러옴
+settings-diagnostics-state-failed = 실패
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+       *[other] 서버 기다리는 중, { $count }번 시도
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = 아직 계정이 없습니다
+settings-diagnostics-shown = 표시 중
+settings-diagnostics-all-kept = 모두 보관됨
+settings-diagnostics-downloading = 다운로드 중
+settings-diagnostics-paused = 일시 정지됨
+settings-diagnostics-stopped = 중지됨
+settings-diagnostics-not-started = 시작 안 됨
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+       *[other] 대화 { $count }개
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = { $month }까지
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = 마지막 오류: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = 보내기 대기 중
+settings-diagnostics-changes =
+    { $n ->
+       *[other] 변경 { $count }개
+    }
+settings-diagnostics-stuck =
+    { $n ->
+       *[other] 연속 { $count }번 중지됨
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = 마지막 시도: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = 로그
+settings-diagnostics-lines =
+    { $n ->
+       *[other] { $count }줄
+    }
+settings-diagnostics-no-log = 이 시스템에는 로그가 없습니다.
+settings-diagnostics-log-empty = 로그가 비어 있습니다.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = 줄 바꿈
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = 로그 지우기
+settings-diagnostics-clear-title = 로그를 지우시겠습니까?
+settings-diagnostics-clear-detail = 이 컴퓨터에 있는 Nimbra 로그가 비워지고, 새 줄은 지금부터 기록됩니다. 이 작업은 되돌릴 수 없습니다.
+settings-diagnostics-clear-confirm = 지우기
+settings-diagnostics-clear-failed = 로그를 지울 수 없습니다.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -177,9 +243,15 @@ settings-custom-low-contrast = 일부 텍스트가 배경 위에서 읽기 어�
 settings-custom-send = 보내기
 settings-interface-size = 인터페이스 크기
 settings-interface-size-detail = Nimbra 윈도우의 모든 요소({ -alt }{ -mod }+ 및 { -alt }{ -mod }−)
+settings-follow-text-size = 시스템 텍스트 크기 따르기
+settings-follow-text-size-detail = 시스템 손쉬운 사용 설정의 텍스트 크기에 맞춰 인터페이스 크기가 커집니다
 settings-text-size = 메일 텍스트 크기
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = 이메일의 텍스트: { $size }({ -mod }+ 및 { -mod }−)
+settings-contrast = 대비
+settings-contrast-detail = 높게는 텍스트와 테두리를 더 진하게 그립니다. 시스템은 시스템의 손쉬운 사용 설정을 따릅니다.
+settings-contrast-system = 시스템
+settings-contrast-increased = 높게
 settings-scrollbars = 스크롤 막대 표시
 settings-scrollbars-detail = 스크롤되는 모든 목록과 이메일 옆에 막대가 표시되어 위치를 보고 드래그해 이동할 수 있습니다.
 settings-app-icon = 앱 아이콘
@@ -236,7 +308,9 @@ settings-text-size-named = 텍스트 크기: { $size }
 settings-text-size-back-to-default = 기본으로 되돌리기
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = 자동
+settings-app-icon-nimbra-light = Nimbra 라이트
+settings-app-icon-nimbra-dark = Nimbra 다크
 settings-app-icon-daybreak = 새벽
 settings-app-icon-borealis = 오로라
 settings-app-icon-ember = 잉걸불
@@ -362,6 +436,7 @@ settings-signature-delete = 서명 삭제
 settings-signature-text = 텍스트
 settings-signature-html = HTML
 settings-signature-preview = 미리보기
+settings-signature-mode-a11y = 서명 형식
 settings-signature-text-hint = 메시지처럼 서식 지정: { -mod }B, { -mod }I, { -mod }U, 링크는 { -mod }K.
 settings-signature-html-hint = 저장할 때 스크립트, 양식 및 안전하지 않은 링크는 제거됩니다.
 settings-signature-preview-hint = 이미지는 이 { -device }에 보관됩니다.
@@ -477,6 +552,10 @@ settings-sound-hear = 들어 보기
 settings-notification-pictures = 발신자 사진 보기
 settings-notification-buttons = 알림 버튼
 settings-badge = 앱 아이콘에 배지 표시
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = 메뉴 막대에 읽지 않은 메일 수 표시
+settings-menu-bar-count-off = 사용하려면 일반에서 메뉴 막대에 Nimbra 표시를 켜세요.
 settings-badge-counts = 배지 개수
 settings-badge-spaces = 배지에 포함할 스페이스
 
@@ -720,6 +799,7 @@ settings-assistants-did-mailboxes = { $name }에서 편지함 목록을 확인�
 settings-assistants-did-list = { $name }에서 대화 목록을 확인했습니다
 settings-assistants-did-search = { $name }에서 메일을 검색했습니다
 settings-assistants-did-read = { $name }에서 대화를 읽었습니다
+settings-assistants-did-open = { $name }에서 열려 있는 메일을 확인했습니다
 settings-assistants-did-attachments = { $name }에서 첨부 파일을 확인했습니다
 settings-assistants-did-change = { $name }에서 대화를 정리했습니다
 settings-assistants-did-draft = { $name }에서 임시 저장 메일을 작성했습니다
@@ -769,3 +849,4 @@ settings-smime-expired = 이 인증서는 만료되었습니다.
 settings-smime-keychain = 인증서를 { -secrets }에 저장할 수 없습니다.
 settings-attachment-reminder = 첨부 파일 알림
 settings-attachment-reminder-detail = 보내기 전에 메시지에서 첨부를 언급했는데 첨부 파일이 없으면 확인합니다.
+settings-compose-in-window = 새 메시지와 답장을 새 창에서 열기

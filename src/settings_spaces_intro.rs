@@ -398,6 +398,8 @@ pub(super) fn points(t: &Theme, width: f32) -> AnyElement {
     };
     let mut out = div()
         .id("spaces-points")
+        // What Spaces do, a list of three points, each its title then its words.
+        .role(gpui::Role::List)
         .debug_selector(|| "spaces-points".into())
         .flex()
         .w_full();
@@ -407,7 +409,15 @@ pub(super) fn points(t: &Theme, width: f32) -> AnyElement {
         out.flex_col().gap(dp(14.))
     };
     for (glyph, title, detail) in items {
-        let point = if layout.wide {
+        let (name, description) = (title.clone(), detail.clone());
+        let spoken = move |point: Div| {
+            point
+                .id(glyph)
+                .role(gpui::Role::ListItem)
+                .aria_label(name)
+                .aria_description(description)
+        };
+        let point = spoken(if layout.wide {
             div()
                 .flex()
                 .flex_col()
@@ -425,7 +435,7 @@ pub(super) fn points(t: &Theme, width: f32) -> AnyElement {
                 .gap(dp(12.))
                 .child(chip(glyph))
                 .child(text(title, detail).flex_1())
-        };
+        });
         out = out.child(point);
     }
     out.into_any_element()

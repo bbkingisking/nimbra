@@ -250,3 +250,9 @@ reading-source-truncated = Mostro i primi 256 KB per mantenere la vista reattiva
 reading-source-too-large = Questo messaggio supera i 10 MB, quindi non è stato copiato negli appunti. Usa Salva sorgente.
 reading-source-copied = Sorgente copiato
 reading-source-saved = Salvato: { $name }
+
+## For screen readers (VoiceOver, Narrator, Orca)
+
+reading-message-a11y = Messaggio da { $sender }, { $when }
+reading-attachments-a11y = Allegati
+reading-labels-a11y = Etichette

@@ -223,6 +223,8 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) {
         let Some(error) = error else {
+            // Online: the copies in Sent it kept can be filed now.
+            self.file_kept_copies(account, true, cx);
             return self.cooled(account, cx);
         };
         // ponytail: offline is not logged: it repeats every 30 s while away and says nothing new.

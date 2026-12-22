@@ -47,3 +47,8 @@ queue-footer-cancel = Abbrechen stoppt, was noch übrig ist.
 queue-footer-undo = Rückgängig macht alle { $n } rückgängig.
 queue-ago-now = gerade eben
 queue-ago-minutes = vor { $n } Min.
+
+queue-item-waiting-a11y = Wartend
+queue-item-sending-a11y = Läuft
+queue-item-done-a11y = Erledigt
+queue-item-failed-a11y = Fehlgeschlagen

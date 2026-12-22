@@ -250,3 +250,9 @@ reading-source-truncated = Viser de første 256 KB for å holde visningen rask. 
 reading-source-too-large = Denne meldingen er større enn 10 MB, så den ble ikke kopiert til utklippstavlen. Bruk Lagre kildekode i stedet.
 reading-source-copied = Kildekode kopiert
 reading-source-saved = Lagret { $name }
+
+## For screen readers (VoiceOver, Narrator, Orca)
+
+reading-message-a11y = Melding fra { $sender }, { $when }
+reading-attachments-a11y = Vedlegg
+reading-labels-a11y = Etiketter

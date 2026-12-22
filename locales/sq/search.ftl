@@ -57,3 +57,13 @@ search-hint-account = Llogaria
 search-hint-close = Mbyll
 search-trash-and-spam = Koshi dhe spami
 search-trash-and-spam-tip = Kërko edhe te koshi dhe spami
+
+# For screen readers: the search panel and its field, its list of results, and how many
+# conversations it lists, said as it changes.
+search-a11y = Kërko në postë
+search-results-a11y = Rezultate
+search-count-a11y =
+    { $n ->
+        [one] U gjet { $n } bisedë
+       *[other] U gjetën { $n } biseda
+    }

@@ -36,6 +36,7 @@ actions-menu-checking = Έλεγχος Nimbra { $version }…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = Παράβλεψη
+actions-notice-in-palette-a11y = Το { $action } υπάρχει και στην παλέτα εντολών, { $key }.
 actions-menu-undo = Αναίρεση
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -77,6 +78,8 @@ actions-menu-delete-folder = Διαγραφή φακέλου…
 actions-menu-new-label-inside = Νέα ετικέτα μέσα…
 actions-menu-delete-label = Διαγραφή ετικέτας…
 actions-menu-delete-tag = Διαγραφή σήμανσης…
+actions-menu-move-up = Μετακίνηση πάνω
+actions-menu-move-down = Μετακίνηση κάτω
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Εμφάνιση στην πλαϊνή στήλη
@@ -221,3 +224,12 @@ actions-menu-send-now = Αποστολή τώρα
 
 actions-menu-view-source = Προβολή πηγαίου κώδικα
 actions-menu-appearance = Εμφάνιση
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = Ενέργειες συζήτησης
+actions-menu-mailbox-a11y = Ενέργειες γραμματοκιβωτίου
+actions-menu-label-a11y = Ενέργειες ετικέτας
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = Προηγούμενος μήνας
+actions-snooze-next-month-a11y = Επόμενος μήνας

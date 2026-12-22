@@ -266,3 +266,12 @@ reading-source-truncated = Showing the first 256 KB to keep the viewer responsiv
 reading-source-too-large = This message is larger than 10 MB, so it wasn’t copied to the clipboard. Use Save source instead.
 reading-source-copied = Source copied
 reading-source-saved = Saved { $name }
+
+## For screen readers (VoiceOver, Narrator, Orca)
+
+# One message of a conversation: who sent it and when; { $when } is a date or time as the reader shows it.
+reading-message-a11y = Message from { $sender }, { $when }
+# A message's attached files.
+reading-attachments-a11y = Attachments
+# The labels on a conversation, under its subject.
+reading-labels-a11y = Labels

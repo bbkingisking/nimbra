@@ -173,3 +173,9 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = { $name } gebruiken
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Dit certificaat vertrouwen
+accounts-incoming-port-a11y = Poort, Inkomend (IMAP)
+accounts-outgoing-port-a11y = Poort, Uitgaand (SMTP)
+accounts-incoming-security-a11y = Beveiliging, Inkomend (IMAP)
+accounts-outgoing-security-a11y = Beveiliging, Uitgaand (SMTP)
+accounts-outgoing-user-name-a11y = Gebruikersnaam, Uitgaand (SMTP)
+accounts-outgoing-password-a11y = Wachtwoord, Uitgaand (SMTP)

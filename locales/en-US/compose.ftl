@@ -168,3 +168,19 @@ compose-answer-reply = Reply
 compose-answer-reply-all = Reply all
 compose-answer-forward = Forward
 compose-answer-tip = Reply, reply all or forward
+
+# Said only to screen readers: the message's text field, the formatting toolbar, the
+# button that takes a recipient off ({ $address } is their address), the list of attached
+# files, the list of address suggestions, and the signature's and the quoted message's
+# parts of the editor.
+compose-body-a11y = Message
+compose-toolbar-a11y = Formatting
+compose-remove-recipient-a11y = Remove { $address }
+compose-attachments-a11y = Attachments
+compose-suggestions-a11y = Suggestions
+compose-signature-a11y = Signature
+compose-quoted-a11y = Quoted message
+# Said to a screen reader as the address suggestions' highlighted one changes: the person's
+# name and address (or the address alone), and its place in the list.
+compose-suggestion-a11y = { $name }, { $address }, { $position } of { $count }
+compose-suggestion-address-a11y = { $address }, { $position } of { $count }

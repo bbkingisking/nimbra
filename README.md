@@ -56,16 +56,18 @@
 
 ## Features
 
-- **Fast by nature.** Native Rust drawn on the GPU, no Electron. It opens straight into your mail.
-- **One key for everything.** `E` done, `H` snooze, `R` reply, `/` search, and `⌘K` finds any action.
-- **Every account in one inbox.** Gmail, Microsoft, IMAP and JMAP, with one search across them all.
-- **Spaces.** Group your accounts into Work, Personal and more, each with its own inbox, search and From menu, and switch with a swipe or a key.
-- **Split inbox.** Gmail's Primary, Updates, Promotions and Social, each with its own count.
-- **Snooze and reminders,** undo send and send later, on every account.
-- **Your mail stays on your computer,** encrypted, and works offline.
-- **Works with your assistant.** Claude, Cursor or any MCP app, in the accounts you allow.
+- **Fast by nature.** Native Rust on the GPU, no Electron.
+- **One key for everything.** `E` done, `H` snooze, `R` reply, `⌘K` any action.
+- **Every account, one inbox.** Gmail, Microsoft, IMAP and JMAP, one search.
+- **[Spaces](https://nimbra.me/spaces).** Work, Personal and more, each with its own inbox.
+- **Split inbox.** Primary, Updates, Promotions and Social, each with a count.
+- **Snooze, reminders,** undo send and send later.
+- **Private.** Your mail stays on your computer, encrypted, offline too.
+- **[AI writing help](https://nimbra.me/ai).** With the model you choose, off until you want it.
+- **[Assistants](https://nimbra.me/assistants).** Claude, Cursor or any MCP app, in the accounts you allow.
 - **Light and dark,** with emails darkened to match.
 - **Speaks your language,** following your system's.
+- **[Accessible to everyone](https://nimbra.me/accessibility).** Screen readers and the keyboard, everywhere.
 
 [Everything it does](docs/guide.md#features)
 

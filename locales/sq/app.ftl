@@ -60,6 +60,7 @@ app-list-changed = Lista ndryshoi ndërkohë, prandaj nuk u bë asgjë.
 # { $whose } is the account’s address.
 app-other-sign-in-expired = Hyrja për { $whose } skadoi. Kaloni te ajo për t’u lidhur përsëri.
 app-another-sign-in-expired = Hyrja për një llogari tjetër skadoi. Kaloni te ajo për t’u lidhur përsëri.
+app-portable-unguarded = Nimbra nuk mundi t’i mbajë dosjet e veta në këtë disk vetëm për ju. Të tjerët që përdorin këtë PC mund t’i hapin dhe t’i ndryshojnë.
 app-microsoft-expired = Hyrja juaj me Microsoft skadoi. Hyni përsëri për të vazhduar.
 app-password-refused = Serveri nuk e pranon më fjalëkalimin e kësaj llogarie. Hyni përsëri për të vazhduar.
 app-token-refused = Serveri nuk e pranon më tokenin API të kësaj llogarie. Hyni përsëri për të vazhduar.
@@ -264,3 +265,8 @@ app-cooldown-now = Po riprovohet…
 # The notification when that starts.
 app-cooldown-title = Sinkronizimi u pezullua
 app-cooldown-body = { $account } arriti kufirin e shërbimit të vet të postës. Nimbra riprovon vetë pas { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Biseda

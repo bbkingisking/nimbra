@@ -5,6 +5,7 @@
 
 use super::super::spaces::{DraggedSpace, space_chip};
 use super::*;
+use gpui::Role;
 
 /// An account being dragged: within its Space's card to another place, or onto another
 /// Space's card.
@@ -221,7 +222,10 @@ fn place(
                 .right_0()
                 .opacity(empty)
                 .child(crate::glide::measure(ACCOUNTS, key))
-                .child(empty_line(t)),
+                // Read only while it shows (its card has no account).
+                .child(empty_line(t).id("space-empty").when(empty > 0.5, |d| {
+                    d.role(Role::Label).aria_label(t!("settings-spaces-empty"))
+                })),
         )
         .into_any_element()
 }
@@ -336,6 +340,9 @@ impl SettingsWindow {
             out.push(
                 div()
                     .id("space-cards")
+                    // The Spaces, a list of cards, each headed by its Space's name.
+                    .role(Role::List)
+                    .aria_label(t!("settings-tab-spaces"))
                     .flex()
                     .flex_col()
                     .gap(dp(PAGE_GAP))
@@ -352,7 +359,13 @@ impl SettingsWindow {
                     .into_any_element(),
             );
         } else {
-            out.push(meta(t!("settings-spaces-lede"), t.text2).into_any_element());
+            out.push(
+                meta(t!("settings-spaces-lede"), t.text2)
+                    .id("spaces-lede")
+                    .role(Role::Paragraph)
+                    .aria_label(t!("settings-spaces-lede"))
+                    .into_any_element(),
+            );
             out.push(super::settings_spaces_intro::illustration(t, width));
             out.push(super::settings_spaces_intro::points(t, width));
         }
@@ -374,13 +387,17 @@ impl SettingsWindow {
             None,
         )
         .id("space-new")
+        .a11y_button(t!("spaces-new"))
         .debug_selector(|| "settings-space-new".into())
         .stop(self.stops.get("space-new", cx), t)
         .on_click(cx.listener(|this, _, _, cx| this.open_space_sheet_here(None, cx)));
         out.push(if with_spaces {
             div().flex().child(new_space).into_any_element()
         } else {
-            let note = meta(t!("settings-spaces-new-note"), t.text3);
+            let note = meta(t!("settings-spaces-new-note"), t.text3)
+                .id("spaces-new-note")
+                .role(Role::Label)
+                .aria_label(t!("settings-spaces-new-note"));
             let actions = div()
                 .id("spaces-actions")
                 .debug_selector(|| "spaces-actions".into())
@@ -491,6 +508,7 @@ impl SettingsWindow {
             .cloned()
             .collect();
         let photos = n.photos.clone();
+        let n_spaces = n.settings.spaces.len();
         let muted = n.settings.muted_spaces.contains(&space.id);
         let mut detail = t!("settings-spaces-count", n = accounts.len()).to_string();
         if muted {
@@ -559,6 +577,7 @@ impl SettingsWindow {
                     )
                     .label(),
                 )
+                .aria_description(space.name.clone())
                 .tooltip(tip(t.dark, t!("spaces-edit-title"), ""))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.open_space_sheet_here(Some(id.clone()), cx)
@@ -581,6 +600,7 @@ impl SettingsWindow {
                     )
                     .label(),
                 )
+                .aria_description(space.name.clone())
                 .tooltip(tip(t.dark, t!("spaces-menu-delete"), ""))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.confirm_space_delete = Some(id.clone());
@@ -624,6 +644,12 @@ impl SettingsWindow {
         let key = crate::glide::key_of(&space.id);
         let header = div()
             .id(("space-header", i))
+            // The card's heading: its Space's name, how many accounts (and muted, or off
+            // the badge) as its description.
+            .role(Role::Heading)
+            .aria_level(3)
+            .aria_label(space.name.clone())
+            .aria_description(detail.clone())
             .flex()
             .items_center()
             .child(div().flex_1().min_w(dp(0.)).child(header_look()))
@@ -726,6 +752,10 @@ impl SettingsWindow {
         let ring = 1.5;
         let card = div()
             .id(("space-card-body", i))
+            .role(Role::ListItem)
+            .aria_label(space.name.clone())
+            .aria_position_in_set(i + 1)
+            .aria_size_of_set(n_spaces)
             .m(dp(-ring))
             .rounded(dp(14. + ring))
             .border(dp(ring))
@@ -860,6 +890,11 @@ impl SettingsWindow {
         let list = accounts_list(space);
         let row = div()
             .id(("space-account", i * 1000 + k))
+            // An account in the card: its name, its address after it. Dragged with the
+            // pointer only; a screen reader moves it with the account's Space field.
+            .role(Role::Label)
+            .aria_label(account.shown_name().to_string())
+            .aria_description(account.email.clone())
             .debug_selector(move || format!("space-account-{i}-{k}"))
             .relative()
             .flex_none()
@@ -923,6 +958,7 @@ impl SettingsWindow {
             .unwrap_or_default();
         let danger = div()
             .id("confirm-delete-space")
+            .a11y_button(t!("spaces-delete-confirm"))
             .flex()
             .flex_none()
             .items_center()
@@ -939,6 +975,10 @@ impl SettingsWindow {
         Some(
             div()
                 .id("delete-space-scrim")
+                // It has the keyboard while it is up: the dialog a screen reader hears.
+                .role(Role::AlertDialog)
+                .aria_label(t!("spaces-delete-title", name = name.clone()))
+                .aria_description(t!("spaces-delete-detail", first = first.clone()))
                 .absolute()
                 .inset_0()
                 .flex()
@@ -964,7 +1004,6 @@ impl SettingsWindow {
                 .child(
                     div()
                         .id("delete-space")
-                        .role(gpui::Role::AlertDialog)
                         .w(dp(400.))
                         .max_w(gpui::relative(0.9))
                         .flex()
@@ -1005,6 +1044,7 @@ impl SettingsWindow {
                                         None,
                                     )
                                     .id("cancel-delete-space")
+                                    .a11y_button(t!("settings-cancel"))
                                     .map(|b| self.dialog_button(b, 0, t))
                                     .press_soft()
                                     .on_click(
@@ -1147,6 +1187,7 @@ impl SettingsWindow {
             super::super::spaces::space_key_text(0),
             super::super::spaces::space_key_text(8),
         );
+        let intro = t!("settings-spaces-intro-short", first = first, last = last);
         div()
             .id("spaces-intro")
             .flex()
@@ -1154,12 +1195,12 @@ impl SettingsWindow {
             .gap(dp(14.))
             .child(capsule)
             .child(
-                meta(
-                    t!("settings-spaces-intro-short", first = first, last = last),
-                    t.text2,
-                )
-                .flex_1()
-                .min_w(dp(0.)),
+                meta(intro.clone(), t.text2)
+                    .id("spaces-intro-text")
+                    .role(Role::Label)
+                    .aria_label(intro)
+                    .flex_1()
+                    .min_w(dp(0.)),
             )
             .into_any_element()
     }
@@ -1191,6 +1232,11 @@ impl SettingsWindow {
         let account = account.to_string();
         let field = div()
             .id(id)
+            // A pop-up list of the Spaces, the one the account is in as its value.
+            .role(Role::ComboBox)
+            .aria_label(t!("settings-account-space"))
+            .aria_description(t!("settings-account-space-detail"))
+            .aria_value(current.name.clone())
             .stop(self.stops.get(id, cx), t)
             .relative()
             .flex()

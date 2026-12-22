@@ -47,3 +47,8 @@ queue-footer-cancel = Avbryt stopper det som er igjen.
 queue-footer-undo = Angre tilbakestiller alle { $n }.
 queue-ago-now = akkurat nå
 queue-ago-minutes = for { $n } min siden
+
+queue-item-waiting-a11y = Venter
+queue-item-sending-a11y = Pågår
+queue-item-done-a11y = Ferdig
+queue-item-failed-a11y = Mislyktes

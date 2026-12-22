@@ -250,3 +250,9 @@ reading-source-truncated = Es werden die ersten 256 KB angezeigt, damit die Ansi
 reading-source-too-large = Diese Nachricht ist größer als 10 MB und wurde nicht in die Zwischenablage kopiert. Nutze stattdessen Quelltext speichern.
 reading-source-copied = Quelltext kopiert
 reading-source-saved = { $name } gespeichert
+
+## For screen readers (VoiceOver, Narrator, Orca)
+
+reading-message-a11y = Nachricht von { $sender }, { $when }
+reading-attachments-a11y = Anhänge
+reading-labels-a11y = Labels

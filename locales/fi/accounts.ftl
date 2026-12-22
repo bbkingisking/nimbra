@@ -173,3 +173,9 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = Käytä nimeä { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Luota tähän varmenteeseen
+accounts-incoming-port-a11y = Portti, Saapuva (IMAP)
+accounts-outgoing-port-a11y = Portti, Lähtevä (SMTP)
+accounts-incoming-security-a11y = Suojaus, Saapuva (IMAP)
+accounts-outgoing-security-a11y = Suojaus, Lähtevä (SMTP)
+accounts-outgoing-user-name-a11y = Käyttäjänimi, Lähtevä (SMTP)
+accounts-outgoing-password-a11y = Salasana, Lähtevä (SMTP)

@@ -47,3 +47,8 @@ queue-footer-cancel = Annuleer stopt wat nog over is.
 queue-footer-undo = Ongedaan maken draait alle { $n } terug.
 queue-ago-now = zojuist
 queue-ago-minutes = { $n } min geleden
+
+queue-item-waiting-a11y = Wachtend
+queue-item-sending-a11y = Bezig
+queue-item-done-a11y = Klaar
+queue-item-failed-a11y = Mislukt

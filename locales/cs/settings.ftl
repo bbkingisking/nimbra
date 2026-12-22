@@ -20,6 +20,7 @@ settings-tab-assistants = Asistenti MCP
 settings-tab-shortcuts = Zkratky
 settings-tab-about = O aplikaci
 settings-tab-diagnostics = Diagnostika
+settings-sections-a11y = Sekce nastavení
 
 settings-cancel = Zrušit
 
@@ -45,6 +46,86 @@ settings-diagnostics-copy = Kopírovat
 settings-diagnostics-copied = Zkopírováno. Vlož to do zprávy pro { $address } nebo do hlášení na GitHubu.
 settings-diagnostics-log = Zobrazit soubor protokolu
 settings-diagnostics-refresh = Obnovit
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Zpráva o tom, jak se Nimbře daří, která pomůže s problémem, jako je účet, který se nedokončí načítat. Vytvoří se na tomto počítači a nikam neodejde, dokud ji neodešleš nebo nezkopíruješ.
+settings-diagnostics-private = Adresy, hesla a přihlášení jsou skryté a není v ní žádná tvá pošta.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Zpráva vytvořena
+settings-diagnostics-mailbox = Zobrazená schránka
+settings-diagnostics-state-sample = Ukázková pošta
+settings-diagnostics-state-signed-out = Odhlášeno
+settings-diagnostics-state-signing-in = Přihlašování
+settings-diagnostics-state-loading = Načítání
+settings-diagnostics-state-loaded = Načteno
+settings-diagnostics-state-failed = Selhalo
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Čeká na server, { $count } pokus
+        [few] Čeká na server, { $count } pokusy
+        [many] Čeká na server, { $count } pokusu
+       *[other] Čeká na server, { $count } pokusů
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Zatím žádné účty
+settings-diagnostics-shown = Zobrazený
+settings-diagnostics-all-kept = Vše uloženo
+settings-diagnostics-downloading = Stahování
+settings-diagnostics-paused = Pozastaveno
+settings-diagnostics-stopped = Zastaveno
+settings-diagnostics-not-started = Nezahájeno
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } konverzace
+        [few] { $count } konverzace
+        [many] { $count } konverzace
+       *[other] { $count } konverzací
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = až do: { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Poslední chyba: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Čeká na odeslání
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } změna
+        [few] { $count } změny
+        [many] { $count } změny
+       *[other] { $count } změn
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Zastaveno jednou
+        [few] Zastaveno { $count }krát po sobě
+        [many] Zastaveno { $count }krát po sobě
+       *[other] Zastaveno { $count }krát po sobě
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Poslední pokus: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Protokol
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } řádek
+        [few] { $count } řádky
+        [many] { $count } řádku
+       *[other] { $count } řádků
+    }
+settings-diagnostics-no-log = Na tomto systému není žádný protokol.
+settings-diagnostics-log-empty = Protokol je prázdný.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Zalamovat řádky
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Vymazat protokol
+settings-diagnostics-clear-title = Vymazat protokol?
+settings-diagnostics-clear-detail = Protokol Nimbry na tomto počítači se vyprázdní a nové řádky začnou od teď. Tuto akci nelze vrátit.
+settings-diagnostics-clear-confirm = Vymazat
+settings-diagnostics-clear-failed = Protokol se nepodařilo vymazat.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -185,9 +266,15 @@ settings-custom-low-contrast = Některý text může být na svém pozadí špat
 settings-custom-send = Odeslat
 settings-interface-size = Velikost rozhraní
 settings-interface-size-detail = Vše v oknech Nimbry ({ -alt }{ -mod }+ a { -alt }{ -mod }−)
+settings-follow-text-size = Řídit se velikostí textu systému
+settings-follow-text-size-detail = Velikost rozhraní roste s velikostí textu nastavenou v systémových předvolbách zpřístupnění
 settings-text-size = Velikost textu pošty
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = Text tvých e-mailů: { $size } ({ -mod }+ a { -mod }−)
+settings-contrast = Kontrast
+settings-contrast-detail = Zvýšený kreslí text a okraje výrazněji. Systém se řídí systémovými předvolbami zpřístupnění.
+settings-contrast-system = Systém
+settings-contrast-increased = Zvýšený
 settings-scrollbars = Zobrazit posuvníky
 settings-scrollbars-detail = Pruh vedle každého seznamu a e-mailu, který se posouvá: ukáže, kde jsi, a tažením se posuneš.
 settings-app-icon = Ikona aplikace
@@ -244,7 +331,9 @@ settings-text-size-named = Velikost textu: { $size }
 settings-text-size-back-to-default = Zpět na výchozí
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = Automatická
+settings-app-icon-nimbra-light = Nimbra světlá
+settings-app-icon-nimbra-dark = Nimbra tmavá
 settings-app-icon-daybreak = Úsvit
 settings-app-icon-borealis = Polární záře
 settings-app-icon-ember = Žhavé uhlíky
@@ -378,6 +467,7 @@ settings-signature-delete = Smazat podpis
 settings-signature-text = Text
 settings-signature-html = HTML
 settings-signature-preview = Náhled
+settings-signature-mode-a11y = Formát podpisu
 settings-signature-text-hint = Formátování jako ve zprávě: { -mod }B, { -mod }I, { -mod }U a { -mod }K pro odkazy.
 settings-signature-html-hint = Skripty, formuláře a nebezpečné odkazy se při uložení odstraní.
 settings-signature-preview-hint = Obrázky se ukládají na { $os ->
@@ -509,6 +599,10 @@ settings-sound-hear = Poslechnout
 settings-notification-pictures = Zobrazovat obrázky odesílatelů
 settings-notification-buttons = Tlačítka oznámení
 settings-badge = Odznak na ikoně aplikace
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Zobrazovat počet nepřečtených v řádku nabídek
+settings-menu-bar-count-off = Pro použití zapni Zobrazovat Nimbru v řádku nabídek v části Obecné.
 settings-badge-counts = Počty v odznaku
 settings-badge-spaces = Prostory v odznaku
 
@@ -800,6 +894,7 @@ settings-assistants-did-mailboxes = { $name }: vypsány schránky
 settings-assistants-did-list = { $name }: vypsány konverzace
 settings-assistants-did-search = { $name }: prohledána tvá pošta
 settings-assistants-did-read = { $name }: přečtena konverzace
+settings-assistants-did-open = { $name }: zjištěno, co máte otevřené
 settings-assistants-did-attachments = { $name }: prohlédnuty přílohy
 settings-assistants-did-change = { $name }: uspořádány konverzace
 settings-assistants-did-draft = { $name }: napsán koncept
@@ -861,3 +956,4 @@ settings-smime-keychain = Certifikát se nepodařilo uložit { $os ->
     }.
 settings-attachment-reminder = Připomínka přílohy
 settings-attachment-reminder-detail = Před odesláním se zeptá, když zpráva zmiňuje přílohu, ale žádnou nemá.
+settings-compose-in-window = Otevírat nové zprávy a odpovědi v novém okně

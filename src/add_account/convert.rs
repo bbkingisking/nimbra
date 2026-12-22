@@ -644,17 +644,28 @@ mod tests {
         .join()
         .unwrap();
         drop(cleanup);
+        // Let go, the lock can still be held for a moment: a process another test starts
+        // meanwhile shares this one's open files until it runs its program (fork, then
+        // exec), and a lock goes with the open file.
+        let settled = || {
+            let mut claim = claim_for_switch(&dir);
+            for _ in 0..200 {
+                if claim.as_ref().err() != Some(&JournalError::Busy) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                claim = claim_for_switch(&dir);
+            }
+            claim
+        };
         // An unconfirmed rollback left its journal. Only launch may resolve it.
-        assert_eq!(
-            claim_for_switch(&dir).unwrap_err(),
-            JournalError::Unresolved
-        );
+        assert_eq!(settled().unwrap_err(), JournalError::Unresolved);
         assert_eq!(
             std::fs::read(&journal).unwrap(),
             br#"{"old":"ab","new":"ef"}"#
         );
         std::fs::remove_file(journal).unwrap();
-        assert!(claim_for_switch(&dir).is_ok());
+        assert!(settled().is_ok());
         std::fs::remove_file(dir.join("conversion.lock")).unwrap();
         std::fs::remove_dir(dir).unwrap();
     }

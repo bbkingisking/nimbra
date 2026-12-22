@@ -60,6 +60,7 @@ app-list-changed = Тим часом список змінився, тож ні�
 # { $whose } is the account’s address.
 app-other-sign-in-expired = Термін дії входу для { $whose } минув. Перейдіть до нього, щоб підключитися знову.
 app-another-sign-in-expired = Термін дії входу для іншого облікового запису минув. Перейдіть до нього, щоб підключитися знову.
+app-portable-unguarded = Nimbra не вдалося закрити свої папки на цьому диску від інших. Інші користувачі цього комп’ютера можуть відкривати та змінювати їх.
 app-microsoft-expired = Термін дії вашого входу Microsoft минув. Увійдіть знову, щоб продовжити.
 app-password-refused = Сервер більше не приймає пароль цього облікового запису. Увійдіть знову, щоб продовжити.
 app-token-refused = Сервер більше не приймає токен API цього облікового запису. Увійдіть знову, щоб продовжити.
@@ -275,3 +276,8 @@ app-cooldown-now = Повторна спроба…
 # The notification when that starts.
 app-cooldown-title = Синхронізацію призупинено
 app-cooldown-body = { $account } досяг ліміту своєї поштової служби. Nimbra сама повторить спробу через { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Розмови

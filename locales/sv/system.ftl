@@ -93,7 +93,7 @@ system-login-item-save-failed = Det gick inte att spara inloggningsobjektet.
 system-mail-app-not-installed = Nimbra är inte installerat för det här skrivbordet.
 system-mail-app-failed = Det gick inte att göra Nimbra till standardapp för e-post.
 
-# Windows: what the taskbar button's badge says to a screen reader; $n is the unread count.
+# Windows: what the taskbar button's badge says to a screen reader; macOS: the menu bar icon's tooltip, under Nimbra. $n is the unread count.
 system-taskbar-unread = { $n } olästa
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.

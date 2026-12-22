@@ -18,6 +18,7 @@ sidebar-offline-detail = Muutokset säilytetään ja lähetetään, kun yhteys p
 
 sidebar-search = Hae viesteistä
 sidebar-clear-search = Tyhjennä haku
+sidebar-tree-a11y = Postilaatikot
 
 ## Section titles, drawn in capitals
 

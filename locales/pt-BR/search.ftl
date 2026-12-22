@@ -57,3 +57,13 @@ search-hint-account = Conta
 search-hint-close = Fechar
 search-trash-and-spam = Lixeira e spam
 search-trash-and-spam-tip = Buscar também na lixeira e no spam
+
+# For screen readers: the search panel and its field, its list of results, and how many
+# conversations it lists, said as it changes.
+search-a11y = Buscar nos e-mails
+search-results-a11y = Resultados
+search-count-a11y =
+    { $n ->
+        [one] { $n } conversa encontrada
+       *[other] { $n } conversas encontradas
+    }

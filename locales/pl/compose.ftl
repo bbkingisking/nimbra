@@ -152,3 +152,19 @@ compose-answer-reply = Odpowiedz
 compose-answer-reply-all = Odpowiedz wszystkim
 compose-answer-forward = Przekaż dalej
 compose-answer-tip = Odpowiedz, odpowiedz wszystkim lub przekaż dalej
+
+# Said only to screen readers: the message's text field, the formatting toolbar, the
+# button that takes a recipient off ({ $address } is their address), the list of attached
+# files, the list of address suggestions, and the signature's and the quoted message's
+# parts of the editor.
+compose-body-a11y = Wiadomość
+compose-toolbar-a11y = Formatowanie
+compose-remove-recipient-a11y = Usuń { $address }
+compose-attachments-a11y = Załączniki
+compose-suggestions-a11y = Podpowiedzi
+compose-signature-a11y = Podpis
+compose-quoted-a11y = Cytowana wiadomość
+# Said to a screen reader as the address suggestions' highlighted one changes: the person's
+# name and address (or the address alone), and its place in the list.
+compose-suggestion-a11y = { $name }, { $address }, { $position } z { $count }
+compose-suggestion-address-a11y = { $address }, { $position } z { $count }

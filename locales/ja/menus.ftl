@@ -126,3 +126,12 @@ palette-hint-close = 閉じる
 menu-message-view-source = ソースを表示
 palette-view-source = ソースを表示
 palette-copy-source = ソースをコピー
+
+# For screen readers: the command palette, its list of rows, and how many rows the words
+# found, said as it changes.
+palette-a11y = コマンドパレット
+palette-results-a11y = 結果
+palette-count-a11y =
+    { $n ->
+       *[other] { $n }件の一致
+    }

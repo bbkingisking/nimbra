@@ -135,3 +135,26 @@ list-drag-other-account = Ces conversations appartiennent à un autre compte.
 list-drag-already-in-inbox = Déjà dans la boîte de réception.
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = Moi
+
+## Screen readers
+
+list-filters-a11y = Filtre
+list-row-a11y = { $sender }, { $subject }, { $time }
+list-row-unread-a11y = Non lue
+list-row-starred-a11y = Suivie
+list-row-more-people-a11y =
+    { $n ->
+        [one] { $sender } et { $n } autre
+       *[other] { $sender } et { $n } autres
+    }
+list-row-snoozed-a11y = Reportée jusqu’à { $when }
+list-row-reminder-a11y = Revient { $when } si personne ne répond
+list-row-messages-a11y =
+    { $n ->
+        [one] { $n } message
+       *[other] { $n } messages
+    }
+list-row-invite-a11y = Invitation
+list-row-attachments-a11y = Pièces jointes
+list-loading-a11y = Chargement du courrier
+list-loading-more-a11y = Chargement d’autres conversations

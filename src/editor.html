@@ -144,42 +144,42 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
 </head>
 <body>
 <div id="wrap">
-  <div id="editor" contenteditable="true" spellcheck="true" autocorrect="off" writingsuggestions="false" data-placeholder="__BODY_PLACEHOLDER__"></div>
-  <div id="source" contenteditable="plaintext-only" spellcheck="false" autocorrect="off" autocapitalize="off" writingsuggestions="false" data-placeholder="__SOURCE_PLACEHOLDER__"></div>
+  <div id="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="__BODY_LABEL__" aria-placeholder="__BODY_PLACEHOLDER__" spellcheck="true" autocorrect="off" writingsuggestions="false" data-placeholder="__BODY_PLACEHOLDER__"></div>
+  <div id="source" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="__SOURCE_PLACEHOLDER__" spellcheck="false" autocorrect="off" autocapitalize="off" writingsuggestions="false" data-placeholder="__SOURCE_PLACEHOLDER__"></div>
   <button id="sighandle" title="__SIGNATURE_TIP__"><span class="dash"></span><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5 5 6.5 8 3.5"/></svg><span class="label">__SIGNATURE_ADD__</span></button>
-  <div id="sigbox"><div id="signature" contenteditable="true" spellcheck="true" autocorrect="off" writingsuggestions="false"></div><button id="sigchip" title="__SIGNATURE_TIP__"><span class="name"></span><span class="edited">__SIGNATURE_EDITED__</span><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button></div>
+  <div id="sigbox"><div id="signature" contenteditable="true" role="textbox" aria-multiline="true" aria-label="__SIGNATURE_LABEL__" spellcheck="true" autocorrect="off" writingsuggestions="false"></div><button id="sigchip" title="__SIGNATURE_TIP__"><span class="name"></span><span class="edited">__SIGNATURE_EDITED__</span><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button></div>
   <button id="more" title="__QUOTE_TIP__">•••</button>
-  <div id="quote" contenteditable="true" spellcheck="true" autocorrect="off" writingsuggestions="false"></div>
+  <div id="quote" contenteditable="true" role="textbox" aria-multiline="true" aria-label="__QUOTE_LABEL__" spellcheck="true" autocorrect="off" writingsuggestions="false"></div>
 </div>
 <div id="linkpop"><span>__LINK_GO__</span><a id="linkurl" href="#"></a><span class="sep">|</span><button id="linkchange">__LINK_CHANGE__</button><span class="sep">|</span><button id="linkremove">__LINK_REMOVE__</button></div>
 <div id="dropcaret"></div>
 <div id="textcaret"></div>
 <div id="imgframe"><i class="nw"></i><i class="ne"></i><i class="sw"></i><i class="se"></i></div>
 <div id="imgbar"><button data-size="small">__IMAGE_SMALL__</button><span class="sep">|</span><button data-size="fit">__IMAGE_FIT__</button><span class="sep">|</span><button data-size="original">__IMAGE_ORIGINAL__</button><span class="sep">|</span><button data-size="full">__IMAGE_FULL__</button><span class="sep">|</span><span id="imgplace"><button data-beside="__IMAGE_BESIDE__" data-inline="__IMAGE_INLINE__"></button><span class="sep">|</span></span><button id="imgalt" data-add="__IMAGE_ALT__" data-edit="__IMAGE_ALT_EDIT__">__IMAGE_ALT__</button><span class="sep">|</span><button id="imgremove">__IMAGE_REMOVE__</button></div>
-<div id="fontmenu" class="menu">
+<div id="fontmenu" class="menu" role="menu" aria-label="__MENU_FONT__">
   <button data-font="Arial, Helvetica, sans-serif" style="font-family: Arial, Helvetica, sans-serif">__FONT_SANS__</button>
   <button data-font="'Times New Roman', Times, serif" style="font-family: 'Times New Roman', Times, serif">__FONT_SERIF__</button>
   <button data-font="'Courier New', Courier, monospace" style="font-family: 'Courier New', Courier, monospace">__FONT_FIXED__</button>
   <button data-font="'Arial Black', Arial, sans-serif" style="font-family: 'Arial Black', Arial, sans-serif">__FONT_WIDE__</button>
   <button data-font="'Arial Narrow', Arial, sans-serif" style="font-family: 'Arial Narrow', Arial, sans-serif">__FONT_NARROW__</button>
 </div>
-<div id="sizemenu" class="menu">
+<div id="sizemenu" class="menu" role="menu" aria-label="__MENU_SIZE__">
   <button data-size="1" style="font-size: x-small">__SIZE_SMALL__</button>
   <button data-size="3" style="font-size: 15px">__SIZE_NORMAL__</button>
   <button data-size="4" style="font-size: large">__SIZE_LARGE__</button>
   <button data-size="6" style="font-size: xx-large; line-height: 1.2">__SIZE_HUGE__</button>
 </div>
-<div id="colormenu" class="menu">
+<div id="colormenu" class="menu" role="menu" aria-label="__MENU_COLOR__" data-names="__COLOR_GRAY__|__COLOR_RED__|__COLOR_ORANGE__|__COLOR_YELLOW__|__COLOR_GREEN__|__COLOR_TEAL__|__COLOR_BLUE__|__COLOR_PURPLE__|__COLOR_PINK__">
   <div><div class="title">__COLOR_BACK__<button class="reset" data-reset="hiliteColor" title="__COLOR_DEFAULT__"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M22 2 2 22"/></svg></button></div><div class="grid" data-command="hiliteColor"></div></div>
   <div><div class="title">__COLOR_TEXT__<button class="reset" data-reset="foreColor" title="__COLOR_DEFAULT__"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M22 2 2 22"/></svg></button></div><div class="grid" data-command="foreColor"></div></div>
 </div>
-<div id="alignmenu" class="menu">
+<div id="alignmenu" class="menu" role="menu" aria-label="__MENU_ALIGN__">
   <button data-align="justifyLeft" title="__ALIGN_LEFT__"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 5H3M15 12H3M17 19H3"/></svg></button>
   <button data-align="justifyCenter" title="__ALIGN_CENTER__"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 5H3M17 12H7M19 19H5"/></svg></button>
   <button data-align="justifyRight" title="__ALIGN_RIGHT__"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 5H3M21 12H9M21 19H7"/></svg></button>
 </div>
-<div id="linkbar"><input id="url" placeholder="__LINK_PLACEHOLDER__" autocomplete="off" spellcheck="false"></div>
-<div id="altbar"><input id="alt" placeholder="__IMAGE_ALT_PLACEHOLDER__" autocomplete="off"></div>
+<div id="linkbar"><input id="url" aria-label="__LINK_PLACEHOLDER__" placeholder="__LINK_PLACEHOLDER__" autocomplete="off" spellcheck="false"></div>
+<div id="altbar"><input id="alt" aria-label="__IMAGE_ALT__" placeholder="__IMAGE_ALT_PLACEHOLDER__" autocomplete="off"></div>
 <script nonce="__NONCE__">
 (() => {
   const editor = document.getElementById('editor');
@@ -219,6 +219,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     full: ['cmd-shift-f', 'ctrl-shift-f'], bold: ['cmd-b', 'ctrl-b'],
     italic: ['cmd-i', 'ctrl-i'], underline: ['cmd-u', 'ctrl-u'], link: ['cmd-k', 'ctrl-k'],
     plain: ['cmd-shift-v', 'alt-cmd-shift-v', 'ctrl-shift-v'], ai: ['cmd-j', 'ctrl-j'],
+    discard: ['cmd-shift-backspace', 'ctrl-shift-backspace'],
   };
   const NAMES = {
     enter: 'enter', backspace: 'backspace', delete: 'delete', tab: 'tab', ' ': 'space',
@@ -251,10 +252,16 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   // The toolbar's formatting, kept from inline styles: colours, font, size, alignment and
   // indents. Nothing that could load (a url) is.
   const STYLE = /^(color|background-color|font-(family|size|weight|style)|text-align|text-decoration(-line)?|(margin|padding)(-(top|right|bottom|left))?|border(-(top|right|bottom|left))?(-(width|style|color))?)$/;
-  function keepStyle(from, to) {
+  // A draft's own layout (Edit draft): its tables, with their sizes, colours, borders and
+  // corners, so what was saved goes out as it was. Pasted or dropped HTML still comes in
+  // plain, and nothing kept can load (no `background` picture, no url).
+  const LAYOUT = new Set(['TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TD', 'TH', 'CAPTION', 'COLGROUP', 'COL']);
+  const LAYOUT_ATTR = ['width', 'height', 'align', 'valign', 'bgcolor', 'border', 'cellpadding', 'cellspacing', 'colspan', 'rowspan', 'span'];
+  const LAYOUT_STYLE = /^(border(-(top|bottom)-(left|right))?-radius|(min-|max-)?(width|height)|line-height|vertical-align|border-(collapse|spacing)|table-layout|white-space)$/;
+  function keepStyle(from, to, layout = false) {
     for (const name of Array.from(from.style || [])) {
       const value = from.style.getPropertyValue(name);
-      if (STYLE.test(name) && !/url\(|expression|image-set|\\/i.test(value)) to.style.setProperty(name, value);
+      if ((STYLE.test(name) || (layout && LAYOUT_STYLE.test(name))) && !/url\(|expression|image-set|\\/i.test(value)) to.style.setProperty(name, value);
     }
     if (to.tagName !== 'FONT') return;
     const [face, size, color] = ['face', 'size', 'color'].map((a) => from.getAttribute(a));
@@ -287,7 +294,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     const rows = table.rows;
     return rows && rows.length === 1 && rows[0].cells.length === 2 ? Array.from(rows[0].cells) : null;
   }
-  function clean(html) {
+  function clean(html, layout = false) {
     // An inert document: nothing in it runs or loads while it is parsed.
     const doc = document.implementation.createHTMLDocument('');
     doc.body.innerHTML = html;
@@ -331,11 +338,18 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
         } else if (node.nodeType === 1 && !DROP.has(node.tagName)) {
           const href = node.tagName === 'A' ? safeHref(node.getAttribute('href')) : null;
           // A link to anywhere else keeps its text but stops being a link.
-          if (KEEP.has(node.tagName) && (node.tagName !== 'A' || href)) {
+          const table = layout && LAYOUT.has(node.tagName);
+          if ((KEEP.has(node.tagName) || table) && (node.tagName !== 'A' || href)) {
             const el = document.createElement(node.tagName);
             if (href) el.setAttribute('href', href);
             if (node.tagName === 'DIV' && node.classList.contains('sig')) el.className = 'sig';
-            keepStyle(node, el);
+            if (table) {
+              for (const name of LAYOUT_ATTR) {
+                const value = (node.getAttribute(name) || '').trim();
+                if (/^[\w#%.]{1,32}$/.test(value)) el.setAttribute(name, value);
+              }
+            }
+            keepStyle(node, el, layout);
             walk(node, el);
             into.appendChild(el);
           } else {
@@ -367,21 +381,22 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   // dark theme): a red stays red.
   function readable(root = quote, least = root === quote ? 3 : 1.5) {
     root.querySelectorAll(`[${DIM}]`).forEach((el) => el.removeAttribute(DIM));
-    if (root === quote) clearLight();
+    if (root === quote || root === editor) clearLight(root);
     for (const el of root.querySelectorAll('*')) {
       const [one, two] = [lum(parseRgb(getComputedStyle(el).color)), lum(backOf(el))];
       if ((Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05) < least) el.setAttribute(DIM, '');
     }
   }
-  // A light box in the quote (a signature or a reply on a white table) on the dark theme
-  // takes the page around it, as the reader darkens it: only on screen, never sent. One on
-  // a colour the mail painted itself stays, as do brand colours, pictures and highlights.
+  // A light box in the quote (a signature or a reply on a white table), or in a draft's own
+  // layout, on the dark theme takes the page around it, as the reader darkens it: only on
+  // screen, never sent. One on a colour the mail painted itself stays, as do brand colours,
+  // pictures and highlights.
   const CLEAR = 'data-nimbra-clear';
-  function clearLight() {
-    quote.querySelectorAll(`[${CLEAR}]`).forEach((el) => el.removeAttribute(CLEAR));
-    const page = backOf(quote);
+  function clearLight(root) {
+    root.querySelectorAll(`[${CLEAR}]`).forEach((el) => el.removeAttribute(CLEAR));
+    const page = backOf(root);
     if (lum(page) > 0.24) return;
-    for (const el of quote.querySelectorAll('*')) {
+    for (const el of root.querySelectorAll('*')) {
       const style = getComputedStyle(el);
       const rgba = parseRgb(style.backgroundColor);
       if (!(rgba.length === 3 || rgba[3] > 0.5) || style.display === 'inline' || el.tagName === 'IMG') continue;
@@ -917,6 +932,9 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   // A table whose picture's cell lost its picture (taken out, or moved away) is no longer
   // a picture beside the text: its text goes back in line.
   function tidyBeside() {
+    // Only Settings' signature editor lays a picture beside the text: a draft's own tables
+    // in the composer stay as they are.
+    if (!sigPictures) return;
     for (const table of Array.from(editor.querySelectorAll('table'))) {
       const cells = besideCells(table);
       if (cells && cells[0].querySelector('img')) continue;
@@ -1184,12 +1202,34 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     'cc0000', 'e69138', 'f1c232', '6aa84f', '45818e', '3d85c6', '674ea7', 'a64d79',
     '990000', 'b45f06', 'bf9000', '38761d', '134f5c', '0b5394', '351c75', '741b47',
     '660000', '783f04', '7f6000', '274e13', '0c343d', '073763', '20124d', '4c1130'];
+  // For a screen reader, each swatch is named by its column's colour (the first row, the
+  // greys): the place in its group says which shade.
+  const COLOR_NAMES = document.getElementById('colormenu').dataset.names.split('|');
+  const ACROSS = 8;
   for (const grid of document.querySelectorAll('#colormenu .grid')) {
-    for (const hex of COLORS) {
+    const title = grid.previousElementSibling;
+    grid.setAttribute('role', 'group');
+    if (title) grid.setAttribute('aria-label', title.firstChild ? title.firstChild.textContent : '');
+    COLORS.forEach((hex, i) => {
       const swatch = document.createElement('button');
       swatch.style.background = '#' + hex;
       swatch.dataset.color = '#' + hex;
+      swatch.setAttribute('aria-label', COLOR_NAMES[i < ACROSS ? 0 : 1 + (i % ACROSS)] || '#' + hex);
       grid.appendChild(swatch);
+    });
+  }
+  // The menus' items, for a screen reader and the keys: a choice that is on or off, or (a
+  // colour's reset) a command; out of the Tab order, the arrows move between them.
+  for (const id of Object.values(MENUS)) {
+    for (const button of document.getElementById(id).querySelectorAll('button')) {
+      button.tabIndex = -1;
+      if (button.dataset.reset) {
+        button.setAttribute('role', 'menuitem');
+        button.setAttribute('aria-label', button.title);
+      } else {
+        button.setAttribute('role', 'menuitemradio');
+        if (button.title && !button.getAttribute('aria-label')) button.setAttribute('aria-label', button.title);
+      }
     }
   }
   let menuOpen = null;
@@ -1200,12 +1240,17 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     for (const id of Object.values(MENUS)) document.getElementById(id).classList.remove('open');
     menuOpen = null;
   }
+  // A menu opened from the keyboard gives the keys back to where the message was written.
+  function leaveMenu() {
+    closeMenus();
+    restore();
+  }
   const rgbHex = (css) => {
     const [r, g, b] = parseRgb(css || '');
     return r === undefined ? '' : '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
   };
   const family = (name) => (name || '').replace(/["']/g, '').split(',')[0].trim().toLowerCase();
-  function toggleMenu(name, x) {
+  function toggleMenu(name, x, keys) {
     const id = MENUS[name];
     if (!id) return;
     const reopen = menuClosed.name === name && Date.now() - menuClosed.at < 400;
@@ -1233,9 +1278,58 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       const now = rgbHex(document.queryCommandValue(grid.dataset.command === 'foreColor' ? 'foreColor' : 'backColor'));
       grid.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.color === now));
     }
+    for (const b of menu.querySelectorAll('[role="menuitemradio"]')) {
+      b.setAttribute('aria-checked', b.classList.contains('on') ? 'true' : 'false');
+    }
     menu.classList.add('open');
     menu.style.left = Math.max(4, Math.min(x, window.innerWidth - menu.offsetWidth - 4)) + 'px';
     menuOpen = name;
+    // Opened by a key on the toolbar's button: the keys go to the choice in effect.
+    if (keys) (menu.querySelector('button.on') || menu.querySelector('button')).focus();
+  }
+  // In a menu with the keys: ↑ and ↓ (← and → too) go through its items, and in a grid of
+  // colours ↑ and ↓ go a row; Home and End to the ends; Return or Space picks (the button's
+  // own click); Esc or Tab closes it, back in the message.
+  for (const id of Object.values(MENUS)) {
+    const menu = document.getElementById(id);
+    menu.addEventListener('keydown', (event) => {
+      const items = Array.from(menu.querySelectorAll('button'));
+      const at = items.indexOf(document.activeElement);
+      if (at < 0) return;
+      const inGrid = items[at].closest('.grid');
+      let to = null;
+      switch (event.key) {
+        case 'ArrowDown':
+          to = inGrid ? at + ACROSS : at + 1;
+          break;
+        case 'ArrowUp':
+          to = inGrid ? at - ACROSS : at - 1;
+          break;
+        case 'ArrowRight':
+          to = at + 1;
+          break;
+        case 'ArrowLeft':
+          to = at - 1;
+          break;
+        case 'Home':
+          to = 0;
+          break;
+        case 'End':
+          to = items.length - 1;
+          break;
+        case 'Escape':
+        case 'Tab':
+          event.preventDefault();
+          event.stopPropagation();
+          leaveMenu();
+          return;
+        default:
+          return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      items[Math.max(0, Math.min(items.length - 1, to))].focus();
+    });
   }
   // Lines written straight in the message (its first, before any Return) get a block of
   // their own, as the rest have, so `lineSizes` can size them. The selection is kept: its
@@ -1527,7 +1621,9 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       leavePreview();
       source.style.display = 'none';
       editor.style.display = 'block';
-      editor.replaceChildren(clean(html));
+      // The composer keeps a draft's tables; the signature editor only its picture beside
+      // the text (`besideTable`).
+      editor.replaceChildren(clean(html, !sigPictures));
       blank();
       readable(editor);
       // The quote block as it is sent. Its own styles stay out of the page; nothing in it
@@ -1602,12 +1698,15 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       shown.classList.add('reveal');
       shown.addEventListener('animationend', () => shown.classList.remove('reveal'), { once: true });
     },
-    placeholder(text) { editor.dataset.placeholder = String(text); },
+    placeholder(text) { editor.dataset.placeholder = String(text); editor.setAttribute('aria-placeholder', String(text)); },
+    // What a screen reader calls the editable text (the message's, unless set).
+    label(text) { editor.setAttribute('aria-label', String(text)); },
     theme(vars) {
       for (const [name, value] of Object.entries(vars)) {
         if (/^--[a-z]+$/.test(name)) document.documentElement.style.setProperty(name, String(value));
       }
       readable();
+      readable(editor);
     },
     // Writing help's answer (the app's own HTML, made from plain text and escaped) in
     // place of the selection it worked on. One step: Undo takes back exactly this.
@@ -1667,10 +1766,11 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     },
     exec(command) {
       if (command === 'link') return openLink();
-      // A menu under the toolbar ("menu:font:120": which, and the button's left edge).
+      // A menu under the toolbar ("menu:font:120": which, and the button's left edge;
+      // "menu:font:120:keys" opened by a key, the keys in it).
       if (command.startsWith('menu:')) {
-        const [, name, x] = command.split(':');
-        return toggleMenu(name, Number(x) || 0);
+        const [, name, x, keys] = command.split(':');
+        return toggleMenu(name, Number(x) || 0, keys === 'keys');
       }
       closeMenus();
       if (command === 'undo' || command === 'redo') {
@@ -1723,7 +1823,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   // it, as in the message.
   sig.addEventListener('focus', () => post({ t: 'focus', s: session }));
   const appKey = (event) => {
-    for (const key of ['send', 'later', 'save', 'attach', 'full', 'ai']) {
+    for (const key of ['send', 'later', 'save', 'attach', 'discard', 'full', 'ai']) {
       if (is(event, key)) { event.preventDefault(); post({ t: 'key', k: key }); return true; }
     }
     if (event.key === 'Escape') { event.preventDefault(); post({ t: 'key', k: 'esc' }); return true; }
@@ -1879,6 +1979,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     else if (is(event, 'later')) { event.preventDefault(); post({ t: 'key', k: 'later' }); }
     else if (is(event, 'save')) { event.preventDefault(); post({ t: 'key', k: 'save' }); }
     else if (is(event, 'attach')) { event.preventDefault(); post({ t: 'key', k: 'attach' }); }
+    else if (is(event, 'discard')) { event.preventDefault(); post({ t: 'key', k: 'discard' }); }
     else if (is(event, 'full')) { event.preventDefault(); post({ t: 'key', k: 'full' }); }
     else if (is(event, 'ai')) { event.preventDefault(); post({ t: 'key', k: 'ai' }); }
     else if (is(event, 'bold')) run('bold');

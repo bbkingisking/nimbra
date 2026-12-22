@@ -132,3 +132,28 @@ list-drag-other-account = Acele conversații aparțin altui cont.
 list-drag-already-in-inbox = Deja în Inbox.
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = Eu
+
+## Screen readers
+
+list-filters-a11y = Filtru
+list-row-a11y = { $sender }, { $subject }, { $time }
+list-row-unread-a11y = Necitit
+list-row-starred-a11y = Cu stea
+list-row-more-people-a11y =
+    { $n ->
+        [one] { $sender } și încă { $n }
+        [few] { $sender } și încă { $n }
+       *[other] { $sender } și încă { $n }
+    }
+list-row-snoozed-a11y = Amânată până la { $when }
+list-row-reminder-a11y = Revine { $when } dacă nu răspunde nimeni
+list-row-messages-a11y =
+    { $n ->
+        [one] { $n } mesaj
+        [few] { $n } mesaje
+       *[other] { $n } de mesaje
+    }
+list-row-invite-a11y = Invitație
+list-row-attachments-a11y = Atașamente
+list-loading-a11y = Se încarcă mesajele
+list-loading-more-a11y = Se încarcă mai multe conversații

@@ -93,7 +93,7 @@ system-login-item-save-failed = Sisäänkirjautumisen kohdetta ei voitu tallenta
 system-mail-app-not-installed = Nimbraa ei ole asennettu tälle työpöydälle.
 system-mail-app-failed = Nimbraa ei voitu asettaa oletussähköpostisovellukseksi.
 
-# Windows: what the taskbar button's badge says to a screen reader; $n is the unread count.
+# Windows: what the taskbar button's badge says to a screen reader; macOS: the menu bar icon's tooltip, under Nimbra. $n is the unread count.
 system-taskbar-unread = { $n } lukematonta
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.

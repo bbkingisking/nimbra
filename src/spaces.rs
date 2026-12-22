@@ -104,6 +104,13 @@ pub(super) struct SpaceLists {
     pub(super) all_inboxes_whole: bool,
 }
 
+/// Whether `account`'s mail belongs in every account's mailboxes on screen: it is in the
+/// Space shown (every account is, without Spaces). Another Space's accounts stay connected
+/// and checked, but their mail never shows in this one's lists.
+pub(super) fn in_shown_space(settings: &crate::settings::Settings, account: &str) -> bool {
+    settings.space_of(account) == settings.active_space_id()
+}
+
 /// Where a sample Space was left while another is shown: its account and mailbox. What
 /// was cleared stays with the rows, each its own account's (`data::sample_accounts`).
 pub(super) struct SampleSpace {
@@ -819,16 +826,6 @@ pub(super) fn band_look(material: Hsla) -> crate::side_scroll::Look {
 const UNREAD_DOT: f32 = 6.;
 const UNREAD_RING: f32 = 1.5;
 
-/// The keyboard's cursor on a switcher item: the sidebar's ring (`cursor_on`).
-fn key_ring(color: Hsla, radius: f32) -> Div {
-    div()
-        .absolute()
-        .inset_0()
-        .rounded(dp(radius))
-        .border_1()
-        .border_color(color)
-}
-
 /// Where ← (`by` -1) or → (1) takes the keyboard's cursor in the switcher, from `at`, with
 /// `spaces` Spaces and + after them: along, stopping at the ends.
 pub(super) fn band_step(at: usize, by: isize, spaces: usize) -> usize {
@@ -954,7 +951,6 @@ impl Nimbra {
         // The keyboard's cursor in the band (`SidebarRow::Spaces`): on an item, or on +.
         let keyed = self.space_band_cursor();
         let add = self.band_add(t, keyed == Some(self.settings.spaces.len()), cx);
-        let mint = t.mint;
         let items = self.settings.spaces.iter().enumerate().map(|(i, space)| {
             let shown = space.id == active;
             let dot = self.space_dot(t, space);
@@ -1043,7 +1039,24 @@ impl Nimbra {
                 .aria_selected(shown)
                 .aria_keyshortcuts(space_key_label(i))
                 .tooltip(tip(t.dark, space.name.clone(), space_key_label(i)))
-                .when(keyed == Some(i), |d| d.child(key_ring(mint, ITEM_RADIUS)))
+                // The keyboard's cursor, as on the sidebar's rows (`cursor_on`).
+                .when(keyed == Some(i), |d| {
+                    d.when(!shown, |d| d.bg(hover))
+                        .child(super::list::cursor_ring(t, ITEM_RADIUS))
+                        .child(super::keyboard_menus::keyed_place(
+                            super::keyboard_menus::Keyed::Space(i),
+                        ))
+                })
+                // Its menu from a screen reader, as from Shift+F10 (`keyboard_menus`).
+                .map(|d| {
+                    super::keyboard_menus::on_show_menu(d, cx, move |this, window, cx| {
+                        this.open_space_menu_by_keys(i, window, cx)
+                    })
+                })
+                // The keys on it: what a screen reader is told has the focus.
+                .when(keyed == Some(i) && self.sidebar_claims_focus(), |d| {
+                    d.aria_active_descendant()
+                })
                 .on_click(cx.listener(move |this, _, _, cx| this.switch_space(&id, cx)))
                 .on_mouse_down(
                     MouseButton::Right,
@@ -1128,7 +1141,7 @@ impl Nimbra {
     /// The switcher's +: New Space, in its hover look while the popover is open or the
     /// keyboard's cursor is on it (`keyed`).
     fn band_add(&self, t: &Theme, keyed: bool, cx: &mut Context<Self>) -> Stateful<Div> {
-        let (hover, text2, mint) = (t.hover, t.text2, t.mint);
+        let (hover, text2) = (t.hover, t.text2);
         div()
             .id("space-new")
             .debug_selector(|| "space-new".into())
@@ -1142,7 +1155,9 @@ impl Nimbra {
             .cursor_pointer()
             .when(self.space_sheet.is_some(), |d| d.bg(hover))
             .when(keyed, |d| {
-                d.bg(hover).relative().child(key_ring(mint, ITEM_RADIUS))
+                d.bg(hover)
+                    .relative()
+                    .child(super::list::cursor_ring(t, ITEM_RADIUS))
             })
             .hover(move |s| s.bg(hover))
             .child(
@@ -1150,8 +1165,10 @@ impl Nimbra {
                     .group_hover("space-new", move |s| s.text_color(text2)),
             )
             .role(gpui::Role::Button)
-            .aria_label(t!("spaces-new"))
-            .tooltip(tip(t.dark, t!("spaces-new"), ""))
+            .when(keyed && self.sidebar_claims_focus(), |d| {
+                d.aria_active_descendant()
+            })
+            .labelled_tip(t.dark, t!("spaces-new"), "")
             .on_click(cx.listener(|this, _, _, cx| this.open_space_sheet(None, cx)))
     }
 

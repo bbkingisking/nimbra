@@ -8,7 +8,8 @@ Usage: scripts/gpui-patch.sh <command>
 
 Cargo builds the GPUI crates Nimbra patches from third_party/gpui/<crate> ([patch.crates-io]
 in Cargo.toml). That folder is not in the repo: it is the published crates (versions and
-checksums below) with patches/gpui.patch applied, made by this script.
+checksums below: GPUI's and AccessKit's AT-SPI crates) with patches/gpui.patch applied, made
+by this script.
 
   sync    make third_party/gpui from the crates and the patch; does nothing when it is current
   write   regenerate patches/gpui.patch from an edited third_party/gpui, keeping its header
@@ -17,16 +18,19 @@ EOF
 }
 
 root=$(git rev-parse --show-toplevel)
-version=0.3.0
-# The crates the patch changes, each with the checksum crates.io (and Cargo.lock, before
-# the patch) gives for it at $version. Every one needs a [patch.crates-io] line in Cargo.toml.
+# The crates the patch changes: name, version and the checksum crates.io (and Cargo.lock,
+# before the patch) gives for it. Every one needs a [patch.crates-io] line in Cargo.toml.
+# GPUI 0.3.0's, and accesskit_unix and accesskit_atspi_common, the AT-SPI adapter GPUI's Linux
+# platform uses.
 crates=(
-  "gpui 92c8921628e3982138048a3f759d156040a440ca299c99977a8472e4c311035c"
-  "gpui_platform_apple 40c66e5c761edd470af0006b280667165bc660767e4baf1f426eed6315ee7c52"
-  "gpui_platform_linux 661f1ddbc3dd778f083f4bdffc931dfc13ad02c6d4c1b6b434c4b85dbcf12f51"
-  "gpui_platform_macos c824aeadb7d718d6407c7cb61912844a89e948085419446b641af737657d3afd"
-  "gpui_platform_windows 95287a8a84146797f782a341fabb59650cb433cb24c5b02711406c3a5b30b700"
-  "gpui_renderer_d3d11 45d177a9bb51b2ce8ec40209b89bee463d9571e4cb6844546ee8455512e07447"
+  "gpui 0.3.0 92c8921628e3982138048a3f759d156040a440ca299c99977a8472e4c311035c"
+  "gpui_platform_apple 0.3.0 40c66e5c761edd470af0006b280667165bc660767e4baf1f426eed6315ee7c52"
+  "gpui_platform_linux 0.3.0 661f1ddbc3dd778f083f4bdffc931dfc13ad02c6d4c1b6b434c4b85dbcf12f51"
+  "gpui_platform_macos 0.3.0 c824aeadb7d718d6407c7cb61912844a89e948085419446b641af737657d3afd"
+  "gpui_platform_windows 0.3.0 95287a8a84146797f782a341fabb59650cb433cb24c5b02711406c3a5b30b700"
+  "gpui_renderer_d3d11 0.3.0 45d177a9bb51b2ce8ec40209b89bee463d9571e4cb6844546ee8455512e07447"
+  "accesskit_unix 0.22.1 03e156ed3802e35eefe894ef2671bc6c889303d8a7e110b5e1b48f504b91362f"
+  "accesskit_atspi_common 0.19.1 023da0e5097f46df7092d5280b02efb9bbf8d93298daeced42652463e357d636"
 )
 patch="$root/patches/gpui.patch"
 tree="$root/third_party/gpui"
@@ -43,15 +47,15 @@ sha() {
 }
 
 patch_sum() {
-  { echo "$version"; printf '%s\n' "${crates[@]}"; cat "$patch"; } | sha | cut -d' ' -f1
+  { printf '%s\n' "${crates[@]}"; cat "$patch"; } | sha | cut -d' ' -f1
 }
 
 # Unpacks the pristine crates into $1/third_party/gpui/<crate>, verifying their checksums.
 pristine_into() {
-  local dir=$1 entry name sum file
+  local dir=$1 entry name version sum file
   mkdir -p "$dir/third_party/gpui"
   for entry in "${crates[@]}"; do
-    read -r name sum <<<"$entry"
+    read -r name version sum <<<"$entry"
     file="$dir/$name-$version.crate"
     curl -fsSL --proto '=https' --retry 3 -o "$file" \
       "https://static.crates.io/crates/$name/$name-$version.crate"
@@ -90,7 +94,7 @@ sync_tree() {
   rm -rf "$tree"
   mkdir -p "$root/third_party"
   mv "$scratch/third_party/gpui" "$tree"
-  echo "gpui-patch: made third_party/gpui (GPUI $version + patches/gpui.patch)"
+  echo "gpui-patch: made third_party/gpui (the crates + patches/gpui.patch)"
 }
 
 write_patch() {
@@ -114,7 +118,7 @@ check_tree() {
   scratch=$(mktemp -d)
   patched_into "$scratch"
   diff -r "${excludes[@]}" "$scratch/third_party/gpui" "$tree"
-  echo "gpui-patch: third_party/gpui is GPUI $version + patches/gpui.patch"
+  echo "gpui-patch: third_party/gpui is the crates + patches/gpui.patch"
 }
 
 case "${1:-}" in

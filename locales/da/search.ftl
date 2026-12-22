@@ -57,3 +57,13 @@ search-hint-account = Konto
 search-hint-close = Luk
 search-trash-and-spam = Papirkurv og spam
 search-trash-and-spam-tip = Søg også i papirkurv og spam
+
+# For screen readers: the search panel and its field, its list of results, and how many
+# conversations it lists, said as it changes.
+search-a11y = Søg i post
+search-results-a11y = Resultater
+search-count-a11y =
+    { $n ->
+        [one] { $n } samtale fundet
+       *[other] { $n } samtaler fundet
+    }

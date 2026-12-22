@@ -173,3 +173,9 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = Χρήση του { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Εμπιστοσύνη σε αυτό το πιστοποιητικό
+accounts-incoming-port-a11y = Θύρα, Εισερχόμενα (IMAP)
+accounts-outgoing-port-a11y = Θύρα, Εξερχόμενα (SMTP)
+accounts-incoming-security-a11y = Ασφάλεια, Εισερχόμενα (IMAP)
+accounts-outgoing-security-a11y = Ασφάλεια, Εξερχόμενα (SMTP)
+accounts-outgoing-user-name-a11y = Όνομα χρήστη, Εξερχόμενα (SMTP)
+accounts-outgoing-password-a11y = Συνθηματικό, Εξερχόμενα (SMTP)

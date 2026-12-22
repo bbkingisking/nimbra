@@ -43,7 +43,20 @@ pub struct Theme {
     pub text3: Hsla,
     pub faint: Hsla,
     pub violet: Hsla,
+    /// The accent as words on the sidebar (its unread counts): the accent, or an account's
+    /// colour made readable as text (`with_account_color`).
+    pub accent_text: Hsla,
+    /// Where the keyboard is: the 2 pt edge inside the row or around the control a key moved
+    /// to (`ui::keyboard_focus`), at `NON_TEXT_CONTRAST` on every background it sits on.
+    pub focus: Hsla,
+    /// The edge of a text field, a secondary button and a switch that is off: the theme's ink
+    /// at the least opacity that shows it at `NON_TEXT_CONTRAST` (`control_edge_alpha`).
+    /// `border` and `border_strong` stay for dividers, cards and pills.
+    pub control_edge: Hsla,
+    /// Rose for icons and fills.
     pub rose: Hsla,
+    /// Rose as words (what went wrong): at `TEXT_CONTRAST` where `rose` is not.
+    pub error: Hsla,
     pub amber: Hsla,
     pub mint: Hsla,
     pub sky: Hsla,
@@ -59,12 +72,26 @@ pub struct Theme {
     pub kbd_border: Hsla,
     pub shadow: Hsla,
     pub scrim: Hsla,
+    /// Drawn with increased contrast (`heightened`, `forced`): what is worked out from it
+    /// later (`in_sidebar`, `with_account_color`) keeps to the same ratios.
+    pub heightened: bool,
 }
 
-/// How much of the desktop the sidebar lets through: 88% over the window's blur on macOS.
-/// Elsewhere the main window is opaque (`ui::main_window_background`): Linux compositors
-/// give it no blur, and Windows draws its content opaque. There the sidebar is solid.
-const SIDEBAR_ALPHA: f32 = if cfg!(target_os = "macos") { 0.88 } else { 1. };
+/// How much of the desktop the sidebar lets through: 88% over the window's blur on macOS,
+/// none once the system reduces transparency or contrast is increased
+/// (`display_prefs::opaque_sidebar`). Elsewhere the main window is opaque
+/// (`ui::main_window_background`): Linux compositors give it no blur, and Windows draws its
+/// content opaque. There the sidebar is solid.
+fn sidebar_alpha() -> f32 {
+    if cfg!(target_os = "macos") && !crate::display_prefs::opaque_sidebar() {
+        0.88
+    } else {
+        1.
+    }
+}
+
+/// The contrast of text with increased contrast (WCAG's enhanced level, 1.4.6).
+pub const HIGH_TEXT_CONTRAST: f32 = 7.0;
 
 /// A set of colours, each with a light and a dark version (Settings › Appearance › Colors),
 /// kept in core's settings beside the theme.
@@ -79,6 +106,8 @@ struct Palette {
     text: [u32; 4],
     /// Violet (the accent), rose, amber, mint, sky.
     accents: [u32; 5],
+    /// Rose as words (`Theme::error`).
+    error: u32,
     shadow: u32,
     scrim: u32,
     /// The sidebar's text (a preset's is its text) and whether its icons are plain.
@@ -87,12 +116,13 @@ struct Palette {
 }
 
 fn palette(colors: Colors, dark: bool) -> Palette {
-    let p = |sidebar, surface, raised, text, accents, shadow, scrim| Palette {
+    let p = |sidebar, surface, raised, text, (accents, error), shadow, scrim| Palette {
         sidebar,
         surface,
         raised,
         text,
         accents,
+        error,
         shadow,
         scrim,
         side_text: text,
@@ -104,8 +134,8 @@ fn palette(colors: Colors, dark: bool) -> Palette {
             0x101017,
             0x0e0e14,
             0x17171f,
-            [0xf5f3ef, 0xc6c4ce, 0x918f9a, 0x62616d],
-            [0x8b7cff, 0xff7ab6, 0xffb86b, 0x5ee6b0, 0x6cc4ff],
+            [0xf5f3ef, 0xc6c4ce, 0x918f9a, 0x898895],
+            ([0x8b7cff, 0xff7ab6, 0xffb86b, 0x5ee6b0, 0x6cc4ff], 0xff7ab6),
             0x000000,
             0x050508,
         ),
@@ -113,8 +143,8 @@ fn palette(colors: Colors, dark: bool) -> Palette {
             0xf4f2ee,
             0xffffff,
             0xffffff,
-            [0x17161c, 0x45434d, 0x75737e, 0xa5a3ad],
-            [0x6e5cf6, 0xe4528f, 0xe58a2e, 0x1faf7c, 0x2b93e0],
+            [0x17161c, 0x45434d, 0x6a6872, 0x6f6d7a],
+            ([0x6e5cf6, 0xe4528f, 0xe58a2e, 0x1faf7c, 0x2b93e0], 0xd6216d),
             0x1a1233,
             0xe7e3dd,
         ),
@@ -123,8 +153,8 @@ fn palette(colors: Colors, dark: bool) -> Palette {
             0x0a0a0a,
             0x000000,
             0x111111,
-            [0xededed, 0xb4b4b4, 0x8f8f8f, 0x5a5a5a],
-            [0x808080, 0xe5484d, 0xa1a1a1, 0x8f8f8f, 0xb4b4b4],
+            [0xededed, 0xb4b4b4, 0x8f8f8f, 0x838383],
+            ([0x808080, 0xe5484d, 0xa1a1a1, 0x8f8f8f, 0xb4b4b4], 0xe64d52),
             0x000000,
             0x000000,
         ),
@@ -132,8 +162,8 @@ fn palette(colors: Colors, dark: bool) -> Palette {
             0xfafafa,
             0xffffff,
             0xffffff,
-            [0x0a0a0a, 0x404040, 0x737373, 0xa3a3a3],
-            [0x171717, 0xdc2626, 0x737373, 0x525252, 0x8a8a8a],
+            [0x0a0a0a, 0x404040, 0x646464, 0x6a6a6a],
+            ([0x171717, 0xdc2626, 0x737373, 0x525252, 0x8a8a8a], 0xdc2424),
             0x000000,
             0xf5f5f5,
         ),
@@ -142,8 +172,8 @@ fn palette(colors: Colors, dark: bool) -> Palette {
             0x21252b,
             0x282c34,
             0x2c313a,
-            [0xd7dae0, 0xabb2bf, 0x7f848e, 0x5c6370],
-            [0x61afef, 0xe06c75, 0xd19a66, 0x98c379, 0x56b6c2],
+            [0xd7dae0, 0xabb2bf, 0xaeb1b8, 0xa0a6b1],
+            ([0x61afef, 0xe06c75, 0xd19a66, 0x98c379, 0x56b6c2], 0xe68990),
             0x000000,
             0x181a1f,
         ),
@@ -151,8 +181,8 @@ fn palette(colors: Colors, dark: bool) -> Palette {
             0xeaeaeb,
             0xfafafa,
             0xffffff,
-            [0x232324, 0x383a42, 0x696c77, 0xa0a1a7],
-            [0x4078f2, 0xe45649, 0xc18401, 0x50a14f, 0x0184bc],
+            [0x232324, 0x383a42, 0x646772, 0x686971],
+            ([0x4078f2, 0xe45649, 0xc18401, 0x50a14f, 0x0184bc], 0xd72f20),
             0x000000,
             0xe5e5e6,
         ),
@@ -161,8 +191,8 @@ fn palette(colors: Colors, dark: bool) -> Palette {
             0x292e39,
             0x2e3440,
             0x3b4252,
-            [0xeceff4, 0xd8dee9, 0x9aa5ba, 0x667084],
-            [0x88c0d0, 0xbf616a, 0xd08770, 0xa3be8c, 0x81a1c1],
+            [0xeceff4, 0xd8dee9, 0xb6becd, 0xb4bac5],
+            ([0x88c0d0, 0xbf616a, 0xd08770, 0xa3be8c, 0x81a1c1], 0xdeaeb3),
             0x000000,
             0x242933,
         ),
@@ -170,8 +200,8 @@ fn palette(colors: Colors, dark: bool) -> Palette {
             0xe5e9f0,
             0xeceff4,
             0xf8f9fb,
-            [0x2e3440, 0x3b4252, 0x4c566a, 0x8a93a6],
-            [0x5e81ac, 0xbf616a, 0xd08770, 0x7b9a62, 0x4c8ba3],
+            [0x2e3440, 0x3b4252, 0x4c566a, 0x5d667a],
+            ([0x5e81ac, 0xbf616a, 0xd08770, 0x7b9a62, 0x4c8ba3], 0xb54954),
             0x2e3440,
             0xd8dee9,
         ),
@@ -180,8 +210,8 @@ fn palette(colors: Colors, dark: bool) -> Palette {
             0x2b2d30,
             0x1e1f22,
             0x2b2d30,
-            [0xdfe1e5, 0xced0d6, 0x868a91, 0x6f737a],
-            [0x548af7, 0xdb5c5c, 0xd6ae58, 0x5fad65, 0x2fc3d2],
+            [0xdfe1e5, 0xced0d6, 0x9b9fa4, 0x9b9fa4],
+            ([0x548af7, 0xdb5c5c, 0xd6ae58, 0x5fad65, 0x2fc3d2], 0xe48383),
             0x000000,
             0x111214,
         ),
@@ -189,8 +219,8 @@ fn palette(colors: Colors, dark: bool) -> Palette {
             0xf7f8fa,
             0xffffff,
             0xffffff,
-            [0x000000, 0x494b57, 0x6c707e, 0xa8adbd],
-            [0x3574f0, 0xe55233, 0xc27d04, 0x208a3c, 0x1a9ead],
+            [0x000000, 0x494b57, 0x656976, 0x676e87],
+            ([0x3574f0, 0xe55233, 0xc27d04, 0x208a3c, 0x1a9ead], 0xd03a1a),
             0x000000,
             0xebecf0,
         ),
@@ -199,8 +229,8 @@ fn palette(colors: Colors, dark: bool) -> Palette {
             0x15181d,
             0x111418,
             0x1c2027,
-            [0xe8ebef, 0xc0c6cf, 0x8a929e, 0x5c6470],
-            [0x6b8db8, 0xd18866, 0xd9a55b, 0x6fae8e, 0x6fa8d6],
+            [0xe8ebef, 0xc0c6cf, 0x8c94a0, 0x88919d],
+            ([0x6b8db8, 0xd18866, 0xd9a55b, 0x6fae8e, 0x6fa8d6], 0xd18866),
             0x000000,
             0x0b0d10,
         ),
@@ -208,8 +238,8 @@ fn palette(colors: Colors, dark: bool) -> Palette {
             0xeef0f3,
             0xf8f9fb,
             0xffffff,
-            [0x1b2330, 0x3c4656, 0x6a7383, 0xa2a9b4],
-            [0x3b608f, 0xb8694a, 0xb7862f, 0x3f8a64, 0x3f7fb5],
+            [0x1b2330, 0x3c4656, 0x5d6573, 0x626b7a],
+            ([0x3b608f, 0xb8694a, 0xb7862f, 0x3f8a64, 0x3f7fb5], 0xa65e41),
             0x1b2330,
             0xe2e5ea,
         ),
@@ -223,6 +253,12 @@ fn mix(a: u32, b: u32, t: f32) -> u32 {
         ((a + (b - a) * t).round() as u32) << shift
     };
     at(16) | at(8) | at(0)
+}
+
+/// The hover wash's opacity of the theme's ink (white in dark, black in light), and the
+/// selected wash's of the accent.
+fn hover_selected(dark: bool) -> (f32, f32) {
+    if dark { (0.045, 0.13) } else { (0.035, 0.09) }
 }
 
 /// How much of a Space's colour its sidebar takes.
@@ -268,28 +304,187 @@ pub fn contrast(a: Hsla, b: Hsla) -> f32 {
 /// The contrast WCAG asks of icons and other marks that are not text.
 pub const NON_TEXT_CONTRAST: f32 = 3.0;
 
+/// The contrast WCAG asks of text (under 18 pt, or 14 pt bold).
+pub const TEXT_CONTRAST: f32 = 4.5;
+
 /// `ink` as it reads on `behind`: as it is when it has `NON_TEXT_CONTRAST`, else darkened
 /// (light theme) or lightened (dark) along its own hue just enough to, or as far as it goes.
 pub fn readable_on(ink: Hsla, behind: Hsla, dark: bool) -> Hsla {
-    if contrast(ink, behind) >= NON_TEXT_CONTRAST {
+    readable_at(ink, &[behind], dark, NON_TEXT_CONTRAST)
+}
+
+/// `readable_on` at `TEXT_CONTRAST`: for words.
+pub fn readable_text_on(ink: Hsla, behind: Hsla, dark: bool) -> Hsla {
+    readable_at(ink, &[behind], dark, TEXT_CONTRAST)
+}
+
+/// `ink` at `ratio` against every one of `behind` (each a background darker than it in the
+/// dark theme, lighter in light): as it is when it has it, else moved along its own hue
+/// toward white (dark) or black (light) just enough to, or as far as it goes.
+fn readable_at(ink: Hsla, behind: &[Hsla], dark: bool, ratio: f32) -> Hsla {
+    let reads = |ink: Hsla| behind.iter().all(|b| contrast(ink, *b) >= ratio);
+    if reads(ink) {
         return ink;
     }
     let with = |l: f32| Hsla { l, ..ink };
     let end = if dark { 1. } else { 0. };
-    if contrast(with(end), behind) < NON_TEXT_CONTRAST {
+    if !reads(with(end)) {
         return with(end);
     }
     // The least change that reads: between `ink`'s lightness (too faint) and `end`.
-    let (mut faint, mut reads) = (ink.l, end);
+    let (mut faint, mut enough) = (ink.l, end);
     for _ in 0..24 {
-        let mid = (faint + reads) / 2.;
-        if contrast(with(mid), behind) >= NON_TEXT_CONTRAST {
-            reads = mid;
+        let mid = (faint + enough) / 2.;
+        if reads(with(mid)) {
+            enough = mid;
         } else {
             faint = mid;
         }
     }
-    with(reads)
+    with(enough)
+}
+
+/// `color` as `0xRRGGBB`.
+fn to_hex(color: Hsla) -> u32 {
+    let rgba = color.to_rgb();
+    let channel = |v: f32| (v.clamp(0., 1.) * 255.).round() as u32;
+    channel(rgba.r) << 16 | channel(rgba.g) << 8 | channel(rgba.b)
+}
+
+/// The least opacity of `ink` (`0xRRGGBB`) at which an edge in it shows at
+/// `NON_TEXT_CONTRAST` on each of `grounds` and on a field's `hover` fill over each, in
+/// steps of a hundredth.
+fn control_edge_alpha(ink: u32, hover: f32, grounds: &[Hsla]) -> f32 {
+    let shows = |a: f32| {
+        grounds.iter().all(|ground| {
+            let filled = over(c(ink, hover), *ground);
+            [*ground, filled]
+                .iter()
+                .all(|g| contrast(over(c(ink, a), *g), *g) >= NON_TEXT_CONTRAST)
+        })
+    };
+    (1..=100)
+        .map(|n| n as f32 / 100.)
+        .find(|a| shows(*a))
+        .unwrap_or(1.)
+}
+
+thread_local! {
+    /// The last theme heightened, by what it was made from: it is asked for many times a
+    /// frame, and working it out takes a few thousand contrast sums.
+    static HEIGHTENED: std::cell::RefCell<Option<(Vec<u32>, Theme)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// `theme.heightened()`, worked out again only when `theme` differs from the last one.
+fn heightened_once(theme: Theme) -> Theme {
+    let key: Vec<u32> = [
+        theme.sidebar,
+        theme.surface,
+        theme.raised,
+        theme.hover,
+        theme.selected,
+        theme.text,
+        theme.text2,
+        theme.text3,
+        theme.faint,
+        theme.violet,
+        theme.accent_text,
+        theme.focus,
+        theme.control_edge,
+        theme.error,
+        theme.side_text[0],
+        theme.side_text[1],
+        theme.side_text[2],
+        theme.side_text[3],
+    ]
+    .iter()
+    .flat_map(|h| [h.h, h.s, h.l, h.a].map(f32::to_bits))
+    .chain([u32::from(theme.dark)])
+    .collect();
+    HEIGHTENED.with(|last| {
+        let mut last = last.borrow_mut();
+        if let Some((was, heightened)) = last.as_ref()
+            && *was == key
+        {
+            return *heightened;
+        }
+        let heightened = theme.heightened();
+        *last = Some((key, heightened));
+        heightened
+    })
+}
+
+#[cfg(test)]
+#[path = "theme_contrast_tests.rs"]
+mod contrast_tests;
+
+/// How much deeper the hover and selected washes are with increased contrast.
+const DEEPER_WASH: f32 = 1.6;
+
+/// The hover wash in `ink` (`0xRRGGBB`) and the selected wash in `selected`'s colour, with
+/// increased contrast: their usual opacity (`hover_selected`) made `DEEPER_WASH` deeper,
+/// however many times it is worked out.
+/// The selected wash is kept light enough for text in `ink`'s full colour (white or black)
+/// to reach `HIGH_TEXT_CONTRAST` on it, hovered too, over each of `behind`.
+fn heightened_washes(ink: u32, selected: Hsla, dark: bool, behind: &[Hsla]) -> (Hsla, Hsla) {
+    let hover = c(ink, hover_selected(ink == 0xffffff).0 * DEEPER_WASH);
+    let words = c(if ink == 0xffffff { 0xffffff } else { 0x000000 }, 1.);
+    let room = |a: f32| {
+        let tint = Hsla { a, ..selected };
+        behind.iter().all(|b| {
+            let row = over(tint, *b);
+            contrast(words, row) >= HIGH_TEXT_CONTRAST + ROUNDING
+                && contrast(words, over(hover, row)) >= HIGH_TEXT_CONTRAST + ROUNDING
+        })
+    };
+    let mut tint = hover_selected(dark).1 * DEEPER_WASH;
+    while tint > hover_selected(dark).1 && !room(tint) {
+        tint -= 0.01;
+    }
+    (
+        hover,
+        Hsla {
+            a: tint,
+            ..selected
+        },
+    )
+}
+
+/// The least opacity of `ink` (`0xRRGGBB`) at which a line in it shows at `ratio` on each
+/// of `grounds`, in steps of a hundredth.
+fn edge_alpha(ink: u32, grounds: &[Hsla], ratio: f32) -> f32 {
+    (1..=100)
+        .map(|n| n as f32 / 100.)
+        .find(|a| {
+            grounds
+                .iter()
+                .all(|g| contrast(over(c(ink, *a), *g), *g) >= ratio)
+        })
+        .unwrap_or(1.)
+}
+
+/// `ink` moved toward `toward` (the theme's own text) just enough to read at `ratio` on each
+/// of `grounds`: as it is when it does, `toward` where nothing short of it does. Keeps the
+/// levels of text apart where there is room, and their colour.
+fn toward_ratio(ink: Hsla, toward: Hsla, grounds: &[Hsla], ratio: f32) -> Hsla {
+    let reads = |ink: Hsla| grounds.iter().all(|g| contrast(ink, *g) >= ratio);
+    if reads(ink) {
+        return ink;
+    }
+    if !reads(toward) {
+        return toward;
+    }
+    let (mut faint, mut enough) = (0., 1.);
+    for _ in 0..20 {
+        let mid = (faint + enough) / 2.;
+        if reads(mixed(ink, toward, mid)) {
+            enough = mid;
+        } else {
+            faint = mid;
+        }
+    }
+    mixed(ink, toward, enough)
 }
 
 fn hex(color: &str) -> Option<u32> {
@@ -397,21 +592,73 @@ fn custom_palette(side: &CustomPalette, dark: bool) -> Palette {
         star,
         done,
     ] = custom_hexes(side, dark);
+    let raised = if dark {
+        mix(background, text, 0.04)
+    } else {
+        mix(background, 0xffffff, 0.6)
+    };
+    // Where the dimmer text sits: the window, a panel, the sidebar, a field, and a selected
+    // row (hovered too); the sidebar's own on it and its selected rows; errors in a window,
+    // on a panel and in a field there.
+    let (hover, selected) = hover_selected(dark);
+    let ink = c(if dark { 0xffffff } else { 0x000000 }, hover);
+    let row = over(c(accent, selected), c(background, 1.));
+    let side_row = over(c(accent, selected), c(sidebar, 1.));
+    let text_grounds = [
+        grounds(background, raised, sidebar, dark),
+        vec![row, over(ink, row)],
+    ]
+    .concat();
+    let side_grounds = [c(sidebar, 1.), side_row, over(ink, side_row)];
+    let error_grounds = [c(background, 1.), c(raised, 1.), over(ink, c(raised, 1.))];
     Palette {
         sidebar,
         surface: background,
-        raised: if dark {
-            mix(background, text, 0.04)
-        } else {
-            mix(background, 0xffffff, 0.6)
-        },
-        text: text_levels(text, background),
+        raised,
+        text: readable_levels(text_levels(text, background), &text_grounds, dark),
         accents: [accent, alert, star, done, mix(accent, done, 0.5)],
+        error: to_hex(readable_at(
+            c(alert, 1.),
+            &error_grounds,
+            dark,
+            TEXT_CONTRAST + ROUNDING,
+        )),
         shadow: 0x000000,
         scrim: sidebar,
-        side_text: text_levels(sidebar_text, sidebar),
+        side_text: readable_levels(text_levels(sidebar_text, sidebar), &side_grounds, dark),
         side_plain: side.sidebar_icons_plain,
     }
+}
+
+/// What a colour worked out to reach a ratio is given on top, so it still does once it is
+/// rounded to `0xRRGGBB`.
+const ROUNDING: f32 = 0.05;
+
+/// What text sits on (opaque): the window, a raised panel, the sidebar and a field's hover
+/// fill on each.
+fn grounds(surface: u32, raised: u32, sidebar: u32, dark: bool) -> Vec<Hsla> {
+    let hover = c(
+        if dark { 0xffffff } else { 0x000000 },
+        hover_selected(dark).0,
+    );
+    [surface, raised, sidebar]
+        .into_iter()
+        .flat_map(|hex| [c(hex, 1.), over(hover, c(hex, 1.))])
+        .collect()
+}
+
+/// `levels` with its dimmer two (`text3`, `faint`) brought to `TEXT_CONTRAST` on `grounds`.
+fn readable_levels(levels: [u32; 4], grounds: &[Hsla], dark: bool) -> [u32; 4] {
+    let [text, text2, text3, faint] = levels;
+    let lift = |hex: u32| {
+        to_hex(readable_at(
+            c(hex, 1.),
+            grounds,
+            dark,
+            TEXT_CONTRAST + ROUNDING,
+        ))
+    };
+    [text, text2, lift(text3), lift(faint)]
 }
 
 static CUSTOM: std::sync::Mutex<Option<CustomColors>> = std::sync::Mutex::new(None);
@@ -442,8 +689,9 @@ pub fn set_dark(dark: bool) {
 
 static SHOWN_DARK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// The primary button's gradient, as `0xRRGGBB`: a preset's in both themes, the custom
-/// one's in the theme shown.
+/// The brand's gradient, as `0xRRGGBB` (glows, the progress bar): a preset's in both
+/// themes, the custom one's in the theme shown. The primary button's is deeper
+/// (`primary_button`).
 pub fn primary() -> (u32, u32) {
     match colors() {
         Colors::Custom => {
@@ -454,6 +702,50 @@ pub fn primary() -> (u32, u32) {
         colors => preset_primary(colors),
     }
 }
+
+/// The primary button's gradient, as `0xRRGGBB`: deep enough at each end for its white
+/// words (`TEXT_CONTRAST`). A preset's own; the custom one's ends darkened as far as they
+/// need (`white_reads`).
+pub fn primary_button() -> (u32, u32) {
+    // A Windows contrast theme's highlight, with its own words (`primary_words`).
+    if let Some(forced) = crate::integration::display_options().forced_colors {
+        return (forced.highlight, forced.highlight);
+    }
+    button_for(colors(), primary())
+}
+
+/// The primary button's words: white, or a Windows contrast theme's words on its highlight.
+pub fn primary_words() -> Hsla {
+    match crate::integration::display_options().forced_colors {
+        Some(forced) => c(forced.highlight_text, 1.),
+        None => gpui::white(),
+    }
+}
+
+/// `primary_button` for `colors`, whose brand gradient (`primary`) is `brand`.
+fn button_for(colors: Colors, brand: (u32, u32)) -> (u32, u32) {
+    match colors {
+        Colors::Custom => (white_reads(brand.0), white_reads(brand.1)),
+        Colors::Nimbra => (0x6e5cf6, 0xd6216d),
+        Colors::Mono => preset_primary(Colors::Mono),
+        Colors::One => (0x2f6cf1, 0x2069ff),
+        Colors::Nord => (0x5477a3, 0x4f78a1),
+        Colors::JetBrains => (0x2c6def, 0x2c6def),
+        Colors::Meridian => (0x3b608f, 0x5177a8),
+    }
+}
+
+/// `hex` darkened along its hue just enough for white words to read on it
+/// (`TEXT_CONTRAST`): as it is when they do. Custom colours can be any; a preset's pass.
+fn white_reads(hex: u32) -> u32 {
+    let color = c(hex, 1.);
+    let read = readable_at(color, &[gpui::white()], false, TEXT_CONTRAST + ROUNDING);
+    if read == color { hex } else { to_hex(read) }
+}
+
+/// How far toward black the primary button goes when hovered (`ui::primary_fill`): darker,
+/// so its white words read better rather than worse.
+pub const PRIMARY_HOVER_DARKEN: f32 = 0.08;
 
 /// A preset's gradient: Nimbra's violet to rose.
 fn preset_primary(colors: Colors) -> (u32, u32) {
@@ -480,19 +772,34 @@ pub fn colors() -> Colors {
 }
 
 impl Theme {
-    /// The theme with an account's colour (`AccountRef::color`, `#rrggbb`) for its accent:
-    /// what is selected is tinted with it as lightly as with the theme's own. As it is
-    /// with no colour, or one that is not `#rrggbb`.
+    /// The theme with an account's colour (`AccountRef::color`, `#rrggbb`) for its accent,
+    /// on the sidebar: what is selected is tinted with it as lightly as with the theme's
+    /// own, and marks (the keyboard's edge, icons) and words (counts) take it made readable
+    /// on the sidebar (`readable_on`, `readable_text_on`). As it is with no colour, or one
+    /// that is not `#rrggbb`.
     pub fn with_account_color(self, color: Option<&str>) -> Self {
         match color.and_then(hex_color) {
-            Some(color) => Self {
-                violet: color,
-                selected: Hsla {
-                    a: self.selected.a,
-                    ..color
-                },
-                ..self
-            },
+            Some(color) => {
+                let behind = Hsla {
+                    a: 1.,
+                    ..self.sidebar
+                };
+                let mark = readable_on(color, behind, self.dark);
+                Self {
+                    violet: mark,
+                    focus: mark,
+                    accent_text: if self.heightened {
+                        readable_at(color, &[behind], self.dark, HIGH_TEXT_CONTRAST)
+                    } else {
+                        readable_text_on(color, behind, self.dark)
+                    },
+                    selected: Hsla {
+                        a: self.selected.a,
+                        ..color
+                    },
+                    ..self
+                }
+            }
             None => self,
         }
     }
@@ -506,9 +813,19 @@ impl Theme {
         }
     }
 
-    /// The dark theme, or the light one, in the colours chosen.
+    /// The dark theme, or the light one, in the colours chosen: with increased contrast
+    /// when asked for (`display_prefs::increased_contrast`), or in a Windows contrast
+    /// theme's own colours while one is on.
     pub fn of(dark: bool) -> Self {
-        Self::of_colors(colors(), dark)
+        if let Some(colors) = crate::integration::display_options().forced_colors {
+            return Self::forced(colors);
+        }
+        let theme = Self::of_colors(colors(), dark);
+        if crate::display_prefs::increased_contrast() {
+            heightened_once(theme)
+        } else {
+            theme
+        }
     }
 
     pub fn dark() -> Self {
@@ -516,15 +833,34 @@ impl Theme {
     }
 
     pub fn of_colors(colors: Colors, dark: bool) -> Self {
-        let p = palette(colors, dark);
+        Self::of_palette(colors, palette(colors, dark), dark)
+    }
+
+    /// A custom theme from its colours (`side`), without the ones chosen for the app.
+    #[cfg(test)]
+    fn of_custom(side: &CustomPalette, dark: bool) -> Self {
+        Self::of_palette(Colors::Custom, custom_palette(side, dark), dark)
+    }
+
+    fn of_palette(colors: Colors, p: Palette, dark: bool) -> Self {
         let ink = if dark { 0xffffff } else { 0x000000 };
         let [text, text2, text3, faint] = p.text.map(|hex| c(hex, 1.));
         let [violet, rose, amber, mint, sky] = p.accents.map(|hex| c(hex, 1.));
-        let (hover, selected, border, border_strong, kbd_bg, kbd_border, shadow, scrim) = if dark {
-            (0.045, 0.13, 0.07, 0.13, 0.06, 0.10, 0.45, 0.66)
+        let (hover, selected) = hover_selected(dark);
+        let (border, border_strong, kbd_bg, kbd_border, shadow, scrim) = if dark {
+            (0.07, 0.13, 0.06, 0.10, 0.45, 0.66)
         } else {
-            (0.035, 0.09, 0.07, 0.12, 0.04, 0.09, 0.14, 0.6)
+            (0.07, 0.12, 0.04, 0.09, 0.14, 0.6)
         };
+        let grounds = grounds(p.surface, p.raised, p.sidebar, dark);
+        // The focus edge also sits inside a selected row.
+        let selected_row = over(c(p.accents[0], selected), c(p.surface, 1.));
+        let focus = readable_at(
+            violet,
+            &[grounds.as_slice(), &[selected_row]].concat(),
+            dark,
+            NON_TEXT_CONTRAST,
+        );
         let tints = if colors == Colors::Mono {
             [text2; 5]
         } else {
@@ -533,7 +869,7 @@ impl Theme {
         let side_text = p.side_text.map(|hex| c(hex, 1.));
         Self {
             dark,
-            sidebar: c(p.sidebar, SIDEBAR_ALPHA),
+            sidebar: c(p.sidebar, sidebar_alpha()),
             surface: c(p.surface, 1.),
             raised: c(p.raised, 1.),
             hover: c(ink, hover),
@@ -545,7 +881,18 @@ impl Theme {
             text3,
             faint,
             violet,
+            accent_text: violet,
+            focus,
+            control_edge: c(
+                ink,
+                control_edge_alpha(
+                    ink,
+                    hover,
+                    &[p.surface, p.raised, p.sidebar].map(|hex| c(hex, 1.)),
+                ),
+            ),
             rose,
+            error: c(p.error, 1.),
             amber,
             mint,
             sky,
@@ -557,6 +904,133 @@ impl Theme {
             kbd_border: c(ink, kbd_border),
             shadow: c(p.shadow, shadow),
             scrim: c(p.scrim, scrim),
+            heightened: false,
+        }
+    }
+
+    /// The theme with increased contrast (macOS Increase Contrast, a Linux desktop's high
+    /// contrast, Settings › Appearance › Contrast › Increased): the same colours, made
+    /// stronger. Every level of text at `HIGH_TEXT_CONTRAST` on the window, a panel, the
+    /// sidebar, under the pointer and on a selected row; lines, edges and the keyboard's
+    /// mark at `NON_TEXT_CONTRAST` and more; washes deeper; the sidebar opaque.
+    pub fn heightened(self) -> Self {
+        let ink = if self.dark { 0xffffff } else { 0x000000 };
+        let sidebar = Hsla {
+            a: 1.,
+            ..self.sidebar
+        };
+        // Opaque whatever the globals say (`sidebar_alpha` reads them), as increased
+        // contrast makes it on every system.
+        let theme = Self { sidebar, ..self };
+        let behind = [self.surface, self.raised, sidebar];
+        let main = theme.heightened_on(&behind, ink);
+        // The sidebar's own text, on the sidebar.
+        let side = theme.in_sidebar_text_on(sidebar);
+        Self {
+            side_text: side,
+            accent_text: readable_at(self.accent_text, &[sidebar], self.dark, HIGH_TEXT_CONTRAST),
+            ..main
+        }
+    }
+
+    /// `heightened` with its text, lines and washes worked out on `behind` (opaque) alone,
+    /// `ink` the colour its lines and washes are drawn in.
+    fn heightened_on(self, behind: &[Hsla], ink: u32) -> Self {
+        let dark = self.dark;
+        let (hover, selected) = heightened_washes(ink, self.selected, dark, behind);
+        // Text sits on each background, under the pointer and on a selected row.
+        let grounds: Vec<Hsla> = behind
+            .iter()
+            .flat_map(|b| {
+                [
+                    *b,
+                    over(hover, *b),
+                    over(selected, *b),
+                    over(hover, over(selected, *b)),
+                ]
+            })
+            .collect();
+        let text = readable_at(self.text, &grounds, dark, HIGH_TEXT_CONTRAST);
+        let level = |ink: Hsla| toward_ratio(ink, text, &grounds, HIGH_TEXT_CONTRAST);
+        // Lines and edges: the least of the ink that shows at `NON_TEXT_CONTRAST`, and
+        // control edges and keys a step past it.
+        let edge = edge_alpha(ink, &grounds, NON_TEXT_CONTRAST);
+        let strong = edge_alpha(ink, &grounds, TEXT_CONTRAST);
+        Self {
+            hover,
+            selected,
+            text,
+            text2: level(self.text2),
+            text3: level(self.text3),
+            faint: level(self.faint),
+            border: c(ink, edge),
+            border_strong: c(ink, edge),
+            control_edge: c(ink, strong.max(self.control_edge.a)),
+            kbd_border: c(ink, strong),
+            focus: readable_at(self.focus, &grounds, dark, TEXT_CONTRAST),
+            error: readable_at(self.error, &grounds, dark, HIGH_TEXT_CONTRAST),
+            heightened: true,
+            ..self
+        }
+    }
+
+    /// The sidebar's text levels at `HIGH_TEXT_CONTRAST` on `sidebar` (opaque), under the
+    /// pointer and on a selected row there.
+    fn in_sidebar_text_on(&self, sidebar: Hsla) -> [Hsla; 4] {
+        let [text, text2, text3, faint] = self.side_text;
+        let ink = if text.l > 0.5 { 0xffffff } else { 0x000000 };
+        let (hover, selected) = heightened_washes(ink, self.selected, self.dark, &[sidebar]);
+        let grounds = [
+            sidebar,
+            over(hover, sidebar),
+            over(selected, sidebar),
+            over(hover, over(selected, sidebar)),
+        ];
+        let dark = text.l > 0.5;
+        let text = readable_at(text, &grounds, dark, HIGH_TEXT_CONTRAST);
+        let level = |ink: Hsla| toward_ratio(ink, text, &grounds, HIGH_TEXT_CONTRAST);
+        [text, level(text2), level(text3), level(faint)]
+    }
+
+    /// The interface in a Windows contrast theme's own colours (`GetSysColor`), as Windows'
+    /// apps draw: its text colour for every level of text and every line, its window colour
+    /// behind, its button colour for the sidebar, its highlight for what is selected (a
+    /// wash, with the keyboard's mark in full) and the accent, its link colour for links.
+    pub fn forced(colors: crate::integration::ForcedColors) -> Self {
+        let text = c(colors.text, 1.);
+        let window = c(colors.window, 1.);
+        let highlight = c(colors.highlight, 1.);
+        Self {
+            dark: colors.dark(),
+            sidebar: c(colors.button, 1.),
+            surface: window,
+            raised: window,
+            hover: c(colors.highlight, 0.18),
+            selected: c(colors.highlight, 0.32),
+            border: text,
+            border_strong: text,
+            text,
+            text2: text,
+            text3: text,
+            faint: text,
+            violet: highlight,
+            accent_text: text,
+            focus: highlight,
+            control_edge: text,
+            rose: text,
+            error: text,
+            amber: text,
+            mint: text,
+            sky: text,
+            tints: [text; 5],
+            mono: true,
+            side_text: [text; 4],
+            side_plain: true,
+            kbd_bg: window,
+            kbd_border: text,
+            shadow: c(0x000000, 0.),
+            scrim: c(colors.window, 0.8),
+            heightened: true,
         }
     }
 
@@ -588,7 +1062,7 @@ impl Theme {
         } else {
             (0x000000, 0.035, 0.07, 0.12)
         };
-        Self {
+        let sided = Self {
             text,
             text2,
             text3,
@@ -603,6 +1077,16 @@ impl Theme {
             },
             mono: self.mono || self.side_plain,
             ..self
+        };
+        if self.heightened {
+            // Its text and lines on the sidebar alone, at the same ratios.
+            let behind = Hsla {
+                a: 1.,
+                ..self.sidebar
+            };
+            sided.heightened_on(&[behind], ink)
+        } else {
+            sided
         }
     }
 
@@ -635,9 +1119,23 @@ impl Theme {
         gpui::white()
     }
 
+    /// Words and icons on a swipe's button filled with `fill`: white where white reads
+    /// (`TEXT_CONTRAST`), else `fill`'s own hue darkened until it does (the pale accents
+    /// of a dark theme: mint, amber, sky).
+    pub fn on_swipe(&self, fill: Hsla) -> Hsla {
+        let white = gpui::white();
+        if contrast(white, fill) >= TEXT_CONTRAST {
+            return white;
+        }
+        readable_at(fill, &[fill], false, TEXT_CONTRAST)
+    }
+
     /// Links in what is being written: the accent, or with a grey one (Mono, a custom set
     /// made from it), a plain link blue, so a link reads as one.
     pub fn link(&self) -> Hsla {
+        if let Some(forced) = crate::integration::display_options().forced_colors {
+            return c(forced.link, 1.);
+        }
         match (self.mono || self.violet.s < 0.2, self.dark) {
             (true, true) => c(0x8ab4f8, 1.),
             (true, false) => c(0x1a73e8, 1.),
@@ -725,9 +1223,7 @@ fn deeper(rgb: u32) -> u32 {
         (color.l - 0.1).max(0.),
         1.,
     );
-    let rgba = deep.to_rgb();
-    let channel = |v: f32| (v.clamp(0., 1.) * 255.).round() as u32;
-    channel(rgba.r) << 16 | channel(rgba.g) << 8 | channel(rgba.b)
+    to_hex(deep)
 }
 
 /// How much of a control shows while it can do nothing.
@@ -831,5 +1327,192 @@ mod tests {
         assert_eq!(custom_hexes(&side, true)[3], 0x101010);
         let nimbra = Theme::of_colors(Colors::Nimbra, true);
         assert_eq!(nimbra.in_sidebar().hover, nimbra.hover);
+    }
+
+    /// Every preset (and Custom from its defaults and from each preset), in both themes,
+    /// keeps WCAG's minimums: text at 4.5:1 on what it sits on, the focus edge and control
+    /// edges at 3:1, and the primary button's white words at 4.5:1 along its gradient, at
+    /// rest and hovered.
+    #[test]
+    fn every_theme_keeps_its_contrast() {
+        let mut failures = Vec::new();
+        let mut check = |what: String, ratio: f32, least: f32| {
+            if ratio < least - 0.005 {
+                failures.push(format!("{what}: {ratio:.2} < {least}"));
+            }
+        };
+        // Each theme with its primary button's gradient, built without the app's globals
+        // (the colours chosen, the custom ones, the theme shown), which other tests set.
+        let mut themes: Vec<(String, Theme, (u32, u32))> = Vec::new();
+        for colors in Colors::ALL.into_iter().filter(|c| *c != Colors::Custom) {
+            for dark in [false, true] {
+                let button = button_for(colors, preset_primary(colors));
+                themes.push((
+                    format!("{colors:?}"),
+                    Theme::of_colors(colors, dark),
+                    button,
+                ));
+            }
+        }
+        // Custom, as a person starts it: Nimbra's own, then each preset copied.
+        for from in [
+            None,
+            Some(Colors::Nimbra),
+            Some(Colors::One),
+            Some(Colors::Nord),
+        ] {
+            let custom = from.map(custom_from).unwrap_or_default();
+            for dark in [false, true] {
+                let side = if dark { &custom.dark } else { &custom.light };
+                let hexes = custom_hexes(side, dark);
+                let button = button_for(Colors::Custom, (hexes[4], hexes[5]));
+                let theme = Theme::of_custom(side, dark);
+                themes.push((format!("Custom from {from:?}"), theme, button));
+            }
+        }
+        for (name, t, (from, to)) in themes {
+            let dark = t.dark;
+            {
+                let theme = format!("{name} {}", if dark { "dark" } else { "light" });
+                let opaque = |c: Hsla| Hsla { a: 1., ..c };
+                let (surface, raised, sidebar) = (t.surface, t.raised, opaque(t.sidebar));
+                let field = |g: Hsla| over(t.hover, g);
+                let row = over(t.selected, surface);
+                let row_hovered = over(t.hover, row);
+                let text_grounds = [
+                    ("window", surface),
+                    ("raised", raised),
+                    ("sidebar", sidebar),
+                    ("field", field(surface)),
+                    ("raised field", field(raised)),
+                    ("selected row", row),
+                ];
+                for (role, ink) in [("text3", t.text3), ("faint", t.faint)] {
+                    for (ground, behind) in text_grounds {
+                        check(
+                            format!("{theme} {role} on {ground}"),
+                            contrast(ink, behind),
+                            TEXT_CONTRAST,
+                        );
+                    }
+                }
+                // Errors show in a window, on a panel and in its fields (Settings, sheets).
+                for (ground, behind) in [
+                    ("window", surface),
+                    ("raised", raised),
+                    ("raised field", field(raised)),
+                ] {
+                    check(
+                        format!("{theme} error on {ground}"),
+                        contrast(t.error, behind),
+                        TEXT_CONTRAST,
+                    );
+                }
+                check(
+                    format!("{theme} text3 on a hovered selected row"),
+                    contrast(t.text3, row_hovered),
+                    TEXT_CONTRAST,
+                );
+                let side = t.in_sidebar();
+                for (role, ink) in [("text3", side.text3), ("faint", side.faint)] {
+                    check(
+                        format!("{theme} sidebar {role}"),
+                        contrast(ink, sidebar),
+                        TEXT_CONTRAST,
+                    );
+                }
+                for (ground, behind) in [
+                    ("window", surface),
+                    ("raised", raised),
+                    ("sidebar", sidebar),
+                    ("selected row", row),
+                ] {
+                    check(
+                        format!("{theme} focus on {ground}"),
+                        contrast(t.focus, behind),
+                        NON_TEXT_CONTRAST,
+                    );
+                }
+                for (ground, behind) in [
+                    ("window", surface),
+                    ("raised", raised),
+                    ("sidebar", sidebar),
+                    ("field", field(surface)),
+                    ("raised field", field(raised)),
+                    ("sidebar field", field(sidebar)),
+                ] {
+                    check(
+                        format!("{theme} control edge on {ground}"),
+                        contrast(over(t.control_edge, behind), behind),
+                        NON_TEXT_CONTRAST,
+                    );
+                }
+                // A swipe's word and icon on each accent it can be filled with.
+                for (action, fill) in [
+                    ("Done", t.mint),
+                    ("Snooze", t.amber),
+                    ("Trash", t.rose),
+                    ("Read", t.sky),
+                    ("violet", t.violet),
+                ] {
+                    check(
+                        format!("{theme} swipe {action}"),
+                        contrast(t.on_swipe(fill), fill),
+                        TEXT_CONTRAST,
+                    );
+                }
+            }
+            for level in [0., 1.] {
+                for step in 0..=10 {
+                    let at = mixed(c(from, 1.), c(to, 1.), step as f32 / 10.);
+                    let fill = mixed(at, gpui::black(), PRIMARY_HOVER_DARKEN * level);
+                    check(
+                        format!("{name} primary button at {step}/10, hover {level}"),
+                        contrast(gpui::white(), fill),
+                        TEXT_CONTRAST,
+                    );
+                }
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    /// An account's colour on the light sidebar: marks at 3:1, its counts at 4.5:1, its
+    /// selected wash in the colour itself; the dark sidebar keeps every colour as it is.
+    #[test]
+    fn an_accounts_colour_reads_on_the_sidebar() {
+        for hex in nimbra_core::label_colors::PALETTE
+            .iter()
+            .map(|(_, hex)| *hex)
+        {
+            for dark in [false, true] {
+                let t = Theme::of_colors(Colors::Nimbra, dark);
+                let a = t.with_account_color(Some(hex));
+                let sidebar = Hsla { a: 1., ..t.sidebar };
+                assert!(
+                    contrast(a.focus, sidebar) >= NON_TEXT_CONTRAST - 0.005,
+                    "{hex}"
+                );
+                assert!(
+                    contrast(a.violet, sidebar) >= NON_TEXT_CONTRAST - 0.005,
+                    "{hex}"
+                );
+                assert!(
+                    contrast(a.accent_text, sidebar) >= TEXT_CONTRAST - 0.005,
+                    "{hex}"
+                );
+                let color = hex_color(hex).unwrap();
+                assert_eq!(
+                    a.selected,
+                    Hsla {
+                        a: t.selected.a,
+                        ..color
+                    }
+                );
+                if dark {
+                    assert_eq!(a.violet, color, "{hex} stays as it is in dark");
+                }
+            }
+        }
     }
 }

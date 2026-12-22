@@ -93,7 +93,7 @@ system-login-item-save-failed = Nem sikerült menteni a bejelentkezési elemet.
 system-mail-app-not-installed = A Nimbra nincs telepítve ehhez az asztali környezethez.
 system-mail-app-failed = Nem sikerült a Nimbrát alapértelmezett levelezőalkalmazássá tenni.
 
-# Windows: what the taskbar button's badge says to a screen reader; $n is the unread count.
+# Windows: what the taskbar button's badge says to a screen reader; macOS: the menu bar icon's tooltip, under Nimbra. $n is the unread count.
 system-taskbar-unread = { $n } olvasatlan
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.

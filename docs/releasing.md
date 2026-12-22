@@ -230,7 +230,7 @@ computer:
 gh attestation verify Nimbra-0.2.0.dmg --repo nimbra-mail/desktop
 ```
 
-It prints the workflow, the commit and the tag the file came from. The same works for `Nimbra-Setup-<version>.exe`, the
+It prints the workflow, the commit and the tag the file came from. The same works for `Nimbra-Setup-<version>.exe`, `Nimbra-Portable-<version>.zip`, the
 `.deb`, `.rpm`, `.AppImage` and tarballs. On a Mac, `spctl --assess --type open --context context:primary-signature -v
 Nimbra-0.2.0.dmg` also shows Apple's notarization, and `SHA256SUMS.txt` in each release lists every file's checksum.
 

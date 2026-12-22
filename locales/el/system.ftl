@@ -93,7 +93,7 @@ system-login-item-save-failed = Δεν ήταν δυνατή η αποθήκευ
 system-mail-app-not-installed = Το Nimbra δεν είναι εγκατεστημένο για αυτή την επιφάνεια εργασίας.
 system-mail-app-failed = Δεν ήταν δυνατό να οριστεί το Nimbra ως προεπιλεγμένη εφαρμογή αλληλογραφίας.
 
-# Windows: what the taskbar button's badge says to a screen reader; $n is the unread count.
+# Windows: what the taskbar button's badge says to a screen reader; macOS: the menu bar icon's tooltip, under Nimbra. $n is the unread count.
 system-taskbar-unread = { $n } μη αναγνωσμένα
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.

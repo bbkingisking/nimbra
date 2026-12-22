@@ -157,3 +157,19 @@ compose-answer-reply = Odpovědět
 compose-answer-reply-all = Odpovědět všem
 compose-answer-forward = Přeposlat
 compose-answer-tip = Odpovědět, odpovědět všem, nebo přeposlat
+
+# Said only to screen readers: the message's text field, the formatting toolbar, the
+# button that takes a recipient off ({ $address } is their address), the list of attached
+# files, the list of address suggestions, and the signature's and the quoted message's
+# parts of the editor.
+compose-body-a11y = Zpráva
+compose-toolbar-a11y = Formátování
+compose-remove-recipient-a11y = Odstranit { $address }
+compose-attachments-a11y = Přílohy
+compose-suggestions-a11y = Návrhy
+compose-signature-a11y = Podpis
+compose-quoted-a11y = Citovaná zpráva
+# Said to a screen reader as the address suggestions' highlighted one changes: the person's
+# name and address (or the address alone), and its place in the list.
+compose-suggestion-a11y = { $name }, { $address }, { $position } z { $count }
+compose-suggestion-address-a11y = { $address }, { $position } z { $count }

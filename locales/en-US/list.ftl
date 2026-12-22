@@ -132,3 +132,37 @@ list-drag-other-account = Those conversations belong to another account.
 list-drag-already-in-inbox = Already in the inbox.
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = Me
+
+## Screen readers
+
+# What the All and Unread filters are called together.
+list-filters-a11y = Filter
+# A conversation's row. { $sender } is who it is from (or, in Sent and Drafts, to), { $subject } its
+# subject, { $time } when it came.
+list-row-a11y = { $sender }, { $subject }, { $time }
+list-row-unread-a11y = Unread
+list-row-starred-a11y = Starred
+# More people than the row names: { $sender } is those it names, { $n } how many more.
+list-row-more-people-a11y =
+    { $n ->
+        [one] { $sender } and { $n } more
+       *[other] { $sender } and { $n } more
+    }
+# { $when } is when a snoozed conversation comes back, like "Nov 26" or "4:45 PM".
+list-row-snoozed-a11y = Snoozed until { $when }
+# A reminder: it comes back at { $when } only if nobody has replied.
+list-row-reminder-a11y = Comes back { $when } if nobody replies
+# How many messages the conversation has.
+list-row-messages-a11y =
+    { $n ->
+        [one] { $n } message
+       *[other] { $n } messages
+    }
+# It has a calendar invitation.
+list-row-invite-a11y = Invitation
+# It has files attached.
+list-row-attachments-a11y = Attachments
+# While the mailbox loads, before any conversation is shown.
+list-loading-a11y = Loading mail
+# While the next page of the list loads.
+list-loading-more-a11y = Loading more conversations

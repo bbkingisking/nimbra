@@ -36,6 +36,7 @@ actions-menu-checking = Tarkistetaan: Nimbra { $version }…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = Hylkää
+actions-notice-in-palette-a11y = { $action } löytyy myös komentopaletista, { $key }.
 actions-menu-undo = Kumoa
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -77,6 +78,8 @@ actions-menu-delete-folder = Poista kansio…
 actions-menu-new-label-inside = Uusi tunniste tämän alle…
 actions-menu-delete-label = Poista tunniste…
 actions-menu-delete-tag = Poista avainsana…
+actions-menu-move-up = Siirrä ylös
+actions-menu-move-down = Siirrä alas
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Näytä sivupalkissa
@@ -221,3 +224,12 @@ actions-menu-send-now = Lähetä nyt
 
 actions-menu-view-source = Näytä lähdekoodi
 actions-menu-appearance = Ulkoasu
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = Keskustelun toiminnot
+actions-menu-mailbox-a11y = Postilaatikon toiminnot
+actions-menu-label-a11y = Tunnisteen toiminnot
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = Edellinen kuukausi
+actions-snooze-next-month-a11y = Seuraava kuukausi

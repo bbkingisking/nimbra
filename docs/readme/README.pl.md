@@ -59,16 +59,18 @@
 
 ## Funkcje
 
-- **Szybka z natury.** Natywny Rust rysowany na GPU, bez Electrona. Otwiera się od razu na twojej poczcie.
-- **Jeden klawisz do wszystkiego.** `E` gotowe, `H` odłóż, `R` odpowiedz, `/` szukaj, a `⌘K` znajdzie każdą akcję.
-- **Wszystkie konta w jednej skrzynce.** Gmail, Microsoft, IMAP i JMAP, z jednym wyszukiwaniem we wszystkich.
-- **Przestrzenie.** Pogrupuj konta w przestrzenie Praca, Prywatne i inne, każda z własną skrzynką odbiorczą, wyszukiwaniem i menu Od, i przełączaj je przesunięciem lub klawiszem.
-- **Podzielona skrzynka.** Główne, Powiadomienia, Oferty i Społeczności z Gmaila, każda z własnym licznikiem.
-- **Odkładanie i przypomnienia,** cofanie wysłania i wysyłanie później, na każdym koncie.
-- **Twoja poczta zostaje na twoim komputerze,** zaszyfrowana, i działa offline.
-- **Działa z twoim asystentem.** Claude, Cursor lub dowolna aplikacja MCP, na kontach, na które pozwolisz.
+- **Szybka z natury.** Natywny Rust na GPU, bez Electrona.
+- **Jeden klawisz do wszystkiego.** `E` gotowe, `H` odłóż, `R` odpowiedz, `⌘K` akcje.
+- **Wszystkie konta w jednej.** Gmail, Microsoft, IMAP, JMAP, jedno szukanie.
+- **[Przestrzenie](https://nimbra.me/spaces).** Praca, Prywatne i inne, każda z własną skrzynką.
+- **Podzielona skrzynka.** Główne, Powiadomienia, Oferty, Społeczności.
+- **Odkładanie i przypomnienia,** cofanie wysłania i wysyłanie później.
+- **Prywatna.** Poczta zostaje na twoim komputerze, zaszyfrowana, też offline.
+- **[Pomoc w pisaniu z AI](https://nimbra.me/ai).** Z wybranym modelem, wyłączona, póki jej nie chcesz.
+- **[Asystenci](https://nimbra.me/assistants).** Claude, Cursor lub dowolna aplikacja MCP, na wskazanych kontach.
 - **Jasny i ciemny motyw,** z e-mailami przyciemnionymi do kompletu.
-- **Mówi twoim językiem,** tym samym co twój system.
+- **Mówi twoim językiem,** tym samym co system.
+- **[Dostępny dla wszystkich](https://nimbra.me/accessibility).** Czytniki ekranu i klawiatura, wszędzie.
 
 [Wszystko, co potrafi](../../docs/guide.md#features)
 

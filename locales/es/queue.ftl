@@ -47,3 +47,8 @@ queue-footer-cancel = Cancelar detiene lo que queda.
 queue-footer-undo = Deshacer revierte las { $n }.
 queue-ago-now = ahora mismo
 queue-ago-minutes = hace { $n } min
+
+queue-item-waiting-a11y = En espera
+queue-item-sending-a11y = En curso
+queue-item-done-a11y = Hecho
+queue-item-failed-a11y = Falló

@@ -16,6 +16,7 @@ settings-tab-assistants = Asistanlar MCP
 settings-tab-shortcuts = Kısayollar
 settings-tab-about = Hakkında
 settings-tab-diagnostics = Tanılama
+settings-sections-a11y = Ayar bölümleri
 
 settings-cancel = Vazgeç
 
@@ -41,6 +42,76 @@ settings-diagnostics-copy = Kopyala
 settings-diagnostics-copied = Kopyalandı. { $address } adresine bir iletiye veya GitHub’daki bir sorun bildirimine yapıştırın.
 settings-diagnostics-log = Günlük dosyasını göster
 settings-diagnostics-refresh = Yenile
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Nimbra’nın durumunu gösteren ve yüklenmeyi bitirmeyen bir hesap gibi sorunlarda yardımcı olan bir rapor. Bu bilgisayarda oluşturulur ve siz gönderene veya kopyalayana kadar hiçbir yere gitmez.
+settings-diagnostics-private = Adresler, parolalar ve oturum bilgileri gizlenir; postalarınızın hiçbiri raporda yer almaz.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Rapor oluşturuldu
+settings-diagnostics-mailbox = Gösterilen posta kutusu
+settings-diagnostics-state-sample = Örnek posta
+settings-diagnostics-state-signed-out = Oturum kapatıldı
+settings-diagnostics-state-signing-in = Oturum açılıyor
+settings-diagnostics-state-loading = Yükleniyor
+settings-diagnostics-state-loaded = Yüklendi
+settings-diagnostics-state-failed = Başarısız
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Sunucu bekleniyor, 1 deneme
+       *[other] Sunucu bekleniyor, { $count } deneme
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Henüz hesap yok
+settings-diagnostics-shown = Gösteriliyor
+settings-diagnostics-all-kept = Tümü tutuldu
+settings-diagnostics-downloading = İndiriliyor
+settings-diagnostics-paused = Duraklatıldı
+settings-diagnostics-stopped = Durdu
+settings-diagnostics-not-started = Başlamadı
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } görüşme
+       *[other] { $count } görüşme
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = en eski: { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Son hata: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Gönderilmeyi bekliyor
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } değişiklik
+       *[other] { $count } değişiklik
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Bir kez durdu
+       *[other] Art arda { $count } kez durdu
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Son deneme: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Günlük
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } satır
+       *[other] { $count } satır
+    }
+settings-diagnostics-no-log = Bu sistemde günlük yok.
+settings-diagnostics-log-empty = Günlük boş.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Satırları kaydır
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Günlüğü temizle
+settings-diagnostics-clear-title = Günlük temizlensin mi?
+settings-diagnostics-clear-detail = Nimbra’nın bu bilgisayardaki günlüğü boşaltılır ve yeni satırlar bundan sonra başlar. Bu işlem geri alınamaz.
+settings-diagnostics-clear-confirm = Temizle
+settings-diagnostics-clear-failed = Günlük temizlenemedi.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -177,9 +248,15 @@ settings-custom-low-contrast = Bazı metinler arka planında zor okunabilir
 settings-custom-send = Gönder
 settings-interface-size = Arayüz boyutu
 settings-interface-size-detail = Nimbra pencerelerindeki her şey ({ -alt }{ -mod }+ ve { -alt }{ -mod }−)
+settings-follow-text-size = Sistemin metin boyutunu izle
+settings-follow-text-size-detail = Arayüz boyutu, sistemin erişilebilirlik ayarlarında seçilen metin boyutuyla birlikte büyür
 settings-text-size = Posta metin boyutu
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = E-postalarınızın metni: { $size } ({ -mod }+ ve { -mod }−)
+settings-contrast = Kontrast
+settings-contrast-detail = Artırılmış, metni ve kenarları daha belirgin çizer. Sistem, sistemin erişilebilirlik ayarlarını izler.
+settings-contrast-system = Sistem
+settings-contrast-increased = Artırılmış
 settings-scrollbars = Kaydırma çubuklarını göster
 settings-scrollbars-detail = Kayan her listenin ve e-postanın yanında, nerede olduğunuzu gösteren ve sürüklenebilen bir çubuk.
 settings-app-icon = Uygulama Simgesi
@@ -236,7 +313,9 @@ settings-text-size-named = { $size } metin boyutu
 settings-text-size-back-to-default = Varsayılana dön
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = Otomatik
+settings-app-icon-nimbra-light = Nimbra açık
+settings-app-icon-nimbra-dark = Nimbra koyu
 settings-app-icon-daybreak = Şafak
 settings-app-icon-borealis = Kutup Işığı
 settings-app-icon-ember = Kor
@@ -363,6 +442,7 @@ settings-signature-delete = İmzayı sil
 settings-signature-text = Metin
 settings-signature-html = HTML
 settings-signature-preview = Önizleme
+settings-signature-mode-a11y = İmza biçimi
 settings-signature-text-hint = İleti gibi biçimlendirilir: { -mod }B, { -mod }I, { -mod }U ve bağlantılar için { -mod }K.
 settings-signature-html-hint = Kaydedilirken betikler, formlar ve güvenli olmayan bağlantılar çıkarılır.
 settings-signature-preview-hint = Resimler bu { -device } üzerinde tutulur.
@@ -482,6 +562,10 @@ settings-sound-hear = Dinle
 settings-notification-pictures = Gönderen resimlerini göster
 settings-notification-buttons = Bildirim düğmeleri
 settings-badge = Uygulama simgesinde sayı göster
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Okunmamış sayısını menü çubuğunda göster
+settings-menu-bar-count-off = Kullanmak için Genel’de Nimbra’yı menü çubuğunda göster’i açın.
 settings-badge-counts = Sayılan klasörler
 settings-badge-spaces = Sayıdaki alanlar
 
@@ -730,6 +814,7 @@ settings-assistants-did-mailboxes = { $name } posta kutularını listeledi
 settings-assistants-did-list = { $name } görüşmeleri listeledi
 settings-assistants-did-search = { $name } postalarınızda arama yaptı
 settings-assistants-did-read = { $name } bir görüşmeyi okudu
+settings-assistants-did-open = { $name } açık olanlara baktı
 settings-assistants-did-attachments = { $name } eklere baktı
 settings-assistants-did-change = { $name } görüşmeleri düzenledi
 settings-assistants-did-draft = { $name } bir taslak yazdı
@@ -779,3 +864,4 @@ settings-smime-expired = Bu sertifikanın süresi doldu.
 settings-smime-keychain = Sertifika { -secrets } içine kaydedilemedi.
 settings-attachment-reminder = Ek anımsatıcısı
 settings-attachment-reminder-detail = Göndermeden önce, ileti bir ekten bahsedip ek içermediğinde sorar.
+settings-compose-in-window = Yeni iletileri ve yanıtları yeni bir pencerede aç

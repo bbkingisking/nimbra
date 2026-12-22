@@ -197,7 +197,7 @@ impl Nimbra {
                         };
                         if let Err(error) = kept {
                             this.status = Status::SignedOut;
-                            this.notice = Some(error);
+                            this.say_failure(error);
                         }
                         cx.notify();
                     })
@@ -318,7 +318,7 @@ impl Nimbra {
                 })
                 .detach();
             }
-            Err(error) => self.notice = Some(error_text(&error).into()),
+            Err(error) => self.say_failure(error_text(&error)),
         }
         cx.notify();
     }
@@ -489,6 +489,7 @@ impl Nimbra {
             false,
             |_| false,
             |m| m.account.clone().unwrap_or_else(|| id.clone()),
+            |a| spaces::in_shown_space(&self.settings, a),
         );
         if !self.hidden_drafts.is_empty() {
             mails.retain(|m| {
@@ -709,7 +710,8 @@ impl Nimbra {
                             && this.reads_as(&account)
                         {
                             this.others.insert(id.clone(), connection);
-                            this.open_other_store(id, cx);
+                            this.open_other_store(id.clone(), cx);
+                            this.file_copies_chosen(&id, cx);
                         }
                     }
                     this.save_waiting_drafts(cx);
@@ -1038,6 +1040,7 @@ impl Nimbra {
         self.save_settings(cx);
         self.connection = None;
         self.store = None;
+        self.inbox_rows_saved = None;
         self.status = Status::Loading;
         self.checks.forget();
         // A question that is still up for the account left is not this one's.
@@ -1508,7 +1511,7 @@ impl Nimbra {
                                 this.check_photo_again(cx);
                             }
                             Err(error) => {
-                                this.notice = Some(t!(
+                                this.say_failure(t!(
                                     "accounts-photo-not-added",
                                     error = error_text(&error)
                                 ));
@@ -1520,7 +1523,7 @@ impl Nimbra {
                 })
                 .detach();
             }
-            Err(error) => self.notice = Some(error_text(&error).into()),
+            Err(error) => self.say_failure(error_text(&error)),
         }
         cx.notify();
     }
@@ -1553,6 +1556,7 @@ impl Nimbra {
             true,
             |m| key_of(m).is_some_and(|key| cleared.contains(&key)),
             |m| m.account.clone().unwrap_or_else(|| shown.clone()),
+            |a| spaces::in_shown_space(&self.settings, a),
         );
         // Rows made up for new drafts give way to Gmail's own once it lists them.
         self.drop_made_up_listed(&mut fresh);
@@ -1705,7 +1709,7 @@ impl Nimbra {
                                 }
                             }
                             Err(error) => {
-                                this.notice = Some(t!(
+                                this.say_failure(t!(
                                     "accounts-nothing-deleted",
                                     error = error_text(&error)
                                 ));
@@ -1717,7 +1721,7 @@ impl Nimbra {
                 })
                 .detach();
             }
-            Err(error) => self.notice = Some(error_text(&error).into()),
+            Err(error) => self.say_failure(error_text(&error)),
         }
         cx.notify();
     }
@@ -1792,6 +1796,9 @@ impl Nimbra {
     /// `accounts::clear_kept_mail` does).
     fn clear_kept_of(&mut self, account: &str) {
         self.left_views.remove(account);
+        if account == self.account_id {
+            self.inbox_rows_saved = None;
+        }
         if let Some(store) = self.store_of(account) {
             clear_store(&store);
         }
@@ -2022,6 +2029,7 @@ impl Nimbra {
         self.reset_apple_contacts(cx);
         self.connection = None;
         self.store = None;
+        self.inbox_rows_saved = None;
         // An answer still on its way must not bring the removed mail back.
         self.checks.forget();
         self.offline = false;
@@ -2134,6 +2142,10 @@ impl Nimbra {
             return;
         }
         entry.mailboxes.set(role, label.as_deref());
+        // Its kept copies wait for a Sent folder: filed once the new connection has it.
+        if role == nimbra_core::mail::Role::Sent {
+            self.sent_chosen.insert(account.to_string());
+        }
         let connection = self.client_for(Some(account));
         let address = connection
             .as_ref()
@@ -2156,12 +2168,8 @@ impl Nimbra {
         if account == self.account_id || !self.others.contains_key(account) {
             return;
         }
-        if let Some(store) = self.other_stores.get(account)
-            && let Some(mut saved) = store.load::<Saved>("meta")
-        {
-            saved.labels = listed.clone();
-            store.save_soon("meta", saved);
-        }
+        let kept = listed.clone();
+        self.change_kept_labels(account, move |labels| *labels = kept);
         self.account_labels.insert(account.to_string(), listed);
         self.labels_whole.insert(account.to_string());
         self.merge_every_labels();
@@ -2249,6 +2257,7 @@ impl Nimbra {
                 this.save_waiting_drafts(cx);
                 this.refresh_labels(true, cx);
                 this.refresh(cx);
+                this.file_copies_chosen(&id, cx);
                 cx.notify();
             })
             .ok();

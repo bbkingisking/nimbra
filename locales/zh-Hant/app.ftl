@@ -60,6 +60,7 @@ app-list-changed = 列表在此期間有所變動，因此未執行任何動作�
 # { $whose } is the account’s address.
 app-other-sign-in-expired = { $whose } 的登入已過期。切換至該帳號以重新連線。
 app-another-sign-in-expired = 另一個帳號的登入已過期。切換至該帳號以重新連線。
+app-portable-unguarded = Nimbra 無法將它在此磁碟機上的資料夾設為僅限你使用。使用這台電腦的其他人可以開啟和變更它們。
 app-microsoft-expired = 你的 Microsoft 登入已過期。請重新登入以繼續。
 app-password-refused = 伺服器不再接受此帳號的密碼。請重新登入以繼續。
 app-token-refused = 伺服器不再接受此帳號的 API 權杖。請重新登入以繼續。
@@ -258,3 +259,8 @@ app-cooldown-now = 正在重試…
 # The notification when that starts.
 app-cooldown-title = 同步已暫停
 app-cooldown-body = { $account } 已達到其郵件服務的限制。Nimbra 會在 { $time } 後自動重試。
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = 對話

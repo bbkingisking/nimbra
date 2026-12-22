@@ -18,6 +18,7 @@ sidebar-offline-detail = Изменения сохраняются и отпра
 
 sidebar-search = Поиск в почте
 sidebar-clear-search = Очистить поиск
+sidebar-tree-a11y = Почта
 
 ## Section titles, drawn in capitals
 

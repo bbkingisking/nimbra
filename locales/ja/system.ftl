@@ -93,7 +93,7 @@ system-login-item-save-failed = ログイン項目を保存できませんでし
 system-mail-app-not-installed = Nimbraはこのデスクトップにインストールされていません。
 system-mail-app-failed = Nimbraをデフォルトのメールアプリにできませんでした。
 
-# Windows: what the taskbar button's badge says to a screen reader; $n is the unread count.
+# Windows: what the taskbar button's badge says to a screen reader; macOS: the menu bar icon's tooltip, under Nimbra. $n is the unread count.
 system-taskbar-unread = 未読{ $n }件
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.

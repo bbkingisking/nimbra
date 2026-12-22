@@ -21,6 +21,9 @@ pub enum Row {
     /// The Space switcher, between the rows and Settings: ← and → move along its Spaces.
     Spaces,
     Settings,
+    /// A section's title ("accounts", "split", "mailbox", "labels", "tags", "shared"):
+    /// Return folds its rows away, or back.
+    Section(&'static str),
 }
 
 /// What the sidebar draws, as `Nimbra::sidebar` draws it.
@@ -69,6 +72,9 @@ pub struct Sidebar<'a> {
     pub label_shared: Vec<Option<Shared>>,
     /// Two Spaces or more: their switcher is a stop of its own, before Settings.
     pub spaces: bool,
+    /// The account shown keeps tags (IMAP keywords): its Tags section shows with none yet,
+    /// to make the first. Never under All inboxes.
+    pub keeps_tags: bool,
 }
 
 /// A label as the sidebar's tree has it (`Sidebar::label_tree`): nested labels ("Finance",
@@ -288,6 +294,19 @@ pub fn arrange(
 impl Sidebar<'_> {
     pub fn several(&self) -> bool {
         !self.demo && self.accounts.len() >= 2
+    }
+
+    /// Whether the section has a title drawn over its rows, which folds them (and which the
+    /// keys stop on, `rows`). Split Inbox's has none with folders, nor under All inboxes.
+    pub fn titled(&self, section: &str) -> bool {
+        match section {
+            "accounts" => self.several(),
+            "split" => (self.demo || !self.folders) && !self.every,
+            "mailbox" | "labels" => true,
+            "tags" => self.proton() || (!self.demo && (self.has_tags() || self.keeps_tags)),
+            "shared" => !self.demo && !self.shared_groups().is_empty(),
+            _ => false,
+        }
     }
 
     /// The section's mailboxes in their default order. Under All inboxes, every account's,
@@ -744,6 +763,9 @@ impl Sidebar<'_> {
         let mut rows = vec![Row::Search];
         if self.several() {
             rows.push(Row::AllInboxes);
+            if self.titled("accounts") {
+                rows.push(Row::Section("accounts"));
+            }
             for id in &self.accounts {
                 if open("accounts") || (id == self.shown && !self.mailbox.is_every()) {
                     rows.push(Row::Account(id.clone()));
@@ -770,6 +792,9 @@ impl Sidebar<'_> {
         };
         let inbox_kept = holds.is_some() && self.inbox_kept();
         for key in ["split", "mailbox", "labels", "tags"] {
+            if self.titled(key) {
+                rows.push(Row::Section(key));
+            }
             let views: Vec<(View, bool)> = if key == "labels" {
                 labels(false, false)
             } else if key == "tags" {
@@ -792,6 +817,9 @@ impl Sidebar<'_> {
             }
         }
         // The shared mailboxes' folders, those folded away left out, as labels'.
+        if self.titled("shared") {
+            rows.push(Row::Section("shared"));
+        }
         for group in self.shared_groups() {
             for row in group.rows {
                 if row.hidden_by.is_empty() && (open("shared") || row.kept) {
@@ -997,7 +1025,10 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
                 "keyboard-search",
             ),
             (&[a("toggle-original")], "keyboard-original"),
-            (&[RIGHT_CLICK], "keyboard-more-actions"),
+            (
+                &[a("context-menu"), w("/"), RIGHT_CLICK],
+                "keyboard-more-actions",
+            ),
         ],
     ),
     (
@@ -1008,6 +1039,17 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
             (&[a("forward-message")], "keyboard-forward"),
             (&[a("undo")], "keyboard-undo-send"),
             (&[a("send-scheduled-now")], "keyboard-send-scheduled"),
+            (&[a("unread-only")], "keyboard-unread-only"),
+            (
+                &[a("sidebar-move-up"), w("/"), a("sidebar-move-down")],
+                "keyboard-sidebar-order",
+            ),
+            (
+                &[a("sidebar-nest"), w("/"), a("sidebar-unnest")],
+                "keyboard-sidebar-nest",
+            ),
+            // In the open conversation (`reader_keys`); the Move tab has its ten rows.
+            (&[k("⇥"), w("/"), k("⇧⇥")], "keyboard-reader-tab"),
         ],
     ),
     (
@@ -1017,6 +1059,7 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
             (&[a("send-later")], "keyboard-send-later"),
             (&[a("save-draft")], "keyboard-save-draft"),
             (&[a("attach-files")], "keyboard-attach"),
+            (&[a("discard-draft")], "keyboard-discard"),
             (&[k("⇥"), w("/"), k("⇧⇥")], "keyboard-next-field"),
             (&[a("full-compose")], "keyboard-full-compose"),
             (&[a("bold"), a("italic"), a("underline")], "keyboard-format"),
@@ -1083,6 +1126,7 @@ mod tests {
             proton: false,
             label_shared: Vec::new(),
             spaces: false,
+            keeps_tags: false,
         }
     }
 
@@ -1861,11 +1905,33 @@ mod tests {
         let accounts = ids(1);
         let rows = sidebar(&accounts, &[], View::Inbox).rows();
         assert_eq!(rows.first(), Some(&Row::Search));
-        assert_eq!(rows[1], Row::Mailbox(View::Inbox));
+        // Each section's title first, then its rows.
+        assert_eq!(rows[1], Row::Section("split"));
+        assert_eq!(rows[2], Row::Mailbox(View::Inbox));
         assert!(!rows.contains(&Row::AllInboxes));
+        assert!(!rows.contains(&Row::Section("accounts")));
         assert_eq!(rows[rows.len() - 2], Row::Mailbox(View::Label(2)));
         assert_eq!(rows.last(), Some(&Row::Settings));
-        assert_eq!(rows.len(), 1 + 5 + 10 + 3 + 1);
+        assert_eq!(rows.len(), 1 + 1 + 5 + 1 + 10 + 1 + 3 + 1);
+    }
+
+    #[test]
+    fn a_folded_sections_title_stays_a_stop() {
+        let accounts = ids(1);
+        let collapsed = ["mailbox".to_string()];
+        let rows = sidebar(&accounts, &collapsed, View::Inbox).rows();
+        let title = rows.iter().position(|r| *r == Row::Section("mailbox"));
+        let labels = rows.iter().position(|r| *r == Row::Section("labels"));
+        // Folded: its title, and right after it the next section's.
+        assert_eq!(title.map(|at| at + 1), labels);
+        // Under All inboxes Split Inbox has no title; neither has it with folders.
+        let every = sidebar(&ids(2), &[], View::ALL_INBOXES);
+        assert!(!every.rows().contains(&Row::Section("split")));
+        let folders = Sidebar {
+            folders: true,
+            ..sidebar(&accounts, &[], View::Inbox)
+        };
+        assert!(!folders.rows().contains(&Row::Section("split")));
     }
 
     #[test]
@@ -1873,9 +1939,10 @@ mod tests {
         let accounts = ids(3);
         let rows = sidebar(&accounts, &[], View::Inbox).rows();
         assert_eq!(
-            rows[1..5],
+            rows[1..6],
             [
                 Row::AllInboxes,
+                Row::Section("accounts"),
                 Row::Account(String::new()),
                 Row::Account("a1".into()),
                 Row::Account("a2".into()),

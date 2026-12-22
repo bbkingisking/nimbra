@@ -55,3 +55,12 @@ search-hint-account = 帳號
 search-hint-close = 關閉
 search-trash-and-spam = 垃圾桶和垃圾郵件
 search-trash-and-spam-tip = 也搜尋垃圾桶和垃圾郵件
+
+# For screen readers: the search panel and its field, its list of results, and how many
+# conversations it lists, said as it changes.
+search-a11y = 搜尋郵件
+search-results-a11y = 結果
+search-count-a11y =
+    { $n ->
+       *[other] 找到 { $n } 個對話
+    }

@@ -35,6 +35,7 @@ actions-menu-checking = Nimbra { $version } 확인 중…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = 닫기
+actions-notice-in-palette-a11y = { $action }은(는) 명령 팔레트({ $key })에도 있습니다.
 actions-menu-undo = 실행 취소
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -76,6 +77,8 @@ actions-menu-delete-folder = 폴더 삭제…
 actions-menu-new-label-inside = 하위 라벨 만들기…
 actions-menu-delete-label = 라벨 삭제…
 actions-menu-delete-tag = 태그 삭제…
+actions-menu-move-up = 위로 이동
+actions-menu-move-down = 아래로 이동
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = 사이드바에 표시
@@ -217,3 +220,12 @@ actions-menu-send-now = 지금 보내기
 
 actions-menu-view-source = 원본 보기
 actions-menu-appearance = 화면 모드
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = 대화 동작
+actions-menu-mailbox-a11y = 메일함 동작
+actions-menu-label-a11y = 라벨 동작
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = 이전 달
+actions-snooze-next-month-a11y = 다음 달

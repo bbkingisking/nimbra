@@ -22,6 +22,7 @@ sidebar-offline-detail = Los cambios se guardan y se envían cuando vuelva la co
 
 sidebar-search = Buscar en el correo
 sidebar-clear-search = Borrar búsqueda
+sidebar-tree-a11y = Buzones
 
 ## Section titles, drawn in capitals
 

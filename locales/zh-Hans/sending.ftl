@@ -6,6 +6,10 @@ sending-sending = 正在发送…
 sending-sent = 邮件已发送。
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = 已发送等待中的“{ $subject }”。
+sending-copy-later = Nimbra 会保留一份副本，并在服务器允许时放入“已发送”。
+sending-copy-unconfirmed = Nimbra 无法确认“已发送”中是否有副本。
+sending-copy-no-sent = 此账户没有“已发送”文件夹，因此 Nimbra 会保留一份副本。在“设置 › 账户”中选取一个，Nimbra 就会放入其中。
+sending-choose-sent = 选取“已发送”文件夹
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = 附件仍在移到你选择的账户。请稍后再试。

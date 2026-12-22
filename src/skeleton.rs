@@ -53,12 +53,17 @@ const CLOSING: [f32; 2] = [0.88, 0.36];
 const SIGN_OFF: [f32; 2] = [0.16, 0.27];
 
 /// The two greys everything is drawn in: where bold words will be, and the rest.
-fn inks(t: &Theme) -> (Hsla, Hsla) {
+pub(super) fn inks(t: &Theme) -> (Hsla, Hsla) {
     (t.border.opacity(0.8), t.border.opacity(0.45))
 }
 
 /// A line of text's ink, centred in that line's height.
-fn ink(width: impl Into<gpui::Length> + Clone, thick: f32, line: f32, color: Hsla) -> Div {
+pub(super) fn ink(
+    width: impl Into<gpui::Length> + Clone,
+    thick: f32,
+    line: f32,
+    color: Hsla,
+) -> Div {
     div()
         .flex()
         .flex_shrink_1()
@@ -71,7 +76,7 @@ fn ink(width: impl Into<gpui::Length> + Clone, thick: f32, line: f32, color: Hsl
 
 /// The wave. `down` is how far down the screen the element is, 0 to 1, so that the light
 /// travels from the top in both panes at once.
-fn wave(key: usize, down: f32, element: Div) -> AnyElement {
+pub(super) fn wave(key: usize, down: f32, element: Div) -> AnyElement {
     element
         .with_animation(
             ("skeleton", key),
@@ -98,7 +103,12 @@ fn shield() -> Div {
 
 impl Nimbra {
     pub(super) fn skeleton(&self, t: &Theme) -> impl IntoElement {
+        // Its shapes are decoration: a screen reader hears only that mail is loading.
         div()
+            .id("loading")
+            .role(gpui::Role::Status)
+            .aria_label(t!("list-loading-a11y"))
+            .aria_live(gpui::Live::Polite)
             .flex()
             .flex_1()
             .min_w(dp(0.))

@@ -10,28 +10,64 @@
 //! `Nimbra` keeps all the state, and each pane draws with its methods, so their listeners
 //! are bound to it as before. A pane watches it: any change to `Nimbra` (its `cx.notify()`,
 //! a frame it asks for) draws every pane again, as it did when they were one view.
+//!
+//! Each pane is a landmark for screen readers (`Landmark`): the sidebar a `Navigation`, the
+//! list a `Region`, the reading pane the window's `Main`. (GPUI draws cached views again
+//! while a screen reader is on, so a pane kept from the last frame stays in the tree.)
 
 use super::Nimbra;
 use gpui::{
-    AnyElement, App, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render,
+    AnyElement, App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement as _,
     StyleRefinement, Styled as _, Subscription, WeakEntity, Window, div,
 };
 
 /// How a pane is drawn: one of `Nimbra`'s, with its context.
 type Draw = fn(&mut Nimbra, &mut Window, &mut Context<Nimbra>) -> AnyElement;
 
+/// What a screen reader calls a pane, and what kind of landmark it is. The id is its
+/// element id and its `accessibility_id` (AXIdentifier, AutomationId), stable for UI
+/// automation; the areas' own elements nest in it.
+#[derive(Clone, Copy)]
+pub(super) struct Landmark {
+    pub id: &'static str,
+    pub role: Role,
+    pub label: fn() -> SharedString,
+}
+
+/// The sidebar: the mailboxes, labels and Spaces.
+pub(super) const SIDEBAR: Landmark = Landmark {
+    id: "sidebar",
+    role: Role::Navigation,
+    label: || t!("settings-sidebar"),
+};
+/// The list of conversations.
+pub(super) const LIST: Landmark = Landmark {
+    id: "thread-list",
+    role: Role::Region,
+    label: || t!("app-list-a11y"),
+};
+/// The reading pane: the open conversation, or what stands in for one.
+pub(super) const READER: Landmark = Landmark {
+    id: "reader",
+    role: Role::Main,
+    label: || t!("settings-reading-pane"),
+};
+
 /// One pane: drawn by `Nimbra`, and again whenever `Nimbra` changes.
 pub(super) struct PaneView {
     nimbra: WeakEntity<Nimbra>,
     draw: Draw,
+    landmark: Landmark,
     _watch: Subscription,
 }
 
 impl PaneView {
-    fn new(nimbra: &Entity<Nimbra>, draw: Draw, cx: &mut App) -> Entity<Self> {
+    fn new(nimbra: &Entity<Nimbra>, draw: Draw, landmark: Landmark, cx: &mut App) -> Entity<Self> {
         cx.new(|cx| Self {
             nimbra: nimbra.downgrade(),
             draw,
+            landmark,
             _watch: cx.observe(nimbra, |_, _, cx| cx.notify()),
         })
     }
@@ -51,7 +87,15 @@ impl Render for PaneView {
             .ok();
         // As the room it is given (a cached view is laid out by its style, not its content),
         // and a row, as the panes were in the window's.
-        div().size_full().flex().children(content)
+        let landmark = self.landmark;
+        div()
+            .id(landmark.id)
+            .role(landmark.role)
+            .aria_label((landmark.label)())
+            .accessibility_id(landmark.id)
+            .size_full()
+            .flex()
+            .children(content)
     }
 }
 
@@ -67,9 +111,9 @@ impl Panes {
     pub fn new(cx: &mut Context<Nimbra>) -> Self {
         let nimbra = cx.entity();
         Self {
-            sidebar: PaneView::new(&nimbra, sidebar, cx),
-            list: PaneView::new(&nimbra, list, cx),
-            reader: PaneView::new(&nimbra, reader, cx),
+            sidebar: PaneView::new(&nimbra, sidebar, SIDEBAR, cx),
+            list: PaneView::new(&nimbra, list, LIST, cx),
+            reader: PaneView::new(&nimbra, reader, READER, cx),
         }
     }
 }

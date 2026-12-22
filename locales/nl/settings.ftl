@@ -16,6 +16,7 @@ settings-tab-assistants = Assistenten MCP
 settings-tab-shortcuts = Sneltoetsen
 settings-tab-about = Over
 settings-tab-diagnostics = Diagnose
+settings-sections-a11y = Onderdelen van Instellingen
 
 settings-cancel = Annuleer
 
@@ -41,6 +42,76 @@ settings-diagnostics-copy = Kopieer
 settings-diagnostics-copied = Gekopieerd. Plak het in een bericht aan { $address } of in een melding op GitHub.
 settings-diagnostics-log = Toon logbestand
 settings-diagnostics-refresh = Vernieuw
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Een rapport over hoe het met Nimbra gaat, als hulp bij een probleem zoals een account dat niet klaar wordt met laden. Het wordt op deze computer gemaakt en gaat nergens heen tot je het verstuurt of kopieert.
+settings-diagnostics-private = Adressen, wachtwoorden en inloggegevens zijn verborgen, en er staat geen e-mail van je in.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Rapport gemaakt
+settings-diagnostics-mailbox = Getoonde mailbox
+settings-diagnostics-state-sample = Voorbeeldmail
+settings-diagnostics-state-signed-out = Afgemeld
+settings-diagnostics-state-signing-in = Bezig met inloggen
+settings-diagnostics-state-loading = Bezig met laden
+settings-diagnostics-state-loaded = Geladen
+settings-diagnostics-state-failed = Mislukt
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Wacht op de server, 1 poging
+       *[other] Wacht op de server, { $count } pogingen
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Nog geen accounts
+settings-diagnostics-shown = Getoond
+settings-diagnostics-all-kept = Alles bewaard
+settings-diagnostics-downloading = Bezig met downloaden
+settings-diagnostics-paused = Gepauzeerd
+settings-diagnostics-stopped = Gestopt
+settings-diagnostics-not-started = Niet begonnen
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } gesprek
+       *[other] { $count } gesprekken
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = tot en met { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Laatste fout: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Wacht op verzenden
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } wijziging
+       *[other] { $count } wijzigingen
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Eén keer gestopt
+       *[other] { $count } keer op rij gestopt
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Laatste poging: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Log
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } regel
+       *[other] { $count } regels
+    }
+settings-diagnostics-no-log = Er is geen log op dit systeem.
+settings-diagnostics-log-empty = De log is leeg.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Breek regels af
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Wis log
+settings-diagnostics-clear-title = Log wissen?
+settings-diagnostics-clear-detail = De log van Nimbra op deze computer wordt leeggemaakt, en nieuwe regels beginnen vanaf nu. Dit kan niet ongedaan worden gemaakt.
+settings-diagnostics-clear-confirm = Wis
+settings-diagnostics-clear-failed = De log kon niet worden gewist.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -177,9 +248,15 @@ settings-custom-low-contrast = Sommige tekst is mogelijk moeilijk leesbaar op de
 settings-custom-send = Versturen
 settings-interface-size = Interfacegrootte
 settings-interface-size-detail = Alles in de vensters van Nimbra ({ -alt }{ -mod }+ en { -alt }{ -mod }−)
+settings-follow-text-size = Tekstgrootte van het systeem volgen
+settings-follow-text-size-detail = De interfacegrootte groeit mee met de tekstgrootte uit de toegankelijkheidsinstellingen van het systeem
 settings-text-size = Tekstgrootte van e-mail
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = De tekst van je e-mails: { $size } ({ -mod }+ en { -mod }−)
+settings-contrast = Contrast
+settings-contrast-detail = Verhoogd tekent tekst en randen krachtiger. Systeem volgt de toegankelijkheidsinstellingen van het systeem.
+settings-contrast-system = Systeem
+settings-contrast-increased = Verhoogd
 settings-scrollbars = Schuifbalken tonen
 settings-scrollbars-detail = Een balk naast elke lijst en e-mail die scrolt, om te zien waar je bent en te slepen.
 settings-app-icon = Appsymbool
@@ -236,7 +313,9 @@ settings-text-size-named = Tekstgrootte: { $size }
 settings-text-size-back-to-default = Terug naar standaard
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = Automatisch
+settings-app-icon-nimbra-light = Nimbra licht
+settings-app-icon-nimbra-dark = Nimbra donker
 settings-app-icon-daybreak = Dageraad
 settings-app-icon-borealis = Borealis
 settings-app-icon-ember = Gloed
@@ -363,6 +442,7 @@ settings-signature-delete = Verwijder handtekening
 settings-signature-text = Tekst
 settings-signature-html = HTML
 settings-signature-preview = Voorvertoning
+settings-signature-mode-a11y = Opmaak van handtekening
 settings-signature-text-hint = Opgemaakt als een bericht: { -mod }B, { -mod }I, { -mod }U en { -mod }K voor links.
 settings-signature-html-hint = Scripts, formulieren en onveilige links worden bij het bewaren verwijderd.
 settings-signature-preview-hint = Afbeeldingen worden op deze { -device } bewaard.
@@ -482,6 +562,10 @@ settings-sound-hear = Beluister
 settings-notification-pictures = Toon foto’s van afzenders
 settings-notification-buttons = Knoppen in meldingen
 settings-badge = Badge op appsymbool
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Toon aantal ongelezen in de menubalk
+settings-menu-bar-count-off = Zet Toon Nimbra in de menubalk aan bij Algemeen om dit te gebruiken.
 settings-badge-counts = Aantal in badge
 settings-badge-spaces = Ruimtes in de badge
 
@@ -730,6 +814,7 @@ settings-assistants-did-mailboxes = { $name } vroeg de mappen op
 settings-assistants-did-list = { $name } vroeg gesprekken op
 settings-assistants-did-search = { $name } doorzocht je e-mail
 settings-assistants-did-read = { $name } las een gesprek
+settings-assistants-did-open = { $name } keek wat je open hebt
 settings-assistants-did-attachments = { $name } bekeek bijlagen
 settings-assistants-did-change = { $name } ordende gesprekken
 settings-assistants-did-draft = { $name } schreef een concept
@@ -779,3 +864,4 @@ settings-smime-expired = Dit certificaat is verlopen.
 settings-smime-keychain = Het certificaat kon niet in { -secrets } worden bewaard.
 settings-attachment-reminder = Bijlageherinnering
 settings-attachment-reminder-detail = Vraagt voor het verzenden of je een bijlage noemt maar er geen hebt.
+settings-compose-in-window = Nieuwe berichten en antwoorden in een nieuw venster openen

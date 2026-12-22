@@ -54,3 +54,9 @@ queue-footer-undo = Undo reverses all { $n }.
 # When a finished action ended, after its line ("580 marked done · 2 min ago").
 queue-ago-now = just now
 queue-ago-minutes = { $n } min ago
+
+# For screen readers: where one of an action's conversations is.
+queue-item-waiting-a11y = Waiting
+queue-item-sending-a11y = In progress
+queue-item-done-a11y = Done
+queue-item-failed-a11y = Failed

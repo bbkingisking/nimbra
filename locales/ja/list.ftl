@@ -122,3 +122,24 @@ list-drag-other-account = それらの会話は別のアカウントのもので
 list-drag-already-in-inbox = すでに受信ボックスにあります。
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = 自分
+
+## Screen readers
+
+list-filters-a11y = フィルタ
+list-row-a11y = { $sender }、{ $subject }、{ $time }
+list-row-unread-a11y = 未読
+list-row-starred-a11y = スター付き
+list-row-more-people-a11y =
+    { $n ->
+       *[other] { $sender } ほか{ $n }人
+    }
+list-row-snoozed-a11y = { $when }までスヌーズ
+list-row-reminder-a11y = 返信がなければ{ $when }に戻ります
+list-row-messages-a11y =
+    { $n ->
+       *[other] { $n }件のメッセージ
+    }
+list-row-invite-a11y = 招待
+list-row-attachments-a11y = 添付ファイル
+list-loading-a11y = メールを読み込み中
+list-loading-more-a11y = さらに会話を読み込み中

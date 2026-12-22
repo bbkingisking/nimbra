@@ -60,6 +60,7 @@ app-list-changed = De lijst is intussen veranderd, dus er is niets gedaan.
 # { $whose } is the account’s address.
 app-other-sign-in-expired = De inlog voor { $whose } is verlopen. Schakel ernaar over om opnieuw te verbinden.
 app-another-sign-in-expired = De inlog voor een ander account is verlopen. Schakel ernaar over om opnieuw te verbinden.
+app-portable-unguarded = Nimbra kon zijn mappen op deze schijf niet privé maken. Anderen die deze pc gebruiken, kunnen ze openen en wijzigen.
 app-microsoft-expired = Je Microsoft-inlog is verlopen. Log opnieuw in om verder te gaan.
 app-password-refused = De server accepteert het wachtwoord van dit account niet meer. Log opnieuw in om verder te gaan.
 app-token-refused = De server accepteert de API-token van dit account niet meer. Log opnieuw in om verder te gaan.
@@ -261,3 +262,8 @@ app-cooldown-now = Opnieuw proberen…
 # The notification when that starts.
 app-cooldown-title = Synchronisatie gepauzeerd
 app-cooldown-body = { $account } heeft de limiet van zijn maildienst bereikt. Nimbra probeert het zelf opnieuw over { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Gesprekken

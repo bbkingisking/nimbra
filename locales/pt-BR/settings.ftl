@@ -16,6 +16,7 @@ settings-tab-assistants = Assistentes MCP
 settings-tab-shortcuts = Atalhos
 settings-tab-about = Sobre
 settings-tab-diagnostics = Diagnóstico
+settings-sections-a11y = Seções dos Ajustes
 
 settings-cancel = Cancelar
 
@@ -41,6 +42,76 @@ settings-diagnostics-copy = Copiar
 settings-diagnostics-copied = Copiado. Cole em uma mensagem para { $address } ou em um relato no GitHub.
 settings-diagnostics-log = Mostrar arquivo de log
 settings-diagnostics-refresh = Atualizar
+# The page's explanation, and under it, beside a lock, what is never in the report
+# (settings-diagnostics-detail, in two).
+settings-diagnostics-intro = Um relatório de como o Nimbra está funcionando, para ajudar com um problema como uma conta que não termina de carregar. Ele é feito neste computador e não vai a lugar nenhum até você enviá-lo ou copiá-lo.
+settings-diagnostics-private = Endereços, senhas e logins ficam ocultos, e nenhum dos seus e-mails está nele.
+# The summary card: when the report was made, and the mailbox shown with its state.
+settings-diagnostics-made = Relatório feito
+settings-diagnostics-mailbox = Caixa exibida
+settings-diagnostics-state-sample = E-mails de exemplo
+settings-diagnostics-state-signed-out = Desconectado
+settings-diagnostics-state-signing-in = Entrando
+settings-diagnostics-state-loading = Carregando
+settings-diagnostics-state-loaded = Carregada
+settings-diagnostics-state-failed = Falhou
+# Under the mailbox's state while the first load waits on a server. { $n } is the count,
+# for the plural; { $count } is the same count as shown.
+settings-diagnostics-busy =
+    { $n ->
+        [one] Aguardando o servidor, 1 tentativa
+       *[other] Aguardando o servidor, { $count } tentativas
+    }
+# The Accounts card: each account by its kind, "Shown" on the one shown, and how far its
+# mail has come down to this computer.
+settings-diagnostics-no-accounts = Nenhuma conta ainda
+settings-diagnostics-shown = Exibida
+settings-diagnostics-all-kept = Tudo guardado
+settings-diagnostics-downloading = Baixando
+settings-diagnostics-paused = Pausado
+settings-diagnostics-stopped = Parado
+settings-diagnostics-not-started = Não iniciado
+# { $count } is the number of conversations kept, as shown ("2,841").
+settings-diagnostics-conversations =
+    { $n ->
+        [one] { $count } conversa
+       *[other] { $count } conversas
+    }
+# After the conversations: { $month } is the oldest month kept ("December 2025").
+settings-diagnostics-back-to = até { $month }
+# In amber under an account. { $why } is why its download last stopped.
+settings-diagnostics-error = Último erro: { $why }
+# Then what waits to go out, its parts after it ("Waiting to go out · 3 changes").
+settings-diagnostics-waiting = Aguardando envio
+settings-diagnostics-changes =
+    { $n ->
+        [one] { $count } alteração
+       *[other] { $count } alterações
+    }
+settings-diagnostics-stuck =
+    { $n ->
+        [one] Parou uma vez
+       *[other] Parou { $count } vezes seguidas
+    }
+# { $said } is what the app's log said of the last try, as it was written.
+settings-diagnostics-last-try = Última tentativa: { $said }
+# The log's last lines, folded under its title with how many there are.
+settings-diagnostics-log-title = Log
+settings-diagnostics-lines =
+    { $n ->
+        [one] { $count } linha
+       *[other] { $count } linhas
+    }
+settings-diagnostics-no-log = Não há log neste sistema.
+settings-diagnostics-log-empty = O log está vazio.
+# In the log's title: each line wrapped, rather than on one line scrolling sideways.
+settings-diagnostics-wrap = Quebrar linhas
+# Clear log, in the log's title, and the question it asks first.
+settings-diagnostics-clear = Limpar log
+settings-diagnostics-clear-title = Limpar o log?
+settings-diagnostics-clear-detail = O log do Nimbra neste computador é esvaziado, e as novas linhas começam a partir de agora. Isso não pode ser desfeito.
+settings-diagnostics-clear-confirm = Limpar
+settings-diagnostics-clear-failed = Não foi possível limpar o log.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -177,9 +248,15 @@ settings-custom-low-contrast = Algum texto pode ficar difícil de ler sobre o fu
 settings-custom-send = Enviar
 settings-interface-size = Tamanho da interface
 settings-interface-size-detail = Tudo nas janelas do Nimbra ({ -alt }{ -mod }+ e { -alt }{ -mod }−)
+settings-follow-text-size = Seguir o tamanho do texto do sistema
+settings-follow-text-size-detail = O tamanho da interface cresce com o tamanho do texto escolhido nos ajustes de acessibilidade do sistema
 settings-text-size = Tamanho do texto dos e-mails
 # { $size } is the size's name, in lowercase ("default").
 settings-text-size-detail = O texto dos seus e-mails: { $size } ({ -mod }+ e { -mod }−)
+settings-contrast = Contraste
+settings-contrast-detail = Aumentado desenha texto e bordas com mais força. Sistema segue os ajustes de acessibilidade do sistema.
+settings-contrast-system = Sistema
+settings-contrast-increased = Aumentado
 settings-scrollbars = Mostrar barras de rolagem
 settings-scrollbars-detail = Uma barra ao lado de cada lista e e-mail que rola, para ver onde você está e arrastar.
 settings-app-icon = Ícone do app
@@ -236,7 +313,9 @@ settings-text-size-named = Tamanho de texto: { $size }
 settings-text-size-back-to-default = Voltar ao padrão
 
 # The app icons' names (Settings › Appearance › App Icon).
-settings-app-icon-nimbra = Nimbra
+settings-app-icon-nimbra = Automático
+settings-app-icon-nimbra-light = Nimbra claro
+settings-app-icon-nimbra-dark = Nimbra escuro
 settings-app-icon-daybreak = Alvorada
 settings-app-icon-borealis = Boreal
 settings-app-icon-ember = Brasa
@@ -367,6 +446,7 @@ settings-signature-delete = Excluir assinatura
 settings-signature-text = Texto
 settings-signature-html = HTML
 settings-signature-preview = Prévia
+settings-signature-mode-a11y = Formato da assinatura
 settings-signature-text-hint = Formatada como uma mensagem: { -mod }B, { -mod }I, { -mod }U e { -mod }K para links.
 settings-signature-html-hint = Scripts, formulários e links inseguros são removidos ao salvar.
 settings-signature-preview-hint = As imagens ficam guardadas neste { -device }.
@@ -486,6 +566,10 @@ settings-sound-hear = Ouvir
 settings-notification-pictures = Mostrar fotos dos remetentes
 settings-notification-buttons = Botões das notificações
 settings-badge = Indicador no ícone do app
+# macOS: the unread count beside Nimbra's icon in the menu bar, and why it is greyed out
+# while that icon is off (Settings › General).
+settings-menu-bar-count = Mostrar não lidas na barra de menus
+settings-menu-bar-count-off = Ative Mostrar o Nimbra na barra de menus, em Geral, para usar.
 settings-badge-counts = Contagem do indicador
 settings-badge-spaces = Espaços no indicador
 
@@ -734,6 +818,7 @@ settings-assistants-did-mailboxes = { $name } listou caixas de correio
 settings-assistants-did-list = { $name } listou conversas
 settings-assistants-did-search = { $name } pesquisou seus e-mails
 settings-assistants-did-read = { $name } leu uma conversa
+settings-assistants-did-open = { $name } viu o que você tem aberto
 settings-assistants-did-attachments = { $name } consultou anexos
 settings-assistants-did-change = { $name } organizou conversas
 settings-assistants-did-draft = { $name } escreveu um rascunho
@@ -783,3 +868,4 @@ settings-smime-expired = Este certificado expirou.
 settings-smime-keychain = Não foi possível salvar o certificado no { -secrets }.
 settings-attachment-reminder = Lembrete de anexo
 settings-attachment-reminder-detail = Antes de enviar, pergunta quando a mensagem menciona um anexo mas não tem nenhum.
+settings-compose-in-window = Abrir novas mensagens e respostas em uma nova janela

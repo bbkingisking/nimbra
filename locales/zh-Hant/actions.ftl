@@ -35,6 +35,7 @@ actions-menu-checking = 正在檢查 Nimbra { $version }…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = 關閉
+actions-notice-in-palette-a11y = { $action } 也在指令面板中（{ $key }）。
 actions-menu-undo = 還原
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -76,6 +77,8 @@ actions-menu-delete-folder = 刪除資料夾…
 actions-menu-new-label-inside = 在其中新增標籤…
 actions-menu-delete-label = 刪除標籤…
 actions-menu-delete-tag = 刪除標記…
+actions-menu-move-up = 上移
+actions-menu-move-down = 下移
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = 在側邊欄中顯示
@@ -218,3 +221,12 @@ actions-menu-send-now = 立即傳送
 
 actions-menu-view-source = 檢視原始檔
 actions-menu-appearance = 外觀
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = 對話動作
+actions-menu-mailbox-a11y = 信箱動作
+actions-menu-label-a11y = 標籤動作
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = 上個月
+actions-snooze-next-month-a11y = 下個月

@@ -147,3 +147,19 @@ compose-answer-reply = Antworten
 compose-answer-reply-all = Allen antworten
 compose-answer-forward = Weiterleiten
 compose-answer-tip = Antworten, allen antworten oder weiterleiten
+
+# Said only to screen readers: the message's text field, the formatting toolbar, the
+# button that takes a recipient off ({ $address } is their address), the list of attached
+# files, the list of address suggestions, and the signature's and the quoted message's
+# parts of the editor.
+compose-body-a11y = Nachricht
+compose-toolbar-a11y = Formatierung
+compose-remove-recipient-a11y = { $address } entfernen
+compose-attachments-a11y = Anhänge
+compose-suggestions-a11y = Vorschläge
+compose-signature-a11y = Signatur
+compose-quoted-a11y = Zitierte Nachricht
+# Said to a screen reader as the address suggestions' highlighted one changes: the person's
+# name and address (or the address alone), and its place in the list.
+compose-suggestion-a11y = { $name }, { $address }, { $position } von { $count }
+compose-suggestion-address-a11y = { $address }, { $position } von { $count }

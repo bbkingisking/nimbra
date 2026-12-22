@@ -59,16 +59,18 @@
 
 ## Ominaisuudet
 
-- **Luonnostaan nopea.** Natiivia Rustia, piirretty GPU:lla, ei Electronia. Avautuu suoraan sähköposteihisi.
-- **Yksi näppäin kaikkeen.** `E` valmis, `H` torkuta, `R` vastaa, `/` haku, ja `⌘K` löytää minkä tahansa toiminnon.
-- **Kaikki tilit samoissa saapuneissa.** Gmail, Microsoft, IMAP ja JMAP, ja yksi haku niistä kaikista.
-- **Tilat.** Ryhmittele tilisi Työ-, Henkilökohtainen- ja muihin tiloihin, joilla kullakin on omat saapuneet, haku ja Lähettäjä-valikko, ja vaihda pyyhkäisyllä tai näppäimellä.
-- **Jaetut saapuneet.** Gmailin Ensisijainen, Päivitykset, Tarjoukset ja Sosiaalinen, kullakin oma laskurinsa.
-- **Torkutus ja muistutukset,** lähetyksen kumoaminen ja myöhemmin lähettäminen, kaikilla tileillä.
-- **Sähköpostisi pysyy tietokoneellasi,** salattuna, ja toimii ilman verkkoa.
-- **Toimii avustajasi kanssa.** Claude, Cursor tai mikä tahansa MCP-sovellus, sallimillasi tileillä.
-- **Vaalea ja tumma,** ja sähköpostit tummennetaan sopimaan.
-- **Puhuu kieltäsi,** samaa kuin järjestelmäsi.
+- **Luonnostaan nopea.** Natiivi Rust GPU:lla, ei Electronia.
+- **Yksi näppäin kaikkeen.** `E` valmis, `H` torkuta, `R` vastaa, `⌘K` kaikki toiminnot.
+- **Kaikki tilit, yhdet saapuneet.** Gmail, Microsoft, IMAP ja JMAP, yksi haku.
+- **[Tilat](https://nimbra.me/spaces).** Työ, Henkilökohtainen ja muita, kullakin omat saapuneet.
+- **Jaetut saapuneet.** Ensisijainen, Päivitykset, Tarjoukset, Sosiaalinen.
+- **Torkutus, muistutukset,** lähetyksen kumoaminen ja myöhemmin lähettäminen.
+- **Yksityinen.** Postisi pysyy koneellasi, salattuna, myös ilman verkkoa.
+- **[Kirjoitusapu](https://nimbra.me/ai).** Valitsemallasi mallilla, pois päältä kunnes haluat.
+- **[Avustajat](https://nimbra.me/assistants).** Claude, Cursor tai MCP-sovellus, sallimillasi tileillä.
+- **Vaalea ja tumma,** ja sähköpostit tummenevat sopimaan.
+- **Puhuu kieltäsi,** järjestelmäsi kieltä.
+- **[Saavutettava kaikille](https://nimbra.me/accessibility).** Ruudunlukijat ja näppäimistö, kaikkialla.
 
 [Kaikki, mitä se osaa](../../docs/guide.md#features)
 

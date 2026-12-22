@@ -259,3 +259,9 @@ reading-source-truncated = Se afișează primii 256 KB pentru a păstra vizualiz
 reading-source-too-large = Acest mesaj depășește 10 MB, așa că nu a fost copiat în clipboard. Folosește Salvează sursa.
 reading-source-copied = Sursa a fost copiată
 reading-source-saved = Salvat: { $name }
+
+## For screen readers (VoiceOver, Narrator, Orca)
+
+reading-message-a11y = Mesaj de la { $sender }, { $when }
+reading-attachments-a11y = Atașamente
+reading-labels-a11y = Etichete

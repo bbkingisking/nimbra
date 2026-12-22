@@ -287,7 +287,17 @@ impl Nimbra {
         if !self.still_dragged(dragged) {
             return false;
         }
-        let dragged = dragged.view;
+        self.nest_view(dragged.view, parent, cx)
+    }
+
+    /// Puts the label `dragged` inside `parent`, or back at the top (`nest_label`, and ⌥→
+    /// and ⌥← in the sidebar). False where it cannot go.
+    pub(super) fn nest_view(
+        &mut self,
+        dragged: View,
+        parent: Option<View>,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let (Some(name), Some(old)) = (
             self.nested_name(dragged, parent),
             self.label_name_of(dragged).map(str::to_string),
@@ -309,6 +319,50 @@ impl Nimbra {
     /// Whether the label being dragged can go to the top, from its section's title.
     pub(super) fn can_unnest(&self, dragged: View) -> bool {
         self.nested_name(dragged, None).is_some()
+    }
+
+    /// Whether the label `view` can go inside `parent` (the top for none).
+    pub(super) fn can_nest(&self, view: View, parent: Option<View>) -> bool {
+        self.nested_name(view, parent).is_some()
+    }
+
+    /// The labels beside the label `view`, it too, in the sidebar's order: those under the
+    /// same label as it, in its section (an IMAP account's tags apart from its folders).
+    pub(super) fn labels_beside(&self, view: View) -> Vec<View> {
+        let Some(name) = self.label_name_of(view) else {
+            return Vec::new();
+        };
+        let proton = !view.is_every() && keyboard::on_bridge(&self.labels);
+        let names = labels::with_holders(self.names_beside(view), proton);
+        let parent = labels::parent_of(name, &names).0;
+        let tag = |v: View| match v.base() {
+            View::Label(index) if !v.is_every() => {
+                self.labels.get(index).is_some_and(mail::Label::is_tag)
+            }
+            _ => false,
+        };
+        self.sidebar_now()
+            .section("labels")
+            .into_iter()
+            .filter(|v| v.is_every() == view.is_every() && tag(*v) == tag(view))
+            .filter(|v| {
+                self.label_name_of(*v)
+                    .is_some_and(|n| labels::parent_of(n, &names).0 == parent)
+            })
+            .collect()
+    }
+
+    /// The label the label `view` is in, as a row of the sidebar: None at the top, or in
+    /// what only holds labels (the inbox, Proton Mail Bridge's Folders or Labels).
+    pub(super) fn label_parent_view(&self, view: View) -> Option<View> {
+        let name = self.label_name_of(view)?;
+        let proton = !view.is_every() && keyboard::on_bridge(&self.labels);
+        let names = labels::with_holders(self.names_beside(view), proton);
+        let parent = labels::parent_of(name, &names).0?;
+        self.sidebar_now()
+            .section("labels")
+            .into_iter()
+            .find(|v| v.is_every() == view.is_every() && self.label_name_of(*v) == Some(&parent))
     }
 
     /// Undo for a label dropped in another: back where it was, in each account it moved in.

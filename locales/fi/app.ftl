@@ -60,6 +60,7 @@ app-list-changed = Lista muuttui sillä välin, joten mitään ei tehty.
 # { $whose } is the account’s address.
 app-other-sign-in-expired = Tilin { $whose } kirjautuminen vanheni. Vaihda siihen, niin voit yhdistää uudelleen.
 app-another-sign-in-expired = Toisen tilin kirjautuminen vanheni. Vaihda siihen, niin voit yhdistää uudelleen.
+app-portable-unguarded = Nimbra ei voinut rajata tämän aseman kansioitaan vain sinun käyttöösi. Muut tämän tietokoneen käyttäjät voivat avata ja muuttaa niitä.
 app-microsoft-expired = Microsoft-kirjautumisesi vanheni. Kirjaudu uudelleen jatkaaksesi.
 app-password-refused = Palvelin ei enää hyväksy tämän tilin salasanaa. Kirjaudu uudelleen jatkaaksesi.
 app-token-refused = Palvelin ei enää hyväksy tämän tilin API-tunnusta. Kirjaudu uudelleen jatkaaksesi.
@@ -261,3 +262,8 @@ app-cooldown-now = Yritetään uudelleen…
 # The notification when that starts.
 app-cooldown-title = Synkronointi keskeytetty
 app-cooldown-body = { $account } saavutti sähköpostipalvelunsa rajan. Nimbra yrittää itse uudelleen { $time } kuluttua.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Keskustelut

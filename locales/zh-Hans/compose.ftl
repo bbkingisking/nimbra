@@ -146,3 +146,19 @@ compose-answer-reply = 回复
 compose-answer-reply-all = 全部回复
 compose-answer-forward = 转发
 compose-answer-tip = 回复、全部回复或转发
+
+# Said only to screen readers: the message's text field, the formatting toolbar, the
+# button that takes a recipient off ({ $address } is their address), the list of attached
+# files, the list of address suggestions, and the signature's and the quoted message's
+# parts of the editor.
+compose-body-a11y = 邮件
+compose-toolbar-a11y = 格式
+compose-remove-recipient-a11y = 移除 { $address }
+compose-attachments-a11y = 附件
+compose-suggestions-a11y = 建议
+compose-signature-a11y = 签名
+compose-quoted-a11y = 引用的邮件
+# Said to a screen reader as the address suggestions' highlighted one changes: the person's
+# name and address (or the address alone), and its place in the list.
+compose-suggestion-a11y = { $name }，{ $address }，{ $position } / { $count }
+compose-suggestion-address-a11y = { $address }，{ $position } / { $count }

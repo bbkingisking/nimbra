@@ -44,7 +44,7 @@ mod toasts;
 use toasts::read_settings;
 #[cfg(target_os = "windows")]
 pub use toasts::{
-    accepts_notifications, forward, launch_link, preview_sound, request_permission, show_from,
+    brings_forward, forward, launch_link, preview_sound, request_permission, show_from,
     show_while_active, welcome_sound, withdraw,
 };
 

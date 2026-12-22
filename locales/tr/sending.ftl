@@ -6,6 +6,10 @@ sending-sending = Gönderiliyor…
 sending-sent = İleti gönderildi.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = Bekleyen “{ $subject }” gönderildi.
+sending-copy-later = Nimbra bir kopyasını saklar ve sunucu izin verdiğinde Gönderilenler’e koyar.
+sending-copy-unconfirmed = Nimbra, Gönderilenler’de bir kopyası olup olmadığını denetleyemedi.
+sending-copy-no-sent = Bu hesabın Gönderilenler klasörü yok, bu yüzden Nimbra bir kopyasını saklar. Ayarlar › Hesaplar bölümünden bir klasör seçtiğinizde Nimbra kopyayı oraya koyar.
+sending-choose-sent = Gönderilenler klasörünü seç
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = Ekler hâlâ seçtiğiniz hesaba taşınıyor. Birazdan yeniden deneyin.

@@ -59,16 +59,18 @@
 
 ## Functies
 
-- **Snel van nature.** Native Rust, getekend op de GPU, geen Electron. Het opent meteen in je mail.
-- **Eén toets voor alles.** `E` klaar, `H` uitstellen, `R` beantwoorden, `/` zoeken, en `⌘K` vindt elke actie.
-- **Al je accounts in één inbox.** Gmail, Microsoft, IMAP en JMAP, met één zoekopdracht voor allemaal.
-- **Ruimtes.** Groepeer je accounts in Werk, Persoonlijk en meer, elk met een eigen inbox, zoekfunctie en Van-menu, en wissel met een veeg of een toets.
-- **Gesplitste inbox.** Primair, Updates, Reclame en Sociaal van Gmail, elk met een eigen teller.
-- **Uitstellen en herinneringen,** versturen ongedaan maken en later versturen, op elk account.
-- **Je mail blijft op je computer,** versleuteld, en werkt offline.
-- **Werkt met je assistent.** Claude, Cursor of elke MCP-app, in de accounts die je toestaat.
+- **Snel van nature.** Native Rust op de GPU, geen Electron.
+- **Eén toets voor alles.** `E` klaar, `H` uitstellen, `R` beantwoorden, `⌘K` elke actie.
+- **Alle accounts, één inbox.** Gmail, Microsoft, IMAP en JMAP, één zoekopdracht.
+- **[Ruimtes](https://nimbra.me/spaces).** Werk, Persoonlijk en meer, elk met een eigen inbox.
+- **Gesplitste inbox.** Primair, Updates, Reclame en Sociaal, elk met een teller.
+- **Uitstellen, herinneringen,** versturen ongedaan maken en later versturen.
+- **Privé.** Je mail blijft op je computer, versleuteld, ook offline.
+- **[Schrijfhulp met AI](https://nimbra.me/ai).** Met het model dat je kiest, uit tot je het wilt.
+- **[Assistenten](https://nimbra.me/assistants).** Claude, Cursor of MCP-app, in de accounts die je toestaat.
 - **Licht en donker,** met e-mails die mee donker worden.
-- **Spreekt je taal,** dezelfde als je systeem.
+- **Spreekt je taal,** die van je systeem.
+- **[Toegankelijk voor iedereen](https://nimbra.me/accessibility).** Schermlezers en toetsenbord, overal.
 
 [Alles wat het kan](../../docs/guide.md#features)
 

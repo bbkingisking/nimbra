@@ -456,9 +456,10 @@ impl Nimbra {
         let tool = |name_id: &'static str, name: &str, label: SharedString| {
             icon_button(t, name)
                 .id((name_id, id))
+                .role(gpui::Role::Button)
                 .size(dp(26.))
                 .press(t)
-                .tooltip(tip(t.dark, label, ""))
+                .labelled_tip(t.dark, label, "")
         };
         let mut head = div()
             .flex()
@@ -473,7 +474,7 @@ impl Nimbra {
                 16.,
                 t.mint,
             ))
-            .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(title.clone()))
             .child(
                 meta(SharedString::from(card.source.clone()), t.text3)
                     .flex_1()
@@ -522,20 +523,27 @@ impl Nimbra {
                     vec![
                         button(t, ButtonKind::Primary, &t!("ai-card-continue"), None)
                             .id(("ai-card-continue", id))
+                            .a11y_button(t!("ai-card-continue"))
                             .on_click(
                                 cx.listener(move |this, _, _, cx| this.ai_card_continue(id, cx)),
                             ),
                         button(t, ButtonKind::Ghost, &t!("ai-card-cancel"), None)
                             .id(("ai-card-cancel", id))
+                            .a11y_button(t!("ai-card-cancel"))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.close_ai_card(id, cx);
                             })),
                     ],
                 )
             }
-            CardState::Running(_) if card.text.trim().is_empty() => {
-                crate::ui::ai_working(t, body_text(t!("ai-card-thinking"), t.text3))
-            }
+            CardState::Running(_) if card.text.trim().is_empty() => crate::ui::ai_working(
+                t,
+                body_text(t!("ai-card-thinking"), t.text3)
+                    .id(("ai-card-thinking", id))
+                    .role(gpui::Role::Status)
+                    .aria_live(gpui::Live::Polite)
+                    .aria_label(t!("ai-card-thinking")),
+            ),
             // What came, and under it why it ends there, with the way to raise the limit.
             CardState::Done if card.cut => div()
                 .flex()
@@ -547,6 +555,7 @@ impl Nimbra {
                     Some(
                         button(t, ButtonKind::Secondary, &t!("ai-limit-change"), None)
                             .id(("ai-card-change-limit", id))
+                            .a11y_button(t!("ai-limit-change"))
                             .press_soft()
                             .on_click(cx.listener(|this, _, _, cx| this.open_ai_settings(cx)))
                             .into_any_element(),
@@ -569,15 +578,20 @@ impl Nimbra {
                 let settings = set_up.then(|| {
                     button(t, ButtonKind::Secondary, &t!("ai-card-open-settings"), None)
                         .id(("ai-card-open-settings", id))
+                        .a11y_button(t!("ai-card-open-settings"))
                         .press_soft()
                         .on_click(cx.listener(|this, _, _, cx| this.open_ai_settings(cx)))
                         .into_any_element()
                 });
-                div().child(crate::ui::error_callout(
-                    t,
-                    &settings_window::settings_ai::error_text(*e),
-                    settings,
-                ))
+                let error = settings_window::settings_ai::error_text(*e);
+                div().child(
+                    div()
+                        .id(("ai-card-error", id))
+                        .role(gpui::Role::Alert)
+                        .aria_live(gpui::Live::Assertive)
+                        .aria_label(error.clone())
+                        .child(crate::ui::error_callout(t, &error, settings)),
+                )
             }
         };
         Some(
@@ -585,6 +599,11 @@ impl Nimbra {
                 t,
                 div().flex().flex_col().gap(dp(12.)).child(head).child(body),
             )
+            // A region of the reader, named by what it is, with where the answer came from.
+            .id(("ai-card", id))
+            .role(gpui::Role::Region)
+            .aria_label(title)
+            .aria_description(card.source.clone())
             .into_any_element(),
         )
     }
@@ -681,7 +700,15 @@ pub(super) fn consent(
                         .line_height(dp(22.))
                         .text_color(t.text2)
                         // Its own box, so the words wrap at the panel's width.
-                        .child(div().flex_1().min_w(dp(0.)).child(text)),
+                        .child(
+                            div()
+                                .id((key, 0usize))
+                                .role(gpui::Role::Paragraph)
+                                .aria_label(text.clone())
+                                .flex_1()
+                                .min_w(dp(0.))
+                                .child(text),
+                        ),
                 )
                 .child(
                     div()
@@ -718,11 +745,21 @@ fn paragraphs(text: &str, size: crate::settings::TextSize, t: &Theme) -> Div {
             text.split("\n\n")
                 .map(str::trim)
                 .filter(|p| !p.is_empty())
-                .map(|p| {
-                    div().flex().flex_col().children(
-                        p.lines()
-                            .map(|line| div().child(line.trim_end().to_string())),
-                    )
+                .enumerate()
+                .map(|(n, p)| {
+                    // Each paragraph's words for a screen reader, in one node.
+                    div()
+                        .id(("ai-paragraph", n))
+                        .role(gpui::Role::Paragraph)
+                        .when(crate::a11y::listening(), |d| {
+                            d.aria_label(p.lines().map(str::trim_end).collect::<Vec<_>>().join(" "))
+                        })
+                        .flex()
+                        .flex_col()
+                        .children(
+                            p.lines()
+                                .map(|line| div().child(line.trim_end().to_string())),
+                        )
                 }),
         )
 }

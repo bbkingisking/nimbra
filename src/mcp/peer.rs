@@ -290,20 +290,15 @@ mod windows_pipe {
     use tokio::sync::Mutex;
     use windows::Win32::Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree};
     use windows::Win32::Security::Authorization::{
-        ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW,
-        SDDL_REVISION_1,
+        ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
     };
-    use windows::Win32::Security::{
-        GetTokenInformation, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER,
-        TokenUser,
-    };
+    use windows::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
     use windows::Win32::System::Diagnostics::ToolHelp::{
         CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
         TH32CS_SNAPPROCESS,
     };
     use windows::Win32::System::Pipes::GetNamedPipeClientProcessId;
-    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
-    use windows::core::{HSTRING, PWSTR};
+    use windows::core::HSTRING;
 
     use super::Connection;
     use crate::mcp::place;
@@ -393,7 +388,7 @@ mod windows_pipe {
     /// A descriptor that gives this user (by their SID) and the system full access, and no
     /// one else any: not Everyone's read access a pipe has by default.
     fn only_this_user() -> anyhow::Result<PSECURITY_DESCRIPTOR> {
-        let sid = user_sid()?;
+        let sid = crate::windows_user::sid()?;
         let sddl = HSTRING::from(format!("D:P(A;;GA;;;{sid})(A;;GA;;;SY)"));
         let mut descriptor = PSECURITY_DESCRIPTOR::default();
         // SAFETY: a valid string and an out pointer.
@@ -406,33 +401,6 @@ mod windows_pipe {
             )?;
         }
         Ok(descriptor)
-    }
-
-    /// This process's user, as a SID string ("S-1-5-21-…").
-    fn user_sid() -> anyhow::Result<String> {
-        // SAFETY: the token is closed below; the buffer is as long as asked for.
-        unsafe {
-            let mut token = HANDLE::default();
-            OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token)?;
-            let mut len = 0u32;
-            let _ = GetTokenInformation(token, TokenUser, None, 0, &mut len);
-            let mut buffer = vec![0u8; len as usize];
-            let read = GetTokenInformation(
-                token,
-                TokenUser,
-                Some(buffer.as_mut_ptr().cast()),
-                len,
-                &mut len,
-            );
-            let _ = CloseHandle(token);
-            read?;
-            let user = &*(buffer.as_ptr() as *const TOKEN_USER);
-            let mut text = PWSTR::null();
-            ConvertSidToStringSidW(user.User.Sid, &mut text)?;
-            let sid = text.to_string();
-            LocalFree(Some(HLOCAL(text.0.cast())));
-            Ok(sid?)
-        }
     }
 
     /// The program that started the helper on the other end: the helper's parent, by its

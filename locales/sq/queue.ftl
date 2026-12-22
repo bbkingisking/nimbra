@@ -47,3 +47,8 @@ queue-footer-cancel = Anulo ndalon atë që ka mbetur.
 queue-footer-undo = Zhbëj i kthen të { $n }.
 queue-ago-now = tani
 queue-ago-minutes = para { $n } min
+
+queue-item-waiting-a11y = Në pritje
+queue-item-sending-a11y = Në vazhdim
+queue-item-done-a11y = Kryer
+queue-item-failed-a11y = Dështoi

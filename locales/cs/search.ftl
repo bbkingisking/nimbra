@@ -61,3 +61,15 @@ search-hint-account = Účet
 search-hint-close = Zavřít
 search-trash-and-spam = Koš a spam
 search-trash-and-spam-tip = Hledat i v koši a ve spamu
+
+# For screen readers: the search panel and its field, its list of results, and how many
+# conversations it lists, said as it changes.
+search-a11y = Hledat v poště
+search-results-a11y = Výsledky
+search-count-a11y =
+    { $n ->
+        [one] Nalezena { $n } konverzace
+        [few] Nalezeny { $n } konverzace
+        [many] Nalezeno { $n } konverzace
+       *[other] Nalezeno { $n } konverzací
+    }

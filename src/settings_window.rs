@@ -14,6 +14,7 @@ use crate::settings::{
     BadgeCount, MarkRead, NotificationAction, NotifyAbout, TextSize, ThemeChoice,
 };
 use crate::theme::Colors;
+use gpui::Role;
 use settings_metadata::{SettingMeta, setting};
 
 #[path = "settings_metadata.rs"]
@@ -32,6 +33,9 @@ mod notification_setup;
 mod settings_backup;
 #[path = "settings_smime.rs"]
 mod settings_smime;
+// Settings › Diagnostics: the report as a page (`super::diagnostics`).
+#[path = "settings_diagnostics.rs"]
+mod settings_diagnostics;
 
 #[path = "settings_assistants.rs"]
 mod settings_assistants;
@@ -108,6 +112,8 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-shortcuts-search", Tab::Shortcuts),
     ("settings-shortcuts-reset", Tab::Shortcuts),
     ("settings-about", Tab::About),
+    ("settings-diagnostics", Tab::Diagnostics),
+    ("settings-diagnostics-accounts", Tab::Diagnostics),
 ];
 
 /// The section a screenshot state opens Settings on, when it opens Settings.
@@ -400,7 +406,10 @@ pub(super) struct SettingsWindow {
     /// The window's device pixels per screen point, for pictures made to its pixels.
     scale: f32,
     /// The app icons' thumbnails being made, for the appearance and pixels asked.
-    thumbs_making: Option<(bool, u32)>,
+    thumbs_making: Option<u32>,
+    /// The field whose list is open (with `sig_picker`), so a screen reader hears it
+    /// expanded.
+    list_from: Option<&'static str>,
     /// Each list field's place in the window (left, bottom, width), by the choice's id.
     choice_anchors: std::cell::RefCell<HashMap<&'static str, ChoiceAnchor>>,
     /// The "Send new messages from" field's place in the window, as `sig_anchor`.
@@ -429,9 +438,30 @@ pub(super) struct SettingsWindow {
     blocked_page: bool,
     /// Assistants MCP shows every assistant's activity (with Back) instead of itself.
     activity_page: bool,
-    /// Diagnostics: the report as shown, made when the section shows (`read_diagnostics`);
-    /// `None` while it is made.
-    diagnostics: Option<SharedString>,
+    /// Diagnostics: what the page shows and the report made from it, made when the section
+    /// shows (`read_diagnostics`); `None` until the first is made. A new one is made while
+    /// the last stays shown, with `diagnostics_reading` on.
+    diagnostics: Option<(super::diagnostics::Facts, super::diagnostics::Report)>,
+    diagnostics_reading: bool,
+    /// Diagnostics before its first report is made: the app's state, taken as the page is
+    /// first drawn and kept for the report, so the page has its cards at once and only the
+    /// log waits.
+    diagnostics_facts: Option<super::diagnostics::Facts>,
+    /// How many reports were asked for: only the last one asked for is shown.
+    diagnostics_reads: usize,
+    /// Diagnostics: the log's lines shown (at first), and the accounts (folded at first),
+    /// as last left while the app runs (`settings_diagnostics::kept_look`).
+    diagnostics_log: bool,
+    diagnostics_accounts: bool,
+    /// Diagnostics shows the sample's report (the screenshot states).
+    diagnostics_sample: bool,
+    /// Diagnostics › Clear log asks first, in a dialog.
+    confirm_clear_log: bool,
+    /// Diagnostics › Log's lines wrap (`settings_diagnostics::wraps`).
+    diagnostics_wrap: bool,
+    /// Diagnostics › Log's block, which scrolls inside the page (to its last line when
+    /// the log is read or shown).
+    diagnostics_log_scroll: gpui::ScrollHandle,
     /// Diagnostics: what the last button did ("Copied"), or why it could not.
     diagnostics_note: Option<SharedString>,
     /// Backup: what Export or Import did last, or why it could not.
@@ -782,6 +812,7 @@ impl SettingsWindow {
             listing: false,
             scale: 2.,
             thumbs_making: None,
+            list_from: None,
             choice_anchors: Default::default(),
             send_anchor: Default::default(),
             armed: None,
@@ -846,6 +877,17 @@ impl SettingsWindow {
             usage_reading: false,
             usage_asked: 0,
             diagnostics: None,
+            diagnostics_reading: false,
+            diagnostics_facts: None,
+            diagnostics_reads: 0,
+            diagnostics_log: settings_diagnostics::kept_look().1,
+            // NIMBRA_SCREEN=settings-diagnostics-accounts opens it with the accounts shown.
+            diagnostics_accounts: settings_diagnostics::kept_look().2
+                || screen == "settings-diagnostics-accounts",
+            diagnostics_sample: screen.starts_with("settings-diagnostics"),
+            confirm_clear_log: false,
+            diagnostics_wrap: settings_diagnostics::kept_look().0,
+            diagnostics_log_scroll: gpui::ScrollHandle::new(),
             diagnostics_note: None,
             backup_note: None,
             #[cfg(target_os = "macos")]
@@ -909,171 +951,14 @@ impl SettingsWindow {
         self.editing_account = account;
     }
 
-    /// Makes the Diagnostics report anew: the app's state now, and the log read off the
-    /// main thread.
-    fn read_diagnostics(&mut self, cx: &mut Context<Self>) {
-        self.diagnostics = None;
-        self.diagnostics_note = None;
-        // Read once this update is over: the app may be the one asking (Help ›
-        // Diagnostics… with Settings open), and it cannot be read while it is updating.
-        cx.spawn(async move |this, cx| {
-            let Ok(summary) = this.update(cx, |this, cx| this.owner.read(cx).diagnostics_summary())
-            else {
-                return;
-            };
-            let report = cx
-                .background_executor()
-                .spawn(async move { super::diagnostics::report(&summary) })
-                .await;
-            this.update(cx, |this, cx| {
-                this.diagnostics = Some(report.into());
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
-    }
-
-    /// Settings › Diagnostics: the report, and what can be done with it.
-    fn diagnostics(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let report = self.diagnostics.clone();
-        let ready = report.is_some();
-        let preview = div()
-            .id("diagnostics-report")
-            .h(dp(300.))
-            .overflow_y_scroll()
-            .px(dp(16.))
-            .py(dp(12.))
-            .font_family(crate::theme::MONO)
-            .text_size(dp(11.5))
-            .line_height(dp(17.))
-            .text_color(t.text2)
-            .child(
-                report
-                    .clone()
-                    .unwrap_or_else(|| t!("settings-diagnostics-making")),
-            );
-        let actions = div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .gap(dp(8.))
-            .child(
-                button(
-                    t,
-                    ButtonKind::Primary,
-                    &setting!(
-                        Diagnostics,
-                        "diagnostics-email",
-                        "settings-diagnostics-email",
-                        keywords = ["diagnostics", "report"]
-                    )
-                    .label(),
-                    None,
-                )
-                .id("diagnostics-email")
-                .stop(self.stops.get("diagnostics-email", cx), t)
-                .press_soft()
-                .when(!ready, |b| b.opacity(0.6))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    let Some(report) = this.diagnostics.clone() else {
-                        return;
-                    };
-                    let sent = this
-                        .owner
-                        .update(cx, |n, cx| n.email_diagnostics(report.to_string(), cx));
-                    if sent.is_ok() {
-                        // Once the app's update is over: its window is the app's.
-                        cx.defer(super::diagnostics::show_main);
-                    }
-                    this.diagnostics_note = Some(match sent {
-                        Ok(()) => t!(
-                            "settings-diagnostics-emailed",
-                            address = super::diagnostics::SUPPORT
-                        ),
-                        Err(why) => why,
-                    });
-                    cx.notify();
-                })),
-            )
-            .child(
-                button(
-                    t,
-                    ButtonKind::Secondary,
-                    &setting!(
-                        Diagnostics,
-                        "diagnostics-copy",
-                        "settings-diagnostics-copy",
-                        keywords = ["diagnostics", "report"]
-                    )
-                    .label(),
-                    None,
-                )
-                .id("diagnostics-copy")
-                .stop(self.stops.get("diagnostics-copy", cx), t)
-                .press_soft()
-                .when(!ready, |b| b.opacity(0.6))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    let Some(report) = this.diagnostics.clone() else {
-                        return;
-                    };
-                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(report.to_string()));
-                    this.diagnostics_note = Some(t!(
-                        "settings-diagnostics-copied",
-                        address = super::diagnostics::SUPPORT
-                    ));
-                    cx.notify();
-                })),
-            )
-            .child(div().flex_1())
-            .child(
-                button(
-                    t,
-                    ButtonKind::Secondary,
-                    &setting!(
-                        Diagnostics,
-                        "diagnostics-file",
-                        "settings-diagnostics-log",
-                        keywords = ["diagnostics", "report"]
-                    )
-                    .label(),
-                    None,
-                )
-                .id("diagnostics-file")
-                .stop(self.stops.get("diagnostics-file", cx), t)
-                .press_soft()
-                .on_click(|_, _, _| crate::logging::reveal()),
-            )
-            .child(
-                button(
-                    t,
-                    ButtonKind::Secondary,
-                    &setting!(
-                        Diagnostics,
-                        "diagnostics-refresh",
-                        "settings-diagnostics-refresh",
-                        keywords = ["diagnostics", "report"]
-                    )
-                    .label(),
-                    None,
-                )
-                .id("diagnostics-refresh")
-                .stop(self.stops.get("diagnostics-refresh", cx), t)
-                .press_soft()
-                .on_click(cx.listener(|this, _, _, cx| this.read_diagnostics(cx))),
-            );
-        vec![
-            meta(t!("settings-diagnostics-detail").to_string(), t.text3).into_any_element(),
-            group(t, None, vec![preview.into_any_element()]),
-            actions.into_any_element(),
-        ]
-        .into_iter()
-        .chain(
-            self.diagnostics_note
-                .clone()
-                .map(|note| meta(note.to_string(), t.text3).into_any_element()),
-        )
-        .collect()
+    /// The control with the stop `id` focused and scrolled into view once the page draws,
+    /// with the focus ring, as a search result shows it.
+    pub(super) fn focus_setting(&mut self, id: &'static str, cx: &mut Context<Self>) {
+        crate::ui::set_keyboard_focus(true);
+        self.reveal_in_diagnostics(id);
+        self.pending_focus = Some(self.stops.handle(id, cx));
+        self.stops.reveal();
+        cx.notify();
     }
 
     /// Reads each account's blocked senders from its store (open stores only), off the
@@ -1233,7 +1118,7 @@ impl SettingsWindow {
             return vec![group(
                 t,
                 None,
-                vec![row(t, &t!("settings-blocked-none"), &how, div())],
+                vec![note_row(t, &t!("settings-blocked-none"), &how)],
             )];
         }
         // With more than one account, each card says whose list it is.
@@ -1258,6 +1143,8 @@ impl SettingsWindow {
                             None,
                         )
                         .id(("unblock-sender", i))
+                        .a11y_button(t!("settings-blocked-unblock"))
+                        .aria_description(address.clone())
                         .stop(self.stops.get(("unblock-sender", i), cx), t)
                         .press_soft()
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -1268,14 +1155,15 @@ impl SettingsWindow {
                 .collect();
             out.push(group(t, several.then_some(email.as_str()), rows));
         }
+        let what = format!("{} {how}", t!("settings-blocked-what"));
         out.push(
             div()
+                .id("blocked-what")
+                .role(Role::Label)
+                .aria_label(what.clone())
                 .px(dp(4.))
                 .mt(dp(-4.))
-                .child(meta(
-                    format!("{} {how}", t!("settings-blocked-what")),
-                    t.text3,
-                ))
+                .child(meta(what, t.text3))
                 .into_any_element(),
         );
         out
@@ -1303,6 +1191,10 @@ impl SettingsWindow {
             vec![
                 div()
                     .id("blocked-senders")
+                    // Opens its page: a button named by its row, the count its value.
+                    .role(Role::Button)
+                    .spoken(t!("settings-blocked"), t!("settings-blocked-what"))
+                    .aria_value(shown.clone())
                     .stop(self.stops.get("blocked-senders", cx), t)
                     .rounded(dp(14.))
                     .cursor_pointer()
@@ -1452,6 +1344,7 @@ impl SettingsWindow {
         let (_, email) = self.confirm_remove.as_ref()?;
         let danger = div()
             .id("confirm-remove")
+            .a11y_button(t!("settings-sign-out"))
             .flex()
             .flex_none()
             .items_center()
@@ -1496,6 +1389,10 @@ impl SettingsWindow {
                 .child(
                     div()
                         .id("remove-dialog")
+                        // A question for a screen reader: what goes, Cancel or Sign out.
+                        .role(Role::AlertDialog)
+                        .aria_label(t!("settings-sign-out-title", email = email))
+                        .aria_description(t!("settings-sign-out-detail"))
                         .w(dp(400.))
                         .max_w(gpui::relative(0.9))
                         .flex()
@@ -1531,6 +1428,7 @@ impl SettingsWindow {
                                 [
                                     button(t, ButtonKind::Secondary, &t!("settings-cancel"), None)
                                         .id("cancel-remove")
+                                        .a11y_button(t!("settings-cancel"))
                                         .map(|b| self.dialog_button(b, 0, t))
                                         .press_soft()
                                         .on_click(
@@ -1562,6 +1460,7 @@ impl Render for SettingsWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
+        SPEAKING.set(window.is_a11y_active());
         if self.titled_in != crate::i18n::language() {
             self.titled_in = crate::i18n::language();
             self.refresh_search(cx);
@@ -1677,6 +1576,7 @@ impl Render for SettingsWindow {
             .or_else(|| self.mailbox_dialog(&t, cx))
             .or_else(|| self.space_sheet_view(&t, cx))
             .or_else(|| self.reset_shortcuts_dialog(&t, cx))
+            .or_else(|| self.clear_log_dialog(&t, cx))
             .or_else(|| self.import_dialog(&t, cx));
         let sidebar_focus = self.sidebar_focus.clone();
         let back_stop = self.stops.get("settings-back", cx);
@@ -1726,7 +1626,18 @@ impl Render for SettingsWindow {
                     this.record_key(&event.keystroke, cx);
                 }
             }))
-            .child(div().absolute().track_focus(&self.record_focus))
+            // Where the keys go while one is typed for a shortcut: a screen reader hears it
+            // waits for a key.
+            .child(
+                div()
+                    .id("shortcut-recorder")
+                    .when(self.record.is_some(), |d| {
+                        d.role(Role::Group)
+                            .aria_label(t!("settings-shortcuts-type"))
+                    })
+                    .absolute()
+                    .track_focus(&self.record_focus),
+            )
             // Escape goes back from a page, as its back link does, and closes the window
             // from a section, as ⌘W does.
             .on_action(cx.listener(|this, _: &Dismiss, window, cx| {
@@ -1777,6 +1688,9 @@ impl Render for SettingsWindow {
                     .child(if self.sidebar_search.read(cx).text().trim().is_empty() {
                         div()
                             .id("settings-sections")
+                            // The sections, as tabs for a screen reader.
+                            .role(Role::TabList)
+                            .aria_label(t!("settings-sections-a11y"))
                             .flex()
                             .flex_col()
                             .flex_1()
@@ -1794,6 +1708,11 @@ impl Render for SettingsWindow {
                                 let on = item == tab;
                                 div()
                                     .id(("settings-tab", i))
+                                    .role(Role::Tab)
+                                    .aria_label(item.label())
+                                    .aria_selected(on)
+                                    .aria_position_in_set(i + 1)
+                                    .aria_size_of_set(Tab::DRAWN.len())
                                     .flex()
                                     .flex_none()
                                     .items_center()
@@ -1852,6 +1771,9 @@ impl Render for SettingsWindow {
             .child(
                 div()
                     .id("settings-content")
+                    // The section's page: the tab panel of the section picked.
+                    .role(Role::TabPanel)
+                    .aria_label(tab.label())
                     .when(listing, |d| d.hidden())
                     .flex_1()
                     .min_w(dp(0.))
@@ -1874,11 +1796,15 @@ impl Render for SettingsWindow {
                                 // (A percentage height does not resolve inside a scroll.)
                                 // It wraps, so it fits any width: no floor to
                                 // scroll sideways past.
+                                // Its way back stays at the top, where every other page
+                                // has it, and the page keeps the middle: as much room
+                                // under it as above, so it is centred all the same.
                                 Tab::About => d
                                     .min_w(dp(0.))
                                     .min_h(crate::csd::content_size(window).height)
                                     .justify_center()
-                                    .py(dp(40.)),
+                                    .relative()
+                                    .py(dp(if back.is_some() { PANE_TOP + 40. } else { 40. })),
                                 // A definite width rather than a maximum: text wrapped
                                 // inside is measured at the width it is drawn at (under
                                 // `max_w` GPUI measured it wider, a line short, and a card
@@ -1892,35 +1818,45 @@ impl Render for SettingsWindow {
                                     .pb(dp(40.)),
                             })
                             .when_some(back, |d, back| {
-                                d.child(
-                                    div()
-                                        .id("settings-back")
-                                        .flex()
-                                        .items_center()
-                                        .gap(dp(4.))
-                                        .mb(dp(-10.))
-                                        .ml(dp(-4.))
-                                        .cursor_pointer()
-                                        .text_color(t.text2)
-                                        .hover(|s| s.text_color(t.text))
-                                        .child(icon("back", 14., t.text2))
-                                        .child(back)
-                                        .stop_text(back_stop, &t)
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            if to_sections {
-                                                this.back_to_sections(cx);
-                                            } else {
-                                                this.page_back(cx);
-                                            }
-                                        })),
-                                )
+                                let link = div()
+                                    .id("settings-back")
+                                    .a11y_button(back.clone())
+                                    .flex()
+                                    .items_center()
+                                    .gap(dp(4.))
+                                    .cursor_pointer()
+                                    .text_color(t.text2)
+                                    .hover(|s| s.text_color(t.text))
+                                    .child(icon("back", 14., t.text2))
+                                    .child(back)
+                                    .stop_text(back_stop, &t)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        if to_sections {
+                                            this.back_to_sections(cx);
+                                        } else {
+                                            this.page_back(cx);
+                                        }
+                                    }));
+                                // About is centred: its way back sits out of it, at the top,
+                                // where every other page has it.
+                                let place = div();
+                                let place = if tab == Tab::About {
+                                    place.absolute().top(dp(PANE_TOP)).left(dp(side - 4.))
+                                } else {
+                                    place.mb(dp(-10.)).ml(dp(-4.))
+                                };
+                                d.child(place.flex().child(link))
                             })
                             .when(tab != Tab::About, |d| {
-                                d.child(title_text(
-                                    &subpage.map_or(tab.label(), |(_, title)| title),
-                                    22.,
-                                    t.text,
-                                ))
+                                let title = subpage.map_or(tab.label(), |(_, title)| title);
+                                // The page's title, its first heading.
+                                d.child(
+                                    title_text(&title, 22., t.text)
+                                        .id("settings-title")
+                                        .role(Role::Heading)
+                                        .aria_level(1)
+                                        .aria_label(title),
+                                )
                             })
                             .children(content),
                     ),
@@ -1994,9 +1930,12 @@ fn group_divided(t: &Theme, title: Option<&str>, rows: Vec<AnyElement>) -> AnyEl
         .flex_col()
         .gap(dp(8.))
         .children(title.map(|title| {
-            div()
-                .pl(dp(4.))
-                .child(overline(crate::i18n::upper(title), t.text3))
+            group_heading(
+                title,
+                div()
+                    .pl(dp(4.))
+                    .child(overline(crate::i18n::upper(title), t.text3)),
+            )
         }))
         .child(
             div()
@@ -2032,6 +1971,25 @@ fn row(t: &Theme, label: &str, detail: &str, control: impl IntoElement) -> AnyEl
         detail,
         control,
     )
+}
+
+/// A row with no control (an empty list, an answer): its words read as text.
+fn note_row(t: &Theme, label: &str, detail: &str) -> AnyElement {
+    drew_title(label);
+    let words = div()
+        .font_weight(FontWeight::MEDIUM)
+        .child(label.to_string());
+    // Its id is a screen reader's only: made while one listens.
+    let words = if speaking() {
+        words
+            .id(SharedString::from(format!("note-{label}")))
+            .role(Role::Label)
+            .spoken(label.to_string(), detail.to_string())
+            .into_any_element()
+    } else {
+        words.into_any_element()
+    };
+    row_with(t, words, detail, div())
 }
 
 /// A storage row: label and explanation with the size on the right, then a bar of the drive
@@ -2074,15 +2032,24 @@ fn storage_row(
         .flex_wrap()
         .gap_x(dp(14.))
         .gap_y(dp(6.))
-        .children(parts.into_iter().map(|(color, _, name)| {
+        .children(parts.iter().map(|(color, _, name)| {
             div()
                 .flex()
                 .items_center()
                 .gap(dp(6.))
-                .child(div().size(dp(8.)).rounded_full().bg(color))
-                .child(meta(name, t.text3))
+                .child(div().size(dp(8.)).rounded_full().bg(*color))
+                .child(meta(name.clone(), t.text3))
         }));
-    div()
+    // For a screen reader, the row in words: its title, then the size, what it means, and
+    // each part of the bar (made while one listens).
+    let said = speaking().then(|| {
+        std::iter::once(size)
+            .chain((!detail.is_empty()).then_some(detail))
+            .chain(parts.iter().map(|(_, _, name)| name.as_str()))
+            .collect::<Vec<_>>()
+            .join("\n")
+    });
+    let row = div()
         .flex()
         .flex_col()
         .gap(dp(12.))
@@ -2116,8 +2083,16 @@ fn storage_row(
                 ),
         )
         .child(bar)
-        .child(key)
-        .into_any_element()
+        .child(key);
+    match said {
+        Some(said) => row
+            .id(SharedString::from(format!("storage-{label}")))
+            .role(Role::Label)
+            .aria_label(label.to_string())
+            .aria_description(said)
+            .into_any_element(),
+        None => row.into_any_element(),
+    }
 }
 
 /// The storage bar's parts: `this` mail (every account's on Privacy, one account's on its
@@ -2210,6 +2185,11 @@ fn kept_status(t: &Theme, kept: super::kept::KeptHint) -> Div {
             // The sidebar's icon for it: turning while it downloads, paused, done.
             d.child(
                 div()
+                    // How far the mail is, said as it changes.
+                    .id("kept-hint")
+                    .role(Role::Status)
+                    .aria_live(gpui::Live::Polite)
+                    .aria_label(hint.clone())
                     .flex()
                     .items_center()
                     .gap(dp(6.))
@@ -2230,7 +2210,14 @@ fn kept_status(t: &Theme, kept: super::kept::KeptHint) -> Div {
                     .child(crate::ui::progress_bar(t, "kept-bar", bar, 4.)),
             )
         })
-        .when_some(paused, |d, paused| d.child(meta(paused, t.text3)))
+        .when_some(paused, |d, paused| {
+            d.child(
+                meta(paused.clone(), t.text3)
+                    .id("kept-paused")
+                    .role(Role::Label)
+                    .aria_label(paused),
+            )
+        })
 }
 
 /// A row whose label is more than its words (a button beside them, say).
@@ -2268,8 +2255,51 @@ fn row_with(t: &Theme, label: AnyElement, detail: &str, control: impl IntoElemen
 /// The narrowest a row's text gets beside its control before the control goes under it.
 const ROW_TEXT_MIN: f32 = 240.;
 
-/// An on/off switch.
-pub(super) fn switch(t: &Theme, on: bool) -> Div {
+/// An on/off switch whose knob slides across, and whose colour fades, as it flips. `id`
+/// names it for its whole life.
+///
+/// The slide starts when the switch is clicked (or pressed from the keyboard, which GPUI
+/// turns into a click), not when it is drawn the other way: a switch whose setting changed
+/// while it wasn't shown, or one first drawn on opening Settings or a page, never slides.
+/// Nothing is kept once a slide is over, and the window redraws only while one moves.
+pub(super) fn switch(t: &Theme, id: impl Into<gpui::ElementId>, on: bool) -> Stateful<Div> {
+    let id = id.into();
+    let (at, sliding) = knob(&id, on, Instant::now());
+    let clicked = id.clone();
+    // A switch for a screen reader, on or off, named by its setting when it is one (a
+    // caller names the others, or overrides the words, with `spoken`).
+    let track = switch_at(t, at)
+        .id(id.clone())
+        .role(Role::Switch)
+        .aria_toggled(on.into())
+        .spoken_as(&id)
+        // Added before the caller's own click handler, which flips the setting.
+        .on_click(move |_, _, _| {
+            if !crate::system::reduces_motion() {
+                flipped(clicked.clone(), on, Instant::now());
+            }
+        });
+    if !sliding {
+        return track;
+    }
+    track.child(
+        gpui::canvas(
+            |_, _, _| (),
+            |_, _, window, _| window.request_animation_frame(),
+        )
+        .absolute()
+        .size_0(),
+    )
+}
+
+/// An on/off switch as it rests, for a row's card while it is dragged, or one that can't
+/// be flipped.
+pub(super) fn still_switch(t: &Theme, on: bool) -> Div {
+    switch_at(t, f32::from(u8::from(on)))
+}
+
+/// An on/off switch `at` of the way from off (0) to on (1).
+fn switch_at(t: &Theme, at: f32) -> Div {
     div()
         .flex()
         .flex_none()
@@ -2282,20 +2312,220 @@ pub(super) fn switch(t: &Theme, on: bool) -> Div {
         .border_1()
         .rounded_full()
         .cursor_pointer()
-        .when(on, |d| {
-            d.justify_end()
-                .bg(t.violet)
-                .border_color(gpui::transparent_black())
+        // Its opacity too: the off track is a faint wash, the on one solid violet.
+        .bg(Hsla {
+            a: t.hover.a + (t.violet.a - t.hover.a) * at,
+            ..crate::theme::mixed(t.hover, t.violet, at)
         })
-        .when(!on, |d| d.bg(t.hover).border_color(t.border_strong))
+        // Off, its edge shows it is there (`control_edge`), fading as it turns on.
+        .border_color(t.control_edge.opacity(1. - at))
         .child(
             div()
+                // The track's inside (32) less the knob.
+                .ml(dp(15. * at))
                 .size(dp(17.))
                 .rounded_full()
                 .bg(gpui::white())
+                // In light, the white knob on a near-white track: outlined too while off.
+                .when(!t.dark, |d| {
+                    d.border_1().border_color(t.control_edge.opacity(1. - at))
+                })
                 // All round, not dropped below it, so it doesn't look set high.
                 .shadow(vec![shadow(c(0x000000, 0.25), 0., 2., 0.)]),
         )
+}
+
+/// A switch's knob on its way from `from` (0 off, 1 on) to `to`, since it was clicked.
+struct Slide {
+    from: f32,
+    to: bool,
+    since: Instant,
+}
+
+impl Slide {
+    fn progress(&self, now: Instant) -> f32 {
+        (now.saturating_duration_since(self.since).as_secs_f32() / SLIDE_TIME.as_secs_f32()).min(1.)
+    }
+
+    fn done(&self, now: Instant) -> bool {
+        self.progress(now) >= 1.
+    }
+
+    /// Where the knob is at `now`.
+    fn at(&self, now: Instant) -> f32 {
+        let to = f32::from(u8::from(self.to));
+        self.from + (to - self.from) * gpui::ease_in_out(self.progress(now))
+    }
+}
+
+/// A switch drawn `on` at `now`: where its knob is, 0 (off) to 1 (on), and whether it is
+/// still sliding. Slides that are over are dropped, so only those of the last
+/// `SLIDE_TIME` are ever kept.
+fn knob(id: &gpui::ElementId, on: bool, now: Instant) -> (f32, bool) {
+    let rest = f32::from(u8::from(on));
+    SLIDES.with_borrow_mut(|slides| {
+        slides.retain(|_, slide| !slide.done(now));
+        match slides.get(id) {
+            // Clicked, and the setting has flipped: on its way there.
+            Some(slide) if slide.to == on => (slide.at(now), true),
+            // None, or the click hasn't flipped it (yet, or at all): where it is.
+            _ => (rest, false),
+        }
+    })
+}
+
+/// The switch `id`, drawn `on`, was clicked at `now`: its knob heads the other way from
+/// where it is, mid-slide included.
+fn flipped(id: gpui::ElementId, on: bool, now: Instant) {
+    SLIDES.with_borrow_mut(|slides| {
+        slides.retain(|_, slide| !slide.done(now));
+        let from = match slides.get(&id) {
+            Some(slide) if slide.to == on => slide.at(now),
+            _ => f32::from(u8::from(on)),
+        };
+        slides.insert(
+            id,
+            Slide {
+                from,
+                to: !on,
+                since: now,
+            },
+        );
+    });
+}
+
+thread_local! {
+    /// The switches sliding now, by id.
+    static SLIDES: std::cell::RefCell<HashMap<gpui::ElementId, Slide>> = Default::default();
+}
+
+const SLIDE_TIME: std::time::Duration = std::time::Duration::from_millis(180);
+
+// ---------------------------------------------------------------- screen readers
+
+thread_local! {
+    /// A screen reader is connected to the Settings window as it draws
+    /// (`Window::is_a11y_active`): the words only it needs are looked up then, not otherwise.
+    static SPEAKING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the Settings window being drawn has a screen reader listening.
+fn speaking() -> bool {
+    SPEAKING.get()
+}
+
+/// The setting (`setting!`) whose control has this id, for its title and explanation.
+fn setting_by_id(id: &str) -> Option<&'static SettingMeta> {
+    static BY_ID: std::sync::LazyLock<HashMap<&'static str, &'static SettingMeta>> =
+        std::sync::LazyLock::new(|| settings_metadata::all().map(|s| (s.id, s)).collect());
+    BY_ID.get(id).copied()
+}
+
+/// What a screen reader is told about a Settings control: the row's title as its name and
+/// the row's explanation as its description.
+trait Spoken: StatefulInteractiveElement + Sized {
+    /// Named `label`, described by `detail` (none when empty).
+    fn spoken(self, label: impl Into<SharedString>, detail: impl Into<SharedString>) -> Self {
+        let label = label.into();
+        let named = if label.is_empty() {
+            self
+        } else {
+            self.aria_label(label)
+        };
+        named.described(detail)
+    }
+
+    /// Described by `detail`, unless it is empty (an empty description is still said).
+    fn described(self, detail: impl Into<SharedString>) -> Self {
+        let detail = detail.into();
+        if detail.is_empty() {
+            self
+        } else {
+            self.aria_description(detail)
+        }
+    }
+
+    /// Described by the row it sits in, its title and explanation (a button whose own
+    /// words say what it does, as "Check again").
+    fn in_row(self, title: &str, detail: &str) -> Self {
+        if !speaking() {
+            self
+        } else if detail.is_empty() {
+            self.aria_description(title.to_string())
+        } else {
+            self.aria_description(format!("{title}\n{detail}"))
+        }
+    }
+
+    /// `then` applied while a screen reader listens: words only it needs (formatted,
+    /// joined) are made then, not on every frame.
+    fn when_speaking(self, then: impl FnOnce(Self) -> Self) -> Self {
+        if speaking() { then(self) } else { self }
+    }
+
+    /// Named as the setting whose control id is `id` (`setting!`) is titled, while a
+    /// screen reader listens. A control of no setting is left as it is.
+    fn spoken_as(self, id: &gpui::ElementId) -> Self {
+        let gpui::ElementId::Name(id) = id else {
+            return self;
+        };
+        match speaking().then(|| setting_by_id(id)).flatten() {
+            Some(setting) => self.spoken(setting.label(), setting.detail()),
+            None => self,
+        }
+    }
+}
+
+impl<E: StatefulInteractiveElement> Spoken for E {}
+
+/// A button for a screen reader, named as its setting (`setting!`) with the control id
+/// `id` is titled.
+fn setting_button(button: Stateful<Div>, id: &'static str) -> Stateful<Div> {
+    button
+        .role(Role::Button)
+        .spoken_as(&gpui::ElementId::Name(id.into()))
+}
+
+/// A choice's name and description for a screen reader: the row's title it sits `beside`
+/// (or its setting's, for one with the row's width), and its setting's explanation.
+fn choice_words(id: &str, beside: &str) -> (SharedString, SharedString) {
+    if !speaking() {
+        return Default::default();
+    }
+    let setting = speaking().then(|| setting_by_id(id)).flatten();
+    let name = if beside.is_empty() {
+        setting.map(|s| s.label()).unwrap_or_default()
+    } else {
+        beside.to_string().into()
+    };
+    (name, setting.map(|s| s.detail()).unwrap_or_default())
+}
+
+/// A group's title, as a heading (level 2) a screen reader can jump between. Its id is
+/// a screen reader's only: made while one listens.
+fn group_heading(title: &str, element: Div) -> AnyElement {
+    if !speaking() {
+        return element.into_any_element();
+    }
+    element
+        .id(gpui::ElementId::NamedChild(
+            std::sync::Arc::new("settings-heading".into()),
+            SharedString::from(title.to_string()),
+        ))
+        .role(Role::Heading)
+        .aria_level(2)
+        .aria_label(title.to_string())
+        .into_any_element()
+}
+
+/// Words on a page with no control beside them (an explanation, an empty list), read by
+/// a screen reader as text. `id` is unique among its siblings.
+fn spoken_text(
+    id: impl Into<gpui::ElementId>,
+    words: impl Into<SharedString>,
+    element: Div,
+) -> Stateful<Div> {
+    element.id(id).role(Role::Label).aria_label(words)
 }
 
 impl SettingsWindow {
@@ -2316,6 +2546,9 @@ impl SettingsWindow {
             .child(
                 div()
                     .id(setting.id)
+                    .role(Role::Heading)
+                    .aria_level(2)
+                    .aria_label(setting.label())
                     .stop(self.stops.get(setting.id, cx).tab_stop(false), t)
                     .pl(dp(4.))
                     .child(overline(crate::i18n::upper(&setting.label()), t.text3)),
@@ -2380,8 +2613,7 @@ impl SettingsWindow {
         cx: &mut Context<Self>,
         flip: impl Fn(&mut Nimbra) + 'static,
     ) -> Stateful<Div> {
-        switch(t, on)
-            .id(id)
+        switch(t, id, on)
             .stop(self.stops.get(id, cx).tab_stop(true).round(10.5), t)
             .on_click(cx.listener(move |this, _, _, cx| this.set(cx, |n| flip(n))))
     }
@@ -2394,9 +2626,9 @@ impl SettingsWindow {
         on: bool,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        switch(t, on)
-            .id(id)
+        switch(t, id, on)
             .stop(self.stops.get(id, cx).tab_stop(false).round(10.5), t)
+            .aria_disabled(true)
             .opacity(0.45)
             .cursor_default()
     }
@@ -2411,8 +2643,7 @@ impl SettingsWindow {
         flip: fn(&mut ListLook),
     ) -> AnyElement {
         self.setting_row(t, setting, |id| {
-            switch(t, on)
-                .id(id)
+            switch(t, id, on)
                 .stop(self.stops.get(id, cx).round(10.5), t)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.owner.update(cx, |n, cx| {
@@ -2459,10 +2690,28 @@ impl SettingsWindow {
         cx: &mut Context<Self>,
         pick: impl Fn(&mut Self, usize, &mut Context<Self>) + Clone + 'static,
     ) -> AnyElement {
+        self.choice_named(t, id, beside, "", false, options, selected, cx, pick)
+    }
+
+    /// `choice_with`, named `name` for a screen reader when its row's title is not beside
+    /// it ("" for the title beside it, or its setting's), and `disabled` for one shown
+    /// greyed that picks nothing.
+    #[allow(clippy::too_many_arguments)]
+    fn choice_named(
+        &self,
+        t: &Theme,
+        id: &'static str,
+        beside: &str,
+        name: &str,
+        disabled: bool,
+        options: &[&str],
+        selected: usize,
+        cx: &mut Context<Self>,
+        pick: impl Fn(&mut Self, usize, &mut Context<Self>) + Clone + 'static,
+    ) -> AnyElement {
         const SIZE: f32 = 12.5;
         const H: f32 = 22.;
         const GAP: f32 = 2.;
-        const SLIDE: Duration = Duration::from_millis(260);
         // Each option is as wide as its label (measured) plus padding, so the highlight
         // can move between known places.
         let widths: Vec<f32> = options
@@ -2484,10 +2733,11 @@ impl SettingsWindow {
         } else {
             16. + label_width(cx, beside, 13.).ceil()
         };
+        let named = if name.is_empty() { beside } else { name };
         if natural + label > self.room {
-            return self.choice_list(t, id, options, selected, cx, pick);
+            return self.choice_tree(t, id, named, disabled, options, None, selected, cx, pick);
         }
-        let (to_x, to_w) = spot(selected.min(options.len() - 1));
+        let (name, detail) = choice_words(id, named);
         let pill = div()
             .absolute()
             .top(dp(2.))
@@ -2502,23 +2752,20 @@ impl SettingsWindow {
                 3.,
                 0.,
             )]);
-        let pill = match self.slides.get(id) {
-            Some(&(from, at, n))
-                if at.elapsed() < SLIDE && from != selected && !crate::system::reduces_motion() =>
-            {
-                let (from_x, from_w) = spot(from.min(options.len() - 1));
-                pill.with_animation(
-                    (id, n),
-                    Animation::new(SLIDE).with_easing(ease_out_quint()),
-                    move |d, delta| {
-                        d.left(dp(2. + from_x + (to_x - from_x) * delta))
-                            .w(dp(from_w + (to_w - from_w) * delta))
-                    },
-                )
-                .into_any_element()
-            }
-            _ => pill.left(dp(2. + to_x)).w(dp(to_w)).into_any_element(),
-        };
+        // Slides from the option picked before, right after a switch.
+        let last = options.len() - 1;
+        let (from, switched, n) = self
+            .slides
+            .get(id)
+            .map_or((selected, None, 0), |&(from, at, n)| (from, Some(at), n));
+        let pill = crate::ui::sliding_pill(
+            pill,
+            (id, n),
+            2.,
+            spot(from.min(last)),
+            spot(selected.min(last)),
+            switched,
+        );
         let hover = t.hover;
         let count = options.len();
         // One stop for the whole control: ← and → pick the option beside the one picked.
@@ -2536,6 +2783,10 @@ impl SettingsWindow {
         let back = step.clone();
         div()
             .id((id, usize::MAX))
+            // A group of radio buttons for a screen reader, named by its row.
+            .role(Role::RadioGroup)
+            .spoken(name, detail)
+            .aria_disabled(disabled)
             .stop(self.stops.get(id, cx), t)
             .key_context("SettingsChoice")
             .on_action(cx.listener(move |this, _: &OptionNext, _, cx| step(this, 1, cx)))
@@ -2554,6 +2805,13 @@ impl SettingsWindow {
                 let pick = pick.clone();
                 div()
                     .id((id, i))
+                    .role(Role::RadioButton)
+                    .when_speaking(|d| d.aria_label(label.to_string()))
+                    .aria_toggled(on.into())
+                    .aria_selected(on)
+                    .aria_position_in_set(i + 1)
+                    .aria_size_of_set(count)
+                    .aria_disabled(disabled)
                     .flex()
                     .flex_none()
                     .items_center()
@@ -2589,16 +2847,19 @@ impl SettingsWindow {
         cx: &mut Context<Self>,
         pick: impl Fn(&mut Self, usize, &mut Context<Self>) + Clone + 'static,
     ) -> AnyElement {
-        self.choice_tree(t, id, options, None, selected, cx, pick)
+        self.choice_tree(t, id, "", false, options, None, selected, cx, pick)
     }
 
     /// `choice_list` with the options laid out as a tree of folders (`tree`, one per
-    /// option), each parent folding the folders inside it, as Move to's.
+    /// option), each parent folding the folders inside it, as Move to's. `beside` is the
+    /// row's title, which names it for a screen reader ("" for its setting's).
     #[allow(clippy::too_many_arguments)]
     fn choice_tree(
         &self,
         t: &Theme,
         id: &'static str,
+        beside: &str,
+        disabled: bool,
         options: &[&str],
         tree: Option<Vec<OptionTree>>,
         selected: usize,
@@ -2614,8 +2875,17 @@ impl SettingsWindow {
         let labels: Vec<String> = options.iter().map(|o| o.to_string()).collect();
         let current = labels.get(selected).cloned().unwrap_or_default();
         let place = anchor.clone();
+        let (name, detail) = choice_words(id, beside);
+        let expanded = self.sig_picker.is_some() && self.list_from == Some(id);
         div()
             .id(id)
+            // A pop-up list for a screen reader: named by its row, the option picked its
+            // value.
+            .role(Role::ComboBox)
+            .spoken(name, detail)
+            .aria_value(current.clone())
+            .aria_expanded(expanded)
+            .aria_disabled(disabled)
             .stop(self.stops.get(id, cx), t)
             .flex()
             .flex_none()
@@ -2659,6 +2929,7 @@ impl SettingsWindow {
                     .map(|(i, label)| (label.clone(), i == selected))
                     .collect();
                 this.list_tree = tree.clone();
+                this.list_from = Some(id);
                 this.open_list(
                     ListPick::Option(pick),
                     Vec::new(),
@@ -2691,14 +2962,13 @@ impl SettingsWindow {
                 available = |_| crate::system::can_open_at_login()
             ),
             |id| {
-                switch(t, login)
-                    .id(id)
+                switch(t, id, login)
                     .stop(self.stops.get(id, cx).round(10.5), t)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.owner.update(cx, |n, cx| {
                             match crate::system::set_open_at_login(!n.login_item) {
                                 Ok(()) => n.login_item = !n.login_item,
-                                Err(message) => n.notice = Some(message.into()),
+                                Err(message) => n.say_failure(message),
                             }
                             cx.notify();
                         });
@@ -2802,16 +3072,17 @@ impl SettingsWindow {
             t,
             &tray.label(),
             &tray_detail,
-            switch(t, kept)
-                .id(tray.id)
+            switch(t, tray.id, kept)
+                .spoken(tray.label(), tray_detail.clone())
                 .stop(self.stops.get(tray.id, cx).round(10.5), t)
                 .on_click(cx.listener(move |_, _, _, cx| {
                     crate::tray::set_kept_in_tray(!kept);
                     cx.notify();
                 })),
         );
-        // Opening at login needs macOS 13 on a Mac. Updating is everywhere; on Linux only the
-        // .deb's Nimbra has a package source to update from.
+        // Opening at login needs macOS 13 on a Mac. Updating is on every Mac; on Windows only
+        // for the installer's copy and a portable one, and on Linux for the copies that
+        // update (`update::enabled`).
         let mut rows = vec![tray_row, every_row, save_row];
         if crate::system::can_open_at_login() {
             rows.insert(0, login_row);
@@ -2821,7 +3092,7 @@ impl SettingsWindow {
             "auto-update",
             "settings-auto-update",
             "settings-auto-update-detail",
-            available = |_| !cfg!(target_os = "linux") || crate::update::enabled(),
+            available = |_| cfg!(target_os = "macos") || crate::update::enabled(),
         );
         if updates.is_available(self.owner.read(cx)) {
             rows.push(self.toggle(t, updates, updating, cx, |n| {
@@ -2974,10 +3245,12 @@ impl SettingsWindow {
                         None,
                     )
                     .id(default_app.id)
+                    .a11y_button(t!("settings-mail-app-make-default"))
+                    .aria_description(default_app.label())
                     .stop(self.stops.get(default_app.id, cx).tab_stop(true), t)
                     .h(dp(MAIL_APP_CONTROL))
                     .press_soft()
-                    .when(self.making_default, |b| b.opacity(0.5))
+                    .when(self.making_default, |b| b.aria_disabled(true).opacity(0.5))
                     .on_click(cx.listener(|this, _, _, cx| this.make_default_mail_app(cx))),
                 ),
         };
@@ -2990,8 +3263,15 @@ impl SettingsWindow {
                 String::new()
             };
         // As tall as the button in every state, so the row keeps its height when it goes.
+        let ours = self.mail_app.as_ref().is_some_and(|app| app.ours);
         let control = div()
             .id("mail-app-status")
+            // Nimbra opens email links already: the row and the badge, read as text.
+            .when(ours, |d| {
+                d.role(Role::Label)
+                    .aria_label(default_app.label())
+                    .aria_description("Nimbra")
+            })
             .when(self.mail_app.as_ref().is_none_or(|app| app.ours), |d| {
                 d.stop(self.stops.get(default_app.id, cx).tab_stop(false), t)
             })
@@ -3079,6 +3359,7 @@ impl SettingsWindow {
             || self.confirm_mailbox.is_some()
             || self.confirm_reset_shortcuts
             || self.confirm_import.is_some()
+            || self.confirm_clear_log
     }
 
     /// A section from the keyboard (⌘1-9 or Ctrl+1-9), the sections keeping the focus.
@@ -3187,6 +3468,10 @@ impl SettingsWindow {
                 &t!("accounts-checking-jmap"),
                 None,
             )
+            .id("account-jmap")
+            .role(Role::Status)
+            .aria_live(gpui::Live::Polite)
+            .aria_label(t!("accounts-checking-jmap"))
             .opacity(crate::theme::DISABLED)
             .cursor_default()
             .into_any_element(),
@@ -3194,6 +3479,8 @@ impl SettingsWindow {
                 let found = found.clone();
                 button(t, ButtonKind::Primary, &t!("accounts-convert-jmap"), None)
                     .id("account-jmap")
+                    .a11y_button(t!("accounts-convert-jmap"))
+                    .aria_description(detail.clone())
                     .stop(self.stops.get("account-jmap", cx), t)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.open_jmap_conversion(&selected, found.clone(), cx);
@@ -3203,6 +3490,8 @@ impl SettingsWindow {
             Some(JmapCheck::Missing | JmapCheck::Failed) | None => {
                 button(t, ButtonKind::Secondary, &t!("accounts-check-jmap"), None)
                     .id("account-jmap")
+                    .a11y_button(t!("accounts-check-jmap"))
+                    .aria_description(detail.clone())
                     .stop(self.stops.get("account-jmap", cx), t)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.check_jmap(&selected, cx);
@@ -3425,7 +3714,7 @@ impl SettingsWindow {
                                     )
                                     .child(meta(provider.clone(), t.text3))
                                     .children(error.clone().map(|error| {
-                                        div().text_size(dp(12.5)).text_color(t.rose).child(error)
+                                        div().text_size(dp(12.5)).text_color(t.error).child(error)
                                     }))
                                     .children(hint.clone().map(|hint| {
                                         div().text_size(dp(12.5)).text_color(t.text3).child(hint)
@@ -3437,7 +3726,7 @@ impl SettingsWindow {
                                     .flex_none()
                                     .items_center()
                                     .gap(dp(4.))
-                                    .child(switch(&t, on).mr(dp(4.)))
+                                    .child(still_switch(&t, on).mr(dp(4.)))
                                     .child(
                                         div()
                                             .flex()
@@ -3462,8 +3751,11 @@ impl SettingsWindow {
                 // badge's place to remove it.
                 let hover_group = SharedString::from(format!("account-photo-{i}"));
                 let scrim = t.scrim;
+                let shown_name: SharedString = account.shown_name().to_string().into();
                 let photo = div()
                     .id(("account-photo", i))
+                    .role(Role::Button)
+                    .aria_description(shown_name.clone())
                     .stop(self.stops.get(("account-photo", i), cx), t)
                     .group(hover_group.clone())
                     .relative()
@@ -3473,7 +3765,7 @@ impl SettingsWindow {
                     .when(!on, |d| d.opacity(0.5))
                     .when(on, |d| {
                         d.cursor_pointer()
-                            .tooltip(tip(
+                            .labelled_tip(
                                 t.dark,
                                 setting!(
                                     Accounts,
@@ -3486,7 +3778,7 @@ impl SettingsWindow {
                                 )
                                 .label(),
                                 "",
-                            ))
+                            )
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 let id = choose_for.clone();
                                 this.owner
@@ -3534,24 +3826,30 @@ impl SettingsWindow {
                     )
                     .when(has_chosen, |d| {
                         d.child(
+                            // Drawn 18 across, taking the pointer over 24 (`ui::small_target`).
                             div()
                                 .id(("remove-picture", i))
+                                .role(Role::Button)
+                                .aria_description(shown_name.clone())
                                 .absolute()
-                                .right(dp(-4.))
-                                .bottom(dp(-4.))
+                                .right(dp(-4. - (crate::ui::TARGET - 18.) / 2.))
+                                .bottom(dp(-4. - (crate::ui::TARGET - 18.) / 2.))
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .size(dp(18.))
-                                .rounded_full()
-                                .bg(t.raised)
-                                .border_1()
-                                .border_color(t.border_strong)
+                                .size(dp(crate::ui::TARGET))
                                 .cursor_pointer()
                                 .invisible()
                                 .group_hover(hover_group, |s| s.visible())
-                                .tooltip(tip(t.dark, t!("settings-account-remove-picture"), ""))
-                                .child(icon("x", 10., t.text2))
+                                .labelled_tip(t.dark, t!("settings-account-remove-picture"), "")
+                                .child(
+                                    crate::ui::small_target_face(18.)
+                                        .rounded_full()
+                                        .bg(t.raised)
+                                        .border_1()
+                                        .border_color(t.border_strong)
+                                        .child(icon("x", 10., t.text2)),
+                                )
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     // The photo under it would choose a picture.
                                     cx.stop_propagation();
@@ -3598,6 +3896,8 @@ impl SettingsWindow {
                         d.child(
                             quiet(t!("settings-account-sign-in-again"))
                                 .id(("photo-sign-in", i))
+                                .a11y_button(t!("settings-account-sign-in-again"))
+                                .aria_description(t!("settings-account-photo-sign-in-tip"))
                                 .stop(self.stops.get(("photo-sign-in", i), cx), t)
                                 .tooltip(tip(t.dark, t!("settings-account-photo-sign-in-tip"), ""))
                                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -3620,8 +3920,10 @@ impl SettingsWindow {
                             )
                         };
                         d.child(
-                            quiet(label)
+                            quiet(label.clone())
                                 .id(("account-token", i))
+                                .a11y_button(label)
+                                .aria_description(hint.clone())
                                 .stop(self.stops.get(("account-token", i), cx), t)
                                 .tooltip(tip(t.dark, hint, ""))
                                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -3650,7 +3952,7 @@ impl SettingsWindow {
                     )
                     .child(details)
                     .when_some(error, |d, error| {
-                        d.child(div().text_size(dp(12.5)).text_color(t.rose).child(error))
+                        d.child(div().text_size(dp(12.5)).text_color(t.error).child(error))
                     })
                     .when_some(hint, |d, hint| {
                         d.child(div().text_size(dp(12.5)).text_color(t.text3).child(hint))
@@ -3669,15 +3971,22 @@ impl SettingsWindow {
                     // On or off: off, it is not checked and the main window leaves it out.
                     .when(several, |d| {
                         d.child(
-                            switch(t, on)
-                                .id(("account-on", i))
+                            switch(t, ("account-on", i), on)
+                                // The account, on or off.
+                                .spoken(
+                                    shown_name.clone(),
+                                    if last_on {
+                                        t!("settings-account-last-on")
+                                    } else {
+                                        SharedString::default()
+                                    },
+                                )
                                 .mr(dp(4.))
                                 .when(last_on, |d| {
-                                    d.opacity(0.5).cursor_default().tooltip(tip(
-                                        t.dark,
-                                        t!("settings-account-last-on"),
-                                        "",
-                                    ))
+                                    d.aria_disabled(true)
+                                        .opacity(0.5)
+                                        .cursor_default()
+                                        .tooltip(tip(t.dark, t!("settings-account-last-on"), ""))
                                 })
                                 .when(!last_on, |d| {
                                     d.stop(self.stops.get(("account-on", i), cx).round(10.5), t)
@@ -3709,6 +4018,8 @@ impl SettingsWindow {
                         d.child(
                             div()
                                 .id(("edit-account", i))
+                                .role(Role::Button)
+                                .aria_description(shown_name.clone())
                                 .stop(self.stops.get(("edit-account", i), cx), t)
                                 .flex()
                                 .items_center()
@@ -3717,7 +4028,7 @@ impl SettingsWindow {
                                 .rounded(dp(8.))
                                 .cursor_pointer()
                                 .hover(move |s| s.bg(hover))
-                                .tooltip(tip(
+                                .labelled_tip(
                                     t.dark,
                                     setting!(
                                         Accounts,
@@ -3730,7 +4041,7 @@ impl SettingsWindow {
                                     )
                                     .label(),
                                     "",
-                                ))
+                                )
                                 .child(icon("draft", 15., t.text3))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.editing_account = Some(edit_for.clone());
@@ -3743,6 +4054,8 @@ impl SettingsWindow {
                     .child(
                         div()
                             .id(("remove-account", i))
+                            .role(Role::Button)
+                            .aria_description(shown_name.clone())
                             .stop(self.stops.get(("remove-account", i), cx), t)
                             .flex()
                             .items_center()
@@ -3751,7 +4064,7 @@ impl SettingsWindow {
                             .rounded(dp(8.))
                             .cursor_pointer()
                             .hover(move |s| s.bg(rose.opacity(0.12)))
-                            .tooltip(tip(
+                            .labelled_tip(
                                 t.dark,
                                 setting!(
                                     Accounts,
@@ -3763,7 +4076,7 @@ impl SettingsWindow {
                                 )
                                 .label(),
                                 "",
-                            ))
+                            )
                             .group(SharedString::from(format!("remove-account-{i}")))
                             .child(icon("sign-out", 15., t.text3).group_hover(
                                 SharedString::from(format!("remove-account-{i}")),
@@ -3781,6 +4094,10 @@ impl SettingsWindow {
                         d.child(
                             div()
                                 .id(("account-grip", i))
+                                // ↑ and ↓ move it: a button for a screen reader, named as
+                                // its tooltip.
+                                .role(Role::Button)
+                                .aria_description(shown_name.clone())
                                 .stop(self.stops.get(("account-grip", i), cx).round(6.), t)
                                 // ↑ and ↓ move the account, its grip keeping the focus.
                                 .key_context("SettingsGrip")
@@ -3800,12 +4117,18 @@ impl SettingsWindow {
                                 .p(dp(6.))
                                 .rounded(dp(6.))
                                 .cursor(gpui::CursorStyle::OpenHand)
-                                .tooltip(tip(t.dark, t!("settings-drag-to-reorder"), ""))
+                                .labelled_tip(t.dark, t!("settings-drag-to-reorder"), "")
                                 .child(icon("grip", 16., t.text3)),
                         )
                     });
                 let content = div()
                     .id(("account-row", i))
+                    // The account, its controls inside.
+                    .role(Role::Group)
+                    .when_speaking(|d| {
+                        d.aria_label(shown_name)
+                            .aria_description(provider_line.clone())
+                    })
                     .flex()
                     .items_center()
                     .gap(dp(14.))
@@ -3845,7 +4168,7 @@ impl SettingsWindow {
             })
             .collect();
         if rows.is_empty() {
-            rows.push(row(t, &t!("settings-no-account"), "", div()));
+            rows.push(note_row(t, &t!("settings-no-account"), ""));
         }
         let add = setting!(
             Accounts,
@@ -3857,6 +4180,7 @@ impl SettingsWindow {
             d.child(
                 button(t, ButtonKind::Secondary, &add.label(), None)
                     .id(add.id)
+                    .a11y_button(add.label())
                     .stop(self.stops.get(add.id, cx), t)
                     .press_soft()
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -3874,6 +4198,7 @@ impl SettingsWindow {
                 None,
             )
             .id("check-photo")
+            .a11y_button(t!("settings-account-photo-check-again"))
             .stop(self.stops.get("check-photo", cx), t)
             .press_soft()
             .on_click(cx.listener(|this, _, _, cx| {
@@ -3881,11 +4206,10 @@ impl SettingsWindow {
             }))
         };
         match photo_answer {
-            Some(PhotoAnswer::NotAllowed) if microsoft => rows.push(row(
+            Some(PhotoAnswer::NotAllowed) if microsoft => rows.push(note_row(
                 t,
                 &t!("settings-account-photo-microsoft"),
                 &t!("settings-account-photo-microsoft-detail"),
-                div(),
             )),
             _ if !google => {}
             Some(PhotoAnswer::NotAllowed) => rows.push(row(
@@ -3899,6 +4223,11 @@ impl SettingsWindow {
                     None,
                 )
                 .id("allow-photo")
+                .a11y_button(t!("settings-account-photo-allow"))
+                .in_row(
+                    &t!("settings-account-photo-google"),
+                    &t!("settings-account-photo-google-detail"),
+                )
                 .stop(self.stops.get("allow-photo", cx), t)
                 .press_soft()
                 .on_click(cx.listener(|this, _, _, cx| {
@@ -3909,13 +4238,19 @@ impl SettingsWindow {
                 t,
                 &t!("settings-account-photo-letter"),
                 &t!("settings-account-photo-letter-detail"),
-                check_again(cx),
+                check_again(cx).in_row(
+                    &t!("settings-account-photo-letter"),
+                    &t!("settings-account-photo-letter-detail"),
+                ),
             )),
             Some(PhotoAnswer::None) => rows.push(row(
                 t,
                 &t!("settings-account-photo-none"),
                 &t!("settings-account-photo-none-detail"),
-                check_again(cx),
+                check_again(cx).in_row(
+                    &t!("settings-account-photo-none"),
+                    &t!("settings-account-photo-none-detail"),
+                ),
             )),
             Some(PhotoAnswer::Theirs) | None => {}
         }
@@ -3952,8 +4287,8 @@ impl SettingsWindow {
             n.settings.dark_emails,
             n.settings.theme_colors,
             n.settings.reader_text,
-            // The size drawn at: what was picked, or the largest that fits below it.
-            (crate::ui::zoom() * 100.).round() as u16,
+            // The size picked (the system's text size scales it, `ui::zoom_for`).
+            crate::ui::interface_size(n.settings.interface_zoom),
             n.settings.newest_first,
             n.settings.subject_own_line,
             n.look,
@@ -4084,21 +4419,46 @@ impl SettingsWindow {
         } else {
             row
         };
+        let size_label = setting!(
+            Appearance,
+            "settings-text-size",
+            "settings-text-size",
+            keywords = ["font", "reading"]
+        )
+        .label();
+        // A screen reader's Increment and Decrement: a size bigger or smaller, as → and ←.
+        let (bigger, smaller) = (cx.entity().downgrade(), cx.entity().downgrade());
+        let resize = move |this: &gpui::WeakEntity<Self>, by: isize, cx: &mut App| {
+            this.update(cx, |this, cx| {
+                this.owner
+                    .update(cx, |n, cx| n.set_text_size(size.step(by), cx));
+                cx.notify();
+            })
+            .ok();
+        };
         let size_row = size_row(
             t,
-            &setting!(
-                Appearance,
-                "settings-text-size",
-                "settings-text-size",
-                keywords = ["font", "reading"]
-            )
-            .label(),
+            &size_label,
             &t!(
                 "settings-text-size-detail",
                 size = super::text_size::size_name(size).to_lowercase()
             ),
             div()
                 .id("settings-text-size-keys")
+                // A slider for a screen reader: the size by name, and its place among them.
+                .role(Role::Slider)
+                .aria_label(size_label.clone())
+                .aria_value(super::text_size::size_name(size))
+                .aria_numeric_value(size.index() as f64)
+                .aria_min_numeric_value(0.)
+                .aria_max_numeric_value((TextSize::ALL.len() - 1) as f64)
+                .aria_numeric_value_step(1.)
+                .on_a11y_action(gpui::AccessibleAction::Increment, move |_, _, cx| {
+                    resize(&bigger, 1, cx)
+                })
+                .on_a11y_action(gpui::AccessibleAction::Decrement, move |_, _, cx| {
+                    resize(&smaller, -1, cx)
+                })
                 // One stop for the slider: ← and → a size smaller or bigger.
                 .stop(self.stops.get("settings-text-size", cx), t)
                 .key_context("SettingsChoice")
@@ -4128,8 +4488,8 @@ impl SettingsWindow {
                     },
                 )),
         );
-        // Only the sizes the main window fits on its screen at (`ui::sizes_that_fit`).
-        let steps = crate::ui::sizes_that_fit(crate::ui::main_screen_room(cx));
+        // Every size on every screen: past what the main window fits, its panes give way.
+        let steps = crate::ui::ZOOM_STEPS;
         let labels: Vec<String> = steps.iter().map(|s| format!("{s}%")).collect();
         let zoom_setting = setting!(
             Appearance,
@@ -4350,8 +4710,7 @@ impl SettingsWindow {
                 keywords = ["threads", "threading"]
             ),
             |id| {
-                switch(t, conversations)
-                    .id(id)
+                switch(t, id, conversations)
                     .stop(self.stops.get(id, cx).round(10.5), t)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.owner
@@ -4359,6 +4718,71 @@ impl SettingsWindow {
                     }))
             },
         );
+        // The system's text size (Windows' Text size, GNOME's Large Text) times Interface
+        // size, or Interface size alone (`display_prefs.rs`). A Mac has no text size to read.
+        let display = crate::display_prefs::current();
+        let follow_setting = setting!(
+            Appearance,
+            "follow-text-size",
+            "settings-follow-text-size",
+            "settings-follow-text-size-detail",
+            keywords = ["zoom", "scale", "accessibility", "large text"],
+            available = |_| !cfg!(target_os = "macos")
+        );
+        let follow_row = (!cfg!(target_os = "macos")).then(|| {
+            self.setting_row(t, follow_setting, |id| {
+                switch(t, id, display.follow_text_size)
+                    .stop(self.stops.get(id, cx).tab_stop(true).round(10.5), t)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let prefs = crate::display_prefs::DisplayPrefs {
+                            follow_text_size: !display.follow_text_size,
+                            ..display
+                        };
+                        this.owner
+                            .update(cx, |n, cx| n.set_display_prefs(prefs, cx));
+                        cx.notify();
+                    }))
+            })
+        });
+        // As the system asks (macOS Increase Contrast, a Windows contrast theme, a Linux
+        // desktop's high contrast), or always increased where the desktop has no such
+        // setting.
+        let contrast_setting = setting!(
+            Appearance,
+            "contrast",
+            "settings-contrast",
+            "settings-contrast-detail",
+            keywords = ["contrast", "accessibility", "high contrast"]
+        );
+        let contrasts = [
+            crate::display_prefs::Contrast::System,
+            crate::display_prefs::Contrast::Increased,
+        ];
+        let contrast_row = self.setting_row(t, contrast_setting, |id| {
+            self.choice_with(
+                t,
+                id,
+                &contrast_setting.label(),
+                &[
+                    t!("settings-contrast-system").as_ref(),
+                    t!("settings-contrast-increased").as_ref(),
+                ],
+                contrasts
+                    .iter()
+                    .position(|c| *c == display.contrast)
+                    .unwrap_or(0),
+                cx,
+                move |this, i, cx| {
+                    let prefs = crate::display_prefs::DisplayPrefs {
+                        contrast: contrasts[i],
+                        ..display
+                    };
+                    this.owner
+                        .update(cx, |n, cx| n.set_display_prefs(prefs, cx));
+                    cx.notify();
+                },
+            )
+        });
         // Every window draws them, or not, from its next frame (`scrollbars.rs`).
         let scrollbars = crate::scrollbars::shown();
         let scrollbars_row = self.setting_row(
@@ -4371,8 +4795,7 @@ impl SettingsWindow {
                 keywords = ["scrollbars"]
             ),
             |id| {
-                switch(t, scrollbars)
-                    .id(id)
+                switch(t, id, scrollbars)
                     .stop(self.stops.get(id, cx).round(10.5), t)
                     .on_click(cx.listener(move |_, _, _, cx| {
                         crate::scrollbars::set_shown(!scrollbars);
@@ -4464,7 +4887,14 @@ impl SettingsWindow {
                     )
                     .collect(),
             ),
-            group(t, None, vec![zoom_row, size_row, scrollbars_row]),
+            group(
+                t,
+                None,
+                std::iter::once(zoom_row)
+                    .chain(follow_row)
+                    .chain([size_row, contrast_row, scrollbars_row])
+                    .collect(),
+            ),
         ]
         .into_iter()
         .chain(icons)
@@ -4636,7 +5066,13 @@ impl SettingsWindow {
                     t,
                     &title,
                     &t!("settings-sidebar-inbox-stays"),
-                    switch(t, true).opacity(0.4),
+                    still_switch(t, true)
+                        .id(id)
+                        .role(Role::Switch)
+                        .aria_toggled(gpui::Toggled::True)
+                        .spoken(title.clone(), t!("settings-sidebar-inbox-stays"))
+                        .aria_disabled(true)
+                        .opacity(0.4),
                 ));
                 continue;
             }
@@ -4647,7 +5083,8 @@ impl SettingsWindow {
                 self.toggle_control(t, id, shown, cx, move |n| {
                     let hidden = n.sidebar_now().is_hidden(view);
                     n.mark_hidden(view, !hidden);
-                }),
+                })
+                .spoken(title.clone(), ""),
             ));
         }
         let row_switch = self.toggle(
@@ -4835,6 +5272,14 @@ impl SettingsWindow {
                 let on = i == role;
                 div()
                     .id(("custom-role", i))
+                    // Which colour the field below changes: one of a radio group.
+                    .role(Role::RadioButton)
+                    .aria_label(name.clone())
+                    .when_speaking(|d| d.aria_value(format!("#{:06x}", hexes[i])))
+                    .aria_toggled(on.into())
+                    .aria_selected(on)
+                    .aria_position_in_set(i + 1)
+                    .aria_size_of_set(role_names.len())
                     .stop(self.stops.get(("custom-role", i), cx), t)
                     .flex()
                     .items_center()
@@ -4912,6 +5357,10 @@ impl SettingsWindow {
                 .children(offered.into_iter().enumerate().map(|(n, hex)| {
                     div()
                         .id(("custom-offer", n))
+                        // A colour to use, by its hex.
+                        .role(Role::Button)
+                        .when_speaking(|d| d.aria_label(format!("#{hex:06x}")))
+                        .aria_selected(hex == hexes[role])
                         .size(dp(20.))
                         .rounded_full()
                         .border_1()
@@ -4926,6 +5375,9 @@ impl SettingsWindow {
                 }));
         let readable = contrast(hexes[1], hexes[0]).min(contrast(hexes[3], hexes[2])) >= 4.5;
         let focus = self.custom_hex.read(cx).focus_handle(cx);
+        let role_name = role_names[role].clone();
+        self.custom_hex
+            .update(cx, |input, _| input.set_label(role_name));
         let field = div()
             .relative()
             .flex()
@@ -4939,7 +5391,7 @@ impl SettingsWindow {
             .border_color(t.border)
             .font_family(crate::theme::MONO)
             .child(div().w_full().child(self.custom_hex.clone()))
-            .child(self.stops.reveal_for(&focus));
+            .child(self.stops.reveal_for(&focus, 9., t));
         let hex_row = div()
             .flex()
             .flex_col()
@@ -4961,7 +5413,11 @@ impl SettingsWindow {
                         .flex()
                         .items_center()
                         .gap(dp(6.))
-                        .text_color(t.rose)
+                        .text_color(t.error)
+                        .id("custom-low-contrast")
+                        .role(Role::Status)
+                        .aria_live(gpui::Live::Polite)
+                        .aria_label(t!("settings-custom-low-contrast"))
                         .child(icon("alert", 13., t.rose))
                         .child(t!("settings-custom-low-contrast")),
                 )
@@ -5034,6 +5490,13 @@ impl SettingsWindow {
                 preview.style().aspect_ratio = Some(150. / 92.);
                 div()
                     .id((id, i))
+                    // A radio button for a screen reader, named as its picture is.
+                    .role(Role::RadioButton)
+                    .aria_label(label.clone())
+                    .aria_toggled(on.into())
+                    .aria_selected(on)
+                    .aria_position_in_set(i + 1)
+                    .aria_size_of_set(count)
                     // The ring's corners are the picture's, so the two meet as one band.
                     .stop(
                         self.stops.get((id, i), cx).round(TILE_RADIUS).overlap(1.),
@@ -5079,7 +5542,11 @@ impl SettingsWindow {
             }
             rows.push(div().flex().gap(dp(GAP)).children(row));
         }
+        let (name, detail) = choice_words(id, "");
         div()
+            .id((id, usize::MAX))
+            .role(Role::RadioGroup)
+            .spoken(name, detail)
             .flex()
             .flex_col()
             .gap(dp(GAP))
@@ -5114,14 +5581,13 @@ impl SettingsWindow {
         let name_width = ((self.room - GAP * (per - 1) as f32) / per as f32).max(24.);
         // The thumbnails are made at the pixels they take, so none is drawn scaled.
         let pixels = (crate::app_icon::THUMB * crate::ui::zoom() * self.scale).round() as u32;
-        let dark = t.dark;
         let missing = crate::app_icon::CHOICES
             .iter()
-            .any(|c| c.thumbnail(dark, pixels).is_none());
-        if missing && self.thumbs_making != Some((dark, pixels)) {
-            self.thumbs_making = Some((dark, pixels));
+            .any(|c| c.thumbnail(pixels).is_none());
+        if missing && self.thumbs_making != Some(pixels) {
+            self.thumbs_making = Some(pixels);
             cx.spawn(async move |this, cx| {
-                cx.background_spawn(async move { crate::app_icon::make_thumbnails(dark, pixels) })
+                cx.background_spawn(async move { crate::app_icon::make_thumbnails(pixels) })
                     .await;
                 this.update(cx, |_, cx| cx.notify()).ok();
             })
@@ -5130,7 +5596,7 @@ impl SettingsWindow {
         let mut tile = |at: usize, choice: &'static crate::app_icon::Choice| {
             let on = choice.key == current;
             // Its room stays empty for the moment its thumbnail is being made.
-            let picture = match choice.thumbnail(dark, pixels) {
+            let picture = match choice.thumbnail(pixels) {
                 Some(thumb) => gpui::img(thumb)
                     .size(dp(crate::app_icon::THUMB))
                     .into_any_element(),
@@ -5139,9 +5605,20 @@ impl SettingsWindow {
             let hover = t.hover;
             div()
                 .id(("app-icon", at))
+                // One of a radio group, named as its name under it.
+                .role(Role::RadioButton)
+                .aria_label(crate::i18n::lookup(
+                    &format!("settings-app-icon-{}", choice.key),
+                    None,
+                ))
+                .aria_toggled(on.into())
+                .aria_selected(on)
+                .aria_position_in_set(at + 1)
+                .aria_size_of_set(count)
                 .stop(self.stops.get(("app-icon", at), cx), t)
-                .flex_1()
-                .min_w(dp(0.))
+                // A fixed width, so a short last row lines up with the full ones.
+                .flex_none()
+                .w(dp(name_width))
                 .flex()
                 .flex_col()
                 .items_center()
@@ -5194,7 +5671,11 @@ impl SettingsWindow {
                         .map(|(i, choice)| tile(r * per + i, choice)),
                 )
             }))
-            .child(meta(t!("settings-app-icon-detail").to_string(), t.text3))
+            .child(spoken_text(
+                "app-icon-detail",
+                t!("settings-app-icon-detail"),
+                meta(t!("settings-app-icon-detail").to_string(), t.text3),
+            ))
             .into_any_element()
     }
 
@@ -5218,10 +5699,10 @@ impl SettingsWindow {
         } else {
             state.detail.as_str()
         };
-        let control = switch(t, state.on)
-            .id("apple-contacts-switch")
+        let control = switch(t, "apple-contacts-switch", state.on)
+            .described(detail.to_string())
             .stop(self.stops.get("apple-contacts-switch", cx).round(10.5), t)
-            .when(inert, |d| d.cursor_default())
+            .when(inert, |d| d.aria_disabled(true).cursor_default())
             .when(!inert, |d| {
                 let on = !state.on;
                 d.on_click(cx.listener(move |this, _, _, cx| {
@@ -5271,6 +5752,8 @@ impl SettingsWindow {
                         div().flex().justify_end().child(
                             button(t, ButtonKind::Secondary, &label, None)
                                 .id(id)
+                                .a11y_button(label.clone())
+                                .aria_description(message.clone())
                                 .stop(self.stops.get(id, cx), t)
                                 .press_soft()
                                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -5352,7 +5835,7 @@ impl SettingsWindow {
                             .flex_none()
                             .items_center()
                             .gap(dp(10.))
-                            .child(switch(&t, on))
+                            .child(still_switch(&t, on))
                             .child(div().p(dp(6.)).child(icon("grip", 16., t.text3)));
                         row(&t, &label, &detail, control)
                     })
@@ -5368,8 +5851,8 @@ impl SettingsWindow {
                     .items_center()
                     .gap(dp(10.))
                     .child(
-                        switch(t, setting.enabled)
-                            .id(("picture-source", i))
+                        switch(t, ("picture-source", i), setting.enabled)
+                            .spoken(label.clone(), detail.clone())
                             .stop(self.stops.get(source_setting.id, cx).round(10.5), t)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 let flip = flip.clone();
@@ -5383,6 +5866,8 @@ impl SettingsWindow {
                     .child(
                         div()
                             .id(("picture-source-grip", i))
+                            .role(Role::Button)
+                            .aria_description(label.clone())
                             .stop(self.stops.get(("picture-source-grip", i), cx).round(6.), t)
                             // ↑ and ↓ move the source past the one shown above or below.
                             .key_context("SettingsGrip")
@@ -5402,7 +5887,7 @@ impl SettingsWindow {
                             .p(dp(6.))
                             .rounded(dp(6.))
                             .cursor(gpui::CursorStyle::OpenHand)
-                            .tooltip(tip(t.dark, t!("settings-drag-to-reorder"), ""))
+                            .labelled_tip(t.dark, t!("settings-drag-to-reorder"), "")
                             .child(icon("grip", 16., t.text3)),
                     );
                 // Dragged onto another row, it takes that row's place; the rows it passes make
@@ -5557,6 +6042,9 @@ impl SettingsWindow {
         let how = t!("settings-images-from-how");
         let note = |says: String| {
             div()
+                .id("images-from-note")
+                .role(Role::Label)
+                .aria_label(says.clone())
                 .px(dp(4.))
                 .mt(dp(-4.))
                 .child(meta(says, t.text3))
@@ -5570,7 +6058,7 @@ impl SettingsWindow {
                     group(
                         t,
                         None,
-                        vec![row(t, &t!("settings-images-from-none"), &how, div())],
+                        vec![note_row(t, &t!("settings-images-from-none"), &how)],
                     ),
                     cx,
                 ),
@@ -5593,6 +6081,8 @@ impl SettingsWindow {
                         None,
                     )
                     .id(("forget-images-from", i))
+                    .a11y_button(t!("settings-images-from-remove"))
+                    .aria_description(entry.clone())
                     .stop(self.stops.get(("forget-images-from", i), cx), t)
                     .press_soft()
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -5610,11 +6100,12 @@ impl SettingsWindow {
 
     fn composing(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
-        let (undo, quote, done, remind) = (
+        let (undo, quote, done, remind, own_window) = (
             n.settings.undo_send,
             n.settings.quote_replies,
             n.settings.done_after_answer,
             n.settings.attachment_reminder,
+            n.settings.compose_in_window,
         );
         let undo_label = setting!(
             Composing,
@@ -5681,7 +6172,19 @@ impl SettingsWindow {
             cx,
             |n| n.settings.attachment_reminder = !n.settings.attachment_reminder,
         );
-        let mut rows = vec![undo_row, quote_row, done_row, remind_row];
+        let window_row = self.toggle(
+            t,
+            setting!(
+                Composing,
+                "compose-in-window",
+                "settings-compose-in-window",
+                keywords = ["window", "pop out", "detach"]
+            ),
+            own_window,
+            cx,
+            |n| n.settings.compose_in_window = !n.settings.compose_in_window,
+        );
+        let mut rows = vec![undo_row, quote_row, done_row, remind_row, window_row];
         // With several accounts: the one All inboxes and links from other apps write from.
         let n = self.owner.read(cx);
         if n.settings.on_accounts().count() >= 2
@@ -5691,20 +6194,21 @@ impl SettingsWindow {
             let photo = n.photos.get(&id).cloned();
             let field =
                 self.account_field(t, AccountPick::SendFrom, &email, photo.as_ref(), true, cx);
+            let send_from = setting!(
+                Composing,
+                "send-from-account",
+                "settings-send-from",
+                "settings-send-from-detail",
+                keywords = ["default account"],
+                available = |n| n.settings.on_accounts().count() >= 2
+                    && n.settings.default_account().is_some()
+            );
+            let field = field.spoken(send_from.label(), send_from.detail());
             rows.insert(
                 0,
                 row(
                     t,
-                    &setting!(
-                        Composing,
-                        "send-from-account",
-                        "settings-send-from",
-                        "settings-send-from-detail",
-                        keywords = ["default account"],
-                        available = |n| n.settings.on_accounts().count() >= 2
-                            && n.settings.default_account().is_some()
-                    )
-                    .label(),
+                    &send_from.label(),
                     &t!("settings-send-from-detail"),
                     field,
                 ),
@@ -5727,6 +6231,9 @@ impl SettingsWindow {
                 cx,
             ),
             div()
+                .id("addresses-caption")
+                .role(Role::Label)
+                .aria_label(caption.clone())
                 .px(dp(4.))
                 .mt(dp(-4.))
                 .child(meta(caption, t.text3))
@@ -5825,6 +6332,8 @@ impl SettingsWindow {
                     None,
                 )
                 .id("own-sig-gmail")
+                .a11y_button(t!("settings-signature-use-gmail"))
+                .in_row(&account.email, &t!("settings-signature-gmail-own"))
                 .stop(self.stops.get("own-sig-gmail", cx), t)
                 .press_soft()
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -5854,10 +6363,14 @@ impl SettingsWindow {
             options.extend(signatures.iter().map(|(_, name)| name.as_str()));
             let ids: Vec<String> = signatures.iter().map(|(id, _)| id.clone()).collect();
             let (account, address) = (account_id.clone(), alias.address.clone());
-            let picker = self.choice_list(
+            // Named by its row: the address.
+            let picker = self.choice_tree(
                 t,
                 alias_signature_id(i),
+                &alias.address,
+                false,
                 &options,
+                None,
                 selected,
                 cx,
                 move |this, k, cx| {
@@ -5882,6 +6395,14 @@ impl SettingsWindow {
                     None,
                 )
                 .id(("alias-sig-gmail", i))
+                .a11y_button(t!("settings-signature-use-gmail"))
+                .when_speaking(|d| {
+                    d.aria_description(format!(
+                        "{}\n{}",
+                        alias.address,
+                        t!("settings-signature-use-gmail-tip")
+                    ))
+                })
                 .stop(self.stops.get(("alias-sig-gmail", i), cx), t)
                 .press_soft()
                 .tooltip(tip(t.dark, t!("settings-signature-use-gmail-tip"), ""))
@@ -6043,8 +6564,7 @@ impl SettingsWindow {
             .muted_accounts
             .contains(&account);
         let id = ("mute-account", index);
-        switch(t, muted)
-            .id(id)
+        switch(t, id, muted)
             .stop(self.stops.get(id, cx).round(10.5), t)
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.set(cx, |n| {
@@ -6067,18 +6587,21 @@ impl SettingsWindow {
     ) -> Vec<AnyElement> {
         self.sync_nickname(&account, cx);
         let focus = self.nickname.read(cx).focus_handle(cx);
+        let nickname_label = setting!(
+            Accounts,
+            "account-nickname",
+            "settings-account-nickname",
+            "settings-account-nickname-detail",
+            keywords = ["nickname"],
+            target_id = edit_account_target,
+            available = has_account
+        )
+        .label();
+        self.nickname
+            .update(cx, |input, _| input.set_label(nickname_label.clone()));
         let name_row = row(
             t,
-            &setting!(
-                Accounts,
-                "account-nickname",
-                "settings-account-nickname",
-                "settings-account-nickname-detail",
-                keywords = ["nickname"],
-                target_id = edit_account_target,
-                available = has_account
-            )
-            .label(),
+            &nickname_label,
             &t!("settings-account-nickname-detail"),
             div()
                 .relative()
@@ -6094,7 +6617,7 @@ impl SettingsWindow {
                 .border_1()
                 .border_color(t.border)
                 .child(div().w_full().child(self.nickname.clone()))
-                .child(self.stops.reveal_for(&focus)),
+                .child(self.stops.reveal_for(&focus, 9., t)),
         );
         let swatches = {
             let id = account.id.clone();
@@ -6110,20 +6633,24 @@ impl SettingsWindow {
                 }))
             })
         };
+        let color_label = setting!(
+            Accounts,
+            "account-color",
+            "settings-account-color",
+            "settings-account-color-detail",
+            keywords = ["colour", "tint"],
+            target_id = edit_account_target,
+            available = has_account
+        )
+        .label();
         let color_row = stacked_row(
             t,
-            &setting!(
-                Accounts,
-                "account-color",
-                "settings-account-color",
-                "settings-account-color-detail",
-                keywords = ["colour", "tint"],
-                target_id = edit_account_target,
-                available = has_account
-            )
-            .label(),
+            &color_label,
             &t!("settings-account-color-detail"),
-            swatches,
+            swatches
+                .id("account-color-swatches")
+                .role(Role::RadioGroup)
+                .aria_label(color_label.clone()),
         );
         // The colour behind its initials wherever it shows without a photo (its mail
         // included), as a sender's from a click on their avatar.
@@ -6145,20 +6672,24 @@ impl SettingsWindow {
                 }))
             })
         };
+        let face_label = setting!(
+            Accounts,
+            "account-avatar-color",
+            "settings-account-avatar-color",
+            "settings-account-avatar-color-detail",
+            keywords = ["colour", "initials", "avatar", "picture"],
+            target_id = edit_account_target,
+            available = has_account
+        )
+        .label();
         let face_row = stacked_row(
             t,
-            &setting!(
-                Accounts,
-                "account-avatar-color",
-                "settings-account-avatar-color",
-                "settings-account-avatar-color-detail",
-                keywords = ["colour", "initials", "avatar", "picture"],
-                target_id = edit_account_target,
-                available = has_account
-            )
-            .label(),
+            &face_label,
             &t!("settings-account-avatar-color-detail"),
-            face_swatches,
+            face_swatches
+                .id("account-face-swatches")
+                .role(Role::RadioGroup)
+                .aria_label(face_label.clone()),
         );
         // Signing in again: the provider's sign-in, its servers and password, or a token.
         let (provider, provider_name) = provider_of(&account);
@@ -6202,12 +6733,15 @@ impl SettingsWindow {
             None => detail.to_string(),
         };
         let id = account.id.clone();
+        let sign_in_title = format!("{} · {}", account.email, provider_name);
         let sign_in_row = row(
             t,
-            &format!("{} · {}", account.email, provider_name),
+            &sign_in_title,
             &detail,
             button(t, ButtonKind::Secondary, &label, None)
                 .id("account-sign-in-again")
+                .a11y_button(label.clone())
+                .in_row(&sign_in_title, &detail)
                 .stop(self.stops.get("account-sign-in-again", cx), t)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     let id = id.clone();
@@ -6226,7 +6760,8 @@ impl SettingsWindow {
                 t,
                 &t!("settings-mute-new-mail"),
                 "",
-                self.mute_switch(t, account.id.clone(), 0, cx),
+                self.mute_switch(t, account.id.clone(), 0, cx)
+                    .spoken(t!("settings-mute-new-mail"), ""),
             ),
         ];
         // With Spaces, the one it is in.
@@ -6456,6 +6991,8 @@ impl SettingsWindow {
                     self.choice_tree(
                         t,
                         id,
+                        &label,
+                        false,
                         &options,
                         Some(tree),
                         selected,
@@ -6556,6 +7093,7 @@ impl SettingsWindow {
         };
         let danger = div()
             .id("confirm-mailbox")
+            .a11y_button(action.clone())
             .flex()
             .flex_none()
             .items_center()
@@ -6601,6 +7139,8 @@ impl SettingsWindow {
                     div()
                         .id("mailbox-dialog")
                         .role(gpui::Role::AlertDialog)
+                        .aria_label(title.clone())
+                        .aria_description(t!("settings-mailbox-emptied"))
                         .w(dp(400.))
                         .max_w(gpui::relative(0.9))
                         .flex()
@@ -6636,6 +7176,7 @@ impl SettingsWindow {
                                 [
                                     button(t, ButtonKind::Secondary, &t!("settings-cancel"), None)
                                         .id("cancel-mailbox")
+                                        .a11y_button(t!("settings-cancel"))
                                         .map(|b| self.dialog_button(b, 0, t))
                                         .press_soft()
                                         .on_click(
@@ -6685,9 +7226,11 @@ impl SettingsWindow {
                 .into_any_element();
             let remove = icon_button(t, "trash")
                 .id(("shared-remove", i))
+                .role(Role::Button)
+                .aria_description(mailbox.address.clone())
                 .stop(self.stops.get(("shared-remove", i), cx), t)
                 .press(t)
-                .tooltip(tip(t.dark, t!("settings-account-shared-remove"), ""))
+                .labelled_tip(t.dark, t!("settings-account-shared-remove"), "")
                 .on_click(cx.listener(move |this, _, _, cx| {
                     let (id, address) = (id.clone(), address.clone());
                     this.owner
@@ -6699,6 +7242,14 @@ impl SettingsWindow {
         let checking = self.shared_checking.as_deref() == Some(account.id.as_str());
         let error = self.shared_error.clone();
         let focus = self.shared_address.read(cx).focus_handle(cx);
+        self.shared_address.update(cx, |input, _| {
+            input.set_label(t!("settings-account-shared"));
+        });
+        let add_label = if checking {
+            t!("settings-account-shared-checking")
+        } else {
+            t!("settings-account-shared-add")
+        };
         rows.push(
             div()
                 .flex()
@@ -6729,29 +7280,34 @@ impl SettingsWindow {
                                     t.border
                                 })
                                 .child(div().w_full().child(self.shared_address.clone()))
-                                .child(self.stops.reveal_for(&focus)),
+                                .child(self.stops.reveal_for(&focus, 9., t)),
                         )
                         .child(
-                            button(
-                                t,
-                                ButtonKind::Secondary,
-                                &if checking {
-                                    t!("settings-account-shared-checking")
-                                } else {
-                                    t!("settings-account-shared-add")
-                                },
-                                None,
-                            )
-                            .id("shared-add")
-                            .stop(self.stops.get("shared-add", cx), t)
-                            .h(dp(34.))
-                            .press_soft()
-                            .when(checking, |d| d.opacity(0.6))
-                            .on_click(cx.listener(|this, _, _, cx| this.add_shared_mailbox(cx))),
+                            button(t, ButtonKind::Secondary, &add_label, None)
+                                .id("shared-add")
+                                .a11y_button(add_label.clone())
+                                .stop(self.stops.get("shared-add", cx), t)
+                                .h(dp(34.))
+                                .press_soft()
+                                .when(checking, |d| d.aria_disabled(true).opacity(0.6))
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| this.add_shared_mailbox(cx)),
+                                ),
                         ),
                 )
-                .children(error.map(|why| meta(why, t.rose)))
-                .child(meta(t!("settings-account-shared-detail"), t.text3))
+                .children(error.map(|why| {
+                    // Why it was not added, said as it shows.
+                    meta(why.clone(), t.error)
+                        .id("shared-error")
+                        .role(Role::Alert)
+                        .aria_live(gpui::Live::Assertive)
+                        .aria_label(why)
+                }))
+                .child(spoken_text(
+                    "shared-detail",
+                    t!("settings-account-shared-detail"),
+                    meta(t!("settings-account-shared-detail"), t.text3),
+                ))
                 .into_any_element(),
         );
         group(
@@ -6872,10 +7428,12 @@ impl SettingsWindow {
             t!("settings-keep-years", n = 5),
             t!("settings-keep-everything"),
         ];
-        let choice = self.choice_with(
+        let choice = self.choice_named(
             t,
             id,
             "",
+            &t!("settings-keep-mail"),
+            false,
             &keep_options.iter().map(|o| o.as_ref()).collect::<Vec<_>>(),
             WINDOWS.iter().position(|w| *w == keep).unwrap_or_default(),
             cx,
@@ -6986,7 +7544,12 @@ impl SettingsWindow {
                 t,
                 &here,
                 &detail,
-                div().font_weight(FontWeight::MEDIUM).child(size.clone()),
+                div()
+                    .id("account-size")
+                    .role(Role::Label)
+                    .spoken(here.clone(), format!("{size}\n{detail}"))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(size.clone()),
             ),
         };
         let armed = self.is_armed("clear-account");
@@ -7014,6 +7577,15 @@ impl SettingsWindow {
                 None,
             )
             .id("clear-account")
+            .a11y_button(if armed {
+                t!("settings-clear-armed")
+            } else {
+                t!("settings-clear-button")
+            })
+            .in_row(
+                &t!("settings-account-clear"),
+                &t!("settings-account-clear-detail", size = size.as_str()),
+            )
             .stop(self.stops.get("clear-account", cx), t)
             .press_soft()
             .when(armed, |d| d.text_color(t.rose))
@@ -7060,11 +7632,10 @@ impl SettingsWindow {
     fn addresses(&mut self, t: &Theme, cx: &mut Context<Self>) -> (Vec<AnyElement>, SharedString) {
         let Some(account) = self.alias_account(cx) else {
             return (
-                vec![row(
+                vec![note_row(
                     t,
                     &t!("settings-no-account"),
                     &t!("settings-addresses-no-account"),
-                    div(),
                 )],
                 SharedString::default(),
             );
@@ -7092,16 +7663,23 @@ impl SettingsWindow {
             several,
             cx,
         );
+        let account_detail = if gmail {
+            t!("settings-addresses-account-gmail")
+        } else if jmap {
+            t!("settings-addresses-account-jmap")
+        } else {
+            t!("settings-addresses-account-other")
+        };
+        // Named by its row; with one account, the address it shows.
+        let field = if several {
+            field.spoken(t!("settings-addresses-account"), account_detail.clone())
+        } else {
+            field.in_row(&t!("settings-addresses-account"), &account_detail)
+        };
         let mut rows = vec![row(
             t,
             &t!("settings-addresses-account"),
-            &if gmail {
-                t!("settings-addresses-account-gmail")
-            } else if jmap {
-                t!("settings-addresses-account-jmap")
-            } else {
-                t!("settings-addresses-account-other")
-            },
+            &account_detail,
             field,
         )];
         // The name on mail from the account's own address. Gmail sets its own (Send mail
@@ -7109,22 +7687,25 @@ impl SettingsWindow {
         if !gmail {
             self.sync_own_name(&account, cx);
             let focus = self.own_name.read(cx).focus_handle(cx);
+            let name_label = setting!(
+                Composing,
+                "sender-name",
+                "settings-addresses-name",
+                "settings-addresses-name-detail",
+                keywords = ["sender", "from"],
+                target_id = |_| "addresses".into(),
+                available = |n| n
+                    .settings
+                    .accounts
+                    .iter()
+                    .any(|a| a.kind() != AccountKind::Gmail)
+            )
+            .label();
+            self.own_name
+                .update(cx, |input, _| input.set_label(name_label.clone()));
             rows.push(row(
                 t,
-                &setting!(
-                    Composing,
-                    "sender-name",
-                    "settings-addresses-name",
-                    "settings-addresses-name-detail",
-                    keywords = ["sender", "from"],
-                    target_id = |_| "addresses".into(),
-                    available = |n| n
-                        .settings
-                        .accounts
-                        .iter()
-                        .any(|a| a.kind() != AccountKind::Gmail)
-                )
-                .label(),
+                &name_label,
                 &t!("settings-addresses-name-detail"),
                 div()
                     .relative()
@@ -7140,7 +7721,7 @@ impl SettingsWindow {
                     .border_1()
                     .border_color(t.border)
                     .child(div().w_full().child(self.own_name.clone()))
-                    .child(self.stops.reveal_for(&focus)),
+                    .child(self.stops.reveal_for(&focus, 9., t)),
             ));
         }
         // Gmail's reply-to address for the account's own address.
@@ -7152,14 +7733,71 @@ impl SettingsWindow {
                     "settings-addresses-reply-to",
                     address = &account.own.reply_to
                 ),
-                pill(t, &t!("settings-addresses-from-gmail"), t.violet),
+                pill(t, &t!("settings-addresses-from-gmail"), t.violet)
+                    .id("own-address")
+                    // The row in words: the address, where replies go, and where from.
+                    .role(Role::Label)
+                    .aria_label(account.email.clone())
+                    .when_speaking(|d| {
+                        d.aria_description(format!(
+                            "{}\n{}",
+                            t!(
+                                "settings-addresses-reply-to",
+                                address = &account.own.reply_to
+                            ),
+                            t!("settings-addresses-from-gmail")
+                        ))
+                    }),
             ));
         }
         for (i, alias) in account.aliases.iter().enumerate() {
             // What Gmail says of it: where replies go, whether new mail starts from it, and
             // when its mail may fail DMARC (`AccountRef::sent_unaligned`).
             let unaligned = account.sent_unaligned(alias);
+            // The address for a screen reader, what Gmail says of it as its description.
+            let said = if !speaking() {
+                String::new()
+            } else {
+                [
+                    alias.name.clone(),
+                    if alias.reply_to.is_empty() {
+                        String::new()
+                    } else {
+                        t!("settings-addresses-reply-to", address = &alias.reply_to).to_string()
+                    },
+                    if alias.gmail_default {
+                        t!("settings-addresses-gmail-default").to_string()
+                    } else {
+                        String::new()
+                    },
+                    match alias.source {
+                        crate::settings::AliasSource::Gmail if alias.relay.is_empty() => {
+                            t!("settings-addresses-from-gmail").to_string()
+                        }
+                        crate::settings::AliasSource::Gmail => {
+                            t!("settings-addresses-via", server = &alias.relay).to_string()
+                        }
+                        crate::settings::AliasSource::Jmap => {
+                            t!("settings-addresses-from-server", server = &server_name).to_string()
+                        }
+                        crate::settings::AliasSource::Typed => String::new(),
+                    },
+                    if unaligned {
+                        t!("settings-addresses-unaligned").to_string()
+                    } else {
+                        String::new()
+                    },
+                ]
+                .into_iter()
+                .filter(|line| !line.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n")
+            };
             let label = div()
+                .id(("alias", i))
+                .role(Role::Label)
+                .aria_label(alias.address.clone())
+                .described(said)
                 .flex()
                 .flex_col()
                 .gap(dp(2.))
@@ -7214,9 +7852,11 @@ impl SettingsWindow {
                     let (id, address) = (account.id.clone(), alias.address.clone());
                     icon_button(t, "trash")
                         .id(("alias-remove", i))
+                        .role(Role::Button)
+                        .aria_description(alias.address.clone())
                         .stop(self.stops.get(("alias-remove", i), cx), t)
                         .press(t)
-                        .tooltip(tip(t.dark, t!("settings-addresses-remove"), ""))
+                        .labelled_tip(t.dark, t!("settings-addresses-remove"), "")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.remove_alias(id.clone(), address.clone(), cx)
                         }))
@@ -7261,6 +7901,11 @@ impl SettingsWindow {
                     None,
                 )
                 .id("alias-gmail")
+                .a11y_button(t!("settings-addresses-open-gmail"))
+                .in_row(
+                    &t!("settings-addresses-add-gmail"),
+                    &t!("settings-addresses-add-gmail-detail"),
+                )
                 .stop(self.stops.get("alias-gmail", cx), t)
                 .press_soft()
                 .on_click(|_, _, cx| cx.open_url(GMAIL_SEND_AS)),
@@ -7285,6 +7930,9 @@ impl SettingsWindow {
                 .child(div().w_full().child(input.clone()))
         };
         let address_focus = self.alias_address.read(cx).focus_handle(cx);
+        self.alias_address.update(cx, |input, _| {
+            input.set_label(t!("settings-addresses-add-gmail"));
+        });
         let name_focus = self.alias_name.read(cx).focus_handle(cx);
         rows.push(
             div()
@@ -7303,14 +7951,14 @@ impl SettingsWindow {
                                 .flex_1()
                                 .min_w(dp(0.))
                                 .relative()
-                                .child(self.stops.reveal_for(&address_focus)),
+                                .child(self.stops.reveal_for(&address_focus, 9., t)),
                         )
                         .child(
                             input(&self.alias_name, false)
                                 .flex_none()
                                 .w(dp(150.))
                                 .relative()
-                                .child(self.stops.reveal_for(&name_focus)),
+                                .child(self.stops.reveal_for(&name_focus, 9., t)),
                         )
                         .child(
                             button(
@@ -7320,13 +7968,21 @@ impl SettingsWindow {
                                 None,
                             )
                             .id("alias-add")
+                            .a11y_button(t!("settings-addresses-add"))
                             .stop(self.stops.get("alias-add", cx), t)
                             .h(dp(34.))
                             .press_soft()
                             .on_click(cx.listener(|this, _, _, cx| this.add_alias(cx))),
                         ),
                 )
-                .children(error.map(|refused| meta(alias_refused(refused), t.rose)))
+                .children(error.map(|refused| {
+                    // Why the address was refused, said as it shows.
+                    meta(alias_refused(refused), t.error)
+                        .id("alias-error")
+                        .role(Role::Alert)
+                        .aria_live(gpui::Live::Assertive)
+                        .aria_label(alias_refused(refused))
+                }))
                 .into_any_element(),
         );
         (
@@ -7523,8 +8179,20 @@ impl SettingsWindow {
             AccountPick::SendFrom => "send-from-account",
             AccountPick::Addresses => "addresses-account",
         };
+        let expanded = self.sig_picker.is_some() && self.list_from == Some(field_id);
         div()
             .id(field_id)
+            // The account picked, as a pop-up list for a screen reader once there are
+            // several (its row names it).
+            .when(several, |d| {
+                d.role(Role::ComboBox)
+                    .when_speaking(|d| d.aria_value(email.to_string()))
+                    .aria_expanded(expanded)
+            })
+            .when(!several, |d| {
+                d.role(Role::Label)
+                    .when_speaking(|d| d.aria_label(email.to_string()))
+            })
             .when(several, |d| d.stop(self.stops.get(field_id, cx), t))
             .relative()
             .flex()
@@ -7569,6 +8237,7 @@ impl SettingsWindow {
                         .inset_0(),
                     )
                     .on_click(cx.listener(move |this, _, window, cx| {
+                        this.list_from = Some(field_id);
                         this.toggle_account_picker(pick, window, cx)
                     }))
             })
@@ -7577,11 +8246,10 @@ impl SettingsWindow {
     /// Account, chips, the picked signature's name and actions, and its editor.
     fn signatures(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Some((account, email)) = self.sig_account(cx) else {
-            return vec![row(
+            return vec![note_row(
                 t,
                 &t!("settings-no-account"),
                 &t!("settings-signatures-no-account"),
-                div(),
             )];
         };
         let pick = self.sig_pick(&account, cx);
@@ -7615,21 +8283,41 @@ impl SettingsWindow {
             several,
             cx,
         );
-        let account_row = row(
-            t,
-            &t!("settings-addresses-account"),
-            &if several {
-                t!("settings-signatures-account")
-            } else {
-                SharedString::default()
-            },
-            field,
-        );
+        let account_detail = if several {
+            t!("settings-signatures-account")
+        } else {
+            SharedString::default()
+        };
+        let field = if several {
+            field.spoken(t!("settings-addresses-account"), account_detail.clone())
+        } else {
+            field.in_row(&t!("settings-addresses-account"), "")
+        };
+        let account_row = row(t, &t!("settings-addresses-account"), &account_detail, field);
 
         // The chips: "No signature", each signature (the default marked), and New.
         let chip = |id: SharedString, label: String, on: bool, default: bool, shared: bool| {
+            // A radio button for a screen reader: picked or not, and whether it is the
+            // default or in every account.
+            let said = if !speaking() {
+                String::new()
+            } else {
+                [
+                    default.then(|| t!("settings-signature-default")),
+                    shared.then(|| t!("settings-signature-shared")),
+                ]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join("\n")
+            };
             div()
                 .id(id)
+                .role(Role::RadioButton)
+                .aria_label(label.clone())
+                .described(said)
+                .aria_toggled(on.into())
+                .aria_selected(on)
                 .flex()
                 .flex_none()
                 .items_center()
@@ -7683,6 +8371,7 @@ impl SettingsWindow {
                 None,
             )
             .id("sig-new")
+            .map(|b| setting_button(b, "sig-new"))
             .stop(self.stops.get("sig-new", cx), t)
             .h(dp(28.))
             .py(dp(0.))
@@ -7761,6 +8450,8 @@ impl SettingsWindow {
             .child(
                 div()
                     .id("sig-chips")
+                    .role(Role::RadioGroup)
+                    .aria_label(t!("settings-signatures"))
                     .flex()
                     .items_center()
                     .gap(dp(8.))
@@ -7835,7 +8526,17 @@ impl SettingsWindow {
                     t!("settings-signature-none-detail")
                 };
                 let control = if none_is_default {
-                    pill(t, &t!("settings-signature-default"), t.violet).into_any_element()
+                    pill(t, &t!("settings-signature-default"), t.violet)
+                        .id("sig-none-is-default")
+                        .role(Role::Label)
+                        .aria_label(t!("settings-signature-none"))
+                        .when_speaking(|d| {
+                            d.aria_description(format!(
+                                "{}\n{detail}",
+                                t!("settings-signature-default")
+                            ))
+                        })
+                        .into_any_element()
                 } else {
                     button(
                         t,
@@ -7852,6 +8553,8 @@ impl SettingsWindow {
                         None,
                     )
                     .id("sig-none-default")
+                    .a11y_button(t!("settings-signature-make-default"))
+                    .in_row(&t!("settings-signature-none"), &detail)
                     .stop(self.stops.get("sig-none-default", cx), t)
                     .press_soft()
                     .on_click(cx.listener(|this, _, _, cx| this.make_default_signature(None, cx)))
@@ -7878,6 +8581,9 @@ impl SettingsWindow {
 
     /// The picked signature's name: a small label, the field under it, full width.
     fn signature_header(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        self.sig_name.update(cx, |input, _| {
+            input.set_label(t!("settings-signature-name"));
+        });
         div()
             .flex()
             .flex_col()
@@ -7904,7 +8610,7 @@ impl SettingsWindow {
                     .relative()
                     .child(
                         self.stops
-                            .reveal_for(&self.sig_name.read(cx).focus_handle(cx)),
+                            .reveal_for(&self.sig_name.read(cx).focus_handle(cx), 10., t),
                     ),
             )
             .into_any_element()
@@ -7929,7 +8635,11 @@ impl SettingsWindow {
             .items_center()
             .gap(dp(8.))
             .child(if is_default {
-                pill(t, &t!("settings-signature-default"), t.violet).into_any_element()
+                pill(t, &t!("settings-signature-default"), t.violet)
+                    .id("sig-is-default")
+                    .role(Role::Label)
+                    .aria_label(t!("settings-signature-default"))
+                    .into_any_element()
             } else {
                 button(
                     t,
@@ -7938,6 +8648,8 @@ impl SettingsWindow {
                     None,
                 )
                 .id("sig-default")
+                .a11y_button(t!("settings-signature-make-default"))
+                .aria_description(signature_name(&signature.name).to_string())
                 .stop(self.stops.get("sig-default", cx), t)
                 .press_soft()
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -7949,6 +8661,8 @@ impl SettingsWindow {
             .child(
                 div()
                     .id("sig-delete")
+                    .role(Role::Button)
+                    .aria_description(signature_name(&signature.name).to_string())
                     .stop(self.stops.get("sig-delete", cx), t)
                     .flex()
                     .flex_none()
@@ -7964,7 +8678,7 @@ impl SettingsWindow {
                         move |s| s.bg(rose.opacity(0.1)).border_color(rose.opacity(0.35))
                     })
                     .press_soft()
-                    .tooltip(tip(
+                    .labelled_tip(
                         t.dark,
                         setting!(
                             Composing,
@@ -7975,7 +8689,7 @@ impl SettingsWindow {
                         )
                         .label(),
                         "",
-                    ))
+                    )
                     .child(icon("trash", 15., t.rose))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.confirm_delete = Some(delete.clone());
@@ -8009,10 +8723,12 @@ impl SettingsWindow {
             .label(),
             t!("settings-signature-preview"),
         ];
-        let switch = self.choice_with(
+        let switch = self.choice_named(
             t,
             "sig-mode",
             "",
+            &t!("settings-signature-mode-a11y"),
+            false,
             &modes.iter().map(|m| m.as_ref()).collect::<Vec<_>>(),
             match mode {
                 SigMode::Text => 0,
@@ -8050,6 +8766,7 @@ impl SettingsWindow {
             let hover = t.hover;
             div()
                 .id("sig-refresh-images")
+                .role(Role::Button)
                 .stop(self.stops.get("sig-refresh-images", cx), t)
                 .flex()
                 .flex_none()
@@ -8062,7 +8779,7 @@ impl SettingsWindow {
                 .cursor_pointer()
                 .hover(move |s| s.bg(hover))
                 .press_soft()
-                .tooltip(tip(t.dark, t!("settings-signature-refresh-images"), ""))
+                .labelled_tip(t.dark, t!("settings-signature-refresh-images"), "")
                 .child(icon("reload", 15., t.text2))
                 .on_click(cx.listener(move |_, _, _, cx| {
                     crate::signature_images::forget(&sources);
@@ -8089,6 +8806,8 @@ impl SettingsWindow {
             .px(dp(12.))
             .text_size(dp(13.))
             .id("sig-ai-undo")
+            .a11y_button(t!("settings-signature-ai-undo"))
+            .aria_description(t!("settings-signature-ai-undo-tip"))
             .stop(self.stops.get("sig-ai-undo", cx), t)
             .press_soft()
             .tooltip(tip(t.dark, t!("settings-signature-ai-undo-tip"), ""))
@@ -8119,10 +8838,15 @@ impl SettingsWindow {
                 let left = self.sig_editor_left.clone();
                 let field = div()
                     .id("sig-editor")
+                    // The editor's own web view says what is in it; this holds its focus,
+                    // named as the signature.
+                    .role(Role::Group)
+                    .aria_label(signature_name(&signature.name))
+                    .described(hint.clone())
                     .key_context("Editor")
                     .track_focus(&self.sig_editor_focus)
                     .relative()
-                    .child(self.stops.reveal_for(&self.sig_editor_focus))
+                    .child(self.stops.reveal_for(&self.sig_editor_focus, 10., t))
                     .h(dp(SIG_EDITOR_HEIGHT))
                     .child(
                         gpui::canvas(
@@ -8185,6 +8909,8 @@ impl SettingsWindow {
                         None,
                     )
                     .id("sig-to-html")
+                    .a11y_button(t!("settings-signature-edit-html"))
+                    .aria_description(t!("settings-signature-html-only"))
                     .stop(self.stops.get("sig-to-html", cx), t)
                     .press_soft()
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -8235,7 +8961,11 @@ impl SettingsWindow {
                     .child(body),
             )
             // As far from the box as from the bottom of the group (16).
-            .child(meta(hint, t.text3).mt(dp(6.)))
+            .child(spoken_text(
+                "sig-hint",
+                hint.clone(),
+                meta(hint, t.text3).mt(dp(6.)),
+            ))
             .into_any_element()
     }
 
@@ -8252,6 +8982,9 @@ impl SettingsWindow {
             let hover = t.hover;
             div()
                 .id(("sig-format", id))
+                .role(Role::Button)
+                // Bold, italic, underline and strikethrough say whether they are on.
+                .when((2..=5).contains(&id), |d| d.aria_toggled(active.into()))
                 .press(t)
                 .flex()
                 .flex_none()
@@ -8263,7 +8996,7 @@ impl SettingsWindow {
                 .hover(move |s| s.bg(hover))
                 .when(active, |d| d.bg(t.hover).border_1().border_color(t.border))
                 .child(icon(name, 15., if active { t.text } else { t.text2 }))
-                .tooltip(tip(t.dark, crate::i18n::lookup(label, None), key))
+                .labelled_tip(t.dark, crate::i18n::lookup(label, None), key)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if let Some(editor) = &this.sig_editor {
                         editor.exec(command);
@@ -8281,6 +9014,7 @@ impl SettingsWindow {
             let hover = t.hover;
             div()
                 .id(("sig-format", id))
+                .role(Role::Button)
                 .press(t)
                 .flex()
                 .flex_none()
@@ -8294,7 +9028,7 @@ impl SettingsWindow {
                 .hover(move |s| s.bg(hover))
                 .child(icon(name, 15., t.text2))
                 .child(icon("down", 10., t.text3))
-                .tooltip(tip(t.dark, crate::i18n::lookup(label, None), ""))
+                .labelled_tip(t.dark, crate::i18n::lookup(label, None), "")
                 .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
                     let x = f32::from(event.position().x) - left.get() - 12.;
                     if let Some(editor) = &this.sig_editor {
@@ -8307,10 +9041,13 @@ impl SettingsWindow {
         };
         let gap = || div().w(dp(1.)).h(dp(16.)).mx(dp(4.)).bg(t.border);
         // Nothing to undo (or redo) yet: shown, but faded.
-        let dim = |d: Stateful<Div>| d.opacity(0.35).cursor_default();
+        let dim = |d: Stateful<Div>| d.aria_disabled(true).opacity(0.35).cursor_default();
         // The message's toolbar, but for what a signature has no use for (lists, quotes,
         // indents).
         div()
+            .id("sig-toolbar")
+            .role(Role::Toolbar)
+            .aria_label(t!("settings-signature-text"))
             .flex()
             .flex_wrap()
             .items_center()
@@ -8383,6 +9120,9 @@ impl SettingsWindow {
         let blocks = crate::rich::from_html(html);
         div()
             .id("sig-preview")
+            // The signature as a document, each block read in turn.
+            .role(Role::Document)
+            .aria_label(t!("settings-signature-preview"))
             .h(dp(SIG_EDITOR_HEIGHT))
             .overflow_y_scroll()
             .px(dp(20.))
@@ -8396,7 +9136,12 @@ impl SettingsWindow {
                         .child(t!("settings-signature-empty")),
                 )
             })
-            .children(blocks.iter().map(|block| preview_block(t, block)))
+            .children(
+                blocks
+                    .iter()
+                    .enumerate()
+                    .map(|(i, block)| preview_block(t, i, block)),
+            )
             .into_any_element()
     }
 
@@ -8791,6 +9536,7 @@ impl SettingsWindow {
             .is_some_and(|s| s.shared);
         let danger = div()
             .id("confirm-delete-signature")
+            .a11y_button(t!("settings-signature-delete-confirm"))
             .flex()
             .flex_none()
             .items_center()
@@ -8835,6 +9581,16 @@ impl SettingsWindow {
                 .child(
                     div()
                         .id("delete-signature")
+                        .role(Role::AlertDialog)
+                        .aria_label(t!(
+                            "settings-signature-delete-title",
+                            name = signature_name(name)
+                        ))
+                        .aria_description(if shared {
+                            t!("settings-signature-delete-shared")
+                        } else {
+                            t!("settings-signature-delete-detail")
+                        })
                         .w(dp(400.))
                         .max_w(gpui::relative(0.9))
                         .flex()
@@ -8878,6 +9634,7 @@ impl SettingsWindow {
                                         None,
                                     )
                                     .id("cancel-delete-signature")
+                                    .a11y_button(t!("settings-cancel"))
                                     .map(|b| self.dialog_button(b, 0, t))
                                     .press_soft()
                                     .on_click(cx.listener(
@@ -8930,6 +9687,7 @@ impl SettingsWindow {
         };
         let danger = div()
             .id("confirm-reset-shortcuts")
+            .a11y_button(action.clone())
             .flex()
             .flex_none()
             .items_center()
@@ -8974,6 +9732,9 @@ impl SettingsWindow {
                 .child(
                     div()
                         .id("reset-shortcuts-dialog")
+                        .role(Role::AlertDialog)
+                        .aria_label(title.clone())
+                        .aria_description(detail.clone())
                         .w(dp(400.))
                         .max_w(gpui::relative(0.9))
                         .flex()
@@ -9010,6 +9771,7 @@ impl SettingsWindow {
                                         None,
                                     )
                                     .id("cancel-reset-shortcuts")
+                                    .a11y_button(t!("settings-cancel"))
                                     .map(|b| self.dialog_button(b, 0, t))
                                     .press_soft()
                                     .on_click(
@@ -9136,8 +9898,8 @@ impl SettingsWindow {
             )
             .label(),
             detail,
-            switch(t, on)
-                .id("notify")
+            switch(t, "notify", on)
+                .described(detail.to_string())
                 .stop(self.stops.get("notify", cx).round(10.5), t)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.set(cx, |n| n.settings.notifications = !n.settings.notifications);
@@ -9195,10 +9957,12 @@ impl SettingsWindow {
                 t,
                 &about_label.label(),
                 about_detail,
-                div().opacity(0.45).child(self.choice_with(
+                div().opacity(0.45).child(self.choice_named(
                     t,
                     about_label.id,
                     &about_label.label(),
+                    "",
+                    true,
                     &folders,
                     about_picked,
                     cx,
@@ -9210,6 +9974,7 @@ impl SettingsWindow {
         let hover = t.hover;
         let preview = div()
             .id("preview-sound")
+            .role(Role::Button)
             .stop(self.stops.get("preview-sound", cx), t)
             .flex()
             .items_center()
@@ -9218,7 +9983,7 @@ impl SettingsWindow {
             .rounded(dp(6.))
             .cursor_pointer()
             .hover(move |s| s.bg(hover))
-            .tooltip(tip(t.dark, t!("settings-sound-hear"), ""))
+            .labelled_tip(t.dark, t!("settings-sound-hear"), "")
             .child(icon("play", 12., t.text2))
             .on_click(|_, _, _| crate::notify::preview_sound());
         let control = |id| {
@@ -9279,13 +10044,58 @@ impl SettingsWindow {
             } else {
                 &blocked
             },
-            switch(t, badge)
-                .id("dock-badge")
+            switch(t, "dock-badge", badge)
+                .described(if crate::notify::badges_allowed() {
+                    SharedString::default()
+                } else {
+                    blocked.clone()
+                })
                 .stop(self.stops.get("dock-badge", cx).round(10.5), t)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.set_badge(cx, |n| n.settings.dock_badge = !n.settings.dock_badge)
                 })),
         );
+        // The same number beside the menu bar icon (macOS only, for now): its own
+        // preference (`tray`), inert while there is no icon to put it beside.
+        #[cfg(target_os = "macos")]
+        let menu_bar_row = {
+            let (on, icon) = (crate::tray::counts_unread(), crate::tray::kept_in_tray());
+            let setting = setting!(
+                Notifications,
+                "menu-bar-count",
+                "settings-menu-bar-count",
+                keywords = ["unread", "badge", "status bar", "dock"]
+            );
+            let detail = if icon {
+                SharedString::default()
+            } else {
+                t!("settings-menu-bar-count-off")
+            };
+            let control = switch(t, setting.id, on).described(detail.clone());
+            let control = if icon {
+                control
+                    .stop(self.stops.get(setting.id, cx).round(10.5), t)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        crate::tray::set_counts_unread(!on);
+                        this.owner.update(cx, |n, cx| {
+                            n.badge_changed(cx);
+                            cx.notify();
+                        });
+                    }))
+            } else {
+                control
+                    .stop(
+                        self.stops.get(setting.id, cx).tab_stop(false).round(10.5),
+                        t,
+                    )
+                    .aria_disabled(true)
+                    .opacity(0.45)
+                    .cursor_default()
+            };
+            row(t, &setting.label(), &detail, control)
+        };
+        #[cfg(target_os = "macos")]
+        let badge = badge || crate::tray::counts_unread();
         // What the number counts: mail a filter files away is in a folder, not the inbox.
         // Like the sound, inert while there is no badge.
         let options = folders;
@@ -9325,10 +10135,12 @@ impl SettingsWindow {
                 t,
                 &counts_label.label(),
                 counts_detail,
-                div().opacity(0.45).child(self.choice_with(
+                div().opacity(0.45).child(self.choice_named(
                     t,
                     counts_label.id,
                     &counts_label.label(),
+                    "",
+                    true,
                     &options,
                     picked,
                     cx,
@@ -9368,7 +10180,10 @@ impl SettingsWindow {
                 })
             })
             .collect();
-        rows.extend([about_row, sound_row, pictures_row, badge_row, counts_row]);
+        rows.extend([about_row, sound_row, pictures_row, badge_row]);
+        #[cfg(target_os = "macos")]
+        rows.push(menu_bar_row);
+        rows.push(counts_row);
         let mut groups = vec![group(t, None, rows)];
         // With Spaces: which count on the badge, under its own settings, and which are
         // muted, after the accounts' mutes. The same choices as a Space's right-click menu.
@@ -9402,8 +10217,8 @@ impl SettingsWindow {
                             t,
                             name,
                             "",
-                            switch(t, counted)
-                                .id(key)
+                            switch(t, key, counted)
+                                .spoken(name.clone(), "")
                                 .debug_selector(move || format!("badge-space-{i}"))
                                 .stop(self.stops.get(key, cx).round(10.5), t)
                                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -9425,9 +10240,10 @@ impl SettingsWindow {
                             t,
                             name,
                             &detail,
-                            switch(t, counted)
-                                .id(("badge-space", i))
+                            switch(t, ("badge-space", i), counted)
+                                .spoken(name.clone(), detail.clone())
                                 .debug_selector(move || format!("badge-space-{i}"))
+                                .aria_disabled(true)
                                 .opacity(0.45)
                                 .cursor_default(),
                         )
@@ -9461,7 +10277,8 @@ impl SettingsWindow {
                 .enumerate()
                 .map(|(i, (id, name, email))| {
                     let detail = if name == email { "" } else { &email };
-                    row(t, &name, detail, self.mute_switch(t, id, i, cx))
+                    let mute = self.mute_switch(t, id, i, cx).spoken(name.clone(), detail);
+                    row(t, &name, detail, mute)
                 })
                 .collect();
             groups.push(self.setting_group(
@@ -9488,8 +10305,8 @@ impl SettingsWindow {
                         t,
                         &name,
                         &t!("settings-spaces-count", n = count),
-                        switch(t, muted)
-                            .id(key)
+                        switch(t, key, muted)
+                            .spoken(name.clone(), t!("settings-spaces-count", n = count))
                             .debug_selector(move || format!("mute-space-{i}"))
                             .stop(self.stops.get(key, cx).round(10.5), t)
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -9582,6 +10399,10 @@ impl SettingsWindow {
         };
         let fact = |name: &'static str, title: &str, text: &str| {
             div()
+                // Read as text: its title, and what it means.
+                .id(name)
+                .role(Role::Label)
+                .spoken(title.to_string(), text.to_string())
                 .flex()
                 .gap(dp(12.))
                 .px(dp(16.))
@@ -9673,6 +10494,12 @@ impl SettingsWindow {
                         None,
                     )
                     .id("clear-store")
+                    .a11y_button(if armed {
+                        t!("settings-clear-armed")
+                    } else {
+                        t!("settings-clear-all-button")
+                    })
+                    .in_row(&t!("settings-clear"), &clear_detail)
                     .stop(self.stops.get("clear-store", cx), t)
                     .press_soft()
                     .when(armed, |d| d.text_color(t.rose))
@@ -9769,6 +10596,12 @@ impl SettingsWindow {
                 None,
                 vec![
                     div()
+                        .id("sc-no-match")
+                        .role(Role::Label)
+                        .spoken(
+                            t!("settings-shortcuts-no-match"),
+                            t!("settings-shortcuts-no-match-detail", query = &query),
+                        )
                         .flex()
                         .flex_col()
                         .items_center()
@@ -9818,14 +10651,16 @@ impl SettingsWindow {
                         .child(icon("search", 15., t.text3))
                         .child(div().flex_1().min_w(dp(0.)).child(self.sc_search.clone()))
                         .relative()
-                        .child(
-                            self.stops
-                                .reveal_for(&self.sc_search.read(cx).focus_handle(cx)),
-                        )
+                        .child(self.stops.reveal_for(
+                            &self.sc_search.read(cx).focus_handle(cx),
+                            10.,
+                            t,
+                        ))
                         .when(searching, |d| {
                             d.child(
                                 div()
                                     .id("sc-search-clear")
+                                    .role(Role::Button)
                                     .stop(self.stops.get("sc-search-clear", cx), t)
                                     .flex()
                                     .flex_none()
@@ -9838,7 +10673,7 @@ impl SettingsWindow {
                                         let hover = t.selected;
                                         move |d| d.bg(hover)
                                     })
-                                    .tooltip(tip(t.dark, t!("settings-shortcuts-search-clear"), ""))
+                                    .labelled_tip(t.dark, t!("settings-shortcuts-search-clear"), "")
                                     .child(icon("x", 12., t.text3))
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.sc_search.update(cx, |input, cx| {
@@ -9854,6 +10689,9 @@ impl SettingsWindow {
         out.insert(
             1,
             div()
+                .id("sc-how")
+                .role(Role::Label)
+                .aria_label(t!("settings-shortcuts-how"))
                 .px(dp(4.))
                 .mt(dp(-8.))
                 .child(meta(t!("settings-shortcuts-how"), t.text3))
@@ -9877,9 +10715,12 @@ impl SettingsWindow {
                         None,
                     )
                     .id("reset-shortcuts")
+                    .map(|b| setting_button(b, "reset-shortcuts"))
                     .stop(self.stops.get("reset-shortcuts", cx), t)
                     .press(t)
-                    .when(changed_count == 0, |d| d.opacity(0.5).cursor_default())
+                    .when(changed_count == 0, |d| {
+                        d.aria_disabled(true).opacity(0.5).cursor_default()
+                    })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if changed_count > 0 {
                             this.reset_to = base;
@@ -9931,10 +10772,18 @@ impl SettingsWindow {
             // makes it two steps, G then I).
             Some(record) => match &record.first {
                 Some(first) => field(t.violet)
+                    .id(("sc-keys", i))
+                    .role(Role::Status)
+                    .aria_live(gpui::Live::Polite)
+                    .aria_label(shortcuts::glyph(first).to_string())
                     .bg(t.selected)
                     .child(kbd(t, &shortcuts::glyph(first)))
                     .into_any_element(),
                 None => field(t.violet)
+                    .id(("sc-keys", i))
+                    .role(Role::Status)
+                    .aria_live(gpui::Live::Polite)
+                    .aria_label(t!("settings-shortcuts-type"))
                     .bg(t.selected)
                     .px(dp(10.))
                     .child(meta(t!("settings-shortcuts-type"), t.text))
@@ -9944,6 +10793,16 @@ impl SettingsWindow {
                 let strong = t.border_strong;
                 field(t.border)
                     .id(("sc-keys", i))
+                    // A button for a screen reader: the action, its keys as its value
+                    // (pressed, it waits for new ones).
+                    .role(Role::Button)
+                    .when_speaking(|d| {
+                        d.aria_label(s.name()).aria_value(if caps.is_empty() {
+                            t!("settings-shortcuts-no-key").to_string()
+                        } else {
+                            caps.join(" / ")
+                        })
+                    })
                     .stop(self.stops.get(keys_stop(id), cx), t)
                     .cursor_pointer()
                     .hover(move |d| d.border_color(strong))
@@ -9980,6 +10839,9 @@ impl SettingsWindow {
                     icon_button(t, "reload")
                         .size(dp(28.))
                         .id(("sc-reset", i))
+                        .role(Role::Button)
+                        .aria_label(t!("settings-shortcuts-reset-one"))
+                        .when_speaking(|d| d.aria_description(format!("{}\n{back}", s.name())))
                         .stop(self.stops.get(("sc-reset", i), cx), t)
                         .press(t)
                         .tooltip(tip(t.dark, t!("settings-shortcuts-reset-one"), back))
@@ -10025,6 +10887,11 @@ impl SettingsWindow {
             // A band across the card, its words in line with the row's name; under the
             // card's last row it follows the card's rounded corners.
             div()
+                .id(("sc-ask", i))
+                // The question, said as it shows, then its two buttons.
+                .role(Role::Alert)
+                .aria_live(gpui::Live::Assertive)
+                .aria_label(question.clone())
                 .flex()
                 .items_center()
                 .gap(dp(10.))
@@ -10045,6 +10912,7 @@ impl SettingsWindow {
                     // Framed as the secondary buttons are.
                     div()
                         .id(("sc-cancel", i))
+                        .role(Role::Button)
                         .stop(self.stops.get(("sc-cancel", i), cx), t)
                         .flex()
                         .flex_none()
@@ -10062,7 +10930,7 @@ impl SettingsWindow {
                         })
                         .press(t)
                         .child(icon("x", 15., t.text))
-                        .tooltip(tip(t.dark, t!("settings-cancel"), ""))
+                        .labelled_tip(t.dark, t!("settings-cancel"), "")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.ask = None;
                             cx.notify();
@@ -10071,6 +10939,7 @@ impl SettingsWindow {
                 .child(
                     div()
                         .id(("sc-replace", i))
+                        .role(Role::Button)
                         .stop(self.stops.get(("sc-replace", i), cx), t)
                         .flex()
                         .flex_none()
@@ -10082,8 +10951,8 @@ impl SettingsWindow {
                         .bg(crate::ui::primary_fill(0.))
                         .hover(|d| d.bg(crate::ui::primary_fill(1.)))
                         .press_soft()
-                        .child(icon("done", 16., gpui::white()))
-                        .tooltip(tip(t.dark, t!("settings-shortcuts-replace"), ""))
+                        .child(icon("done", 16., crate::theme::primary_words()))
+                        .labelled_tip(t.dark, t!("settings-shortcuts-replace"), "")
                         .on_click(cx.listener(|this, _, _, cx| this.confirm_ask(cx))),
                 )
         });
@@ -10093,9 +10962,14 @@ impl SettingsWindow {
             .filter(|(r, _)| *r == id)
             .map(|(_, why)| {
                 div()
+                    .id(("sc-refused", i))
+                    // Why the key was refused, said as it shows.
+                    .role(Role::Alert)
+                    .aria_live(gpui::Live::Assertive)
+                    .aria_label(why.clone())
                     .mx(dp(16.))
                     .mb(dp(10.))
-                    .child(meta(why.to_string(), t.rose))
+                    .child(meta(why.to_string(), t.error))
             });
         div()
             .flex()
@@ -10295,6 +11169,11 @@ impl SettingsWindow {
                 .gap(dp(14.))
                 .child(
                     div()
+                        // The page's heading (it has no title): the app's name.
+                        .id("about-title")
+                        .role(Role::Heading)
+                        .aria_level(1)
+                        .aria_label("Nimbra")
                         .size(dp(ABOUT_ICON))
                         // The glow follows the icon's own shape, which the image brings.
                         .rounded(dp(ABOUT_ICON / 4.))
@@ -10315,9 +11194,10 @@ impl SettingsWindow {
                         ),
                 )
                 .child(crate::ui::wordmark(t.text))
-                .child(meta(
-                    // The version, and what the last check for a new one found.
-                    match &update_status {
+                .child({
+                    // The version, and what the last check for a new one found (said as it
+                    // changes).
+                    let version = match &update_status {
                         Some(status) => t!(
                             "settings-about-version-status",
                             version = env!("CARGO_PKG_VERSION"),
@@ -10327,9 +11207,13 @@ impl SettingsWindow {
                             "settings-about-version",
                             version = env!("CARGO_PKG_VERSION")
                         ),
-                    },
-                    t.text3,
-                ))
+                    };
+                    meta(version.clone(), t.text3)
+                        .id("about-version")
+                        .role(Role::Status)
+                        .aria_live(gpui::Live::Polite)
+                        .aria_label(version)
+                })
                 // A narrow window: the buttons wrap onto more rows, centered.
                 .child(
                     div()
@@ -10344,6 +11228,7 @@ impl SettingsWindow {
                             Some(_) => crate::ui::glow(
                                 button(t, ButtonKind::Primary, &t!("settings-about-restart"), None)
                                     .id("about-update")
+                                    .a11y_button(t!("settings-about-restart"))
                                     .stop(self.stops.get("about-update", cx), t)
                                     .press_soft()
                                     .on_click(cx.listener(|this, _, _, cx| {
@@ -10366,9 +11251,14 @@ impl SettingsWindow {
                                     None,
                                 )
                                 .id("about-update")
+                                .a11y_button(if update_checking {
+                                    t!("settings-about-updating")
+                                } else {
+                                    t!("settings-about-update-now")
+                                })
                                 .stop(self.stops.get("about-update", cx), t)
                                 .press_soft()
-                                .when(update_checking, |b| b.opacity(0.6))
+                                .when(update_checking, |b| b.aria_disabled(true).opacity(0.6))
                                 .on_click(cx.listener(
                                     |this, _, _, cx| {
                                         this.owner.update(cx, |n, cx| n.install_update(cx));
@@ -10395,9 +11285,14 @@ impl SettingsWindow {
                                 None,
                             )
                             .id("about-update")
+                            .a11y_button(if update_checking {
+                                t!("settings-about-checking")
+                            } else {
+                                t!("settings-about-check")
+                            })
                             .stop(self.stops.get("about-update", cx), t)
                             .press_soft()
-                            .when(update_checking, |b| b.opacity(0.6))
+                            .when(update_checking, |b| b.aria_disabled(true).opacity(0.6))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.owner.update(cx, |n, cx| n.check_for_updates(cx));
                             }))
@@ -10412,6 +11307,7 @@ impl SettingsWindow {
                                 None,
                             )
                             .id("about-homepage")
+                            .map(|b| setting_button(b, "about-homepage"))
                             .stop(self.stops.get("about-homepage", cx), t)
                             .press_soft()
                             .on_click(|_, _, cx| cx.open_url(HOMEPAGE)),
@@ -10426,6 +11322,7 @@ impl SettingsWindow {
                                 None,
                             )
                             .id("about-news")
+                            .map(|b| setting_button(b, "about-news"))
                             .stop(self.stops.get("about-news", cx), t)
                             .press_soft()
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -10478,6 +11375,8 @@ impl SettingsWindow {
                             let bright = t.text;
                             div()
                                 .id("about-diagnostics")
+                                .role(Role::Link)
+                                .aria_label(t!("settings-tab-diagnostics"))
                                 .stop_text(self.stops.get("about-diagnostics", cx), t)
                                 .cursor_pointer()
                                 .hover(move |s| s.text_color(bright).underline())
@@ -10717,6 +11616,8 @@ fn about_link(
     let bright = t.text;
     div()
         .id(id)
+        .role(Role::Link)
+        .aria_label(label.clone())
         .stop_text(stop, t)
         .cursor_pointer()
         .hover(move |s| s.text_color(bright).underline())
@@ -11495,6 +12396,16 @@ impl Render for AccountPicker {
                     });
                     div()
                         .id(("picker-option", i))
+                        // An option for a screen reader: picked or not, where it is in the
+                        // tree of folders, and the one ↑ and ↓ are on.
+                        .role(Role::ListBoxOption)
+                        .aria_label(name.clone())
+                        .aria_selected(*on)
+                        .when(self.tree.is_some(), |d| d.aria_level(depth + 1))
+                        .when_some(row.filter(|row| row.parent), |d, _| {
+                            d.aria_expanded(self.open.contains(&i))
+                        })
+                        .when(i == self.at, |d| d.aria_active_descendant())
                         .flex()
                         .flex_none()
                         .items_center()
@@ -11535,6 +12446,10 @@ impl Render for AccountPicker {
                 .enumerate()
                 .map(|(i, account)| {
                     super::menus::account_row(&t, ("picker-account", i), account)
+                        .role(Role::ListBoxOption)
+                        .aria_label(account.email.clone())
+                        .aria_selected(account.on)
+                        .when(i == self.at, |d| d.aria_active_descendant())
                         .when(marked == Some(i), |d| d.bg(hover))
                         .on_click(
                             cx.listener(move |this, _, window, cx| this.choose(i, window, cx)),
@@ -11543,6 +12458,8 @@ impl Render for AccountPicker {
                 .collect()
         };
         super::menus::account_list(&t, &self.scroll, rows)
+            .id("settings-list")
+            .role(Role::ListBox)
             .key_context("SettingsList")
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, _: &ListUp, _, cx| this.step(-1, cx)))
@@ -11564,7 +12481,7 @@ impl Render for AccountPicker {
 
 /// One block of a signature's Preview: the reader's look, without its selection and links
 /// (nothing in Settings opens a link), and images as placeholders.
-fn preview_block(t: &Theme, block: &Block) -> AnyElement {
+fn preview_block(t: &Theme, at: usize, block: &Block) -> AnyElement {
     let highlights: Vec<_> = block
         .spans
         .iter()
@@ -11638,6 +12555,30 @@ fn preview_block(t: &Theme, block: &Block) -> AnyElement {
                 t!("settings-signature-image-alt", alt = alt)
             }),
     };
+    // For a screen reader: a heading at its level, an image by its description, the rest
+    // as text; a rule is decoration.
+    let element = match &block.kind {
+        Kind::Rule => element.id(("sig-block", at)),
+        Kind::Heading(level) => element
+            .id(("sig-block", at))
+            .role(Role::Heading)
+            .aria_level(*level as usize)
+            .when_speaking(|d| d.aria_label(block.text.to_string())),
+        Kind::Image { alt, .. } => {
+            element
+                .id(("sig-block", at))
+                .role(Role::Image)
+                .aria_label(if alt.is_empty() {
+                    t!("settings-signature-image")
+                } else {
+                    alt.to_string().into()
+                })
+        }
+        _ => element
+            .id(("sig-block", at))
+            .role(Role::Label)
+            .when_speaking(|d| d.aria_label(block.text.to_string())),
+    };
     if block.quote > 0 {
         div()
             .pl(dp(12.))
@@ -11654,6 +12595,72 @@ fn preview_block(t: &Theme, block: &Block) -> AnyElement {
 #[cfg(test)]
 #[path = "settings_window_tests.rs"]
 mod window_tests;
+
+#[cfg(test)]
+#[path = "settings_a11y_tests.rs"]
+mod a11y_tests;
+
+#[cfg(test)]
+#[path = "display_tests.rs"]
+mod display_tests;
+
+#[cfg(test)]
+mod switch_tests {
+    use super::*;
+
+    fn kept() -> usize {
+        SLIDES.with_borrow(|slides| slides.len())
+    }
+
+    #[test]
+    fn a_switch_first_drawn_rests_and_keeps_nothing() {
+        let now = Instant::now();
+        let id = gpui::ElementId::from("first");
+        assert_eq!(knob(&id, true, now), (1., false));
+        assert_eq!(knob(&id, false, now), (0., false));
+        assert_eq!(kept(), 0);
+    }
+
+    #[test]
+    fn a_clicked_switch_slides_and_is_dropped_when_done() {
+        let now = Instant::now();
+        let id = gpui::ElementId::from("clicked");
+        flipped(id.clone(), false, now);
+        // Drawn before the setting flips: still where it was.
+        assert_eq!(knob(&id, false, now), (0., false));
+        assert_eq!(knob(&id, true, now), (0., true));
+        let (half, sliding) = knob(&id, true, now + SLIDE_TIME / 2);
+        assert!(sliding);
+        assert!((half - 0.5).abs() < 0.01, "{half}");
+        assert_eq!(knob(&id, true, now + SLIDE_TIME), (1., false));
+        assert_eq!(kept(), 0);
+    }
+
+    #[test]
+    fn a_click_that_flips_nothing_is_dropped_too() {
+        let now = Instant::now();
+        let id = gpui::ElementId::from("refused");
+        flipped(id.clone(), true, now);
+        assert_eq!(knob(&id, true, now), (1., false));
+        assert_eq!(kept(), 1);
+        assert_eq!(knob(&id, true, now + SLIDE_TIME), (1., false));
+        assert_eq!(kept(), 0);
+    }
+
+    #[test]
+    fn a_second_click_mid_slide_turns_back_from_where_the_knob_is() {
+        let now = Instant::now();
+        let id = gpui::ElementId::from("twice");
+        flipped(id.clone(), false, now);
+        let mid = now + SLIDE_TIME / 2;
+        let (at, _) = knob(&id, true, mid);
+        flipped(id.clone(), true, mid);
+        let (back, sliding) = knob(&id, false, mid);
+        assert!(sliding);
+        assert!((back - at).abs() < 0.001);
+        assert_eq!(knob(&id, false, mid + SLIDE_TIME), (0., false));
+    }
+}
 
 #[cfg(test)]
 mod provider_tests {

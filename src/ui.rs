@@ -17,49 +17,89 @@ use gpui::{
 /// The interface's scale, as `f32` bits (1.0 until the settings say otherwise).
 static ZOOM: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f80_0000);
 
+#[cfg(test)]
+thread_local! {
+    /// Tests: each test's own zoom (they run side by side, and one drawing at 200% must not
+    /// change the sizes another checks).
+    static TEST_ZOOM: std::cell::Cell<f32> = const { std::cell::Cell::new(1.) };
+}
+
 /// The interface's scale (1 is its own size).
 pub fn zoom() -> f32 {
+    #[cfg(test)]
+    if cfg!(test) {
+        return TEST_ZOOM.with(std::cell::Cell::get);
+    }
     f32::from_bits(ZOOM.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 /// Sets the scale every window draws at from its next frame.
 pub fn set_zoom(zoom: f32) {
+    #[cfg(test)]
+    TEST_ZOOM.with(|z| z.set(zoom));
     ZOOM.store(zoom.to_bits(), std::sync::atomic::Ordering::Relaxed);
 }
 
 /// The main window's smallest size, in design points: narrow enough for half of a
 /// 1920-wide screen (tiling, split view), with the sidebar and the list at their widths and
-/// the reading pane taking what is left. In screen points it grows with the zoom, so a large
-/// interface size is offered only where it fits (`sizes_that_fit`). Tiling window managers
-/// on Linux make it smaller still: the panes then give way (`list::Narrow`).
+/// the reading pane taking what is left. In screen points it grows with the zoom, up to
+/// what the screen has room for (`min_window_size`): below it the panes give way
+/// (`list::Narrow`), as they do for tiling window managers on Linux.
 pub const MIN_WINDOW: (f32, f32) = (900., 720.);
 
-/// Whether the main window at its smallest fits `room` (screen points) at `percent`.
-fn fits(percent: u16, room: gpui::Size<Pixels>) -> bool {
-    let zoom = f32::from(percent) / 100.;
-    MIN_WINDOW.0 * zoom <= f32::from(room.width) && MIN_WINDOW.1 * zoom <= f32::from(room.height)
+/// The interface sizes on offer, in percent (Settings › Appearance › Interface size). All of
+/// them on every screen: past what the main window fits at, its panes give way. 200% is the
+/// app's own: core's `ZOOM_STEPS` stop at 175%, and an older version reads 200 as 175.
+pub const ZOOM_STEPS: [u16; 7] = [90, 100, 110, 125, 150, 175, 200];
+
+/// The least and the most the interface is drawn at, the system's text size included: the
+/// smallest interface size, and three times its own size.
+const ZOOM_RANGE: (f32, f32) = (0.9, 3.);
+
+/// The interface size saved (`Settings::interface_zoom`) as one of `ZOOM_STEPS`: the nearest,
+/// so a value edited by hand can't draw it at a size it was never laid out for.
+pub fn interface_size(saved: u16) -> u16 {
+    ZOOM_STEPS
+        .into_iter()
+        .min_by_key(|step| step.abs_diff(saved))
+        .unwrap_or(100)
 }
 
-/// The interface sizes on offer (percent) on a screen with `room`: 100% and smaller always,
-/// a larger one only where the main window at its smallest fits; all of them when the
-/// screen is not known.
-pub fn sizes_that_fit(room: Option<gpui::Size<Pixels>>) -> Vec<u16> {
-    crate::settings::ZOOM_STEPS
-        .into_iter()
-        .filter(|&step| step <= 100 || room.is_none_or(|room| fits(step, room)))
-        .collect()
+/// The zoom the interface is drawn at: the interface size times the system's text size
+/// (both in percent), within `ZOOM_RANGE`.
+pub fn zoom_for(size: u16, text_scale: u16) -> f32 {
+    let zoom = f32::from(interface_size(size)) / 100. * f32::from(text_scale) / 100.;
+    zoom.clamp(ZOOM_RANGE.0, ZOOM_RANGE.1)
 }
 
-/// The zoom to draw at: the size picked (`wanted`), or the largest that fits below it on a
-/// screen with `room`. What was picked stays saved, for a larger screen.
-pub fn zoom_that_fits(wanted: f32, room: Option<gpui::Size<Pixels>>) -> f32 {
-    let wanted = (wanted * 100.).round() as u16;
-    let step = sizes_that_fit(room)
-        .into_iter()
-        .filter(|&step| step <= wanted)
-        .max()
-        .unwrap_or(wanted);
-    f32::from(step) / 100.
+/// Draws every window at the interface size saved, times the system's text size while it
+/// is followed (`display_prefs::text_scale`), from their next frame. Whether it changed.
+pub fn apply_interface_size(saved: u16) -> bool {
+    let zoom = zoom_for(saved, crate::display_prefs::text_scale());
+    let changed = zoom != self::zoom();
+    set_zoom(zoom);
+    changed
+}
+
+/// A window's smallest size in screen points: `design` (its smallest in design points) at
+/// `zoom`, but never more than `room` (the screen's, when known), so a large interface
+/// size never asks for a window larger than the screen.
+pub fn min_window_size(
+    design: (f32, f32),
+    zoom: f32,
+    room: Option<gpui::Size<Pixels>>,
+) -> gpui::Size<Pixels> {
+    let wanted = gpui::size(px(design.0 * zoom), px(design.1 * zoom));
+    match room {
+        Some(room) => gpui::size(wanted.width.min(room.width), wanted.height.min(room.height)),
+        None => wanted,
+    }
+}
+
+/// A window's size in screen points for `design` (in design points) at the zoom, no larger
+/// than the main window's screen has room for: what a window opens at, and its smallest.
+pub fn window_size(design: (f32, f32), cx: &gpui::App) -> gpui::Size<Pixels> {
+    min_window_size(design, zoom(), main_screen_room(cx))
 }
 
 thread_local! {
@@ -68,8 +108,8 @@ thread_local! {
         const { std::cell::Cell::new(None) };
 }
 
-/// Notes the display the main window is on (as it draws and moves), so the room for the
-/// interface sizes is known without asking the window, which may be busy.
+/// Notes the display the main window is on (as it draws and moves), so the room on its
+/// screen is known without asking the window, which may be busy.
 pub fn note_main_display(display: Option<gpui::DisplayId>) {
     MAIN_DISPLAY.with(|d| d.set(display));
 }
@@ -87,15 +127,13 @@ pub fn main_screen_room(cx: &gpui::App) -> Option<gpui::Size<Pixels>> {
     crate::popup::usable_size(display, cx)
 }
 
-/// Draws at the size picked, or the largest that fits the main window's screen below it.
-pub fn set_zoom_to_fit(wanted: f32, cx: &gpui::App) {
-    let room = main_screen_room(cx);
-    set_zoom(zoom_that_fits(wanted, room));
-}
-
 /// A colour to pick: none first (a dashed ring: the app's own, or a label's automatic
 /// one), then each of `label_colors::PALETTE`, the one `picked` ringed. They wrap onto
 /// another line where the row is too narrow. `on_pick(color)` makes each one's click.
+///
+/// Each is a radio button named by its colour (as the Space sheet names them), the picked
+/// one selected. The caller makes the row their group and names it:
+/// `.id("label-color-swatches").role(Role::RadioGroup).aria_label(..)`.
 pub fn color_swatches(
     t: &crate::theme::Theme,
     id: &'static str,
@@ -105,17 +143,19 @@ pub fn color_swatches(
     )
         -> Box<dyn Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static>,
 ) -> Div {
-    let colors = std::iter::once(None).chain(
+    let colors = std::iter::once((None, None)).chain(
         nimbra_core::label_colors::PALETTE
             .iter()
-            .map(|(_, color)| Some(*color)),
+            .map(|(name, color)| (Some(*color), Some(*name))),
     );
+    // Their names are looked up only for a screen reader.
+    let listening = crate::a11y::listening();
     div()
         .flex()
         .flex_wrap()
         .items_center()
         .gap(dp(6.))
-        .children(colors.enumerate().map(|(n, color)| {
+        .children(colors.enumerate().map(move |(n, (color, name))| {
             let selected = picked == color;
             let dot = div().size(dp(20.)).rounded_full();
             let dot = match color {
@@ -126,6 +166,18 @@ pub fn color_swatches(
             let click = on_pick(color);
             div()
                 .id((id, n))
+                .when(listening, |d| {
+                    let name = match name {
+                        Some(name) => {
+                            let key = format!("spaces-color-{}", name.to_lowercase());
+                            crate::i18n::lookup(&key, None)
+                        }
+                        None => t!("color-automatic-a11y"),
+                    };
+                    d.role(gpui::Role::RadioButton)
+                        .aria_label(name)
+                        .aria_selected(selected)
+                })
                 .size(dp(26.))
                 .flex()
                 .items_center()
@@ -177,6 +229,16 @@ pub fn app_window(
 /// for WebView2), so its content is opaque whatever this says: blurred, only the system's
 /// title bar took the acrylic, and over a light desktop it turned pale under the white
 /// buttons dark mode gives it, which then could not be seen.
+/// How far the window server blurs what is behind the main window, under the sidebar's
+/// glass (macOS): none once the sidebar is opaque (`display_prefs::opaque_sidebar`).
+pub fn sidebar_blur() -> i64 {
+    if crate::display_prefs::opaque_sidebar() {
+        0
+    } else {
+        40
+    }
+}
+
 pub fn main_window_background() -> gpui::WindowBackgroundAppearance {
     if cfg!(target_os = "macos") {
         gpui::WindowBackgroundAppearance::Blurred
@@ -332,10 +394,13 @@ pub fn search_frame(t: &Theme, on: bool, focused: bool) -> Div {
         .border_1()
         .map(|d| {
             let edge = if focused {
-                t.violet
+                t.focus
             } else if on {
                 t.mint
             } else {
+                // The light border the other edges have, not `control_edge`: the field
+                // is told apart without its edge (its fill, the magnifier, the
+                // placeholder and the key), which is what WCAG 1.4.11 asks.
                 return d.border_color(t.border);
             };
             d.border_color(edge).shadow(vec![BoxShadow {
@@ -351,20 +416,49 @@ pub fn search_frame(t: &Theme, on: bool, focused: bool) -> Div {
         .flex_none()
 }
 
-/// The ✕ at the end of a search field (`search_frame`) that ends its search: the same size
-/// in every search field.
-pub fn search_end(t: &Theme) -> Div {
-    let selected = t.selected;
+/// The least a pointer target is across, in points (WCAG 2.5.8).
+pub const TARGET: f32 = 24.;
+
+/// The group a `small_target` pad names, for its drawn part's `group_hover`.
+pub const TARGET_GROUP: &str = "small-target";
+
+/// The pad of a small control drawn `drawn` points across (a ✕): `TARGET` across, centred
+/// on what is drawn and invisible, taking the pointer there; negative margins keep the
+/// control's place in the layout as it was. Give the pad the id, role, cursor and click,
+/// and put the drawn part (`small_target_face`) inside it.
+pub fn small_target(drawn: f32) -> Div {
+    let pad = ((TARGET - drawn) / 2.).max(0.);
+    div()
+        .group(TARGET_GROUP)
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(dp(drawn.max(TARGET)))
+        .m(dp(-pad))
+}
+
+/// What a `small_target` draws: `drawn` across, centred, as the control always looked. Its
+/// hover look follows the pointer anywhere on the pad (`group_hover(TARGET_GROUP, …)`).
+pub fn small_target_face(drawn: f32) -> Div {
     div()
         .flex()
         .flex_none()
         .items_center()
         .justify_center()
-        .size(dp(20.))
-        .rounded(dp(5.))
-        .cursor_pointer()
-        .hover(move |s| s.bg(selected))
-        .child(icon("x", 13., t.text3))
+        .size(dp(drawn))
+}
+
+/// The ✕ at the end of a search field (`search_frame`) that ends its search: the same size
+/// in every search field, drawn 20 points across and taking the pointer over `TARGET`.
+pub fn search_end(t: &Theme) -> Div {
+    let selected = t.selected;
+    small_target(20.).cursor_pointer().child(
+        small_target_face(20.)
+            .rounded(dp(5.))
+            .group_hover(TARGET_GROUP, move |s| s.bg(selected))
+            .child(icon("x", 13., t.text3)),
+    )
 }
 
 pub fn kbd(t: &Theme, key: &str) -> Div {
@@ -608,7 +702,9 @@ pub fn attachment_pill(t: &Theme, what: Attached) -> Div {
 }
 
 /// A square icon button. On hover the background lights up and the icon brightens; give it
-/// an id and `.press(t)` for the pressed state.
+/// an id and `.press(t)` for the pressed state, and a name for screen readers (its glyph
+/// has none): `.id("archive").a11y_button(label)`, or with its tooltip
+/// `.role(Role::Button).labelled_tip(t.dark, label, key)` (`a11y::Accessible`).
 pub fn icon_button(t: &Theme, name: &str) -> Div {
     icon_button_nudged(t, name, 0., 0.)
 }
@@ -616,6 +712,25 @@ pub fn icon_button(t: &Theme, name: &str) -> Div {
 /// `icon_button` with its glyph moved by `dx`, `dy` points in the box, for a glyph whose
 /// weight is off its middle (the send plane's tip pulls it up and right).
 pub fn icon_button_nudged(t: &Theme, name: &str, dx: f32, dy: f32) -> Div {
+    icon_button_of(
+        t,
+        icon(name, 16., t.text2).relative().left(dp(dx)).top(dp(dy)),
+    )
+}
+
+/// `icon_button` with its glyph turning (`spinning`): while what it started is under way.
+pub fn icon_button_spinning(t: &Theme, name: &str) -> Div {
+    icon_button_of(
+        t,
+        spinning(
+            icon(name, 16., t.text2),
+            std::time::Duration::from_millis(900),
+        ),
+    )
+}
+
+/// The button around `glyph`, which brightens with the button's hover.
+fn icon_button_of(t: &Theme, glyph: Svg) -> Div {
     let (hover, bright) = (t.hover, t.text);
     div()
         .group("icon-button")
@@ -628,13 +743,7 @@ pub fn icon_button_nudged(t: &Theme, name: &str, dx: f32, dy: f32) -> Div {
         .cursor_pointer()
         .own_press()
         .hover(move |s| s.bg(hover))
-        .child(
-            icon(name, 16., t.text2)
-                .relative()
-                .left(dp(dx))
-                .top(dp(dy))
-                .group_hover("icon-button", move |s| s.text_color(bright)),
-        )
+        .child(glyph.group_hover("icon-button", move |s| s.text_color(bright)))
 }
 
 /// Whether the keyboard moved the focus last (Tab, the arrows), rather than a click: the
@@ -648,6 +757,19 @@ pub fn keyboard_focus() -> bool {
 /// Sets `keyboard_focus`; whether it changed.
 pub fn set_keyboard_focus(on: bool) -> bool {
     KEYBOARD_FOCUS.swap(on, std::sync::atomic::Ordering::Relaxed) != on
+}
+
+/// Where the keyboard is, on a row or a control with `radius` corners: two points of the
+/// focus colour inside its own shape, drawn over it rather than as its border (which would
+/// take up space and move what is in it). The sidebar's cursor, the list's row, a menu's,
+/// the palette's and the search's active row.
+pub fn focus_edge(t: &Theme, radius: f32) -> Div {
+    div()
+        .absolute()
+        .inset_0()
+        .rounded(dp(radius))
+        .border_2()
+        .border_color(t.focus)
 }
 
 /// A control keeps a left press to itself: it never reaches what holds the control. Two
@@ -691,6 +813,41 @@ pub fn shadow(color: Hsla, y: f32, blur: f32, spread: f32) -> BoxShadow {
     }
 }
 
+/// How long a segmented control's highlight takes to slide to the option picked.
+pub const PILL_SLIDE: std::time::Duration = std::time::Duration::from_millis(260);
+
+/// A segmented control's highlight (the list's All / Unread, Settings' choices, the
+/// shortcuts' tabs, the source view's switch): `pill`, placed absolutely in the control,
+/// `inset` from its left (the control's padding), at `to` (its left and width among the
+/// options). Within `PILL_SLIDE` of `switched` (when the option changed) it slides there
+/// from `from`, easing out; otherwise, and at once with Reduce motion, it is just there.
+/// `key` keys the slide: give each switch a new one, so it starts again from `from`.
+pub fn sliding_pill(
+    pill: Div,
+    key: impl Into<gpui::ElementId>,
+    inset: f32,
+    from: (f32, f32),
+    to: (f32, f32),
+    switched: Option<std::time::Instant>,
+) -> gpui::AnyElement {
+    let sliding = from != to
+        && switched.is_some_and(|at| at.elapsed() < PILL_SLIDE)
+        && !crate::system::reduces_motion();
+    if !sliding {
+        return pill.left(dp(inset + to.0)).w(dp(to.1)).into_any_element();
+    }
+    let ((from_x, from_w), (to_x, to_w)) = (from, to);
+    pill.with_animation(
+        key,
+        gpui::Animation::new(PILL_SLIDE).with_easing(gpui::ease_out_quint()),
+        move |d, delta| {
+            d.left(dp(inset + from_x + (to_x - from_x) * delta))
+                .w(dp(from_w + (to_w - from_w) * delta))
+        },
+    )
+    .into_any_element()
+}
+
 /// A dialog's row of buttons: `leading` alone at the left (a way out that throws away, as
 /// Discard), and `trailing` together at the right (Cancel, then what the dialog is for).
 /// Where the dialog is too narrow for one row, the trailing buttons go to a line of their
@@ -723,6 +880,8 @@ pub enum ButtonKind {
     Ghost,
 }
 
+/// A text button. Its words are drawn, not read out: give it an id and the same words for
+/// screen readers, `.id("save").a11y_button(label)` (`a11y::Accessible`).
 pub fn button(t: &Theme, kind: ButtonKind, label: &str, key: Option<&str>) -> Div {
     let base = div()
         .flex()
@@ -736,12 +895,14 @@ pub fn button(t: &Theme, kind: ButtonKind, label: &str, key: Option<&str>) -> Di
         .cursor_pointer()
         .own_press()
         .font_weight(FontWeight::SEMIBOLD);
-    let (hover, strong, selected) = (t.hover, t.border_strong, t.selected);
+    // A secondary button keeps the theme's own border, not `control_edge`: its words show
+    // it is a button, which is all WCAG 1.4.11 asks of its edge.
+    let (hover, edge, selected) = (t.hover, t.border_strong, t.selected);
     match kind {
         ButtonKind::Primary => base
-            // Brighter on hover, eased in and out by `glow`.
+            // Deeper on hover, eased in and out by `glow`.
             .bg(primary_fill(0.))
-            .text_color(gpui::white())
+            .text_color(crate::theme::primary_words())
             .child(label.to_string())
             .children(key.map(|k| {
                 div()
@@ -749,13 +910,13 @@ pub fn button(t: &Theme, kind: ButtonKind, label: &str, key: Option<&str>) -> Di
                     .py(dp(2.))
                     .rounded(dp(5.))
                     .bg(c(0xffffff, 0.18))
-                    .child(key_label(k, gpui::white()))
+                    .child(key_label(k, crate::theme::primary_words()))
             })),
         ButtonKind::Secondary => base
             .bg(t.hover)
             .border_1()
-            .border_color(t.border_strong)
-            .hover(move |s| s.bg(selected).border_color(strong))
+            .border_color(edge)
+            .hover(move |s| s.bg(selected).border_color(edge))
             .text_color(t.text)
             .child(label.to_string())
             .children(key.map(|k| kbd(t, k))),
@@ -767,21 +928,18 @@ pub fn button(t: &Theme, kind: ButtonKind, label: &str, key: Option<&str>) -> Di
     }
 }
 
-/// The primary button's gradient, from at rest (0) to hovered (1): brighter on hover,
-/// inside the button. (A glow around it would spill onto whatever is behind.)
+/// The primary button's gradient, from at rest (0) to hovered (1): deeper on hover, so its
+/// white words read better, inside the button. (A glow around it would spill onto whatever
+/// is behind.)
 pub fn primary_fill(level: f32) -> gpui::Background {
-    // A fifth of the way to white when hovered.
     let mix = |rest: u32| {
-        let a = gpui::rgb(rest);
-        let lerp = |x: f32| x + (1. - x) * 0.21 * level;
-        gpui::Hsla::from(gpui::Rgba {
-            r: lerp(a.r),
-            g: lerp(a.g),
-            b: lerp(a.b),
-            a: 1.,
-        })
+        crate::theme::mixed(
+            c(rest, 1.),
+            gpui::black(),
+            crate::theme::PRIMARY_HOVER_DARKEN * level,
+        )
     };
-    let (from, to) = crate::theme::primary();
+    let (from, to) = crate::theme::primary_button();
     gradient(90., mix(from), mix(to))
 }
 
@@ -792,15 +950,28 @@ pub fn bar_fill(t: &Theme) -> gpui::Background {
     match crate::theme::colors() {
         crate::theme::Colors::Mono => t.text.into(),
         crate::theme::Colors::Custom => c(crate::theme::primary().0, 1.).into(),
-        _ => primary_fill(0.),
+        _ => brand_fill(),
     }
 }
 
+/// The brand's gradient (`theme::primary`), for what carries it without words (a tile, the
+/// progress bar): the primary button's is deeper, for its white words (`primary_fill`).
+pub fn brand_fill() -> gpui::Background {
+    let (from, to) = crate::theme::primary();
+    gradient(90., c(from, 1.), c(to, 1.))
+}
+
 /// A progress bar `height` tall, its fill moving smoothly from `from` to `to` (each done of
-/// all; `id` names the bar), not jumping.
+/// all; `id` names the bar), not jumping. A screen reader hears it as a progress indicator
+/// at `to`, in percent; the text beside it says what it is.
 pub fn progress_bar(t: &Theme, id: &'static str, (from, to): (f32, f32), height: f32) -> Div {
     let (from, to) = (from.clamp(0., 1.), to.clamp(0., 1.));
-    div()
+    let track = div()
+        .id(id)
+        .role(gpui::Role::ProgressIndicator)
+        .aria_numeric_value(f64::from(to * 100.).round())
+        .aria_min_numeric_value(0.)
+        .aria_max_numeric_value(100.)
         .w_full()
         .h(dp(height))
         .rounded_full()
@@ -816,7 +987,9 @@ pub fn progress_bar(t: &Theme, id: &'static str, (from, to): (f32, f32), height:
                         .with_easing(gpui::ease_in_out),
                     move |fill, delta| fill.w(gpui::relative(from + (to - from) * delta)),
                 ),
-        )
+        );
+    // A `Div` still, as its callers take it.
+    div().w_full().child(track)
 }
 
 /// Each primary button's glow, by key: whether the pointer is on it, and the fade toward
@@ -902,7 +1075,9 @@ pub fn glow(button: Stateful<Div>, key: &'static str, listen: bool) -> Stateful<
     )
 }
 
-/// Builds the tooltip for a button. Pass an empty `key` when there is no shortcut.
+/// Builds the tooltip for a button. Pass an empty `key` when there is no shortcut. A screen
+/// reader never sees a tooltip: `a11y::Accessible::labelled_tip` sets it and names the
+/// element with the same words.
 pub fn tip(
     dark: bool,
     label: impl Into<SharedString>,
@@ -930,6 +1105,42 @@ pub struct LoadingLine {
     until: Option<std::time::Instant>,
     /// Waits this long before it shows, when longer than `SHOW_AFTER` (`patient`).
     show_after: Option<std::time::Duration>,
+}
+
+/// Draws a view again at `at` (when a `LoadingLine` changes on its own), with one timer
+/// (`timer`, kept by the view): one already set for that moment or sooner stays, and no
+/// moment drops it. Instead of asking for a frame after frame until then, each of which
+/// draws the whole window.
+pub fn redraw_at<V: 'static>(
+    at: Option<std::time::Instant>,
+    timer: &mut Option<(std::time::Instant, gpui::Task<()>)>,
+    cx: &mut gpui::Context<V>,
+) {
+    let now = std::time::Instant::now();
+    let Some(at) = at else {
+        *timer = None;
+        return;
+    };
+    if timer
+        .as_ref()
+        .is_some_and(|(set, _)| *set <= at && *set > now)
+    {
+        return;
+    }
+    let task = cx.spawn(async move |this, cx| {
+        // Not before `at`, even when a timer wakes a little early: drawn sooner, the line
+        // would ask for the same moment, and this timer (spent) would stay set for it. The
+        // executor's clock is `Instant::now` in the app (tests move it on their own).
+        loop {
+            let wait = at.saturating_duration_since(cx.background_executor().now());
+            if wait.is_zero() {
+                break;
+            }
+            cx.background_executor().timer(wait).await;
+        }
+        this.update(cx, |_, cx| cx.notify()).ok();
+    });
+    *timer = Some((at, task));
 }
 
 /// How long a load runs before its line shows.
@@ -961,34 +1172,36 @@ impl LoadingLine {
         self.shown.is_some()
     }
 
-    /// Called each frame with whether something is loading now. True while a frame is
-    /// wanted for the line to change (to show, or to stop showing) on its own. While the
+    /// Called each frame with whether something is loading now. Says when the view must
+    /// be drawn again for the line to change on its own (to show, or to stop showing):
+    /// one moment, for a timer (`redraw_at`), not a frame after frame until then. While the
     /// line shows, its animation asks for the frames.
-    pub fn update(&mut self, loading: bool) -> bool {
+    pub fn update(&mut self, loading: bool) -> Option<std::time::Instant> {
         let now = std::time::Instant::now();
         if loading {
             // Back before the line went: it goes on, the bar on the same pass.
             self.until = None;
             let since = *self.since.get_or_insert(now);
-            if self.shown.is_none() && since.elapsed() >= self.show_after.unwrap_or(SHOW_AFTER) {
+            let at = since + self.show_after.unwrap_or(SHOW_AFTER);
+            if self.shown.is_none() && now >= at {
                 self.shown = Some(now);
             }
-            return self.shown.is_none();
+            return self.shown.is_none().then_some(at);
         }
         self.since = None;
-        let Some(shown) = self.shown else {
-            return false;
-        };
+        let shown = self.shown?;
         let until = match self.until {
             Some(until) => until,
-            None if now.saturating_duration_since(shown) < SHOWN_FOR => return true,
+            None if now.saturating_duration_since(shown) < SHOWN_FOR => {
+                return Some(shown + SHOWN_FOR);
+            }
             None => *self.until.insert(Self::pass_end(shown, now)),
         };
         if now >= until {
             self.shown = None;
             self.until = None;
         }
-        false
+        None
     }
 
     /// When the pass the bar is on at `now` ends, with the bar wholly past the right edge.
@@ -1090,12 +1303,66 @@ impl LoadingLine {
 /// A soft box in `tone` with an alert icon, the message and `after` under it on the right
 /// (a button): the error callout's look, still, for a warning that stays (an alias's mail
 /// that may be treated as spam, in amber).
+///
+/// A screen reader finds it as a note saying the message, with `after` inside it.
+#[track_caller]
 pub fn callout(
     t: &crate::theme::Theme,
     tone: gpui::Hsla,
     message: impl Into<SharedString>,
     after: Option<gpui::AnyElement>,
 ) -> gpui::Div {
+    let at = std::panic::Location::caller();
+    callout_as(t, tone, message.into(), after, gpui::Role::Note, at)
+}
+
+/// `callout`, its message (with `after`) a node of `role` for screen readers, named by the
+/// message: a `Note`, or an `Alert` for an error, which is also announced as it appears
+/// (assertive). Only for a screen reader (`a11y::listening`): then its id is keyed by the
+/// message and where it was asked for (`at`), so two callouts side by side don't share one.
+fn callout_as(
+    t: &crate::theme::Theme,
+    tone: gpui::Hsla,
+    message: SharedString,
+    after: Option<gpui::AnyElement>,
+    role: gpui::Role,
+    at: &'static std::panic::Location<'static>,
+) -> gpui::Div {
+    let message = sentence(message);
+    let column = div()
+        .flex_1()
+        .min_w(dp(0.))
+        .flex()
+        .flex_col()
+        .gap(dp(8.))
+        .child(
+            div()
+                .text_size(dp(12.5))
+                .line_height(dp(18.))
+                // Read from the left, even in a centred place (the welcome screen).
+                .text_left()
+                .text_color(t.text)
+                .child(message.clone()),
+        )
+        .children(after.map(|after| div().flex().justify_end().child(after)));
+    let column = if crate::a11y::listening() {
+        let key = {
+            use std::hash::{Hash, Hasher};
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            (message.as_ref(), at.file(), at.line(), at.column()).hash(&mut hasher);
+            hasher.finish() as usize
+        };
+        column
+            .id(("callout", key))
+            .role(role)
+            .aria_label(message)
+            .when(role == gpui::Role::Alert, |d| {
+                d.aria_live(gpui::Live::Assertive)
+            })
+            .into_any_element()
+    } else {
+        column.into_any_element()
+    };
     div()
         // Read left to right wherever it sits, also in a centered column.
         .text_left()
@@ -1109,24 +1376,7 @@ pub fn callout(
         .border_1()
         .border_color(tone.opacity(0.3))
         .child(div().pt(dp(1.)).child(icon("alert", 15., tone)))
-        .child(
-            div()
-                .flex_1()
-                .min_w(dp(0.))
-                .flex()
-                .flex_col()
-                .gap(dp(8.))
-                .child(
-                    div()
-                        .text_size(dp(12.5))
-                        .line_height(dp(18.))
-                        // Read from the left, even in a centred place (the welcome screen).
-                        .text_left()
-                        .text_color(t.text)
-                        .child(sentence(message.into())),
-                )
-                .children(after.map(|after| div().flex().justify_end().child(after))),
-        )
+        .child(column)
 }
 
 /// `text` starting with a capital, as a sentence does: an error's own words start lowercase
@@ -1145,32 +1395,38 @@ pub fn sentence(text: SharedString) -> SharedString {
 /// What went wrong, in a soft rose box with an alert icon (the Add account sheet, Settings ›
 /// Privacy & Security › Contacts). It opens over a moment (its height and opacity) so what
 /// holds it grows smoothly instead of jumping. `after`, if any, sits under the message on
-/// the right (a button).
+/// the right (a button). A screen reader finds it as an alert saying the message.
+#[track_caller]
 pub fn error_callout(
     t: &crate::theme::Theme,
     error: &SharedString,
     after: Option<gpui::AnyElement>,
 ) -> gpui::AnyElement {
-    opening_callout(t, t.rose, error, after)
+    opening_callout(t, t.rose, error, after, gpui::Role::Alert)
 }
 
 /// The error callout in amber: nothing failed, there is a choice to make first (a
-/// certificate to use or trust, with its button under the message).
+/// certificate to use or trust, with its button under the message). A note for a screen
+/// reader, as `callout`.
+#[track_caller]
 pub fn warning_callout(
     t: &crate::theme::Theme,
     warning: &SharedString,
     after: Option<gpui::AnyElement>,
 ) -> gpui::AnyElement {
-    opening_callout(t, t.amber, warning, after)
+    opening_callout(t, t.amber, warning, after, gpui::Role::Note)
 }
 
+#[track_caller]
 fn opening_callout(
     t: &crate::theme::Theme,
     tone: gpui::Hsla,
     error: &SharedString,
     after: Option<gpui::AnyElement>,
+    role: gpui::Role,
 ) -> gpui::AnyElement {
-    let callout = callout(t, tone, error.clone(), after);
+    let at = std::panic::Location::caller();
+    let callout = callout_as(t, tone, error.clone(), after, role, at);
     if crate::system::reduces_motion() {
         return callout.into_any_element();
     }
@@ -1206,13 +1462,34 @@ mod loading_line_tests {
     use super::*;
     use std::time::{Duration, Instant};
 
+    #[gpui::test]
+    fn one_timer_draws_the_view_when_its_line_changes(cx: &mut gpui::TestAppContext) {
+        struct View;
+        let view = cx.new(|_| View);
+        let mut timer = None;
+        let now = Instant::now();
+        let (soon, later) = (now + Duration::from_secs(5), now + Duration::from_secs(9));
+        view.update(cx, |_, cx| {
+            redraw_at(Some(later), &mut timer, cx);
+            assert_eq!(timer.as_ref().map(|(at, _)| *at), Some(later));
+            // A sooner moment takes its place; a later one leaves the sooner one set.
+            redraw_at(Some(soon), &mut timer, cx);
+            redraw_at(Some(later), &mut timer, cx);
+            assert_eq!(timer.as_ref().map(|(at, _)| *at), Some(soon));
+            // Nothing due: no timer.
+            redraw_at(None, &mut timer, cx);
+            assert!(timer.is_none());
+        });
+    }
+
     #[test]
     fn a_load_over_at_once_never_shows_its_line() {
         let mut line = LoadingLine::default();
         // Loading, not shown yet: a frame is wanted for it to show later.
-        assert!(line.update(true));
+        let at = line.update(true).expect("to show later");
+        assert!(at > Instant::now() + SHOW_AFTER - Duration::from_millis(50));
         assert!(line.shown.is_none());
-        assert!(!line.update(false));
+        assert!(line.update(false).is_none());
         assert!(line.shown.is_none() && line.until.is_none());
     }
 
@@ -1222,10 +1499,10 @@ mod loading_line_tests {
             since: Some(Instant::now() - SHOW_AFTER),
             ..Default::default()
         };
-        assert!(!line.update(true));
-        assert!(line.shown.is_some());
-        // Done at once: it stays its moment.
-        assert!(line.update(false));
+        assert!(line.update(true).is_none());
+        let shown = line.shown.expect("shown");
+        // Done at once: it stays its moment, drawn again once it is over.
+        assert_eq!(line.update(false), Some(shown + SHOWN_FOR));
         assert!(line.until.is_none());
         // Past its moment: it stays until the pass it is on is over, not a moment less.
         let start = Instant::now() - SHOWN_FOR;
@@ -1296,38 +1573,52 @@ mod zoom_tests {
     }
 
     #[test]
-    fn larger_sizes_are_offered_only_where_the_window_fits() {
-        // A 13-inch MacBook Air, clear of the menu bar and the Dock.
-        assert_eq!(sizes_that_fit(screen(1470., 890.)), [90, 100, 110]);
-        assert_eq!(sizes_that_fit(screen(1470., 920.)), [90, 100, 110, 125]);
-        // A 1440p screen, and a 4K one at 1.5.
-        assert_eq!(
-            sizes_that_fit(screen(2560., 1360.)),
-            [90, 100, 110, 125, 150, 175]
-        );
-        assert_eq!(
-            sizes_that_fit(screen(2560., 1200.)),
-            [90, 100, 110, 125, 150]
-        );
-        // 100% and smaller stay, even where nothing fits.
-        assert_eq!(sizes_that_fit(screen(800., 600.)), [90, 100]);
-        // Not known: all of them.
-        assert_eq!(
-            sizes_that_fit(None).len(),
-            crate::settings::ZOOM_STEPS.len()
-        );
+    fn every_size_up_to_200_is_on_offer_and_saved_ones_keep_to_a_step() {
+        assert_eq!(ZOOM_STEPS.first(), Some(&90));
+        assert_eq!(ZOOM_STEPS.last(), Some(&200));
+        // Core's steps are all here, so what an older version saved still draws as saved.
+        for step in crate::settings::ZOOM_STEPS {
+            assert!(ZOOM_STEPS.contains(&step));
+            assert_eq!(interface_size(step), step);
+        }
+        assert_eq!(interface_size(200), 200);
+        assert_eq!(interface_size(190), 200);
+        assert_eq!(interface_size(500), 200);
+        assert_eq!(interface_size(0), 90);
+        assert_eq!(interface_size(120), 125);
     }
 
     #[test]
-    fn a_size_that_does_not_fit_draws_at_the_largest_below_it() {
-        let small = screen(1470., 890.);
-        assert_eq!(zoom_that_fits(1.75, small), 1.1);
-        assert_eq!(zoom_that_fits(1.75, screen(2560., 1200.)), 1.5);
-        assert_eq!(zoom_that_fits(1.75, screen(2560., 1360.)), 1.75);
-        // What fits, or is smaller, is drawn as picked.
-        assert_eq!(zoom_that_fits(1.1, small), 1.1);
-        assert_eq!(zoom_that_fits(0.9, small), 0.9);
-        assert_eq!(zoom_that_fits(1., screen(800., 600.)), 1.);
+    fn the_systems_text_size_scales_the_interface_size() {
+        // As picked when the system's text is at its own size.
+        assert_eq!(zoom_for(100, 100), 1.);
+        assert_eq!(zoom_for(175, 100), 1.75);
+        assert_eq!(zoom_for(200, 100), 2.);
+        // Windows' Text size at 150%, GNOME's Large Text (125%).
+        assert_eq!(zoom_for(100, 150), 1.5);
+        assert_eq!(zoom_for(110, 125), 1.375);
+        assert_eq!(zoom_for(200, 225), 3.);
+        // Never smaller than the smallest size, nor past three times its own.
+        assert_eq!(zoom_for(90, 50), 0.9);
+        assert_eq!(zoom_for(200, 300), 3.);
+    }
+
+    #[test]
+    fn a_window_is_never_asked_to_be_larger_than_the_screen() {
+        // At 200% a 1080p screen (clear of the taskbar) has no room for 1800 by 1440.
+        let least = min_window_size(MIN_WINDOW, 2., screen(1920., 1032.));
+        assert_eq!(least, gpui::size(px(1800.), px(1032.)));
+        let small = min_window_size(MIN_WINDOW, 2., screen(1366., 728.));
+        assert_eq!(small, gpui::size(px(1366.), px(728.)));
+        // Where it fits, it is as before; the screen not known, too.
+        assert_eq!(
+            min_window_size(MIN_WINDOW, 1., screen(1920., 1032.)),
+            gpui::size(px(900.), px(720.))
+        );
+        assert_eq!(
+            min_window_size(MIN_WINDOW, 1.5, None),
+            gpui::size(px(1350.), px(1080.))
+        );
     }
 }
 

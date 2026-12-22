@@ -141,6 +141,48 @@ pub fn install(labels: Labels) -> bool {
     true
 }
 
+/// Shows `count` beside the icon, in the menu bar's font with digits of one width so the
+/// icon doesn't shift as it changes; nothing beside it for zero. VoiceOver reads the
+/// number, and the tooltip says what it is.
+pub fn set_count(count: u32, unread: &str) {
+    let item = ITEM.with(Cell::get) as *mut AnyObject;
+    if item.is_null() {
+        return;
+    }
+    // SAFETY: main thread; the item retained by `install`, its button owned by it.
+    unsafe {
+        let button: *mut AnyObject = msg_send![item, button];
+        if button.is_null() {
+            return;
+        }
+        let label = crate::system::badge_label(count);
+        // NSImageOnly, or NSImageLeft with the number after the icon.
+        let position: usize = if label.is_empty() { 1 } else { 2 };
+        if !label.is_empty() {
+            let menu_bar: *mut AnyObject = msg_send![class!(NSFont), menuBarFontOfSize: 0.0f64];
+            let size: f64 = if menu_bar.is_null() {
+                13.
+            } else {
+                msg_send![menu_bar, pointSize]
+            };
+            // NSFontWeightRegular.
+            let font: *mut AnyObject =
+                msg_send![class!(NSFont), monospacedDigitSystemFontOfSize: size, weight: 0.0f64];
+            if !font.is_null() {
+                let _: () = msg_send![button, setFont: font];
+            }
+        }
+        let _: () = msg_send![button, setTitle: ns_string(&label)];
+        let _: () = msg_send![button, setImagePosition: position];
+        let tip = if label.is_empty() {
+            "Nimbra".to_string()
+        } else {
+            format!("Nimbra\n{unread}")
+        };
+        let _: () = msg_send![button, setToolTip: ns_string(&tip)];
+    }
+}
+
 /// Takes the icon out of the menu bar.
 pub fn remove() {
     let item = ITEM.with(|i| i.replace(0)) as *mut AnyObject;

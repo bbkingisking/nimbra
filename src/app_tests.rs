@@ -227,6 +227,150 @@ pub(super) fn signed_in_to<'a>(
     (one, nimbra, cx)
 }
 
+/// The `mail::Provider` methods a wrapper around `Fake` (`self.0`) hands on to it as they
+/// are, but for drafts and sending, which each wrapper writes. `(but threads and downloads)`
+/// leaves reading a thread and downloading its files to the wrapper too.
+macro_rules! fake_provider {
+    () => {
+        fake_provider!(but threads and downloads);
+        fn thread(&self, id: &str) -> anyhow::Result<Vec<mail::Message>> {
+            self.0.thread(id)
+        }
+        fn download(&self, message_id: &str, attachment_id: &str) -> anyhow::Result<Vec<u8>> {
+            self.0.download(message_id, attachment_id)
+        }
+    };
+    (but threads and downloads) => {
+        fn profile(&self) -> anyhow::Result<(String, String)> {
+            self.0.profile()
+        }
+        fn writes(&self) -> u64 {
+            self.0.writes()
+        }
+        fn forget_rows(&self) {
+            self.0.forget_rows()
+        }
+        fn keep_rows_in(&self, store: &Arc<crate::store::Store>) {
+            self.0.keep_rows_in(store)
+        }
+        fn history(&self, start: &str) -> anyhow::Result<mail::Changes> {
+            self.0.history(start)
+        }
+        fn wait_for_change(&self, timeout: Duration) -> bool {
+            self.0.wait_for_change(timeout)
+        }
+        fn attachment_flags(
+            &self,
+            view: View,
+            label_id: Option<&str>,
+            ids: &[String],
+            newest_ms: i64,
+        ) -> anyhow::Result<Vec<mail::Attached>> {
+            self.0.attachment_flags(view, label_id, ids, newest_ms)
+        }
+        fn search_count(&self, query: &str) -> anyhow::Result<Option<mail::SearchCount>> {
+            self.0.search_count(query)
+        }
+        fn threads_page(
+            &self,
+            view: View,
+            label_id: Option<&str>,
+            limit: usize,
+            page: Option<&str>,
+        ) -> anyhow::Result<(Vec<mail::Summary>, Option<String>)> {
+            self.0.threads_page(view, label_id, limit, page)
+        }
+        fn lists_messages(&self) -> bool {
+            self.0.lists_messages()
+        }
+        fn lists_messages_cheaply(&self) -> bool {
+            self.0.lists_messages_cheaply()
+        }
+        fn fill_page(&self) -> usize {
+            self.0.fill_page()
+        }
+        fn messages_page(
+            &self,
+            view: View,
+            label_id: Option<&str>,
+            limit: usize,
+            page: Option<&str>,
+        ) -> anyhow::Result<(Vec<mail::Summary>, Option<String>)> {
+            self.0.messages_page(view, label_id, limit, page)
+        }
+        fn message_rows(
+            &self,
+            threads: &[String],
+            recipient: bool,
+        ) -> anyhow::Result<Vec<Option<Vec<mail::Summary>>>> {
+            self.0.message_rows(threads, recipient)
+        }
+        fn message(&self, id: &str) -> anyhow::Result<mail::Message> {
+            self.0.message(id)
+        }
+        fn page_after(
+            &self,
+            view: View,
+            label_id: Option<&str>,
+            count: usize,
+        ) -> anyhow::Result<Option<String>> {
+            self.0.page_after(view, label_id, count)
+        }
+        fn summary(&self, id: &str, recipient: bool) -> anyhow::Result<mail::Summary> {
+            self.0.summary(id, recipient)
+        }
+        fn change(&self, id: &str, change: mail::Change) -> anyhow::Result<()> {
+            self.0.change(id, change)
+        }
+        fn draft_for_thread(&self, thread_id: &str) -> anyhow::Result<mail::Draft> {
+            self.0.draft_for_thread(thread_id)
+        }
+        fn draft(&self, id: &str) -> anyhow::Result<mail::Draft> {
+            self.0.draft(id)
+        }
+        fn send_saved_draft(&self, id: &str) -> anyhow::Result<()> {
+            self.0.send_saved_draft(id)
+        }
+        fn delete_draft(&self, id: &str) -> anyhow::Result<()> {
+            self.0.delete_draft(id)
+        }
+        fn delete_thread(&self, id: &str) -> anyhow::Result<()> {
+            self.0.delete_thread(id)
+        }
+        fn labels(&self) -> anyhow::Result<Vec<mail::Label>> {
+            self.0.labels()
+        }
+        fn create_label(&self, name: &str) -> anyhow::Result<mail::Label> {
+            self.0.create_label(name)
+        }
+        fn rename_label(&self, id: &str, name: &str) -> anyhow::Result<()> {
+            self.0.rename_label(id, name)
+        }
+        fn delete_label(&self, id: &str) -> anyhow::Result<()> {
+            self.0.delete_label(id)
+        }
+        fn add_label(&self, id: &str, label_id: &str) -> anyhow::Result<()> {
+            self.0.add_label(id, label_id)
+        }
+        fn remove_label(&self, id: &str, label_id: &str) -> anyhow::Result<()> {
+            self.0.remove_label(id, label_id)
+        }
+        fn relabel(&self, id: &str, add: &[&str], remove: &[&str]) -> anyhow::Result<()> {
+            self.0.relabel(id, add, remove)
+        }
+        fn counts(&self, label_ids: &[String]) -> HashMap<String, (u32, u32)> {
+            self.0.counts(label_ids)
+        }
+        fn count_clock(&self) -> Option<&nimbra_core::listing::CountClock> {
+            self.0.count_clock()
+        }
+        fn unread_elsewhere(&self) -> anyhow::Result<u32> {
+            self.0.unread_elsewhere()
+        }
+    };
+}
+pub(super) use fake_provider;
+
 /// `Fake` on a server where the message being forwarded is gone: a draft or a message with
 /// files read from the server (`kept`) is neither saved nor sent, as an IMAP account answers
 /// then (`mail::ForwardedGone`). Everything else is the fake's.
@@ -243,99 +387,8 @@ impl ForwardGone {
 }
 
 impl mail::Provider for ForwardGone {
-    fn profile(&self) -> anyhow::Result<(String, String)> {
-        self.0.profile()
-    }
-    fn writes(&self) -> u64 {
-        self.0.writes()
-    }
-    fn forget_rows(&self) {
-        self.0.forget_rows()
-    }
-    fn keep_rows_in(&self, store: &Arc<crate::store::Store>) {
-        self.0.keep_rows_in(store)
-    }
-    fn history(&self, start: &str) -> anyhow::Result<mail::Changes> {
-        self.0.history(start)
-    }
-    fn wait_for_change(&self, timeout: Duration) -> bool {
-        self.0.wait_for_change(timeout)
-    }
-    fn attachment_flags(
-        &self,
-        view: View,
-        label_id: Option<&str>,
-        ids: &[String],
-        newest_ms: i64,
-    ) -> anyhow::Result<Vec<mail::Attached>> {
-        self.0.attachment_flags(view, label_id, ids, newest_ms)
-    }
-    fn search_count(&self, query: &str) -> anyhow::Result<Option<mail::SearchCount>> {
-        self.0.search_count(query)
-    }
-    fn threads_page(
-        &self,
-        view: View,
-        label_id: Option<&str>,
-        limit: usize,
-        page: Option<&str>,
-    ) -> anyhow::Result<(Vec<mail::Summary>, Option<String>)> {
-        self.0.threads_page(view, label_id, limit, page)
-    }
-    fn lists_messages(&self) -> bool {
-        self.0.lists_messages()
-    }
-    fn lists_messages_cheaply(&self) -> bool {
-        self.0.lists_messages_cheaply()
-    }
-    fn fill_page(&self) -> usize {
-        self.0.fill_page()
-    }
-    fn messages_page(
-        &self,
-        view: View,
-        label_id: Option<&str>,
-        limit: usize,
-        page: Option<&str>,
-    ) -> anyhow::Result<(Vec<mail::Summary>, Option<String>)> {
-        self.0.messages_page(view, label_id, limit, page)
-    }
-    fn message_rows(
-        &self,
-        threads: &[String],
-        recipient: bool,
-    ) -> anyhow::Result<Vec<Option<Vec<mail::Summary>>>> {
-        self.0.message_rows(threads, recipient)
-    }
-    fn message(&self, id: &str) -> anyhow::Result<mail::Message> {
-        self.0.message(id)
-    }
-    fn page_after(
-        &self,
-        view: View,
-        label_id: Option<&str>,
-        count: usize,
-    ) -> anyhow::Result<Option<String>> {
-        self.0.page_after(view, label_id, count)
-    }
-    fn summary(&self, id: &str, recipient: bool) -> anyhow::Result<mail::Summary> {
-        self.0.summary(id, recipient)
-    }
-    fn thread(&self, id: &str) -> anyhow::Result<Vec<mail::Message>> {
-        self.0.thread(id)
-    }
-    fn download(&self, message_id: &str, attachment_id: &str) -> anyhow::Result<Vec<u8>> {
-        self.0.download(message_id, attachment_id)
-    }
-    fn change(&self, id: &str, change: mail::Change) -> anyhow::Result<()> {
-        self.0.change(id, change)
-    }
-    fn draft_for_thread(&self, thread_id: &str) -> anyhow::Result<mail::Draft> {
-        self.0.draft_for_thread(thread_id)
-    }
-    fn draft(&self, id: &str) -> anyhow::Result<mail::Draft> {
-        self.0.draft(id)
-    }
+    fake_provider!();
+
     fn save_draft(
         &self,
         id: Option<&str>,
@@ -356,48 +409,75 @@ impl mail::Provider for ForwardGone {
         Self::refuse(outgoing)?;
         self.0.keep_as_draft(id, outgoing)
     }
-    fn send_saved_draft(&self, id: &str) -> anyhow::Result<()> {
-        self.0.send_saved_draft(id)
-    }
-    fn delete_draft(&self, id: &str) -> anyhow::Result<()> {
-        self.0.delete_draft(id)
-    }
     fn send_message(&self, outgoing: &mail::Outgoing) -> anyhow::Result<()> {
         Self::refuse(outgoing)?;
         self.0.send_message(outgoing)
     }
-    fn delete_thread(&self, id: &str) -> anyhow::Result<()> {
-        self.0.delete_thread(id)
+}
+
+/// `Fake` as an IMAP account's server files the copies in Sent it kept
+/// (`retry_sent_copies`, which answers `Filing::filed` and counts), with the folders
+/// `Filing::roles` doing Sent and the rest (`role_folders`), and with
+/// `Filing::unanswered` as one whose answer to a saved draft's send never comes
+/// (`mail::MayHaveArrived`). Everything else is the fake's.
+pub(super) struct Filing(pub(super) Arc<Fake>, pub(super) Filed);
+
+#[derive(Default)]
+pub(super) struct Filed {
+    pub(super) filed: Mutex<Option<mail::SentCopy>>,
+    pub(super) retried: std::sync::atomic::AtomicUsize,
+    pub(super) unanswered: std::sync::atomic::AtomicBool,
+    /// Saved drafts asked to be sent.
+    pub(super) sends: std::sync::atomic::AtomicUsize,
+    pub(super) roles: Mutex<Vec<(mail::Role, mail::Label)>>,
+}
+
+impl mail::Provider for Filing {
+    fake_provider!();
+
+    fn save_draft(
+        &self,
+        id: Option<&str>,
+        outgoing: &mail::Outgoing,
+    ) -> anyhow::Result<mail::SavedDraft> {
+        self.0.save_draft(id, outgoing)
     }
-    fn labels(&self) -> anyhow::Result<Vec<mail::Label>> {
-        self.0.labels()
+    fn send_draft(&self, id: &str, outgoing: &mail::Outgoing) -> anyhow::Result<()> {
+        self.0.send_draft(id, outgoing)
     }
-    fn create_label(&self, name: &str) -> anyhow::Result<mail::Label> {
-        self.0.create_label(name)
+    fn keep_as_draft(
+        &self,
+        id: Option<&str>,
+        outgoing: &mail::Outgoing,
+    ) -> anyhow::Result<mail::SavedDraft> {
+        self.0.keep_as_draft(id, outgoing)
     }
-    fn rename_label(&self, id: &str, name: &str) -> anyhow::Result<()> {
-        self.0.rename_label(id, name)
+    fn send_message(&self, outgoing: &mail::Outgoing) -> anyhow::Result<()> {
+        self.0.send_message(outgoing)
     }
-    fn delete_label(&self, id: &str) -> anyhow::Result<()> {
-        self.0.delete_label(id)
+    fn send_saved_with_copy(&self, id: &str) -> anyhow::Result<mail::SentCopy> {
+        use std::sync::atomic::Ordering;
+        self.1.sends.fetch_add(1, Ordering::SeqCst);
+        if self.1.unanswered.load(Ordering::SeqCst) {
+            return Err(anyhow::anyhow!("connection reset").context(mail::MayHaveArrived));
+        }
+        self.0.send_saved_with_copy(id)
     }
-    fn add_label(&self, id: &str, label_id: &str) -> anyhow::Result<()> {
-        self.0.add_label(id, label_id)
+    fn send_with_copy(
+        &self,
+        draft: Option<&str>,
+        outgoing: &mail::Outgoing,
+    ) -> anyhow::Result<mail::SentCopy> {
+        self.0.send_with_copy(draft, outgoing)
     }
-    fn remove_label(&self, id: &str, label_id: &str) -> anyhow::Result<()> {
-        self.0.remove_label(id, label_id)
+    fn retry_sent_copies(&self) -> Option<mail::SentCopy> {
+        self.1
+            .retried
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        *self.1.filed.lock().unwrap()
     }
-    fn relabel(&self, id: &str, add: &[&str], remove: &[&str]) -> anyhow::Result<()> {
-        self.0.relabel(id, add, remove)
-    }
-    fn counts(&self, label_ids: &[String]) -> HashMap<String, (u32, u32)> {
-        self.0.counts(label_ids)
-    }
-    fn count_clock(&self) -> Option<&nimbra_core::listing::CountClock> {
-        self.0.count_clock()
-    }
-    fn unread_elsewhere(&self) -> anyhow::Result<u32> {
-        self.0.unread_elsewhere()
+    fn role_folders(&self) -> Vec<(mail::Role, mail::Label)> {
+        self.1.roles.lock().unwrap().clone()
     }
 }
 
@@ -2708,16 +2788,38 @@ fn reply_waiting_to_go(
     (account, draft)
 }
 
-/// The keys of t1's messages, as its conversation shows them.
+/// The keys of t1's messages, as its conversation shows them (a reply on its way, which
+/// has none, by its Message-ID).
 fn shown_in_t1(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
     nimbra.read_with(cx, |n, _| {
         let row = n.row_of("t1", &n.account_id).expect("t1 is listed");
         n.mails[row]
             .messages()
             .into_iter()
-            .map(|m| m.header.key)
+            .map(|m| {
+                if m.header.key.is_empty() {
+                    m.header.message_id
+                } else {
+                    m.header.key
+                }
+            })
             .collect()
     })
+}
+
+/// Whether a reply on its way shows among `shown` (`shown_in_t1`).
+fn on_its_way(shown: &[String]) -> bool {
+    shown.iter().any(|k| k.starts_with("on-its-way:"))
+}
+
+/// Takes `draft`'s message out of t1 on the server, as a provider that files the message
+/// sent elsewhere than its draft was.
+fn without_draft(fake: &Fake, draft: &str) {
+    let in_t1 = format!(":{draft}");
+    fake.messages
+        .lock()
+        .unwrap()
+        .retain(|m| !m.id.ends_with(&in_t1));
 }
 
 #[test]
@@ -2739,6 +2841,26 @@ fn a_reply_s_own_draft_does_not_show_in_its_conversation_while_it_waits_to_go() 
 }
 
 #[test]
+fn a_reply_shows_in_its_conversation_from_send_and_goes_again_on_undo() {
+    let fake = Fake::new("me@example.com");
+    fake.add_message("t1", "m1", &["INBOX"], 1_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let (account, _) = reply_waiting_to_go(&fake, &nimbra, cx);
+    let shown = shown_in_t1(&nimbra, cx);
+    assert!(on_its_way(&shown), "shown from Send: {shown:?}");
+    // Read again meanwhile, it stays.
+    nimbra.update(cx, |n, cx| n.load_body("t1".into(), account, cx));
+    cx.run_until_parked();
+    let shown = shown_in_t1(&nimbra, cx);
+    assert!(on_its_way(&shown), "{shown:?}");
+    nimbra.update(cx, |nimbra, cx| nimbra.undo(cx));
+    cx.run_until_parked();
+    let shown = shown_in_t1(&nimbra, cx);
+    assert_eq!(shown, ["m1"], "taken back");
+}
+
+#[test]
 fn a_reply_s_conversation_shows_the_message_as_it_went_once_it_is_sent() {
     let fake = Fake::new("me@example.com");
     fake.add_message("t1", "m1", &["INBOX"], 1_000);
@@ -2752,6 +2874,110 @@ fn a_reply_s_conversation_shows_the_message_as_it_went_once_it_is_sent() {
     assert_eq!(sent(&fake).len(), 1);
     let shown = shown_in_t1(&nimbra, cx);
     assert!(shown.contains(&draft), "the sent message shows: {shown:?}");
+    assert_eq!(
+        shown.len(),
+        2,
+        "in place of the one shown from Send: {shown:?}"
+    );
+    assert!(!on_its_way(&shown), "{shown:?}");
+    // Nor is it kept on this Mac: only this run shows it.
+    nimbra.read_with(cx, |n, _| {
+        let row = n.row_of("t1", &n.account_id).expect("t1 is listed");
+        assert!(matches!(
+            super::outgoing::kept_row(&n.mails[row].row),
+            std::borrow::Cow::Borrowed(_)
+        ));
+    });
+}
+
+#[test]
+fn a_reply_sent_gives_way_to_its_copy_from_the_address_it_went_from() {
+    // Microsoft says nothing of the account's own copies: the one listed in the
+    // conversation is known by its From.
+    let fake = Fake::new("me@example.com");
+    fake.add_message("t1", "m1", &["INBOX"], 1_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let (_, draft) = reply_waiting_to_go(&fake, &nimbra, cx);
+    without_draft(&fake, &draft);
+    fake.add_message("t1", "me", &["INBOX"], 2_000);
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    assert_eq!(sent(&fake).len(), 1);
+    assert_eq!(shown_in_t1(&nimbra, cx), ["m1", "me"]);
+}
+
+#[test]
+fn a_reply_whose_copy_is_never_listed_in_its_conversation_goes_after_a_while() {
+    let fake = Fake::new("me@example.com");
+    fake.add_message("t1", "m1", &["INBOX"], 1_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let (_, draft) = reply_waiting_to_go(&fake, &nimbra, cx);
+    without_draft(&fake, &draft);
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    assert_eq!(sent(&fake).len(), 1);
+    let shown = shown_in_t1(&nimbra, cx);
+    assert!(
+        on_its_way(&shown),
+        "sent, until its copy is listed: {shown:?}"
+    );
+    // Shown, it is never kept on this Mac.
+    nimbra.read_with(cx, |n, _| {
+        let row = n.row_of("t1", &n.account_id).expect("t1 is listed");
+        let kept = super::outgoing::kept_row(&n.mails[row].row);
+        let kept: Vec<String> = kept.messages().into_iter().map(|m| m.header.key).collect();
+        assert_eq!(kept, ["m1"]);
+    });
+    wait(cx, super::outgoing::ON_ITS_WAY_FOR);
+    assert_eq!(shown_in_t1(&nimbra, cx), ["m1"]);
+}
+
+#[test]
+fn a_reply_that_is_not_sent_goes_from_its_conversation() {
+    let fake = Fake::new("me@example.com");
+    fake.add_message("t1", "m1", &["INBOX"], 1_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    reply_waiting_to_go(&fake, &nimbra, cx);
+    assert!(on_its_way(&shown_in_t1(&nimbra, cx)));
+    // Its draft deleted elsewhere: the server refuses it, and it comes back to be sent again.
+    fake.drafts.lock().unwrap().clear();
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    assert!(sent(&fake).is_empty());
+    assert!(
+        nimbra.read_with(cx, |n, _| n.compose.is_some()),
+        "back to be sent again"
+    );
+    let shown = shown_in_t1(&nimbra, cx);
+    assert!(
+        shown.contains(&"m1".to_string()) && !on_its_way(&shown),
+        "{shown:?}"
+    );
+}
+
+#[test]
+fn a_reply_left_waiting_offline_goes_from_its_conversation() {
+    let fake = Fake::new("me@example.com");
+    fake.add_message("t1", "m1", &["INBOX"], 1_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    reply_waiting_to_go(&fake, &nimbra, cx);
+    fake.offline
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    assert!(sent(&fake).is_empty());
+    assert_eq!(nimbra.read_with(cx, |n, _| n.queue.len()), 1, "it waits");
+    // It goes out with the outbox, which says nothing of it to the conversation: it shows
+    // once its own copy is read, as any other message.
+    let shown = shown_in_t1(&nimbra, cx);
+    assert!(
+        shown.contains(&"m1".to_string()) && !on_its_way(&shown),
+        "{shown:?}"
+    );
 }
 
 #[test]
@@ -2773,6 +2999,44 @@ fn a_drafts_count_still_holding_a_sent_reply_s_draft_is_asked_again_and_cleared(
     wait(cx, Duration::from_secs(7));
     let drafts = nimbra.read_with(cx, |n, _| n.counts.get("DRAFT").copied());
     assert_eq!(drafts, Some((0, 0)), "asked again once Gmail caught up");
+}
+
+#[test]
+fn with_conversations_off_deleting_a_draft_in_drafts_deletes_it() {
+    let fake = Fake::new("me@example.com");
+    let now = chrono::Utc::now().timestamp_millis();
+    // A reply being written in t1: its draft is a message of the conversation, listed in
+    // Drafts on its own once conversations are off.
+    fake.add_message("t1", "m1", &["INBOX"], now - 120_000);
+    fake.add_message("t1", "d1", &["DRAFT"], now - 60_000);
+    let reply = mail::Outgoing {
+        to: "m1@example.com".into(),
+        subject: "Re: Subject t1".into(),
+        reply: Some(mail::ReplyTo {
+            thread_id: "t1".into(),
+            message_id: "<m1@example.com>".into(),
+            references: Vec::new(),
+        }),
+        ..Default::default()
+    };
+    mail::Provider::save_draft(&*fake, None, &reply).expect("saved");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    nimbra.update(cx, |n, cx| n.set_conversations(false, cx));
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Drafts, cx));
+    wait(cx, Duration::from_secs(1));
+    let row = mail::message_row_id("t1", "d1");
+    nimbra.update(cx, |n, cx| {
+        n.selected = n.row_of(&row, &n.account_id.clone()).expect("listed");
+        n.remove_selected(mail::Change::Trash, cx);
+    });
+    cx.run_until_parked();
+    // Once Undo is over, the draft is deleted from the server, not left in Drafts.
+    wait(cx, Duration::from_secs(10));
+    assert!(
+        fake.drafts.lock().unwrap().is_empty(),
+        "the draft is deleted"
+    );
 }
 
 #[test]
@@ -2950,6 +3214,7 @@ fn trash_from_pending(nimbra: &mut Nimbra) -> Vec<Mail> {
         false,
         |_| false,
         |m| m.account.clone().unwrap_or_else(|| shown.clone()),
+        |_| true,
     );
     trash
 }
@@ -3532,6 +3797,34 @@ fn an_untouched_reply_gives_way_to_another_without_draft_saved_or_undo() {
 }
 
 #[test]
+fn with_compose_in_window_on_new_messages_and_replies_open_in_their_own_window() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    nimbra.update(cx, |n, _| n.settings.compose_in_window = true);
+    let own = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |n, _| n.compose_host.filter(|_| n.compose_detached))
+    };
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::New, cx));
+    cx.run_until_parked();
+    let first = own(&nimbra, cx).expect("a new message in a window of its own");
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        assert!(n.open_listed(&account, "t2", cx), "t2 is listed");
+    });
+    wait(cx, Duration::from_secs(1));
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    let second = own(&nimbra, cx).expect("a reply in a window of its own");
+    assert_ne!(first, second, "a window of its own each time");
+    let to = nimbra.update(cx, |n, cx| {
+        n.on_desk(Some(second), cx, |n, cx| {
+            n.compose.as_ref().map(|c| c.recipients(Field::To, cx))
+        })
+    });
+    assert_eq!(to.as_deref(), Some("t2@example.com"));
+}
+
+#[test]
 fn cmd_n_in_a_composers_own_window_writes_the_new_message_in_the_main_window() {
     let fake = Fake::new("me@example.com");
     let mut app = gpui::TestAppContext::single();
@@ -3955,5 +4248,476 @@ fn a_long_address_in_to_never_runs_under_reply_and_cc_bcc() {
         "the pill ({:?}) ends before the switch ({:?})",
         pill.right(),
         switch.left()
+    );
+}
+
+#[test]
+fn an_inbox_saved_unchanged_is_not_written_again() {
+    let now = chrono::Utc::now().timestamp_millis();
+    let fake = Fake::new("me@example.com");
+    fake.add(Fake::thread("t1", &["INBOX"], now - 60_000));
+    fake.add(Fake::thread("t2", &["INBOX"], now - 120_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    cx.run_until_parked();
+    let (store, record) = nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.mailbox, View::Inbox);
+        (
+            n.store.clone().expect("its store"),
+            n.record_for(View::Inbox),
+        )
+    });
+    let saved = || {
+        store
+            .load::<Vec<nimbra_core::listing::Row>>(&record)
+            .is_some()
+    };
+    nimbra.update(cx, |n, cx| n.persist(cx));
+    assert!(saved());
+    // Gone from the disk behind its back: a save of the same rows does not write them,
+    // nor does a check that found nothing new.
+    store.remove(&record);
+    nimbra.update(cx, |n, cx| n.persist(cx));
+    nimbra.update(cx, |n, cx| n.refresh(cx));
+    cx.run_until_parked();
+    assert!(!saved(), "nothing changed: not written again");
+    // New mail: written.
+    fake.add(Fake::thread("t3", &["INBOX"], now));
+    fake.changes.lock().unwrap().threads = vec!["t3".to_string()];
+    nimbra.update(cx, |n, cx| n.refresh(cx));
+    cx.run_until_parked();
+    assert!(saved(), "a row came: saved");
+    // Written elsewhere (`refresh_inboxes_saved`), or cleared: saved again next time.
+    store.remove(&record);
+    nimbra.update(cx, |n, cx| {
+        n.inbox_rows_saved = None;
+        n.persist(cx)
+    });
+    assert!(saved());
+}
+
+#[test]
+fn an_inbox_print_tells_its_record_and_what_its_rows_show() {
+    use super::mailbox::rows_print;
+    use nimbra_core::listing::{Earlier, Row, Shared};
+    let print = |row: &Row| rows_print("inbox", std::slice::from_ref(row)).hash;
+    // Empty both ways, but another record (conversations turned off): saved to it.
+    assert_ne!(
+        rows_print("inbox", &[]).hash,
+        rows_print("messages-inbox", &[]).hash
+    );
+    let text = |line: &str| Shared::from(crate::rich::from_text(vec![line.to_string()]));
+    let row = Row {
+        id: Some("t".into()),
+        loaded: true,
+        body: text("Lunch at noon?"),
+        html: Some("<p>Lunch at noon?</p>".into()),
+        earlier: Shared::from(vec![Earlier {
+            blocks: crate::rich::from_text(vec!["Hello".into()]),
+            ..Default::default()
+        }]),
+        ..Default::default()
+    };
+    let before = print(&row);
+    assert_eq!(print(&row.clone()), before, "a copy is the same");
+    // What comes later than the first save: the sender's brand and who the row names.
+    let mut vouched = row.clone();
+    vouched.brand_domain = Some("example.com".into());
+    assert_ne!(print(&vouched), before);
+    let mut cast = row.clone();
+    cast.cast.senders.push(nimbra_core::mail::Person {
+        name: "A".into(),
+        address: "a@example.com".into(),
+    });
+    assert_ne!(print(&cast), before);
+    // Changed in place, to text of the same size: the header (a message moved to the Bin),
+    // the HTML, and a message opened.
+    let mut moved = row.clone();
+    moved.header.bin = Some(nimbra_core::mail::Bin::Trash);
+    assert_ne!(print(&moved), before);
+    let mut html = row.clone();
+    html.html = Some("<p>Lunch at one?!</p>".into());
+    assert_ne!(print(&html), before);
+    let held = rows_print("inbox", std::slice::from_ref(&row));
+    let mut opened = row.clone();
+    opened.earlier[0].expanded = true;
+    assert_ne!(print(&opened), held.hash);
+
+    // Read again as other text of the same size once the old text is let go: never taken
+    // for it, as a print keeps the text it was made from.
+    let mut read = row.clone();
+    let first = rows_print("inbox", std::slice::from_ref(&read));
+    let at = read.body.as_ptr();
+    drop(row);
+    read.body = text("Lunch at one?!");
+    assert_ne!(read.body.as_ptr(), at);
+    assert_ne!(print(&read), first.hash);
+}
+
+#[test]
+fn another_accounts_labels_change_in_its_store_without_reading_it_here() {
+    let (work, home) = (
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    );
+    let travel = mail::Client::create_label(&*home, "Travel").expect("a label");
+    let mut app = gpui::TestAppContext::single();
+    let kept = travel.clone();
+    let (_one, ids, nimbra, cx) = launched_after(&mut app, &[work, home], |ids| {
+        left_on_all_inboxes(&ids[0]);
+        let store = crate::store::Store::open(&ids[1]).expect("its store");
+        let meta = nimbra_core::listing::Meta {
+            account: "me@home.example".to_string(),
+            labels: vec![kept],
+            ..Default::default()
+        };
+        store.save("meta", &meta).expect("its meta");
+    });
+    let trips = mail::Label {
+        name: "Trips".into(),
+        ..travel
+    };
+    nimbra.update(cx, |n, cx| {
+        n.relisted_elsewhere(&ids[1], vec![trips.clone()], cx)
+    });
+    cx.run_until_parked();
+    let store = crate::store::Store::open(&ids[1]).expect("its store");
+    let meta: nimbra_core::listing::Meta = store.load("meta").expect("still kept");
+    // Changed where it is kept: the rest of the record stays.
+    assert_eq!(meta.account, "me@home.example");
+    let names: Vec<_> = meta.labels.iter().map(|l| l.name.as_str()).collect();
+    assert_eq!(names, ["Trips"]);
+
+    // A write of the record still queued: the writer waits for it, not the window, and the
+    // labels are changed in the record as that write leaves it. Read here first, the record
+    // would be read before that write (once the read gave up waiting) and the write lost.
+    let (held, release) = crate::store::Store::temp_held();
+    held.save_soon(
+        "meta",
+        nimbra_core::listing::Meta {
+            account: "queued@home.example".to_string(),
+            ..Default::default()
+        },
+    );
+    nimbra.update(cx, |n, cx| {
+        n.other_stores.insert(ids[1].clone(), held.clone());
+        n.relisted_elsewhere(&ids[1], vec![trips], cx);
+    });
+    release.send(()).expect("the writer held");
+    assert!(crate::store::flush_store(
+        &held,
+        std::time::Instant::now() + Duration::from_secs(5)
+    ));
+    let meta: nimbra_core::listing::Meta = held.load("meta").expect("kept");
+    assert_eq!(meta.account, "queued@home.example");
+    let names: Vec<_> = meta.labels.iter().map(|l| l.name.as_str()).collect();
+    assert_eq!(names, ["Trips"]);
+}
+
+#[test]
+fn a_fill_is_started_off_the_window_and_tended_once_it_runs() {
+    let now = chrono::Utc::now().timestamp_millis();
+    let fake = Fake::new("me@example.com");
+    fake.add(Fake::thread("t1", &["INBOX"], now - 60_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        assert!(n.fill_ready, "a mailbox was checked from the kept mail");
+        assert!(n.fills.contains_key(&account), "started at launch");
+        // Let go (as `refill` does), and tended again: started in the background, once.
+        n.fills.remove(&account);
+        n.tend_fills(cx);
+        n.tend_fills(cx);
+        assert!(
+            !n.fills.contains_key(&account),
+            "not on the window's thread"
+        );
+        assert!(n.fills_starting.contains(&account));
+    });
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        assert!(n.fills.contains_key(&account), "taken in once started");
+        assert!(n.fills_starting.is_empty());
+        assert!(
+            !n.fills[&account].progress().paused,
+            "let go on once taken in: nothing is loading or cooling"
+        );
+        // Started held, so it fetches nothing before the window knows whether it may.
+        let client = n.client_for(Some(&account)).expect("its connection");
+        let db = n.db_of(&account).expect("its store");
+        let held = Nimbra::started_held(
+            nimbra_core::mailstore::Backfill::start,
+            client,
+            db,
+            nimbra_core::mailstore::Pace::default(),
+        )
+        .expect("started");
+        assert!(held.progress().paused, "held until tended");
+        drop(held);
+        // Started while a page loads: still held once taken in.
+        n.loading_more = true;
+        n.fills.remove(&account);
+        n.tend_fills(cx);
+    });
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        assert!(n.fills[&account].progress().paused, "busy: held");
+        n.loading_more = false;
+        n.tend_fills(cx);
+        assert!(!n.fills[&account].progress().paused, "no longer busy");
+    });
+}
+
+/// Signed in to `fake` as an account of its own servers (IMAP), through `Filing`. Its id.
+fn filing_imap<'a>(
+    app: &'a mut gpui::TestAppContext,
+    fake: &Arc<Fake>,
+) -> (
+    OneApp,
+    Arc<Filing>,
+    String,
+    Entity<Nimbra>,
+    &'a mut gpui::VisualTestContext,
+) {
+    let filing = Arc::new(Filing(fake.clone(), Filed::default()));
+    let (one, nimbra, cx) = signed_in_to(app, &fake.email, filing.clone());
+    let id = nimbra.update(cx, |nimbra, _| {
+        let id = nimbra.account_id.clone();
+        let entry = nimbra.settings.accounts.iter_mut().find(|a| a.id == id);
+        entry.expect("the account shown").servers = Some(imap_servers(&fake.email));
+        id
+    });
+    (one, filing, id, nimbra, cx)
+}
+
+#[test]
+fn an_imap_account_files_its_kept_copies_after_a_check_and_when_sent_opens() {
+    use std::sync::atomic::Ordering;
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, filing, id, nimbra, cx) = filing_imap(&mut app, &fake);
+    let retried = || filing.1.retried.load(Ordering::SeqCst);
+    // A mail check that got through files them, then not again for a while.
+    let before = retried();
+    nimbra.update(cx, |nimbra, cx| nimbra.feed_checked(&id, None, cx));
+    cx.run_until_parked();
+    assert_eq!(retried(), before + 1);
+    nimbra.update(cx, |nimbra, cx| nimbra.feed_checked(&id, None, cx));
+    cx.run_until_parked();
+    assert_eq!(retried(), before + 1, "a check soon after leaves them");
+    // Opening Sent files them now: there were none.
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Sent, cx));
+    cx.run_until_parked();
+    assert_eq!(retried(), before + 2);
+    let sent = |cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |nimbra, _| {
+            let rows = nimbra.visible().into_iter();
+            rows.filter_map(|row| nimbra.mails[row].id.clone())
+                .collect::<Vec<_>>()
+        })
+    };
+    assert!(sent(cx).is_empty());
+    // One is filed now (the server's change feed tells of it): Sent, on screen, is listed
+    // again and shows it.
+    fake.add(Fake::thread("t1", &["SENT"], 1_000));
+    fake.changes.lock().unwrap().threads = vec!["t1".to_string()];
+    *filing.1.filed.lock().unwrap() = Some(mail::SentCopy::Confirmed);
+    nimbra.update(cx, |nimbra, cx| nimbra.file_kept_copies(&id, false, cx));
+    cx.run_until_parked();
+    assert_eq!(retried(), before + 3);
+    assert_eq!(sent(cx), ["t1"]);
+}
+
+#[test]
+fn a_scheduled_message_whose_answer_never_came_stays_in_drafts_and_is_not_sent_again() {
+    use std::sync::atomic::Ordering;
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, filing, _id, nimbra, cx) = filing_imap(&mut app, &fake);
+    let outgoing = mail::Outgoing {
+        to: "mira@example.com".into(),
+        subject: "Lunch".into(),
+        body: "See you at noon".into(),
+        ..Default::default()
+    };
+    let draft = mail::Provider::save_draft(&*fake, None, &outgoing).expect("saved");
+    filing.1.unanswered.store(true, Ordering::SeqCst);
+    nimbra.update(cx, |nimbra, cx| {
+        let store = nimbra.store.clone().expect("its store");
+        let item = Scheduled {
+            draft_id: draft.id.clone(),
+            at_ms: chrono::Utc::now().timestamp_millis() - 1_000,
+            subject: "Lunch".into(),
+            account: None,
+        };
+        scheduled::add(&store, item).expect("scheduled");
+        nimbra.read_scheduled(true, cx);
+    });
+    cx.run_until_parked();
+    let told = super::outgoing::maybe_sent_notice("Lunch");
+    let (notice, must_show, left) = nimbra.read_with(cx, |nimbra, _| {
+        let left = scheduled::list(nimbra.store.as_ref().expect("its store"));
+        (nimbra.notice.clone(), nimbra.must_show.clone(), left.len())
+    });
+    assert_eq!(notice, Some(told.clone()));
+    assert_eq!(must_show, Some(told), "said until it is seen");
+    assert_eq!(left, 0, "off the schedule");
+    assert!(
+        fake.drafts.lock().unwrap().contains_key(&draft.id),
+        "in Drafts"
+    );
+    // The server answers again: it is never sent by itself.
+    filing.1.unanswered.store(false, Ordering::SeqCst);
+    wait(cx, Duration::from_secs(45));
+    assert_eq!(filing.1.sends.load(Ordering::SeqCst), 1);
+    assert!(sent(&fake).is_empty());
+}
+
+#[test]
+fn a_sent_message_whose_copy_is_kept_on_this_device_says_so() {
+    let fake = Fake::new("me@example.com");
+    fake.sent_copy_missing
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+    cx.simulate_keystrokes("secondary-enter");
+    let undo = undo_time(&nimbra, cx);
+    wait(cx, undo);
+    assert_eq!(sent(&fake), mira());
+    let notice = nimbra.read_with(cx, |nimbra, _| nimbra.notice.clone());
+    let said =
+        super::outgoing::with_copy_note(t!("sending-sent"), Some(mail::SentCopy::SavedLocally));
+    assert_eq!(notice, Some(said));
+    assert!(notice.is_some_and(|n| n.contains(t!("sending-copy-later").as_ref())));
+}
+
+#[test]
+fn an_imap_account_with_no_sent_folder_says_so_and_offers_to_choose_one() {
+    let fake = Fake::new("me@example.com");
+    fake.sent_copy_missing
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, filing, id, nimbra, cx) = filing_imap(&mut app, &fake);
+    let folder = |role, name: &str| (role, mail::Label::new(name, name));
+    // Its folders are listed, and none does Sent.
+    *filing.1.roles.lock().unwrap() = vec![folder(mail::Role::Trash, "Trash")];
+    let send = |cx: &mut gpui::VisualTestContext| {
+        write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        cx.simulate_keystrokes("secondary-enter");
+        let undo = undo_time(&nimbra, cx);
+        wait(cx, undo);
+        nimbra.read_with(cx, |nimbra, _| {
+            let notice = nimbra.notice.clone();
+            let action = nimbra
+                .notice_action
+                .clone()
+                .filter(|(text, _)| Some(text) == notice.as_ref())
+                .map(|(_, action)| action);
+            (notice, action)
+        })
+    };
+    let said: SharedString =
+        format!("{} {}", t!("sending-sent"), t!("sending-copy-no-sent")).into();
+    assert_eq!(
+        send(cx),
+        (Some(said), Some(NoticeAction::ChooseSent(id.clone())))
+    );
+    // With a Sent folder, the copy is filed when the server allows it, and nothing is asked.
+    *filing.1.roles.lock().unwrap() = vec![folder(mail::Role::Sent, "Sent")];
+    let said =
+        super::outgoing::with_copy_note(t!("sending-sent"), Some(mail::SentCopy::SavedLocally));
+    assert_eq!(send(cx), (Some(said), None));
+}
+
+#[test]
+fn choosing_a_sent_folder_files_the_kept_copies_at_once() {
+    use nimbra_core::mail::Role;
+    use std::sync::atomic::Ordering;
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, filing, id, nimbra, cx) = filing_imap(&mut app, &fake);
+    // Its saved sign-in reads the connection built again for the choice.
+    sign_in_anew(&id, filing.clone());
+    let retried = || filing.1.retried.load(Ordering::SeqCst);
+    // Just tried after a check: the next check leaves them for a while.
+    nimbra.update(cx, |nimbra, cx| nimbra.feed_checked(&id, None, cx));
+    cx.run_until_parked();
+    let before = retried();
+    // Another folder for Archive leaves them.
+    nimbra.update(cx, |n, cx| {
+        n.set_mailbox(&id, Role::Archive, Some("Old mail".into()), cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(retried(), before);
+    // A folder chosen for Sent files them now, on the connection that reads it.
+    nimbra.update(cx, |n, cx| {
+        n.set_mailbox(&id, Role::Sent, Some("Sent mail".into()), cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(retried(), before + 1);
+    nimbra.update(cx, |nimbra, cx| nimbra.feed_checked(&id, None, cx));
+    cx.run_until_parked();
+    assert_eq!(retried(), before + 1, "once");
+}
+
+#[test]
+fn the_welcome_and_add_account_fit_a_narrow_tile() {
+    use gpui::px;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    // The first run: signed out, no account, Add account's cards on the screen.
+    nimbra.update(cx, |n, cx| {
+        n.status = Status::SignedOut;
+        n.mails.clear();
+        n.settings.accounts.clear();
+        n.keep_welcome_choices(cx);
+        cx.notify();
+    });
+    // As a tiling window manager leaves it, down to the narrowest.
+    for width in [1300., 640., 480., 360., 300.] {
+        cx.simulate_resize(gpui::size(crate::ui::to_screen(width), px(800.)));
+        frames(cx, 3);
+        let pane = cx.debug_bounds("status-welcome").expect("the welcome");
+        // Google and Another address (Microsoft only with its client id).
+        let mut cards = 0;
+        for n in 0..3 {
+            let what: &'static str = Box::leak(format!("account-choice-{n}").into_boxed_str());
+            let Some(card) = cx.debug_bounds(what) else {
+                continue;
+            };
+            cards += 1;
+            assert!(
+                card.left() >= pane.left() - px(0.5) && card.right() <= pane.right() + px(0.5),
+                "{width}: {card:?} in {pane:?}"
+            );
+        }
+        assert!(cards >= 2, "{width}: the cards are shown");
+    }
+    // Another address's form, as a sheet over the narrowest window: inside it.
+    nimbra.update(cx, |n, cx| n.open_account_sheet_for_address(cx));
+    frames(cx, 3);
+    let window = cx.update(|window, _| window.viewport_size());
+    let sheet = cx.debug_bounds("account-sheet").expect("the sheet");
+    assert!(
+        sheet.left() >= px(-0.5) && sheet.right() <= window.width + px(0.5),
+        "{sheet:?} in {window:?}"
+    );
+    // Gmail's, with its app password button in the callout: inside the sheet, even where
+    // its words don't fit (they end in "…").
+    cx.simulate_resize(gpui::size(crate::ui::to_screen(240.), px(800.)));
+    nimbra.update(cx, |n, cx| n.open_account_sheet_for_gmail(cx));
+    frames(cx, 3);
+    let sheet = cx.debug_bounds("account-sheet").expect("the sheet");
+    let button = cx
+        .debug_bounds("account-app-password")
+        .expect("Make an app password");
+    assert!(
+        button.left() >= sheet.left() && button.right() <= sheet.right(),
+        "{button:?} in {sheet:?}"
     );
 }

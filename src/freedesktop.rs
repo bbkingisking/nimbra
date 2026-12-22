@@ -10,7 +10,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::sync::mpsc;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
@@ -332,25 +332,55 @@ fn watch_system() {
 
 // ---- Display options ----
 
-static REDUCE_MOTION: AtomicBool = AtomicBool::new(false);
+/// GNOME's Animations switch is off (`enable-animations`).
+static NO_ANIMATIONS: AtomicBool = AtomicBool::new(false);
+/// The portal's own Reduce motion (`org.freedesktop.appearance reduced-motion`, newer
+/// portals and desktops).
+static REDUCED_MOTION: AtomicBool = AtomicBool::new(false);
 static INCREASE_CONTRAST: AtomicBool = AtomicBool::new(false);
+/// GNOME's text scaling factor (Large Text is 125%), in percent.
+static TEXT_SCALE: AtomicU16 = AtomicU16::new(100);
 
-/// The display options as last read from the Settings portal.
+/// The display options as last read from the Settings portal. Linux desktops have no
+/// Reduce Transparency: Nimbra's windows are opaque there.
 pub fn display_options() -> DisplayOptions {
     DisplayOptions {
-        reduce_motion: REDUCE_MOTION.load(Ordering::Relaxed),
+        reduce_motion: NO_ANIMATIONS.load(Ordering::Relaxed)
+            || REDUCED_MOTION.load(Ordering::Relaxed),
         reduce_transparency: false,
         increase_contrast: INCREASE_CONTRAST.load(Ordering::Relaxed),
+        text_scale: followed_text_scale(
+            TEXT_SCALE.load(Ordering::Relaxed),
+            crate::session::wayland(),
+        ),
+        forced_colors: None,
     }
+}
+
+/// The text scale the interface takes from GNOME's factor (`percent`): all of it on
+/// Wayland, none on X11. On X11 (and XWayland, `NIMBRA_X11`) GNOME already folds the
+/// factor into `Xft.dpi`, which GPUI's X11 scale comes from, so Large Text is in the scale
+/// already and applying it again would draw text at 156%.
+fn followed_text_scale(percent: u16, wayland: bool) -> u16 {
+    if wayland { percent } else { 100 }
 }
 
 const SETTINGS: &str = "org.freedesktop.portal.Settings";
 const ANIMATIONS: (&str, &str) = ("org.gnome.desktop.interface", "enable-animations");
+const REDUCED_MOTION_KEY: (&str, &str) = ("org.freedesktop.appearance", "reduced-motion");
 const CONTRAST: (&str, &str) = ("org.freedesktop.appearance", "contrast");
+/// Settings › Accessibility › Large Text, or any factor set by hand.
+const TEXT_SCALING: (&str, &str) = ("org.gnome.desktop.interface", "text-scaling-factor");
 /// Which buttons a window's title bar has, and on which side (`csd::set_layout`).
 const BUTTONS: (&str, &str) = ("org.gnome.desktop.wm.preferences", "button-layout");
 /// The settings read and followed.
-const WATCHED: [(&str, &str); 3] = [ANIMATIONS, CONTRAST, BUTTONS];
+const WATCHED: [(&str, &str); 5] = [
+    ANIMATIONS,
+    REDUCED_MOTION_KEY,
+    CONTRAST,
+    TEXT_SCALING,
+    BUTTONS,
+];
 
 /// Reads the display options and the title bar's buttons from the Settings portal, then
 /// follows their changes.
@@ -418,7 +448,20 @@ fn apply_setting(setting: (&str, &str), value: &Variant<'_>) -> bool {
         let Variant::Bool(animations) = value else {
             return false;
         };
-        REDUCE_MOTION.swap(!animations, Ordering::Relaxed) != !animations
+        NO_ANIMATIONS.swap(!animations, Ordering::Relaxed) != !animations
+    } else if setting == REDUCED_MOTION_KEY {
+        // 1: reduced motion.
+        let Variant::U32(motion) = value else {
+            return false;
+        };
+        let reduced = *motion == 1;
+        REDUCED_MOTION.swap(reduced, Ordering::Relaxed) != reduced
+    } else if setting == TEXT_SCALING {
+        let Variant::F64(factor) = value else {
+            return false;
+        };
+        let percent = crate::integration::text_scale_percent(*factor);
+        TEXT_SCALE.swap(percent, Ordering::Relaxed) != percent
     } else if setting == BUTTONS {
         let Variant::Str(layout) = value else {
             return false;
@@ -752,5 +795,29 @@ mod tests {
         assert!(!apply_setting(CONTRAST, &Variant::U32(0)));
         assert!(apply_setting(CONTRAST, &Variant::U32(1)));
         assert!(display_options().increase_contrast);
+        // The portal's own Reduce motion, whatever GNOME's Animations say.
+        assert!(apply_setting(REDUCED_MOTION_KEY, &Variant::U32(1)));
+        assert!(display_options().reduce_motion);
+        assert!(apply_setting(REDUCED_MOTION_KEY, &Variant::U32(0)));
+        assert!(!display_options().reduce_motion);
+        // Large Text, and a factor set by hand, kept within what is followed.
+        let large = Variant::Variant(Box::new(Variant::F64(1.25)));
+        let read = || TEXT_SCALE.load(Ordering::Relaxed);
+        assert!(apply_setting(TEXT_SCALING, &large));
+        assert_eq!(read(), 125);
+        assert!(apply_setting(TEXT_SCALING, &Variant::F64(4.)));
+        assert_eq!(read(), 300);
+        assert!(apply_setting(TEXT_SCALING, &Variant::F64(1.)));
+        assert_eq!(read(), 100);
+        assert!(!apply_setting(TEXT_SCALING, &Variant::U32(2)));
+    }
+
+    #[test]
+    fn gnome_text_scaling_applies_on_wayland_only() {
+        // Wayland: GPUI's scale knows nothing of it, so the interface follows it.
+        assert_eq!(followed_text_scale(125, true), 125);
+        // X11: Xft.dpi already carries it; following it too would apply it twice.
+        assert_eq!(followed_text_scale(125, false), 100);
+        assert_eq!(followed_text_scale(100, false), 100);
     }
 }

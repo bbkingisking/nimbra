@@ -39,3 +39,8 @@ queue-footer-cancel = Peru pysäyttää sen, mitä on jäljellä.
 queue-footer-undo = Kumoa peruu kaikki { $n }.
 queue-ago-now = juuri nyt
 queue-ago-minutes = { $n } min sitten
+
+queue-item-waiting-a11y = Odottaa
+queue-item-sending-a11y = Käynnissä
+queue-item-done-a11y = Valmis
+queue-item-failed-a11y = Epäonnistui

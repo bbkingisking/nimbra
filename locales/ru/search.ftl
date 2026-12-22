@@ -61,3 +61,15 @@ search-hint-account = Аккаунт
 search-hint-close = Закрыть
 search-trash-and-spam = Корзина и спам
 search-trash-and-spam-tip = Искать также в корзине и спаме
+
+# For screen readers: the search panel and its field, its list of results, and how many
+# conversations it lists, said as it changes.
+search-a11y = Искать в почте
+search-results-a11y = Результаты
+search-count-a11y =
+    { $n ->
+        [one] Найдена { $n } цепочка
+        [few] Найдено { $n } цепочки
+        [many] Найдено { $n } цепочек
+       *[other] Найдено { $n } цепочки
+    }

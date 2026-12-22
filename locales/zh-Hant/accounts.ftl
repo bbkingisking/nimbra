@@ -173,3 +173,9 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = 使用 { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = 信任此憑證
+accounts-incoming-port-a11y = 埠，收件（IMAP）
+accounts-outgoing-port-a11y = 埠，寄件（SMTP）
+accounts-incoming-security-a11y = 安全性，收件（IMAP）
+accounts-outgoing-security-a11y = 安全性，寄件（SMTP）
+accounts-outgoing-user-name-a11y = 使用者名稱，寄件（SMTP）
+accounts-outgoing-password-a11y = 密碼，寄件（SMTP）

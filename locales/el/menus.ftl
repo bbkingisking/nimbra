@@ -126,3 +126,13 @@ palette-hint-close = Κλείσιμο
 menu-message-view-source = Προβολή πηγαίου κώδικα
 palette-view-source = Προβολή πηγαίου κώδικα
 palette-copy-source = Αντιγραφή πηγαίου κώδικα
+
+# For screen readers: the command palette, its list of rows, and how many rows the words
+# found, said as it changes.
+palette-a11y = Παλέτα εντολών
+palette-results-a11y = Αποτελέσματα
+palette-count-a11y =
+    { $n ->
+        [one] { $n } αποτέλεσμα
+       *[other] { $n } αποτελέσματα
+    }

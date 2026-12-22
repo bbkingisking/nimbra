@@ -3,9 +3,32 @@
 //! answered for, and what they did lately.
 
 use super::*;
+use crate::a11y::{live_of, spoken_join, spoken_lines, spoken_sentences};
 use crate::mcp::access::{self, Access, Entry, Level, Outcome};
 use crate::mcp::connect::{self, App as ConnectApp};
 use crate::mcp::local::Files;
+use gpui::Role;
+
+/// A row with no control (an empty list, what an action said, an activity entry), read by
+/// a screen reader as text: `label`, with `description` after it. `role` is `Label`, or
+/// `Status` for words that change as something happens.
+fn spoken_row(
+    id: impl Into<gpui::ElementId>,
+    role: Role,
+    label: impl Into<SharedString>,
+    description: impl Into<SharedString>,
+    row: AnyElement,
+) -> AnyElement {
+    let description: SharedString = description.into();
+    div()
+        .id(id)
+        .role(role)
+        .when_some(live_of(role), |d, live| d.aria_live(live))
+        .aria_label(label)
+        .when(!description.is_empty(), |d| d.aria_description(description))
+        .child(row)
+        .into_any_element()
+}
 
 /// The levels in the order the choice shows them.
 const LEVELS: [Level; 5] = [
@@ -58,7 +81,13 @@ impl SettingsWindow {
             return vec![group(
                 t,
                 None,
-                vec![row(t, &t!("settings-assistants-loading"), "", div())],
+                vec![spoken_row(
+                    "mcp-loading",
+                    Role::Status,
+                    t!("settings-assistants-loading"),
+                    "",
+                    row(t, &t!("settings-assistants-loading"), "", div()),
+                )],
             )];
         };
         if self.activity_page {
@@ -79,14 +108,25 @@ impl SettingsWindow {
                 )
                 .label(),
                 &t!("settings-assistants-on-detail"),
-                switch(t, on)
-                    .id("mcp-on")
+                switch(t, "mcp-on", on)
+                    .aria_label(t!("settings-assistants-on"))
+                    .aria_description(t!("settings-assistants-on-detail"))
                     .stop(self.stops.get("mcp-on", cx).round(10.5), t)
                     .on_click(cx.listener(|this, _, _, cx| this.turn_assistants(cx))),
             )],
         )];
         if let Some(said) = &state.said {
-            out.push(group(t, None, vec![row(t, said, "", div())]));
+            out.push(group(
+                t,
+                None,
+                vec![spoken_row(
+                    "mcp-said",
+                    Role::Status,
+                    said.clone(),
+                    "",
+                    row(t, said, "", div()),
+                )],
+            ));
         }
         if !on {
             out.push(self.assistant_facts(t));
@@ -124,7 +164,15 @@ impl SettingsWindow {
                 cx,
                 move |this, i, cx| this.set_level(id.clone(), LEVELS[i], cx),
             );
-            rows.push(stacked_row(t, &email, &level_detail(level), choice));
+            // Named for a screen reader by its account: the choice has the row's width.
+            let detail = level_detail(level);
+            let choice = div()
+                .id(("mcp-level-group", index))
+                .role(Role::Group)
+                .aria_label(email.clone())
+                .aria_description(detail.clone())
+                .child(choice);
+            rows.push(stacked_row(t, &email, &detail, choice));
         }
         let title = setting!(
             Assistants,
@@ -388,8 +436,15 @@ impl SettingsWindow {
         now.dedup();
         let mut rows = Vec::new();
         if !now.is_empty() {
+            let names = now.join(", ");
             rows.push(
                 div()
+                    // "Using Nimbra now", the assistants' names after it.
+                    .id("mcp-live")
+                    .role(Role::Status)
+                    .aria_live(gpui::Live::Polite)
+                    .aria_label(t!("settings-assistants-live"))
+                    .aria_description(names)
                     .flex()
                     .flex_wrap()
                     .items_center()
@@ -470,7 +525,7 @@ impl SettingsWindow {
                                 .when(on, |d| d.bg(tone))
                                 .when(!on, |d| d.border_1().border_color(tone)),
                         )
-                        .child(meta(status, if on { tone } else { t.text3 })),
+                        .child(meta(status.clone(), if on { tone } else { t.text3 })),
                 )
                 .into_any_element();
             let detail = if on {
@@ -496,6 +551,19 @@ impl SettingsWindow {
                 )
             }
             .id(id)
+            // Connect or Disconnect, the app and its state in the description.
+            .role(Role::Button)
+            .aria_label(if on {
+                t!("settings-assistants-disconnect")
+            } else {
+                t!("settings-assistants-connect")
+            })
+            .when(speaking(), |d| {
+                d.aria_description(spoken_sentences([
+                    spoken_join([name, status.as_ref()]).as_str(),
+                    detail.as_ref(),
+                ]))
+            })
             .press_soft()
             .on_click(cx.listener(move |this, _, _, cx| this.connect_app(app, !on, cx)));
             rows.push(row_with(t, label, &detail, control));
@@ -580,6 +648,11 @@ impl SettingsWindow {
                         None,
                     )
                     .id(("mcp-forget", i))
+                    .role(Role::Button)
+                    .aria_label(t!("settings-assistants-forget"))
+                    .when(speaking(), |d| {
+                        d.aria_description(spoken_join([name.as_ref(), detail.as_ref()]))
+                    })
                     .stop(self.stops.get(("mcp-forget", i), cx), t)
                     .press_soft()
                     .on_click(cx.listener(move |_, _, _, cx| {
@@ -628,7 +701,13 @@ impl SettingsWindow {
             return group(
                 t,
                 Some(&title),
-                vec![row(t, &t!("settings-assistants-no-activity"), "", div())],
+                vec![spoken_row(
+                    "mcp-no-activity",
+                    Role::Label,
+                    t!("settings-assistants-no-activity"),
+                    "",
+                    row(t, &t!("settings-assistants-no-activity"), "", div()),
+                )],
             );
         }
         let hover = t.hover;
@@ -641,6 +720,10 @@ impl SettingsWindow {
         rows.push(
             div()
                 .id("mcp-activity-all")
+                // A button to the page with all of it, how many as its value.
+                .role(Role::Button)
+                .aria_label(t!("settings-assistants-activity-all"))
+                .aria_value(log.len().to_string())
                 .stop(self.stops.get("mcp-activity-all", cx), t)
                 .cursor_pointer()
                 .hover(move |s| s.bg(hover))
@@ -686,9 +769,17 @@ impl SettingsWindow {
                 None,
             )
             .id("mcp-clear")
+            .role(Role::Button)
+            .aria_label(if armed {
+                t!("settings-assistants-clear-armed")
+            } else {
+                t!("settings-assistants-clear-button")
+            })
+            .aria_description(t!("settings-assistants-clear-detail"))
             .stop(self.stops.get("mcp-clear", cx), t)
             .press_soft()
             .when(armed, |d| d.text_color(t.rose))
+            .aria_disabled(log.is_empty())
             .when(log.is_empty(), |d| d.opacity(0.4).cursor_default())
             .on_click(cx.listener(move |this, _, _, cx| {
                 if this.assistants.as_ref().is_none_or(|s| s.log.is_empty()) {
@@ -704,7 +795,13 @@ impl SettingsWindow {
             group(
                 t,
                 None,
-                vec![row(t, &t!("settings-assistants-no-activity"), "", div())],
+                vec![spoken_row(
+                    "mcp-no-activity",
+                    Role::Label,
+                    t!("settings-assistants-no-activity"),
+                    "",
+                    row(t, &t!("settings-assistants-no-activity"), "", div()),
+                )],
             )
         } else {
             group(
@@ -736,8 +833,12 @@ impl SettingsWindow {
     /// What assistants can and can't do, plainly.
     fn assistant_facts(&self, t: &Theme) -> AnyElement {
         // As Privacy & Security draws its facts: an accent icon, a heading, then the fact.
-        let fact = |name: &str, title: SharedString, text: SharedString| {
+        let fact = |name: &'static str, title: SharedString, text: SharedString| {
             div()
+                .id(format!("mcp-fact-{name}"))
+                .role(Role::Label)
+                .aria_label(title.clone())
+                .aria_description(text.clone())
                 .flex()
                 .gap(dp(12.))
                 .px(dp(16.))
@@ -808,7 +909,14 @@ fn command_row(
     id: &'static str,
     copy: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
+    let command = command.unwrap_or_default();
     div()
+        // A group named by the assistant, what to do as its description; the command and
+        // Copy inside it.
+        .id((id, 0usize))
+        .role(Role::Group)
+        .aria_label(label.to_string())
+        .aria_description(detail.to_string())
         .flex()
         .flex_col()
         .gap(dp(10.))
@@ -852,7 +960,10 @@ fn command_row(
                         )))
                         .text_size(dp(12.))
                         .text_color(t.text2)
-                        .child(command.unwrap_or_default()),
+                        .id((id, 1usize))
+                        .role(Role::Label)
+                        .aria_label(command.clone())
+                        .child(command),
                 )
                 .child(
                     button(
@@ -862,6 +973,9 @@ fn command_row(
                         None,
                     )
                     .id(id)
+                    .role(Role::Button)
+                    .aria_label(t!("settings-assistants-copy"))
+                    .aria_description(label.to_string())
                     .press_soft()
                     .on_click(copy),
                 ),
@@ -888,15 +1002,37 @@ fn activity_row(t: &Theme, entry: &Entry, full: bool) -> AnyElement {
     let outcome = match entry.outcome {
         Outcome::Done => None,
         Outcome::Refused => Some((t!("settings-assistants-was-refused"), t.text3)),
-        Outcome::Failed => Some((t!("settings-assistants-failed"), t.rose)),
+        Outcome::Failed => Some((t!("settings-assistants-failed"), t.error)),
     };
-    row(
-        t,
-        &what,
-        &detail,
-        div()
-            .flex_none()
-            .children(outcome.map(|(word, color)| meta(word, color))),
+    // One entry for a screen reader: what was done, then the account, when, and how it
+    // ended when it didn't go through.
+    // (Its own punctuation, not the row's " · ": built only while a screen reader listens.)
+    let said = if speaking() {
+        let when = crate::when::millis(entry.at_ms, crate::when::LONG);
+        let mut said = spoken_join([entry.account.as_str(), when.as_str()]);
+        if full && !touched.is_empty() {
+            said = spoken_sentences([said, spoken_lines(&touched)]);
+        }
+        if let Some((word, _)) = &outcome {
+            said = spoken_sentences([said.as_str(), word.as_ref()]);
+        }
+        said.into()
+    } else {
+        SharedString::default()
+    };
+    spoken_row(
+        format!("mcp-entry-{}-{}-{}", entry.at_ms, entry.client, entry.tool),
+        Role::Label,
+        what.clone(),
+        said,
+        row(
+            t,
+            &what,
+            &detail,
+            div()
+                .flex_none()
+                .children(outcome.map(|(word, color)| meta(word, color))),
+        ),
     )
 }
 
@@ -927,6 +1063,7 @@ fn did(name: &str, tool: &str) -> String {
         "list_threads" => t!("settings-assistants-did-list", name = name),
         "search_threads" => t!("settings-assistants-did-search", name = name),
         "read_thread" => t!("settings-assistants-did-read", name = name),
+        "get_open" => t!("settings-assistants-did-open", name = name),
         "list_attachments" | "get_attachment" => {
             t!("settings-assistants-did-attachments", name = name)
         }

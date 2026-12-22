@@ -18,6 +18,7 @@ sidebar-offline-detail = Změny se uchovají a odešlou, až bude připojení zp
 
 sidebar-search = Hledat v poště
 sidebar-clear-search = Vymazat hledání
+sidebar-tree-a11y = Schránky
 
 ## Section titles, drawn in capitals
 

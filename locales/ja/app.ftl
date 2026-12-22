@@ -60,6 +60,7 @@ app-list-changed = その間にリストが変わったため、何も実行さ�
 # { $whose } is the account’s address.
 app-other-sign-in-expired = { $whose }のサインインの有効期限が切れました。そのアカウントに切り替えて、もう一度接続してください。
 app-another-sign-in-expired = 別のアカウントのサインインの有効期限が切れました。そのアカウントに切り替えて、もう一度接続してください。
+app-portable-unguarded = Nimbraはこのドライブ上のフォルダーをあなた専用にできませんでした。このPCを使うほかの人も、開いたり変更したりできます。
 app-microsoft-expired = Microsoftのサインインの有効期限が切れました。続けるには、もう一度サインインしてください。
 app-password-refused = サーバーがこのアカウントのパスワードを受け付けなくなりました。続けるには、もう一度サインインしてください。
 app-token-refused = サーバーがこのアカウントのAPIトークンを受け付けなくなりました。続けるには、もう一度サインインしてください。
@@ -254,3 +255,8 @@ app-cooldown-now = 再試行中…
 # The notification when that starts.
 app-cooldown-title = 同期を一時停止しました
 app-cooldown-body = { $account } がメールサービスの上限に達しました。Nimbraは { $time } 後に自動的に再試行します。
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = 会話

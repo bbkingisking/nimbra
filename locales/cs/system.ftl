@@ -93,7 +93,7 @@ system-login-item-save-failed = Položku pro přihlášení nešlo uložit.
 system-mail-app-not-installed = Nimbra není pro toto prostředí nainstalovaná.
 system-mail-app-failed = Nimbru nešlo nastavit jako výchozí poštovní aplikaci.
 
-# Windows: what the taskbar button's badge says to a screen reader; $n is the unread count.
+# Windows: what the taskbar button's badge says to a screen reader; macOS: the menu bar icon's tooltip, under Nimbra. $n is the unread count.
 system-taskbar-unread = Nepřečtené: { $n }
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.

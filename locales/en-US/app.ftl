@@ -61,6 +61,8 @@ app-list-changed = The list changed meanwhile, so nothing was done.
 # { $whose } is the account’s address.
 app-other-sign-in-expired = The sign-in for { $whose } expired. Switch to it to connect again.
 app-another-sign-in-expired = The sign-in for another account expired. Switch to it to connect again.
+# Windows: a portable copy on a drive with no access lists (FAT, exFAT), shown once.
+app-portable-unguarded = Nimbra couldn’t keep its folders on this drive private to you. Other people who use this PC can open and change them.
 app-microsoft-expired = Your Microsoft sign-in expired. Sign in again to continue.
 app-password-refused = The server stopped taking this account’s password. Sign in again to continue.
 app-token-refused = The server stopped taking this account’s API token. Sign in again to continue.
@@ -270,3 +272,8 @@ app-cooldown-now = Retrying…
 # The notification when that starts.
 app-cooldown-title = Sync paused
 app-cooldown-body = { $account } reached its mail service's limit. Nimbra retries by itself in { $time }.
+
+## For screen readers: the main window's panes.
+
+# The list of conversations beside the sidebar.
+app-list-a11y = Conversations

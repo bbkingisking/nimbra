@@ -241,3 +241,9 @@ reading-source-truncated = 表示を軽快に保つため、最初の 256 KB の
 reading-source-too-large = このメッセージは 10 MB を超えるため、クリップボードにコピーしませんでした。「ソースを保存」を使ってください。
 reading-source-copied = ソースをコピーしました
 reading-source-saved = { $name } を保存しました
+
+## For screen readers (VoiceOver, Narrator, Orca)
+
+reading-message-a11y = { $sender } からのメッセージ、{ $when }
+reading-attachments-a11y = 添付ファイル
+reading-labels-a11y = ラベル

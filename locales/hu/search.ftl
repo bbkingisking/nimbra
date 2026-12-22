@@ -57,3 +57,13 @@ search-hint-account = Fiók
 search-hint-close = Bezárás
 search-trash-and-spam = Kuka és spam
 search-trash-and-spam-tip = Keresés a kukában és a spamben is
+
+# For screen readers: the search panel and its field, its list of results, and how many
+# conversations it lists, said as it changes.
+search-a11y = Keresés a levelekben
+search-results-a11y = Találatok
+search-count-a11y =
+    { $n ->
+        [one] { $n } beszélgetés található
+       *[other] { $n } beszélgetés található
+    }

@@ -78,3 +78,27 @@ pub fn ns_window(window: &gpui::Window) -> Option<*mut AnyObject> {
     let found: *mut AnyObject = unsafe { msg_send![view, window] };
     (!found.is_null()).then_some(found)
 }
+
+/// The start of an accessibility id that makes the window's node with that id host the
+/// native view with the same `accessibilityIdentifier` (`NATIVE_VIEW_ID_PREFIX` in Nimbra's
+/// GPUI patch, gpui_platform_macos): VoiceOver finds the view's content at that node.
+const NATIVE_VIEW_ID_PREFIX: &str = "native-view:";
+
+/// Gives `view` an identifier of its own (`kind` and a number) and returns it, for the
+/// element the view shows in to take as its `accessibility_id`: the view's content (a web
+/// view's page) is then in the window's accessibility tree there, where VoiceOver reads it.
+///
+/// # Safety
+/// Main thread only, with a live NSView.
+pub unsafe fn name_for_a11y(view: *mut AnyObject, kind: &str) -> gpui::SharedString {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    let id = format!(
+        "{NATIVE_VIEW_ID_PREFIX}{kind}-{}",
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    );
+    let string = objc2_foundation::NSString::from_str(&id);
+    // SAFETY: a live view on the main thread, as the caller promises.
+    let () = unsafe { msg_send![view, setAccessibilityIdentifier: &*string] };
+    id.into()
+}

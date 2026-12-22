@@ -93,7 +93,7 @@ system-login-item-save-failed = Impossible d’enregistrer l’élément d’ouv
 system-mail-app-not-installed = Nimbra n’est pas installé pour ce bureau.
 system-mail-app-failed = Impossible de définir Nimbra comme app de messagerie par défaut.
 
-# Windows: what the taskbar button's badge says to a screen reader; $n is the unread count.
+# Windows: what the taskbar button's badge says to a screen reader; macOS: the menu bar icon's tooltip, under Nimbra. $n is the unread count.
 system-taskbar-unread = { $n ->
         [one] { $n } non lu
        *[other] { $n } non lus

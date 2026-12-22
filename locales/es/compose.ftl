@@ -147,3 +147,19 @@ compose-answer-reply = Responder
 compose-answer-reply-all = Responder a todos
 compose-answer-forward = Reenviar
 compose-answer-tip = Responder, responder a todos o reenviar
+
+# Said only to screen readers: the message's text field, the formatting toolbar, the
+# button that takes a recipient off ({ $address } is their address), the list of attached
+# files, the list of address suggestions, and the signature's and the quoted message's
+# parts of the editor.
+compose-body-a11y = Mensaje
+compose-toolbar-a11y = Formato
+compose-remove-recipient-a11y = Quitar { $address }
+compose-attachments-a11y = Adjuntos
+compose-suggestions-a11y = Sugerencias
+compose-signature-a11y = Firma
+compose-quoted-a11y = Mensaje citado
+# Said to a screen reader as the address suggestions' highlighted one changes: the person's
+# name and address (or the address alone), and its place in the list.
+compose-suggestion-a11y = { $name }, { $address }, { $position } de { $count }
+compose-suggestion-address-a11y = { $address }, { $position } de { $count }

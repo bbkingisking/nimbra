@@ -10,6 +10,7 @@
 
 mod editor;
 mod frames;
+mod gpu;
 pub mod keys;
 mod loader;
 mod sandbox;
@@ -76,6 +77,17 @@ fn context() -> Option<&'static glib::MainContext> {
     CONTEXT
         .get_or_init(|| {
             let fns = fns()?;
+            // The GPU WebKit draws on, where there is a choice (`gpu`): asked here, after
+            // the platform has asked the display server for its own.
+            let device = gpu::for_webkit().map(|device| {
+                let path = |path: &std::path::Path| {
+                    std::ffi::CString::new(path.as_os_str().as_encoded_bytes()).ok()
+                };
+                (
+                    device.primary.as_deref().and_then(path),
+                    path(&device.render),
+                )
+            });
             let context = glib::MainContext::new();
             let (started, start) = std::sync::mpsc::channel();
             let own = context.clone();
@@ -85,9 +97,15 @@ fn context() -> Option<&'static glib::MainContext> {
                     // Its own context, the thread's default before WebKit's first call: WebKit
                     // runs its loop on the context it finds there.
                     let _ = own.with_thread_default(|| {
-                        // SAFETY: `HOST` lives for the program; WebKit's thread, as the glue
-                        // asks.
-                        let ok = unsafe { (fns.nimbra_wpe_init)(&HOST) } != 0;
+                        let (primary, render) = device.unwrap_or_default();
+                        let pointer = |path: &Option<std::ffi::CString>| {
+                            path.as_ref().map_or(std::ptr::null(), |path| path.as_ptr())
+                        };
+                        // SAFETY: `HOST` lives for the program, the paths for the call (the
+                        // glue copies them); WebKit's thread, as the glue asks.
+                        let ok = unsafe {
+                            (fns.nimbra_wpe_init)(&HOST, pointer(&primary), pointer(&render))
+                        } != 0;
                         let _ = started.send(ok);
                         if ok {
                             glib::MainLoop::new(Some(&own), false).run();
@@ -126,6 +144,9 @@ enum Event {
     ImReset(u64),
     /// The spelling suggestions of a right-click in the editor, before its `Menu`.
     Guesses(u64, Vec<String>),
+    /// The view's page went on (or, with a web process gone, off) the accessibility bus
+    /// under its node (`a11y`): its window draws again, without its copy of the text.
+    Plugged(u64),
 }
 
 static EVENTS: OnceLock<UnboundedSender<Event>> = OnceLock::new();
@@ -246,6 +267,13 @@ fn handle(batch: Vec<Event>, cx: &mut gpui::App) {
                 Some(html) => gpui::ClipboardItem::new_html(text, html),
                 None => gpui::ClipboardItem::new_string(text),
             }),
+            Event::Plugged(id) => {
+                if let Some(view) = shared(id)
+                    && !redraw.contains(&view.window)
+                {
+                    redraw.push(view.window);
+                }
+            }
             Event::Ipc(..)
             | Event::Caret(..)
             | Event::Editable(..)
@@ -286,6 +314,7 @@ static HOST: loader::Host = loader::Host {
     im_reset: on_im_reset,
     copied_html: on_copied_html,
     guesses: on_guesses,
+    accessible: on_accessible,
 };
 
 /// The scale WebKit draws a page at in a window at `scale`: a whole number of device pixels
@@ -401,6 +430,8 @@ extern "C" fn on_loaded(ctx: *mut c_void) {
 extern "C" fn on_ended(ctx: *mut c_void) {
     // SAFETY: the glue's ctx.
     if let Some(sink) = unsafe { sink(ctx) } {
+        // Its page went with its process; the next one's comes with `on_accessible`.
+        a11y::unplug(sink.id);
         tell(Event::Ended(sink.id));
     }
 }
@@ -519,5 +550,226 @@ extern "C" fn on_guesses(ctx: *mut c_void, words: *const c_char) {
             sink.id,
             words.lines().map(str::to_string).collect(),
         ));
+    }
+}
+
+extern "C" fn on_accessible(ctx: *mut c_void, plug: *const c_char) {
+    // SAFETY: the glue's ctx.
+    if let (Some(sink), Some(plug)) = (unsafe { sink(ctx) }, text(plug))
+        && a11y::plug(sink.id, &plug)
+    {
+        tell(Event::Plugged(sink.id));
+    }
+}
+
+/// Screen readers in the web views (Orca, through AT-SPI). WPE WebKit's web process puts
+/// each page on the accessibility bus and the glue hands over where (`on_accessible`); the
+/// page is listed as the last child of the view's node in the window's tree (the element
+/// with `accessibility_id(a11y_id(id))`), through the patched accesskit_unix, which also
+/// tells the page that node is its parent. Orca then reads, and follows the caret in, the
+/// page itself: the email's Original view, and the message being written, typed into
+/// through the app as any key is. Without a screen reader nothing is walked or sent: the
+/// adapter only acts while one listens.
+///
+/// When the view's node gives up its own copy of the text (`host`): only once the page is
+/// known to be reachable, not as soon as WebKit binds it. Binding says only where the page
+/// will be; it comes with no screen reader at all, and a page may never reach the bus's
+/// listeners. So the node takes the page's author id as soon as it is bound (that is how
+/// the adapter finds it), and keeps its copy until the page has answered the adapter's
+/// `Embedded` call (`accesskit_unix::embedded_child_answered`): that call goes out only
+/// while AT-SPI is on, a screen reader listening, so an answer means the page is on the bus
+/// under the node and something reads it. A screen reader started after Nimbra turns AT-SPI
+/// on, the call goes out then, and the copy goes once the page answers. Where no answer
+/// comes (a web process that hangs, AT-SPI off again, the node gone) the copy stays or
+/// comes back.
+pub mod a11y {
+    use std::collections::HashSet;
+    use std::sync::{Mutex, PoisonError};
+
+    static PLUGGED: Mutex<Option<HashSet<u64>>> = Mutex::new(None);
+
+    /// The `accessibility_id` of the node view `id`'s page goes under.
+    pub fn a11y_id(id: u64) -> gpui::SharedString {
+        format!("nimbra-web-{id}").into()
+    }
+
+    /// Whether WebKit has bound view `id`'s page: it is put under the view's node.
+    pub fn plugged(id: u64) -> bool {
+        let plugged = PLUGGED.lock().unwrap_or_else(PoisonError::into_inner);
+        plugged.as_ref().is_some_and(|ids| ids.contains(&id))
+    }
+
+    /// View `id`'s node once its page is bound: the `accessibility_id` it takes, and whether
+    /// the page is read there (it answered on the bus), so the node holds no copy of its
+    /// text. `None` while unbound.
+    pub fn host(id: u64) -> Option<(gpui::SharedString, bool)> {
+        let author = a11y_id(id);
+        let answered = plugged(id) && accesskit_unix::embedded_child_answered(&author);
+        host_of(plugged(id), answered, author)
+    }
+
+    /// `host`'s rule: bound, the node takes the author id; read in place only once the
+    /// page answered.
+    fn host_of(
+        bound: bool,
+        answered: bool,
+        author: gpui::SharedString,
+    ) -> Option<(gpui::SharedString, bool)> {
+        bound.then_some((author, answered))
+    }
+
+    /// The view an author id is (`a11y_id`'s inverse).
+    fn view_of(author: &str) -> Option<u64> {
+        author.strip_prefix("nimbra-web-")?.parse().ok()
+    }
+
+    /// Puts view `id`'s page, `<bus name>:<object path>` as WebKit says it, under its node;
+    /// whether it was not there before.
+    pub(super) fn plug(id: u64, plug: &str) -> bool {
+        let Some((bus, path)) = split(plug) else {
+            return false;
+        };
+        // The view is drawn again when its page answers, or no longer is answered, so its
+        // node drops or takes back its copy (`host`).
+        static OBSERVING: std::sync::Once = std::sync::Once::new();
+        OBSERVING.call_once(|| {
+            accesskit_unix::on_embedded_child_answered(|author| {
+                if let Some(id) = view_of(author) {
+                    super::tell(super::Event::Plugged(id));
+                }
+            })
+        });
+        accesskit_unix::set_embedded_child(&a11y_id(id), Some((bus, path)));
+        let mut plugged = PLUGGED.lock().unwrap_or_else(PoisonError::into_inner);
+        plugged.get_or_insert_with(HashSet::new).insert(id)
+    }
+
+    /// Takes view `id`'s page out (its view or web process gone); whether it was there.
+    pub(super) fn unplug(id: u64) -> bool {
+        let was = {
+            let mut plugged = PLUGGED.lock().unwrap_or_else(PoisonError::into_inner);
+            plugged.as_mut().is_some_and(|ids| ids.remove(&id))
+        };
+        if was {
+            accesskit_unix::set_embedded_child(&a11y_id(id), None);
+        }
+        was
+    }
+
+    /// WebKit's plug id, `<bus name>:<object path>`, split; `None` for anything WebKit
+    /// doesn't say. The page is embedded from whatever this names, so it takes only the two
+    /// names WebKit's web process has on the accessibility bus: its unique name (`:1.42`),
+    /// or the one a sandboxed web process owns, `<app id>.Sandboxed.WebProcess-<id>` with
+    /// our own app id; and a valid object path. Never another app's object.
+    fn split(plug: &str) -> Option<(&str, &str)> {
+        let at = plug.find(":/")?;
+        let (bus, path) = (&plug[..at], &plug[at + 1..]);
+        (webkits_bus_name(bus) && object_path(path) && path != "/").then_some((bus, path))
+    }
+
+    /// A unique bus name (`:1.42`), or our sandboxed web process's.
+    fn webkits_bus_name(bus: &str) -> bool {
+        let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+        if let Some(unique) = bus.strip_prefix(':') {
+            return unique
+                .split_once('.')
+                .is_some_and(|(a, b)| digits(a) && digits(b));
+        }
+        let sandboxed = format!("{}.Sandboxed.WebProcess-", crate::freedesktop::APP_ID);
+        bus.strip_prefix(sandboxed.as_str()).is_some_and(|id| {
+            !id.is_empty()
+                && bus.len() <= 255
+                && id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+        })
+    }
+
+    /// D-Bus's object path: `/`, or `/`-separated non-empty parts of `[A-Za-z0-9_]`.
+    fn object_path(path: &str) -> bool {
+        path == "/"
+            || path.strip_prefix('/').is_some_and(|rest| {
+                rest.split('/').all(|part| {
+                    !part.is_empty() && part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+                })
+            })
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::{a11y_id, host_of, split, view_of};
+
+        #[test]
+        fn a_bound_page_is_read_in_place_only_once_it_answered() {
+            let author = a11y_id(7);
+            // Unbound: the node is the app's, with its copy.
+            assert_eq!(host_of(false, false, author.clone()), None);
+            // Bound (no screen reader yet, or the page not on the bus): the node takes the
+            // page's author id, for the adapter to find it, and keeps its copy.
+            assert_eq!(
+                host_of(true, false, author.clone()),
+                Some((author.clone(), false))
+            );
+            // Answered: read there, the copy goes.
+            assert_eq!(host_of(true, true, author.clone()), Some((author, true)));
+            // An author id back to its view, and nothing else.
+            assert_eq!(view_of(&a11y_id(42)), Some(42));
+            assert_eq!(view_of("compose-body"), None);
+            assert_eq!(view_of("nimbra-web-x"), None);
+        }
+
+        #[test]
+        fn splits_webkits_plug_id() {
+            assert_eq!(
+                split("com.riangle.nimbra.Sandboxed.WebProcess-1a2b:/org/a11y/webkit/accessible/7"),
+                Some((
+                    "com.riangle.nimbra.Sandboxed.WebProcess-1a2b",
+                    "/org/a11y/webkit/accessible/7"
+                ))
+            );
+            assert_eq!(
+                split(":1.42:/org/a11y/webkit/accessible/root"),
+                Some((":1.42", "/org/a11y/webkit/accessible/root"))
+            );
+            assert_eq!(split("no-path"), None);
+            assert_eq!(split(":/"), None);
+            assert_eq!(split("bus:/"), None);
+        }
+
+        #[test]
+        fn takes_only_webkits_own_bus_names_and_valid_paths() {
+            let path = ":/org/a11y/webkit/accessible/7";
+            // Another app's well-known name, or anyone's, is never embedded.
+            for bus in [
+                "org.a11y.atspi.Registry",
+                "org.gnome.Shell",
+                "org.other.app.Sandboxed.WebProcess-1",
+                "com.riangle.nimbra",
+                "com.riangle.nimbra.Sandboxed.WebProcess-",
+                "com.riangle.nimbra.Sandboxed.WebProcess-1.2",
+                "xcom.riangle.nimbra.Sandboxed.WebProcess-1",
+                ":1",
+                ":1.",
+                ":a.b",
+                ":1.42.3",
+            ] {
+                assert_eq!(split(&format!("{bus}{path}")), None, "{bus}");
+            }
+            // Paths D-Bus would refuse.
+            for bad in [
+                ":1.42:/org//a11y",
+                ":1.42:/org/a11y/",
+                ":1.42:/org/a11y-x",
+                ":1.42:/org/a11y.x",
+                ":1.42:/org/a11y x",
+                ":1.42:/",
+            ] {
+                assert_eq!(split(bad), None, "{bad}");
+            }
+            assert_eq!(
+                split(":1.42:/org/a11y/webkit/accessible/root_1"),
+                Some((":1.42", "/org/a11y/webkit/accessible/root_1"))
+            );
+        }
     }
 }

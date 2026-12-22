@@ -39,3 +39,8 @@ queue-footer-cancel = «Скасувати» зупинить те, що лиш�
 queue-footer-undo = «Повернути» скасує всі ({ $n }).
 queue-ago-now = щойно
 queue-ago-minutes = { $n } хв тому
+
+queue-item-waiting-a11y = Чекає
+queue-item-sending-a11y = Виконується
+queue-item-done-a11y = Готово
+queue-item-failed-a11y = Помилка

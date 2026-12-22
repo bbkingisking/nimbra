@@ -6,6 +6,10 @@ sending-sending = Po dërgohet…
 sending-sent = Mesazhi u dërgua.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = U dërgua “{ $subject }”, që ishte në pritje.
+sending-copy-later = Nimbra ruan një kopje dhe e vendos te Të dërguarat kur serveri e lejon.
+sending-copy-unconfirmed = Nimbra nuk mundi të kontrollonte nëse Të dërguarat kanë një kopje.
+sending-copy-no-sent = Kjo llogari nuk ka dosje Të dërguarat, ndaj Nimbra ruan një kopje. Zgjidhni një te Preferencat › Llogaritë dhe Nimbra e vendos atje.
+sending-choose-sent = Zgjidh dosjen Të dërguarat
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = Bashkëngjitjet ende po zhvendosen te llogaria që zgjodhët. Provoni përsëri pas pak.

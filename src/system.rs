@@ -1,20 +1,24 @@
 //! Small system integrations: the unread count on the app's icon, the display options,
 //! opening at login, and (on Linux) opening a link.
 
+/// The number on the Dock icon and beside the menu bar icon: nothing for zero, and at most
+/// 9999+.
+#[cfg(target_os = "macos")]
+pub fn badge_label(count: u32) -> String {
+    match count {
+        0 => String::new(),
+        10_000.. => "9999+".to_string(),
+        n => n.to_string(),
+    }
+}
+
 /// Shows `count` on the Dock icon, or nothing for zero.
 #[cfg(target_os = "macos")]
 pub fn set_badge(count: u32) {
     use objc2::runtime::AnyObject;
     use objc2::{class, msg_send};
 
-    let label = if count == 0 {
-        String::new()
-    } else if count > 9999 {
-        "9999+".to_string()
-    } else {
-        count.to_string()
-    };
-    let Ok(label) = std::ffi::CString::new(label) else {
+    let Ok(label) = std::ffi::CString::new(badge_label(count)) else {
         return;
     };
     // SAFETY: called on the main thread; the dock tile and the string are live AppKit

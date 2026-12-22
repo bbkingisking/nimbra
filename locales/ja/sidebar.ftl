@@ -18,6 +18,7 @@ sidebar-offline-detail = 変更は保存され、接続が戻ると送信され�
 
 sidebar-search = メールを検索
 sidebar-clear-search = 検索を消去
+sidebar-tree-a11y = メールボックス
 
 ## Section titles, drawn in capitals
 

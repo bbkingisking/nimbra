@@ -94,18 +94,29 @@ impl Nimbra {
         if self.certificate_of(&account).is_none() && !protection.any() {
             return Vec::new();
         }
-        let switch = |id: &'static str, glyph: &str, on: bool, tooltip: SharedString| {
-            icon_button(t, glyph)
-                .id(id)
-                .press(t)
-                .when(on, |d| d.bg(t.selected))
-                .tooltip(tip(t.dark, tooltip, ""))
-        };
+        // A switch for a screen reader, named by what it does ("Sign"), on or off as its
+        // state; the tooltip says it in words for the eye.
+        let switch =
+            |id: &'static str, glyph: &str, on: bool, name: SharedString, tooltip: SharedString| {
+                icon_button(t, glyph)
+                    .id(id)
+                    .role(gpui::Role::Switch)
+                    .aria_label(name)
+                    .aria_toggled(if on {
+                        gpui::Toggled::True
+                    } else {
+                        gpui::Toggled::False
+                    })
+                    .press(t)
+                    .when(on, |d| d.bg(t.selected))
+                    .tooltip(tip(t.dark, tooltip, ""))
+            };
         vec![
             switch(
                 "compose-sign",
                 "badge-check",
                 protection.sign,
+                t!("compose-smime-sign"),
                 if protection.sign {
                     t!("compose-smime-signed")
                 } else {
@@ -118,6 +129,7 @@ impl Nimbra {
                 "compose-encrypt",
                 "lock",
                 protection.encrypt,
+                t!("compose-smime-encrypt"),
                 if protection.encrypt {
                     t!("compose-smime-encrypted")
                 } else {
@@ -188,6 +200,10 @@ pub(super) fn security_seal(t: &Theme, security: &Security, index: usize) -> Opt
     Some(
         gpui::div()
             .id(("smime", index))
+            // What the seal means, and whose certificate, for a screen reader.
+            .role(gpui::Role::Image)
+            .aria_label(shown.label.clone())
+            .aria_description(crate::a11y::spoken_lines(&shown.detail))
             .flex()
             .flex_none()
             .items_center()
@@ -273,5 +289,14 @@ pub(super) fn described(certificate: &Certificate) -> String {
 
 /// A locked message's body: it is encrypted, and why it does not open here.
 pub(super) fn locked_note(t: &Theme) -> gpui::AnyElement {
-    crate::ui::warning_callout(t, &t!("reading-smime-locked-detail"), None)
+    gpui::div()
+        .id("smime-locked")
+        .role(gpui::Role::Paragraph)
+        .aria_label(t!("reading-smime-locked-detail"))
+        .child(crate::ui::warning_callout(
+            t,
+            &t!("reading-smime-locked-detail"),
+            None,
+        ))
+        .into_any_element()
 }

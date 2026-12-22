@@ -35,6 +35,7 @@ actions-menu-checking = Nimbra { $version }を確認中…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = 閉じる
+actions-notice-in-palette-a11y = { $action } はコマンドパレット ({ $key }) にもあります。
 actions-menu-undo = 取り消す
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -76,6 +77,8 @@ actions-menu-delete-folder = フォルダを削除…
 actions-menu-new-label-inside = 中に新規ラベル…
 actions-menu-delete-label = ラベルを削除…
 actions-menu-delete-tag = タグを削除…
+actions-menu-move-up = 上へ移動
+actions-menu-move-down = 下へ移動
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = サイドバーに表示
@@ -217,3 +220,12 @@ actions-menu-send-now = 今すぐ送信
 
 actions-menu-view-source = ソースを表示
 actions-menu-appearance = 外観
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = 会話の操作
+actions-menu-mailbox-a11y = メールボックスのアクション
+actions-menu-label-a11y = ラベルのアクション
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = 前の月
+actions-snooze-next-month-a11y = 次の月

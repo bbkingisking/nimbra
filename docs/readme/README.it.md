@@ -59,16 +59,18 @@
 
 ## Funzioni
 
-- **Veloce per natura.** Rust nativo disegnato sulla GPU, niente Electron. Si apre direttamente sulla tua posta.
-- **Un tasto per tutto.** `E` fatto, `H` posticipa, `R` rispondi, `/` cerca, e `⌘K` trova qualsiasi azione.
-- **Tutti gli account in un’unica casella.** Gmail, Microsoft, IMAP e JMAP, con un’unica ricerca su tutti.
-- **Spazi.** Raggruppa i tuoi account in Lavoro, Personale e altri, ognuno con la sua posta in arrivo, la sua ricerca e il suo menu Da, e passa dall’uno all’altro con uno swipe o un tasto.
-- **Posta in arrivo divisa.** Principale, Aggiornamenti, Promozioni e Social di Gmail, ognuna con il proprio conteggio.
-- **Posticipa e promemoria,** annulla invio e invia più tardi, su ogni account.
-- **La tua posta resta sul tuo computer,** cifrata, e funziona offline.
-- **Funziona con il tuo assistente.** Claude, Cursor o qualsiasi app MCP, negli account che autorizzi.
+- **Veloce per natura.** Rust nativo sulla GPU, niente Electron.
+- **Un tasto per tutto.** `E` fatto, `H` posticipa, `R` rispondi, `⌘K` ogni azione.
+- **Tutti gli account, una casella.** Gmail, Microsoft, IMAP e JMAP, una ricerca.
+- **[Spazi](https://nimbra.me/spaces).** Lavoro, Personale e altri, ognuno con la sua posta in arrivo.
+- **Posta divisa.** Principale, Aggiornamenti, Promozioni, Social, con conteggio.
+- **Posticipa e promemoria,** annulla invio e invia più tardi.
+- **Privata.** La tua posta resta sul tuo computer, cifrata, anche offline.
+- **[Scrittura con l’IA](https://nimbra.me/ai).** Con il modello che scegli, spenta finché non vuoi.
+- **[Assistenti](https://nimbra.me/assistants).** Claude, Cursor o app MCP, negli account che autorizzi.
 - **Chiaro e scuro,** con le email scurite di conseguenza.
 - **Parla la tua lingua,** quella del tuo sistema.
+- **[Accessibile a tutti](https://nimbra.me/accessibility).** Screen reader e tastiera, ovunque.
 
 [Tutto ciò che fa](../../docs/guide.md#features)
 

@@ -159,10 +159,16 @@ pub fn open_distance(count: usize) -> f32 {
     n * BUTTON_W + (n - 1.).max(0.) * BUTTON_GAP + CONTENT_GAP + EDGE_INSET
 }
 
-/// Past this, a full swipe runs the outermost action: about 60% of the row, and always well
-/// past the open row.
+/// The most a full swipe ever needs, however wide the row: on a wide list (no Split Inbox,
+/// a full-screen window) 60% of the row is far too long a swipe.
+pub const FULL_SWIPE_MAX: f32 = 300.;
+
+/// Past this, a full swipe runs the outermost action: about 60% of the row, at most
+/// `FULL_SWIPE_MAX`, and always well past the open row.
 pub fn full_threshold(width: f32, count: usize) -> f32 {
-    (width * 0.6).max(open_distance(count) + 48.)
+    (width * 0.6)
+        .min(FULL_SWIPE_MAX)
+        .max(open_distance(count) + 48.)
 }
 
 /// The buttons share what is out: at full width 72 and 6 apart; less out, narrower and
@@ -573,8 +579,11 @@ mod tests {
         assert_eq!(open_distance(1), 72. + 12.);
         assert_eq!(open_distance(2), 72. * 2. + 6. + 12.);
         // 60% of a wide row; well past the open row on a narrow one.
-        assert_eq!(full_threshold(600., 2), 360.);
+        assert_eq!(full_threshold(450., 2), 270.);
         assert_eq!(full_threshold(300., 2), open_distance(2) + 48.);
+        // A wide row (no Split Inbox, full screen) needs no longer a swipe than that.
+        assert_eq!(full_threshold(1400., 2), FULL_SWIPE_MAX);
+        assert_eq!(full_threshold(1400., 1), FULL_SWIPE_MAX);
         assert_eq!(button_size(150., 2), (72., 6.));
         let (w, gap) = button_size(30., 2);
         assert!((w * 2. + gap - 30.).abs() < 0.01 && gap == w / 8.);

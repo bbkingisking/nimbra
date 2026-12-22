@@ -36,6 +36,7 @@ actions-menu-checking = Po kontrollohet Nimbra { $version }…
 
 # Notices and the Undo pill.
 actions-menu-dismiss = Hiq
+actions-notice-in-palette-a11y = { $action } gjendet edhe te paleta e komandave, { $key }.
 actions-menu-undo = Zhbëj
 actions-menu-undo-key = { -mod }Z
 # In the Undo pill once a message went.
@@ -77,6 +78,8 @@ actions-menu-delete-folder = Fshi dosjen…
 actions-menu-new-label-inside = Etiketë e re brenda…
 actions-menu-delete-label = Fshi etiketën…
 actions-menu-delete-tag = Fshi shenjën…
+actions-menu-move-up = Ngrije lart
+actions-menu-move-down = Ule poshtë
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Shfaq në shiritin anësor
@@ -221,3 +224,12 @@ actions-menu-send-now = Dërgo tani
 
 actions-menu-view-source = Shfaq burimin
 actions-menu-appearance = Pamja
+
+# For screen readers: the names of menus that have no button of their own (a row's
+# right-click menu, a mailbox's, a label's).
+actions-menu-conversation-a11y = Veprimet e bisedës
+actions-menu-mailbox-a11y = Veprime për kutinë
+actions-menu-label-a11y = Veprime për etiketën
+# For screen readers: the arrows beside the month in the Snooze and Send later calendar.
+actions-snooze-previous-month-a11y = Muaji i mëparshëm
+actions-snooze-next-month-a11y = Muaji tjetër

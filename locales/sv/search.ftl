@@ -57,3 +57,13 @@ search-hint-account = Konto
 search-hint-close = Stäng
 search-trash-and-spam = Papperskorg och skräppost
 search-trash-and-spam-tip = Sök även i papperskorgen och skräpposten
+
+# For screen readers: the search panel and its field, its list of results, and how many
+# conversations it lists, said as it changes.
+search-a11y = Sök i e-post
+search-results-a11y = Resultat
+search-count-a11y =
+    { $n ->
+        [one] { $n } konversation hittades
+       *[other] { $n } konversationer hittades
+    }

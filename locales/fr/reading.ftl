@@ -250,3 +250,9 @@ reading-source-truncated = Affichage des 256 premiers Ko pour garder l’interfa
 reading-source-too-large = Ce message dépasse 10 Mo et n’a pas été copié dans le presse-papiers. Utilisez Enregistrer la source.
 reading-source-copied = Source copiée
 reading-source-saved = Enregistré : { $name }
+
+## For screen readers (VoiceOver, Narrator, Orca)
+
+reading-message-a11y = Message de { $sender }, { $when }
+reading-attachments-a11y = Pièces jointes
+reading-labels-a11y = Libellés

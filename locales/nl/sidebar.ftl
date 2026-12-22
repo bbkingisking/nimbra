@@ -22,6 +22,7 @@ sidebar-offline-detail = Wijzigingen worden bewaard en verstuurd zodra de verbin
 
 sidebar-search = Zoek in e-mail
 sidebar-clear-search = Wis zoekopdracht
+sidebar-tree-a11y = Postbussen
 
 ## Section titles, drawn in capitals
 

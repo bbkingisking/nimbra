@@ -126,3 +126,13 @@ palette-hint-close = Stäng
 menu-message-view-source = Visa källkod
 palette-view-source = Visa källkod
 palette-copy-source = Kopiera källkod
+
+# For screen readers: the command palette, its list of rows, and how many rows the words
+# found, said as it changes.
+palette-a11y = Kommandopalett
+palette-results-a11y = Resultat
+palette-count-a11y =
+    { $n ->
+        [one] { $n } träff
+       *[other] { $n } träffar
+    }

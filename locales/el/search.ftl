@@ -57,3 +57,13 @@ search-hint-account = Λογαριασμός
 search-hint-close = Κλείσιμο
 search-trash-and-spam = Κάδος και ανεπιθύμητα
 search-trash-and-spam-tip = Αναζήτηση και στον κάδο και στα ανεπιθύμητα
+
+# For screen readers: the search panel and its field, its list of results, and how many
+# conversations it lists, said as it changes.
+search-a11y = Αναζήτηση αλληλογραφίας
+search-results-a11y = Αποτελέσματα
+search-count-a11y =
+    { $n ->
+        [one] Βρέθηκε { $n } συζήτηση
+       *[other] Βρέθηκαν { $n } συζητήσεις
+    }

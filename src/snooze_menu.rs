@@ -610,10 +610,12 @@ impl SnoozeMenu {
             Mode::List => match key {
                 "escape" => self.dismiss(window, cx),
                 "down" | "tab" if !(key == "tab" && shift) => {
+                    crate::ui::set_keyboard_focus(true);
                     self.sel = (self.sel + 1) % self.rows();
                     cx.notify();
                 }
                 "up" | "tab" => {
+                    crate::ui::set_keyboard_focus(true);
                     self.sel = (self.sel + self.rows() - 1) % self.rows();
                     cx.notify();
                 }
@@ -679,6 +681,11 @@ impl SnoozeMenu {
             let lit = index == self.sel;
             div()
                 .id(("snooze-row", index))
+                .role(gpui::Role::MenuItem)
+                .aria_position_in_set(index + 1)
+                .aria_size_of_set(self.rows())
+                // The row the keys are on is said as focused (the menu has the keyboard).
+                .when(lit, |d| d.aria_active_descendant())
                 .flex()
                 .flex_none()
                 .items_center()
@@ -688,8 +695,12 @@ impl SnoozeMenu {
                 .rounded(dp(8.))
                 .cursor_pointer()
                 .when(lit, |d| d.bg(hover))
+                // Where the keys are, once they moved it: the list's edge.
+                .when(lit && crate::ui::keyboard_focus(), |d| {
+                    d.relative().child(crate::ui::focus_edge(t, 8.))
+                })
                 .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                    if *hovered && this.sel != index {
+                    if *hovered && (crate::ui::set_keyboard_focus(false) || this.sel != index) {
                         this.sel = index;
                         cx.notify();
                     }
@@ -707,6 +718,8 @@ impl SnoozeMenu {
         let times = self.choices.iter().enumerate().map(|(index, c)| {
             let picked = c.clone();
             row(index)
+                .aria_label(c.label.clone())
+                .aria_description(c.hint.clone())
                 .child(icon(c.icon, 16., t.violet))
                 .child(div().flex_1().child(c.label.clone()))
                 .child(meta(c.hint.clone(), t.text3))
@@ -748,6 +761,7 @@ impl SnoozeMenu {
             .child(divider())
             .child(
                 row(pick_date)
+                    .aria_label(t!("snooze-menu-pick-date"))
                     .child(icon("calendar", 16., t.text2))
                     .child(div().flex_1().child(t!("snooze-menu-pick-date")))
                     .child(icon("next", 14., t.text3))
@@ -760,6 +774,13 @@ impl SnoozeMenu {
             .when(self.purpose.has_switch(), |d| {
                 d.child(divider()).child(
                     row(alert_row)
+                        .role(gpui::Role::MenuItemCheckBox)
+                        .aria_label(t!("snooze-menu-no-reply"))
+                        .aria_toggled(if on {
+                            gpui::Toggled::True
+                        } else {
+                            gpui::Toggled::False
+                        })
                         .child(icon("bell", 16., t.amber))
                         .child(div().flex_1().child(t!("snooze-menu-no-reply")))
                         .child(switch)
@@ -768,7 +789,16 @@ impl SnoozeMenu {
             })
     }
 
-    fn month(&self, first: NaiveDate, hours: bool, t: &Theme, cx: &mut Context<Self>) -> Div {
+    /// `listening`: a screen reader is on (`Window::is_a11y_active`), so the days' whole
+    /// dates are formatted for it.
+    fn month(
+        &self,
+        first: NaiveDate,
+        hours: bool,
+        listening: bool,
+        t: &Theme,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let time = self.time;
         let today = Local::now().date_naive();
         let (hover, selected) = (t.hover, t.selected);
@@ -782,12 +812,21 @@ impl SnoozeMenu {
         let can_go_back = self.can_go_back(first);
         // The keyboard's ring: on the stop it is on, once a key has moved it.
         let on = |stop: Stop| self.ring && self.stop == stop;
+        // Where the keys are, said as focused while the menu has the keyboard.
+        let here = |stop: Stop| self.stop == stop;
         let (accent, clear) = (t.violet, gpui::transparent_black());
         let ring = move |lit: bool| if lit { accent } else { clear };
         let cursor = self.cursor(first);
         let nav = |id: &'static str, name: &'static str, enabled: bool, stop: Stop| {
             div()
                 .id(id)
+                .a11y_button(if stop == Stop::Prev {
+                    t!("actions-snooze-previous-month-a11y")
+                } else {
+                    t!("actions-snooze-next-month-a11y")
+                })
+                .when(here(stop), |d| d.aria_active_descendant())
+                .when(!enabled, |d| d.aria_disabled(true))
                 .border_1()
                 .border_color(ring(on(stop)))
                 .flex()
@@ -810,6 +849,15 @@ impl SnoozeMenu {
             let picked_day = date == self.day;
             let mut cell = div()
                 .id(("snooze-day", i as usize))
+                .role(gpui::Role::Button)
+                // The whole date, formatted only while a screen reader listens.
+                .when(listening, |d| {
+                    d.aria_label(crate::when::day(date, crate::when::FULL_WEEKDAY_DAY_MONTH))
+                })
+                .aria_selected(picked_day)
+                .when(here(Stop::Grid) && date == cursor, |d| {
+                    d.aria_active_descendant()
+                })
                 .flex()
                 .flex_none()
                 .items_center()
@@ -922,7 +970,18 @@ impl SnoozeMenu {
                     }),
                 ),
             )
-            .child(div().flex().flex_wrap().w(dp(7. * CELL)).children(cells))
+            .child(
+                div()
+                    .id("snooze-days")
+                    .role(gpui::Role::Group)
+                    .when(listening, |d| {
+                        d.aria_label(crate::when::day(first, crate::when::MONTH_YEAR))
+                    })
+                    .flex()
+                    .flex_wrap()
+                    .w(dp(7. * CELL))
+                    .children(cells),
+            )
             .child(
                 div()
                     .flex_none()
@@ -935,6 +994,10 @@ impl SnoozeMenu {
             .child(
                 div()
                     .id("snooze-time")
+                    .a11y_button(t!("snooze-menu-time"))
+                    .aria_value(time_text(time))
+                    .aria_expanded(hours)
+                    .when(here(Stop::Time), |d| d.aria_active_descendant())
                     .flex()
                     .flex_none()
                     .items_center()
@@ -980,7 +1043,7 @@ impl SnoozeMenu {
                         })
                         .child(div().flex_1().child(self.typed.clone()))
                         .when(self.typed_bad, |d| {
-                            d.child(meta(t!("snooze-menu-not-a-time"), t.rose))
+                            d.child(meta(t!("snooze-menu-not-a-time"), t.error))
                         }),
                 )
                 .child(
@@ -994,8 +1057,15 @@ impl SnoozeMenu {
                         .children(HOURS.map(|hour| {
                             let chosen = time == (hour, 0);
                             let focused = on(Stop::Hours) && self.chip == hour;
+                            // Formatted once: drawn, and the chip's name for a screen reader.
+                            let shown = crate::when::clock(hour, 0, crate::when::HOUR);
                             div()
                                 .id(("snooze-hour", hour as usize))
+                                .a11y_button(shown.clone())
+                                .aria_selected(chosen)
+                                .when(here(Stop::Hours) && self.chip == hour, |d| {
+                                    d.aria_active_descendant()
+                                })
                                 .flex()
                                 .items_center()
                                 .justify_center()
@@ -1018,7 +1088,7 @@ impl SnoozeMenu {
                                         .border_color(if chosen { t.text } else { accent })
                                         .when(!chosen, |d| d.text_color(t.text))
                                 })
-                                .child(crate::when::clock(hour, 0, crate::when::HOUR))
+                                .child(shown)
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.set_time(first, (hour, 0), window, cx)
                                 }))
@@ -1053,6 +1123,8 @@ impl SnoozeMenu {
                         // A secondary button the Snooze button's size, so the two line up.
                         div()
                             .id("snooze-quick")
+                            .a11y_button(t!("snooze-menu-quick-times"))
+                            .when(here(Stop::Quick), |d| d.aria_active_descendant())
                             .flex()
                             .flex_none()
                             .items_center()
@@ -1090,6 +1162,9 @@ impl SnoozeMenu {
                             .h(dp(FOOT_BUTTON))
                             .py_0()
                             .id("snooze-confirm")
+                            .a11y_button(label.clone())
+                            .when(!ready, |d| d.aria_disabled(true))
+                            .when(here(Stop::Confirm), |d| d.aria_active_descendant())
                             .press_soft()
                             .when(!ready, |d| d.opacity(0.5).cursor_default())
                             .when(ready, |d| {
@@ -1119,10 +1194,18 @@ impl Render for SnoozeMenu {
         let t = Theme::of(self.dark);
         let body = match self.mode {
             Mode::List => self.list(&t, cx),
-            Mode::Calendar(first, hours) => self.month(first, hours, &t, cx),
+            Mode::Calendar(first, hours) => {
+                self.month(first, hours, window.is_a11y_active(), &t, cx)
+            }
         };
         div()
             .id("snooze-menu")
+            // A menu of times, or the calendar as a dialog; named by its title.
+            .role(match self.mode {
+                Mode::List => gpui::Role::Menu,
+                Mode::Calendar(..) => gpui::Role::Dialog,
+            })
+            .aria_label(self.purpose.title())
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                 this.key(event, window, cx)
@@ -1444,12 +1527,14 @@ impl Nimbra {
                 let focus = cx.focus_handle();
                 let t = Theme::of(dark);
                 let typed = cx.new(|cx| {
-                    crate::input::TextInput::new(
+                    let mut input = crate::input::TextInput::new(
                         cx,
                         &t!("snooze-menu-time-placeholder"),
                         t.faint,
                         t.violet,
-                    )
+                    );
+                    input.set_label(t!("snooze-menu-time"));
+                    input
                 });
                 let _typing = cx.subscribe_in(
                     &typed,

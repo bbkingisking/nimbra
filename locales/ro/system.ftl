@@ -93,7 +93,7 @@ system-login-item-save-failed = Elementul de pornire nu a putut fi salvat.
 system-mail-app-not-installed = Nimbra nu este instalată pentru acest desktop.
 system-mail-app-failed = Nimbra nu a putut fi setată ca aplicație de e-mail implicită.
 
-# Windows: what the taskbar button's badge says to a screen reader; $n is the unread count.
+# Windows: what the taskbar button's badge says to a screen reader; macOS: the menu bar icon's tooltip, under Nimbra. $n is the unread count.
 system-taskbar-unread = Necitite: { $n }
 
 # Nimbra › About Nimbra: the paragraph under the version, and the links after it.

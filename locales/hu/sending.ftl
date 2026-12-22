@@ -6,6 +6,10 @@ sending-sending = Küldés…
 sending-sent = Üzenet elküldve.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = Elküldve a várakozó üzenet: „{ $subject }”.
+sending-copy-later = A Nimbra megőriz egy másolatot, és az Elküldött mappába teszi, amint a szerver engedi.
+sending-copy-unconfirmed = A Nimbra nem tudta ellenőrizni, hogy van-e másolat az Elküldött mappában.
+sending-copy-no-sent = Ennek a fióknak nincs Elküldött mappája, ezért a Nimbra megőriz egy másolatot. Válasszon egyet a Beállítások › Fiókok részben, és a Nimbra oda teszi.
+sending-choose-sent = Elküldött mappa kiválasztása
 
 # Send, while the From address is changing and the files are still being moved.
 sending-moving-attachments = A mellékletek még a kiválasztott fiókba kerülnek át. Próbálja újra egy pillanat múlva.
