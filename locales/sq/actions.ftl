@@ -63,6 +63,7 @@ actions-menu-open-link = Hap lidhjen
 actions-menu-copy-link = Kopjo lidhjen
 actions-menu-copy-nimbra-link = Kopjo lidhjen e Nimbra
 actions-link-copied = Lidhja u kopjua
+actions-address-copied = Adresa u kopjua
 
 # The composer's signature menu.
 actions-menu-no-signature = Pa nënshkrim

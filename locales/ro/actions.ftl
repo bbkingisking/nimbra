@@ -64,6 +64,7 @@ actions-menu-open-link = Deschide linkul
 actions-menu-copy-link = Copiază linkul
 actions-menu-copy-nimbra-link = Copiază linkul Nimbra
 actions-link-copied = Link copiat
+actions-address-copied = Adresă copiată
 
 # The composer's signature menu.
 actions-menu-no-signature = Fără semnătură

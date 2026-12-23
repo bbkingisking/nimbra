@@ -387,7 +387,7 @@ fn lines(text: &str) -> String {
 /// styles over the page, and no `<plaintext>` that would swallow the rest of the page.
 /// Tag names can only be written literally, in any letter case, so no parser is needed.
 fn contained(html: &str) -> String {
-    let html = crate::webview::without_links(html);
+    let html = crate::webview::without_loading_tags(html);
     let mut out = String::with_capacity(html.len());
     let bytes = html.as_bytes();
     let mut done = 0;

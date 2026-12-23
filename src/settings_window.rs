@@ -31,6 +31,8 @@ mod notification_setup;
 
 #[path = "settings_backup.rs"]
 mod settings_backup;
+#[path = "settings_openpgp.rs"]
+mod settings_openpgp;
 #[path = "settings_smime.rs"]
 mod settings_smime;
 // Settings › Diagnostics: the report as a page (`super::diagnostics`).
@@ -92,6 +94,7 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-accounts-picture", Tab::Accounts),
     ("settings-remove", Tab::Accounts),
     ("settings-smime", Tab::Accounts),
+    ("settings-openpgp", Tab::Accounts),
     ("settings-appearance", Tab::Appearance),
     ("settings-reading", Tab::Reading),
     ("settings-composing", Tab::Composing),
@@ -292,6 +295,10 @@ pub(super) struct SettingsWindow {
     /// with (`AccountRef::name`), and which account it holds.
     own_name: Entity<TextInput>,
     own_name_for: Option<String>,
+    /// Composing › Addresses: the shown account's Always Bcc (`Settings::always_bcc_of`),
+    /// and which account it holds.
+    always_bcc: Entity<TextInput>,
+    always_bcc_for: Option<String>,
     /// Accounts › an account's page (its pencil): the account, by id.
     editing_account: Option<String>,
     /// Spaces › a card's ×: the Space asking to be deleted, in a dialog.
@@ -464,6 +471,8 @@ pub(super) struct SettingsWindow {
     diagnostics_log_scroll: gpui::ScrollHandle,
     /// Diagnostics: what the last button did ("Copied"), or why it could not.
     diagnostics_note: Option<SharedString>,
+    /// The Copy button just used (its id), which reads "Copied" for a moment.
+    copied: Option<&'static str>,
     /// Backup: what Export or Import did last, or why it could not.
     backup_note: Option<SharedString>,
     #[cfg(target_os = "macos")]
@@ -478,6 +487,11 @@ pub(super) struct SettingsWindow {
     smime_note: Option<(String, SharedString)>,
     /// S/MIME: the account whose Remove asks for confirmation.
     smime_removing: Option<String>,
+    /// OpenPGP: what its rows are in the middle of (`settings_openpgp`).
+    openpgp: settings_openpgp::State,
+    /// OpenPGP: a key's passphrase, asked only when it has one, or a backup's; a secure
+    /// field emptied as soon as it is used.
+    openpgp_passphrase: Entity<TextInput>,
     /// The account whose Remove asks for confirmation (id, address), in a dialog.
     confirm_remove: Option<(String, String)>,
     /// The dialog's keyboard focus, for Esc and Return.
@@ -585,6 +599,31 @@ fn can_import_signature(n: &Nimbra, account: &str, html: &str) -> bool {
 }
 
 impl SettingsWindow {
+    /// Puts `text` on the clipboard, and has the Copy button `id` read "Copied" for a moment.
+    fn copy_text(&mut self, id: &'static str, text: String, cx: &mut Context<Self>) {
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+        self.copied = Some(id);
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(1400))
+                .await;
+            this.update(cx, |this, cx| {
+                if this.copied == Some(id) {
+                    this.copied = None;
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Whether the Copy button `id` was just used (`copy_text`).
+    fn just_copied(&self, id: &str) -> bool {
+        self.copied == Some(id)
+    }
+
     /// `dark` comes from the app (which is busy opening this window, so it cannot be read
     /// here). The window opens on General; `show` moves it to another section.
     pub(super) fn new(owner: Entity<Nimbra>, dark: bool, cx: &mut Context<Self>) -> Self {
@@ -596,8 +635,9 @@ impl SettingsWindow {
             .then(|| owner.read(cx).settings.accounts.first().cloned())
             .flatten()
             .map(|a| (a.id, a.email));
-        // NIMBRA_SCREEN=settings-smime opens the first account's page, with its S/MIME.
-        let editing_account = (screen == "settings-smime")
+        // NIMBRA_SCREEN=settings-smime (or settings-openpgp) opens the first account's
+        // page, with its S/MIME and OpenPGP.
+        let editing_account = matches!(screen.as_str(), "settings-smime" | "settings-openpgp")
             .then(|| {
                 owner
                     .read(cx)
@@ -627,9 +667,12 @@ impl SettingsWindow {
         };
         let sig_name = field(cx, || t!("settings-signature-name-placeholder"));
         let own_name = field(cx, || t!("settings-address-name-placeholder"));
+        let always_bcc = field(cx, || t!("settings-always-bcc-placeholder"));
         let nickname = field(cx, SharedString::default);
         let smime_password = field(cx, || t!("settings-smime-password-placeholder"));
         smime_password.update(cx, |input, _| input.set_secret(true));
+        let openpgp_passphrase = field(cx, || t!("settings-openpgp-passphrase-placeholder"));
+        openpgp_passphrase.update(cx, |input, _| input.set_secret(true));
         let alias_address = field(cx, || "name@domain".into());
         let alias_name = field(cx, || t!("settings-alias-name-placeholder"));
         let shared_address = field(cx, || "support@example.com".into());
@@ -699,6 +742,9 @@ impl SettingsWindow {
         subscriptions.push(cx.subscribe(&smime_password, |this, _, event, cx| {
             this.smime_password_event(event, cx)
         }));
+        subscriptions.push(cx.subscribe(&openpgp_passphrase, |this, _, event, cx| {
+            this.openpgp_passphrase_event(event, cx)
+        }));
         subscriptions.push(cx.subscribe(&sig_name, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 this.name_changed(cx);
@@ -726,6 +772,13 @@ impl SettingsWindow {
                 this.own_name_changed(cx);
             }
         }));
+        subscriptions.push(
+            cx.subscribe(&always_bcc, |this, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Changed) {
+                    this.always_bcc_changed(cx);
+                }
+            }),
+        );
         subscriptions.push(cx.subscribe(&nickname, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 this.nickname_changed(cx);
@@ -754,6 +807,8 @@ impl SettingsWindow {
             sig_name_for: None,
             own_name,
             own_name_for: None,
+            always_bcc,
+            always_bcc_for: None,
             editing_account,
             confirm_space_delete: None,
             space_drop: None,
@@ -889,6 +944,7 @@ impl SettingsWindow {
             diagnostics_wrap: settings_diagnostics::kept_look().0,
             diagnostics_log_scroll: gpui::ScrollHandle::new(),
             diagnostics_note: None,
+            copied: None,
             backup_note: None,
             #[cfg(target_os = "macos")]
             guide: Default::default(),
@@ -897,6 +953,8 @@ impl SettingsWindow {
             smime_password,
             smime_note: None,
             smime_removing: None,
+            openpgp: Default::default(),
+            openpgp_passphrase,
             blocked_page: false,
             activity_page: false,
             _activation: None,
@@ -2317,8 +2375,9 @@ fn switch_at(t: &Theme, at: f32) -> Div {
             a: t.hover.a + (t.violet.a - t.hover.a) * at,
             ..crate::theme::mixed(t.hover, t.violet, at)
         })
-        // Off, its edge shows it is there (`control_edge`), fading as it turns on.
-        .border_color(t.control_edge.opacity(1. - at))
+        // Off, its edge shows it is there, fading as it turns on: the secondary button's
+        // (`switch_edge`).
+        .border_color(switch_edge(t).opacity(1. - at))
         .child(
             div()
                 // The track's inside (32) less the knob.
@@ -2328,11 +2387,21 @@ fn switch_at(t: &Theme, at: f32) -> Div {
                 .bg(gpui::white())
                 // In light, the white knob on a near-white track: outlined too while off.
                 .when(!t.dark, |d| {
-                    d.border_1().border_color(t.control_edge.opacity(1. - at))
+                    d.border_1().border_color(switch_edge(t).opacity(1. - at))
                 })
                 // All round, not dropped below it, so it doesn't look set high.
                 .shadow(vec![shadow(c(0x000000, 0.25), 0., 2., 0.)]),
         )
+}
+
+/// The edge of a switch that is off: a secondary button's (`border_strong`), so it sits as
+/// softly beside them, and `control_edge` when contrast is increased.
+fn switch_edge(t: &Theme) -> Hsla {
+    if t.heightened {
+        t.control_edge
+    } else {
+        t.border_strong
+    }
 }
 
 /// A switch's knob on its way from `from` (0 off, 1 on) to `to`, since it was clicked.
@@ -4267,7 +4336,7 @@ impl SettingsWindow {
                 }
             })
             .collect();
-        vec![
+        let mut out = vec![
             group_divided(t, None, rows),
             div()
                 .flex()
@@ -4276,7 +4345,9 @@ impl SettingsWindow {
                 .child(actions)
                 // The consequence, at the moment it matters.
                 .into_any_element(),
-        ]
+        ];
+        out.extend(self.openpgp_people(t, cx));
+        out
     }
 
     fn appearance(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -6514,6 +6585,28 @@ impl SettingsWindow {
         });
     }
 
+    /// Keeps the addresses typed in Always Bcc for the shown account
+    /// (`Settings::set_always_bcc_of`): those that are addresses, each once.
+    fn always_bcc_changed(&mut self, cx: &mut Context<Self>) {
+        let Some(account) = self.always_bcc_for.clone() else {
+            return;
+        };
+        let typed: Vec<String> = self
+            .always_bcc
+            .read(cx)
+            .text()
+            .split([',', ';', ' '])
+            .map(str::to_string)
+            .collect();
+        // Saved only when what it keeps changes: not for an address half typed.
+        self.owner.update(cx, |n, cx| {
+            if n.settings.set_always_bcc_of(&account, &typed) {
+                n.save_settings(cx);
+                cx.notify();
+            }
+        });
+    }
+
     /// Keeps what is typed as the account's nickname (`AccountRef::set_nickname`).
     fn nickname_changed(&mut self, cx: &mut Context<Self>) {
         let Some(account) = self.nickname_for.clone() else {
@@ -6798,6 +6891,7 @@ impl SettingsWindow {
         }
         out.extend(self.mailboxes_group(t, &account, cx));
         out.push(self.smime_group(t, &account, cx));
+        out.push(self.openpgp_group(t, &account, cx));
         out.extend(self.account_storage(t, &account.id, cx));
         out
     }
@@ -7626,6 +7720,22 @@ impl SettingsWindow {
             .update(cx, |input, cx| input.set(name, usize::MAX, cx));
     }
 
+    /// The Always Bcc field holds the shown account's addresses.
+    fn sync_always_bcc(&mut self, account: &str, cx: &mut Context<Self>) {
+        if self.always_bcc_for.as_deref() == Some(account) {
+            return;
+        }
+        self.always_bcc_for = Some(account.to_string());
+        let text = self
+            .owner
+            .read(cx)
+            .settings
+            .always_bcc_of(account)
+            .join(", ");
+        self.always_bcc
+            .update(cx, |input, cx| input.set(text, usize::MAX, cx));
+    }
+
     /// Composing › Addresses: the account, its aliases (Remove for those typed, "From
     /// Gmail" for Gmail's), and a row to add one; with the caption under the card. A Gmail
     /// account lists what Gmail has and points to Gmail's settings to add one instead.
@@ -7724,6 +7834,41 @@ impl SettingsWindow {
                     .child(self.stops.reveal_for(&focus, 9., t)),
             ));
         }
+        // Always Bcc: every account has it, Gmail's too, for all its addresses.
+        self.sync_always_bcc(&account.id, cx);
+        let focus = self.always_bcc.read(cx).focus_handle(cx);
+        let bcc_label = setting!(
+            Composing,
+            "always-bcc",
+            "settings-always-bcc",
+            "settings-always-bcc-detail",
+            keywords = ["bcc", "copy", "archive", "crm"],
+            target_id = |_| "addresses".into(),
+            available = |n| !n.settings.accounts.is_empty()
+        )
+        .label();
+        self.always_bcc
+            .update(cx, |input, _| input.set_label(bcc_label.clone()));
+        rows.push(row(
+            t,
+            &bcc_label,
+            &t!("settings-always-bcc-detail"),
+            div()
+                .relative()
+                .flex()
+                .items_center()
+                .w(dp(220.))
+                .min_w(dp(0.))
+                .flex_shrink(1.)
+                .h(dp(34.))
+                .px(dp(12.))
+                .rounded(dp(9.))
+                .bg(t.hover)
+                .border_1()
+                .border_color(t.border)
+                .child(div().w_full().child(self.always_bcc.clone()))
+                .child(self.stops.reveal_for(&focus, 9., t)),
+        ));
         // Gmail's reply-to address for the account's own address.
         if !account.own.reply_to.is_empty() {
             rows.push(row(
@@ -12772,4 +12917,24 @@ struct Ask {
     keys: Vec<String>,
     losers: Vec<&'static str>,
     reset: bool,
+}
+
+/// A Copy button (`ui::button`) showing a check in place of its words while `copied`, at
+/// the same size.
+fn copied_mark(button: Div, copied: bool, t: &Theme) -> Div {
+    if !copied {
+        return button;
+    }
+    button
+        .relative()
+        .text_color(gpui::transparent_black())
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(icon("done", 16., t.text)),
+        )
 }

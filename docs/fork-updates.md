@@ -11,6 +11,14 @@ No separate signing key or manifest is needed. This trusts anyone who can
 publish releases to the fork; the checksum is not an independent signature.
 The Fedora RPM remains a manual download and install.
 
+## Private key storage
+
+On Linux the fork retains its no-keyring file credential store. If you choose
+to create or import an OpenPGP private key, Nimbra saves the unlocked key in that
+store, protected by owner-only permissions (0700 directory, 0600 files), not
+by encryption at rest. Import passphrases do not protect the stored copy.
+Use encrypted storage and protect backups if you use this functionality.
+
 ## Publishing
 
 Use a strictly increasing numeric Cargo version. Push the matching

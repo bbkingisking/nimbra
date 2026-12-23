@@ -65,6 +65,7 @@ actions-menu-open-link = Otevřít odkaz
 actions-menu-copy-link = Kopírovat odkaz
 actions-menu-copy-nimbra-link = Kopírovat odkaz Nimbra
 actions-link-copied = Odkaz zkopírován
+actions-address-copied = Adresa zkopírována
 
 # The composer's signature menu.
 actions-menu-no-signature = Bez podpisu

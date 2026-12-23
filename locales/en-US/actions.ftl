@@ -69,6 +69,8 @@ actions-menu-copy-link = Copy link
 actions-menu-copy-nimbra-link = Copy Nimbra link
 # Said once the link to an email (`nimbra://message/…`) is copied.
 actions-link-copied = Link copied
+# Said once the sender’s address is copied (⌘⇧C, Settings › Shortcuts).
+actions-address-copied = Address copied
 
 # The composer's signature menu.
 actions-menu-no-signature = No signature

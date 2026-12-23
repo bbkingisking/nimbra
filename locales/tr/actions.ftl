@@ -63,6 +63,7 @@ actions-menu-open-link = Bağlantıyı aç
 actions-menu-copy-link = Bağlantıyı kopyala
 actions-menu-copy-nimbra-link = Nimbra bağlantısını kopyala
 actions-link-copied = Bağlantı kopyalandı
+actions-address-copied = Adres kopyalandı
 
 # The composer's signature menu.
 actions-menu-no-signature = İmza yok

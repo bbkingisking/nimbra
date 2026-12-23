@@ -30,7 +30,7 @@ Each level includes the ones before it.
 | Off    | Nothing. It doesn't see the account at all.                                   |
 | Read   | List mailboxes and threads, search, read threads and their attachments, and see which email you have open. |
 | Triage | Also archive, trash, star and mark threads or single messages read or unread, and add or remove the account's labels. |
-| Drafts | Also write drafts, and change or delete the drafts it wrote.                  |
+| Drafts | Also write drafts, and change or delete the drafts it wrote, until you schedule them. |
 | Send   | Also ask you to send a draft it wrote (see [Sending](#sending)).              |
 
 A tool that no account's level allows isn't offered to assistants at all. Assistants can
@@ -76,9 +76,9 @@ Accounts are named by their email address.
 | ------------------ | ------ | --------------------------------------------------------------- |
 | `list_accounts`    | Read   | The accounts assistants may use, and their levels.              |
 | `list_mailboxes`   | Read   | Standard mailboxes and the account's labels, folders or tags.   |
-| `list_threads`     | Read   | A page of a mailbox, newest first, with a cursor.               |
+| `list_threads`     | Read   | A page of a mailbox, newest first, with a cursor. A thread whose latest message was never sent has `latest_is_draft` true, here and in `search_threads`. |
 | `search_threads`   | Read   | Gmail-style search in one account or every readable one.        |
-| `read_thread`      | Read   | A thread's messages as plain text, quoted history left out.     |
+| `read_thread`      | Read   | A thread's messages as plain text, quoted history left out. One that was written but never sent has `draft` true. |
 | `get_open`         | Read   | The conversation you have open in Nimbra, and the ones picked in the list ([The email you have open](#the-email-you-have-open)). |
 | `read_link`        | Read   | The thread of the email a link names ([Links](#links-to-an-email)), from whichever allowed account has it. |
 | `list_attachments` | Read   | Names, types and sizes of a thread's files.                     |
@@ -191,7 +191,8 @@ Every email is written by its sender and can try to give an assistant instructio
 - Mail reaches assistants as plain text inside an `untrusted` marker. Links name only their
   site, never the address; pictures are their description; hidden characters are removed.
 - An assistant reaches only the accounts and levels you chose, and changes only its own
-  drafts.
+  drafts. One you schedule leaves as you left it: the assistant can't change, delete or send
+  it until you cancel that.
 - Sending always waits for you, in Nimbra's window, which an assistant can't answer for you.
 - Calls are limited per account and minute, so your own mail keeps up (Gmail's quota is
   shared).

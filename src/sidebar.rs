@@ -1173,6 +1173,64 @@ impl Nimbra {
         self.fold_row("shared", group.kept, 960 + at, row)
     }
 
+    /// A label's row (`label_line`), made only while it shows in the sidebar
+    /// (`ui::row_in_view`). At once where it matters out of view too: with the keyboard's
+    /// cursor on it, which scrolls to it, and while the rows move (`labels_move`).
+    #[allow(clippy::too_many_arguments)]
+    fn label_in_view(
+        &self,
+        t: &Theme,
+        line: LabelLine,
+        flat: bool,
+        say_folder: bool,
+        cursor: &Option<SidebarRow>,
+        section: &'static str,
+        level: usize,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let (row, moving, ..) = &line;
+        let view = row.label.view;
+        let list = label_list(section);
+        // A row read as folding is drawn so, though the fold has ended since: at its full
+        // height, it would push down those below for a frame.
+        if moving.is_some()
+            || self.labels_move(cx)
+            || cursor.as_ref() == Some(&SidebarRow::Mailbox(view))
+            || !crate::glide::at_rest(list, view_key(view) as u64)
+        {
+            return self.label_line(t, line, flat, say_folder, cursor, section, level, cx);
+        }
+        // A folded section keeps only the open label, and those it is under (`fold_row`).
+        if !row.kept && !self.section_open(section) {
+            return None;
+        }
+        let (t, nimbra) = (*t, cx.entity());
+        Some(crate::ui::row_in_view(NAV_ROW, move |_, cx| {
+            nimbra.update(cx, |this, cx| {
+                this.label_line(&t, line, flat, say_folder, &None, section, level, cx)
+            })
+        }))
+    }
+
+    /// Whether the labels' rows move or are looked at out of view too, or are drawn from
+    /// what is only there while the page is made: something is dragged (a row takes a drop
+    /// once scrolled to), rows fold, unfold or come in, or the Spaces' pages move, one of
+    /// them drawn from another Space's labels (`space_swipe::page_of`).
+    fn labels_move(&self, cx: &App) -> bool {
+        let folds = |at: &std::time::Instant| at.elapsed() < FOLD;
+        self.sidebar_preview
+            || self.space_pager.moving()
+            || cx.has_active_drag()
+            || self.folding.values().any(|(at, _)| folds(at))
+            || self.label_folding.values().any(|(at, _)| folds(at))
+            || self
+                .labels_seen
+                .borrow()
+                .arriving
+                .values()
+                .any(|(at, _)| folds(at))
+    }
+
     /// A label's row in the sidebar (`label_lines`): in from the label it is under, in the
     /// colour of the top of its branch, with the arrow that folds those under it. In the
     /// section `section`: the Labels, the one whose Inbox row it is under, or Shared. A
@@ -1304,6 +1362,7 @@ impl Nimbra {
         let row = nav_in(t, icon_name, &shown, count, selected, tint, indent, fold)
             .when(unread, bold)
             .id(("mailbox", view_key(view)))
+            .debug_selector(move || format!("sidebar-label-{}", view_key(view)))
             // Its whole name, as deep in the tree as it is drawn in (`level` at the top of its
             // section), and whether those under it show.
             .map(|d| {
@@ -1334,12 +1393,7 @@ impl Nimbra {
         let row = draggable(
             row,
             DraggedView {
-                // Proton Mail Bridge's labels move among themselves, the rest among theirs.
-                // A shared mailbox's folders keep its order.
-                section: match section {
-                    "tags" | "shared" => section,
-                    _ => "labels",
-                },
+                section: label_list(section),
                 view,
                 name: self.label_name_of(view).map(str::to_string),
                 look,
@@ -1559,7 +1613,6 @@ impl Nimbra {
                     .cloned()
             })
             .flatten();
-        let unread = self.unread_listed();
         // The other mailboxes are not connected yet, so their counts only show in the demo.
         let demo = self.is_demo();
         let fake = |n: &str| demo.then(|| n.to_string());
@@ -1983,10 +2036,10 @@ impl Nimbra {
         // What each mailbox shows beside its name.
         let look_own = |view: View| -> (&'static str, Option<String>) {
             match view {
-                View::Inbox if demo => (
-                    "inbox",
-                    (unread > 0 && self.mailbox == View::Inbox).then(|| unread.to_string()),
-                ),
+                View::Inbox if demo => {
+                    let unread = (self.mailbox == View::Inbox).then(|| self.unread_listed());
+                    ("inbox", unread.filter(|n| *n > 0).map(|n| n.to_string()))
+                }
                 View::Inbox => ("inbox", unread_in("INBOX")),
                 View::Primary => ("users", unread_in("CATEGORY_PERSONAL")),
                 View::Updates => ("bell", unread_in("CATEGORY_UPDATES")),
@@ -2033,7 +2086,7 @@ impl Nimbra {
                 // The labels inside the inbox, under it.
                 if view == View::Inbox && holds == Some(key) {
                     rows.extend(inbox_lines.iter().cloned().filter_map(|line| {
-                        self.label_line(t, line, false, say_folder, &cursor, key, level(key), cx)
+                        self.label_in_view(t, line, false, say_folder, &cursor, key, level(key), cx)
                     }));
                 }
             }
@@ -2275,7 +2328,7 @@ impl Nimbra {
                 // a line, or the row lit, says where it goes (`drag_labels`).
                 d.children(inbox_head.flatten())
                     .children(label_lines.into_iter().filter_map(|line| {
-                        self.label_line(t, line, false, say_folder, &cursor, "labels", 2, cx)
+                        self.label_in_view(t, line, false, say_folder, &cursor, "labels", 2, cx)
                     }))
             })
             // Proton Mail Bridge's labels: a section of their own, under its folders.
@@ -2311,7 +2364,7 @@ impl Nimbra {
                     },
                 ))
                 .children(tag_lines.into_iter().filter_map(|line| {
-                    self.label_line(t, line, flat, false, &cursor, "tags", 2, cx)
+                    self.label_in_view(t, line, flat, false, &cursor, "tags", 2, cx)
                 }))
             })
             // The shared mailboxes: each one's row, then its folders.
@@ -2320,7 +2373,7 @@ impl Nimbra {
                     .children(shared.into_iter().enumerate().flat_map(|(at, group)| {
                         let head = self.shared_head(t, at, &group, cx);
                         let folders = self.label_lines(group.rows).into_iter().filter_map(|line| {
-                            self.label_line(t, line, false, true, &cursor, "shared", 2, cx)
+                            self.label_in_view(t, line, false, true, &cursor, "shared", 2, cx)
                         });
                         head.into_iter().chain(folders).collect::<Vec<_>>()
                     }))
@@ -3102,6 +3155,15 @@ fn lifted_row(
     crate::glide::lifted(row.into_any_element(), size, NAV_RADIUS, lift, &t)
 }
 
+/// The list a label drawn in `section` moves in (`glide::slot`): Proton Mail Bridge's labels
+/// move among themselves, the rest among theirs. A shared mailbox's folders keep its order.
+fn label_list(section: &'static str) -> &'static str {
+    match section {
+        "tags" | "shared" => section,
+        _ => "labels",
+    }
+}
+
 /// A sidebar row that can be dragged onto another of its section to take its place (a
 /// click still opens it: a drag starts only once the pointer moves). With `slides`, the
 /// section's rows make room for it as it is dragged past them (`glide::slot`). A shared
@@ -3485,6 +3547,10 @@ fn every_label_unread(
         })
         .sum()
 }
+
+#[cfg(test)]
+#[path = "sidebar_tests.rs"]
+mod window_tests;
 
 #[cfg(test)]
 mod tests {

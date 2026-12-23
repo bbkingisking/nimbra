@@ -24,6 +24,7 @@ settings-cancel = Anuluj
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Bez nazwy
 settings-address-name-placeholder = Jan Kowalski
+settings-always-bcc-placeholder = archiwum@example.com
 settings-alias-name-placeholder = Nazwa
 settings-search = Szukaj ustawień
 settings-shortcuts-search = Szukaj skrótów
@@ -401,6 +402,8 @@ settings-addresses-account-jmap = Adresy, z których to konto może wysyłać, t
 settings-addresses-account-other = Inne adresy, z których to konto wysyła. Odpowiedź wychodzi z adresu, na który wysłano wiadomość.
 settings-addresses-name = Twoje imię i nazwisko
 settings-addresses-name-detail = Poczta z tego adresu wychodzi z nim, np. „Jan Kowalski <jan@kowalski.pl>”. Zostaw puste, aby wysyłać sam adres.
+settings-always-bcc = Zawsze UDW
+settings-always-bcc-detail = Każda wiadomość wysłana z tego konta, także odpowiedzi i przekazania, trafia na te adresy jako UDW. Oddziel je przecinkami. Z wiadomości usuniesz adres w polu UDW.
 # { $address } is where replies go.
 settings-addresses-reply-to = Odpowiedzi trafiają na { $address }
 # A pill beside an address that Gmail lists.
@@ -897,6 +900,76 @@ settings-smime-not-for-mail = Ten certyfikat nie służy do podpisywania ani szy
 settings-smime-not-for-address = Ten certyfikat dotyczy innego adresu niż adres tego konta.
 settings-smime-expired = Ten certyfikat wygasł.
 settings-smime-keychain = Nie udało się zapisać certyfikatu do { -secrets }.
+settings-openpgp = OpenPGP
+settings-openpgp-key = Klucz
+settings-openpgp-key-detail = Podpisuj swoją pocztę i czytaj pocztę zaszyfrowaną dla ciebie. Utwórz klucz albo zaimportuj swój jako plik .asc, .gpg lub .key.
+settings-openpgp-create = Utwórz klucz
+settings-openpgp-creating = Tworzenie…
+settings-openpgp-import = Importuj…
+settings-openpgp-import-prompt = Importuj
+settings-openpgp-import-button = Importuj
+settings-openpgp-cancel = Anuluj
+settings-openpgp-passphrase = Hasło do { $file }
+settings-openpgp-passphrase-detail = Ten klucz jest chroniony hasłem. Nimbra pyta o nie raz i zapisuje klucz do { -secrets }, nigdy nie przechowuje pliku ani jego hasła.
+settings-openpgp-passphrase-placeholder = Hasło
+settings-openpgp-fingerprint = Odcisk { $fingerprint }
+settings-openpgp-details = { $algorithm }, utworzony { $created }
+settings-openpgp-details-expires = { $algorithm }, utworzony { $created }, wygasa { $expires }
+settings-openpgp-public = Klucz publiczny
+settings-openpgp-public-detail = Udostępnij go, aby inni mogli szyfrować do ciebie pocztę i sprawdzać twój podpis.
+settings-openpgp-export = Eksportuj…
+settings-openpgp-backup = Kopia zapasowa klucza tajnego
+settings-openpgp-backup-detail = Każdy, kto ma ten plik, może czytać pocztę zaszyfrowaną dla ciebie i podpisywać się jako ty. Przechowuj go w bezpiecznym miejscu.
+settings-openpgp-backup-button = Utwórz kopię…
+settings-openpgp-backup-passphrase = Hasło do kopii zapasowej
+settings-openpgp-backup-passphrase-detail = Chroni plik. Będzie potrzebne, aby ponownie zaimportować klucz. Zostaw puste, aby zapisać klucz bez hasła.
+settings-openpgp-backup-file = tajny
+settings-openpgp-save = Zapisz…
+settings-openpgp-saved = Zapisano { $name }.
+settings-openpgp-not-saved = Nie udało się zapisać pliku: { $error }
+settings-openpgp-remove = Usuń
+settings-openpgp-remove-ask = Usunąć klucz OpenPGP dla { $address }?
+settings-openpgp-remove-detail = Poczta zaszyfrowana dla tego klucza nie otworzy się na tym { -device }, dopóki nie zaimportujesz go ponownie. Jeśli to jego jedyna kopia, najpierw utwórz kopię zapasową.
+settings-openpgp-scheme = Nowe wiadomości używają
+settings-openpgp-scheme-detail = To konto ma certyfikat S/MIME i klucz OpenPGP. Wybierz, czym mają być podpisywane i szyfrowane nowe wiadomości.
+settings-openpgp-sign = Podpisuj nowe wiadomości przez OpenPGP
+settings-openpgp-sign-detail = Odbiorcy widzą, że wiadomość jest od ciebie i nie została zmieniona.
+settings-openpgp-encrypt = Szyfruj nowe wiadomości przez OpenPGP
+settings-openpgp-encrypt-detail = Mogą je przeczytać tylko odbiorcy, których klucz OpenPGP ma Nimbra.
+settings-openpgp-unreadable = Ten plik nie jest kluczem OpenPGP.
+settings-openpgp-wrong-passphrase = To hasło nie odblokowuje klucza.
+settings-openpgp-no-secret = To jest klucz publiczny. Zaimportuj klucz tajny, aby podpisywać i czytać zaszyfrowaną pocztę.
+settings-openpgp-not-for-address = Ten klucz dotyczy innego adresu niż adres tego konta.
+settings-openpgp-unusable = Ten klucz wygasł, został unieważniony albo nie da się go użyć.
+settings-openpgp-keychain = Nie udało się zapisać klucza do { -secrets }.
+settings-openpgp-not-created = Nie udało się utworzyć klucza: { $error }
+settings-openpgp-people = Klucze OpenPGP innych osób
+settings-openpgp-people-detail = Klucze, którymi Nimbra szyfruje pocztę do innych osób i sprawdza ich podpisy.
+settings-openpgp-people-import-title = Zaimportuj klucz publiczny
+settings-openpgp-people-empty = Nie ma jeszcze kluczy
+settings-openpgp-people-empty-detail = Nimbra dodaje klucz, gdy go zaimportujesz, znajdziesz podczas pisania albo dodasz z wiadomości.
+settings-openpgp-people-added =
+    { $count ->
+        [one] Dodano { $count } klucz.
+        [few] Dodano { $count } klucze.
+        [many] Dodano { $count } kluczy.
+       *[other] Dodano { $count } klucza.
+    }
+settings-openpgp-origin-imported = Zaimportowany
+settings-openpgp-origin-autocrypt = Z ich poczty
+settings-openpgp-origin-wkd = Z ich domeny
+settings-openpgp-origin-keyserver = Z keys.openpgp.org
+settings-openpgp-origin-attached = Dołączony do wiadomości
+settings-openpgp-origin-manual = Dodany przez ciebie
+settings-openpgp-trust-unverified = Niezweryfikowany
+settings-openpgp-trust-verified = Zweryfikowany
+settings-openpgp-trust-changed = Zmieniony
+settings-openpgp-verify = Zweryfikuj…
+settings-openpgp-verify-ask = Porównaj ten odcisk z { $address }
+settings-openpgp-verify-detail = Poproś tę osobę, aby odczytała ci swój, osobiście albo podczas rozmowy. Oznacz go jako zweryfikowany tylko wtedy, gdy każda grupa się zgadza.
+settings-openpgp-mark-verified = Oznacz jako zweryfikowany
+settings-openpgp-remove-key-ask = Usunąć klucz dla { $address }?
+settings-openpgp-remove-key-detail = Poczty do { $address } nie da się zaszyfrować, dopóki Nimbra znów nie będzie mieć klucza dla tego adresu.
 settings-attachment-reminder = Przypomnienie o załączniku
 settings-attachment-reminder-detail = Przed wysłaniem pyta, gdy wiadomość wspomina o załączniku, ale go nie ma.
 settings-compose-in-window = Otwieraj nowe wiadomości i odpowiedzi w nowym oknie

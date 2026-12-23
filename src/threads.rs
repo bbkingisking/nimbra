@@ -334,6 +334,14 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// None picked any more: the reader shows the last one picked, which may not have been
+    /// read yet.
+    pub(super) fn clear_picked(&mut self, cx: &mut Context<Self>) {
+        self.picked.clear();
+        self.load_selected(cx);
+        cx.notify();
+    }
+
     /// No thread is aimed at, and none is picked: with no split, no row is lit; beside the
     /// reader, none has been opened since the mailbox showed (`reader_idle`).
     pub(super) fn aimless(&self) -> bool {
@@ -970,8 +978,9 @@ impl Nimbra {
         }
     }
 
-    /// A change to a thread the open mailbox's list does not have (a message window's,
-    /// while the main window shows another list): sent by the thread's id and account, and
+    /// A change to a thread the open mailbox's list does not have (a message window's or a
+    /// notification's, while the main window shows another list): sent by the thread's id
+    /// and account, and
     /// shown at once in the mailboxes kept in memory (`reflect`). With no row, there is
     /// nothing for Undo to put back.
     pub(super) fn change_unlisted(
@@ -1046,26 +1055,40 @@ impl Nimbra {
     /// The header of the open conversation's message at `at`, its place in the reader: 0
     /// the latest, k + 1 is `earlier[k]`.
     pub(super) fn message_header_at(&self, at: usize) -> Option<crate::data::Header> {
-        let mail = self.mails.get(self.selected)?;
+        let mail = self.open_mail()?;
         match at {
             0 => Some(mail.header.clone()),
             k => mail.earlier.get(k - 1).map(|e| e.header.clone()),
         }
     }
 
+    /// Where the message the open menu is for is now, opened when it was at `at`: `None`
+    /// once it is no longer in the conversation. Sample mail has no keys: where it was.
+    pub(super) fn menu_message_at(&self, at: usize) -> Option<usize> {
+        let Some(key) = self.menu_message.as_deref().filter(|key| !key.is_empty()) else {
+            return Some(at);
+        };
+        let mail = self.open_mail()?;
+        std::iter::once(&mail.header)
+            .chain(mail.earlier.iter().map(|e| &e.header))
+            .position(|header| header.key == key)
+    }
+
     /// That message's key among the web views (`mail_views::message_key`).
     pub(super) fn message_key_at(&self, at: usize) -> String {
-        let (Some(mail), Some(header)) =
-            (self.mails.get(self.selected), self.message_header_at(at))
+        let Some(mail) = self
+            .mails
+            .get(self.selected)
+            .filter(|_| self.message_header_at(at).is_some())
         else {
             return String::new();
         };
-        crate::mail_views::message_key(&self.original_thread(mail), &header.message_id, at)
+        crate::mail_views::message_key(&self.original_thread(mail), mail, at)
     }
 
     /// Whether that message has HTML: an email of its own design.
     pub(super) fn message_html_at(&self, at: usize) -> bool {
-        self.mails.get(self.selected).is_some_and(|mail| match at {
+        self.open_mail().is_some_and(|mail| match at {
             0 => mail.html.is_some(),
             k => mail.earlier.get(k - 1).is_some_and(|e| e.html.is_some()),
         })
@@ -1109,7 +1132,17 @@ impl Nimbra {
         let Some(mail) = self.mails.get(index) else {
             return;
         };
-        if mail.earlier.is_empty() || mail::is_message_row(mail.id.as_deref().unwrap_or("")) {
+        let alone = mail::is_message_row(mail.id.as_deref().unwrap_or(""));
+        // Its row has no messages while it is read again (`held`), which is not a
+        // conversation of one: that has no count, and is shown with no others.
+        let others =
+            mail.thread.is_some() || self.open_mail().is_some_and(|m| !m.earlier.is_empty());
+        if !alone && !mail.loaded && others {
+            self.notice = Some(t!("reading-still-loading"));
+            cx.notify();
+            return;
+        }
+        if alone || mail.earlier.is_empty() {
             return self.trash(cx);
         }
         let Some(header) = self.message_header_at(at) else {
@@ -1125,7 +1158,10 @@ impl Nimbra {
     /// A deleted message's own Restore: back where it was, among the others.
     pub(super) fn restore_message(&mut self, at: usize, cx: &mut Context<Self>) {
         if let Some(header) = self.message_header_at(at) {
-            self.bin_message(self.selected, &header.key, mail::Change::Untrash, cx);
+            if !self.bin_message(self.selected, &header.key, mail::Change::Untrash, cx) {
+                // Its row has no messages while it is read again (`held`).
+                self.notice = Some(t!("reading-still-loading"));
+            }
             cx.notify();
         }
     }
@@ -1170,7 +1206,7 @@ impl Nimbra {
             self.sync_thread(client, account, id, change, false, cx);
         }
         let bin = (change == mail::Change::Trash).then_some(mail::Bin::Trash);
-        let row = &mut self.mails[index].row;
+        let row: &mut crate::data::Row = &mut self.mails[index].row;
         // Its labels and the count as the server will list them (oldest first, as
         // `Row::messages`), so that listing keeps what is shown (`listing::merge`).
         let at = row.messages().iter().position(|m| m.header.key == key);
@@ -1216,7 +1252,8 @@ impl Nimbra {
             return;
         };
         let ids: Option<Vec<String>> = (0..=at).map(|k| self.message_change_id(k)).collect();
-        match ids.filter(|_| at < mail.earlier.len()) {
+        let earlier = self.open_mail().map_or(0, |shown| shown.earlier.len());
+        match ids.filter(|_| at < earlier) {
             Some(ids) => {
                 let account = self.account_of(mail).to_string();
                 if let Some(client) = self.client_at(index) {
@@ -1249,13 +1286,14 @@ impl Nimbra {
     /// A message's own Forward as attachment: that message as it arrived, attached to a
     /// new one (in a message window, written there).
     pub(super) fn forward_message_as_attachment(&mut self, at: usize, cx: &mut Context<Self>) {
-        let Some(mail) = self.mails.get(self.selected) else {
+        let Some(mail) = self.open_mail() else {
             return;
         };
         let source = match at {
-            0 => Some(Source::latest(mail)),
-            k => Source::earlier(mail, k - 1),
+            0 => Some(Source::latest(&mail)),
+            k => Source::earlier(&mail, k - 1),
         };
+        drop(mail);
         let kind = ComposeKind::ForwardAsAttachment;
         match self
             .more_from
@@ -1345,13 +1383,13 @@ impl Nimbra {
         } else {
             self.account_labels.get(&account)
         };
-        let blocked = names
-            .into_iter()
-            .flatten()
-            .any(|l| crate::blocking::is_label(&l.name) && labels.contains(&l.id));
+        let blocked = || {
+            let mut names = names.into_iter().flatten();
+            names.any(|l| labels.contains(&l.id) && crate::blocking::is_label(&l.name))
+        };
         let elsewhere = crate::tally::elsewhere(&labels, mail.unread, inbox, folders, change);
         if elsewhere != 0
-            && !blocked
+            && !blocked()
             && let Some(count) = self.unread_elsewhere.get_mut(&account)
         {
             *count = count.saturating_add_signed(elsewhere);
@@ -1405,7 +1443,7 @@ impl Nimbra {
                 None
             };
         }
-        if self.visible().contains(&index) && self.mails[index].unread != unread {
+        if self.is_visible(index) && self.mails[index].unread != unread {
             let change = if unread {
                 mail::Change::MarkUnread
             } else {
@@ -1635,11 +1673,12 @@ impl Nimbra {
         })
     }
 
+    /// Forgets the snoozes of the threads in these rows, those no longer listed left out.
     fn forget_snoozes(&mut self, rows: &[usize]) {
         let threads: Vec<(String, String)> = rows
             .iter()
             .filter_map(|i| {
-                let mail = &self.mails[*i];
+                let mail = self.mails.get(*i)?;
                 let id = mail::thread_of_row(mail.id.as_deref()?).to_string();
                 Some((self.account_of(mail).to_string(), id))
             })
@@ -1938,17 +1977,20 @@ impl Nimbra {
             .pop()
             .unwrap_or(1)
             .clamp(1, self.history.len().max(1));
+        let mut rows = self
+            .history
+            .split_off(self.history.len().saturating_sub(group));
+        rows.reverse();
+        // Undoing a snooze cancels it: before anything goes back, and all of them at once,
+        // as their list is written each time.
+        self.forget_snoozes(&rows);
         // Sent back together too, a batch at a time (`gather`).
-        let mut last = None;
         self.gather(cx, |this, cx| {
-            for _ in 0..group {
-                if let Some(index) = this.history.pop() {
-                    this.undo_one(index, cx);
-                    last = Some(index);
-                }
+            for &index in &rows {
+                this.undo_one(index, cx);
             }
         });
-        let Some(index) = last else {
+        let Some(&index) = rows.last() else {
             return;
         };
         self.selected = index;
@@ -1963,7 +2005,7 @@ impl Nimbra {
         Some((mail.id.clone()?, self.account_of(mail).to_string()))
     }
 
-    /// Puts one removed thread back.
+    /// Puts one removed thread back, its snooze forgotten already (`undo`).
     fn undo_one(&mut self, index: usize, cx: &mut Context<Self>) {
         if index >= self.mails.len() {
             return;
@@ -1974,8 +2016,6 @@ impl Nimbra {
             .as_ref()
             .and_then(|key| self.removed_by.remove(key))
             .unwrap_or(mail::Change::Archive);
-        // Undoing a snooze cancels it.
-        self.forget_snoozes(&[index]);
         // Moved out of the open folder into another (`move_selected`): back in one change.
         if let Some(key) = &key
             && let Some(from) = self.left_folder.remove(key)

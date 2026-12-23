@@ -62,6 +62,7 @@ actions-menu-open-link = 打开链接
 actions-menu-copy-link = 拷贝链接
 actions-menu-copy-nimbra-link = 拷贝 Nimbra 链接
 actions-link-copied = 已拷贝链接
+actions-address-copied = 已拷贝地址
 
 # The composer's signature menu.
 actions-menu-no-signature = 无签名

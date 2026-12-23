@@ -1025,16 +1025,48 @@ pub(crate) fn file_size(bytes: u64) -> String {
 impl Nimbra {
     /// Switches the open thread between the native reader and its original HTML.
     pub(super) fn toggle_original(&mut self, cx: &mut Context<Self>) {
-        let has_html = self
-            .mails
-            .get(self.selected)
-            .is_some_and(|mail| mail.has_html());
+        let has_html = self.open_mail().is_some_and(|mail| mail.has_html());
         if !self.original && !has_html {
             self.notice = Some(t!("reading-no-html"));
         } else {
             self.original = !self.original;
         }
         cx.notify();
+    }
+
+    /// The open conversation as it was, while its row waits to be read again (`held`).
+    fn held_open(&self) -> Option<Mail> {
+        let held = self.held.as_ref()?;
+        let now = self.mails.get(self.selected).filter(|m| !m.loaded)?;
+        let same = self.thread_key(held) == self.thread_key(now);
+        let draft = crate::data::has_draft(held) || crate::data::has_draft(now);
+        (same && !draft).then(|| crate::data::with_messages_of(held, now))?
+    }
+
+    /// The open conversation as the reader shows it: what a click in it is about. Its row
+    /// has no messages while it is read again.
+    pub(super) fn open_mail(&self) -> Option<std::borrow::Cow<'_, Mail>> {
+        use std::borrow::Cow;
+        match self.held_open() {
+            Some(held) => Some(Cow::Owned(held)),
+            None => self.mails.get(self.selected).map(Cow::Borrowed),
+        }
+    }
+
+    /// Draws with the open conversation as it was, while it is read again (`held`): in its
+    /// row for as long as `draw` runs and no longer, so nothing saves or copies the old
+    /// content as the new. Not a draft, whose old text is no longer it.
+    pub(super) fn with_held<R>(&mut self, draw: impl FnOnce(&mut Self) -> R) -> R {
+        let row = self.selected;
+        let Some(shown) = self.held_open() else {
+            // Read again, or another conversation is open.
+            self.held = None;
+            return draw(self);
+        };
+        let now = std::mem::replace(&mut self.mails[row], shown);
+        let drawn = draw(self);
+        self.mails[row] = now;
+        drawn
     }
 
     /// Whether the open thread's emails show in their own formatting right now. They are
@@ -1065,7 +1097,7 @@ impl Nimbra {
     pub(super) fn original_on(&self) -> bool {
         self.original
             && matches!(self.status, Status::Demo | Status::Ready)
-            && self.mails.get(self.selected).is_some_and(Mail::has_html)
+            && self.open_mail().is_some_and(|mail| mail.has_html())
     }
 
     /// The open thread's key among the web views: its account and id, not its row (new
@@ -1138,11 +1170,7 @@ impl Nimbra {
                 let Some(html) = other.html.as_deref() else {
                     continue;
                 };
-                let key = crate::mail_views::message_key(
-                    &self.original_thread(other),
-                    &other.header.message_id,
-                    0,
-                );
+                let key = crate::mail_views::message_key(&self.original_thread(other), other, 0);
                 wanted.push(crate::mail_views::Wanted {
                     light: self.light_shown.contains(&key),
                     key,
@@ -1153,6 +1181,7 @@ impl Nimbra {
                     account: Some(other.account.as_deref().unwrap_or(&self.account_id)),
                     history: false,
                     images: trusted(&other.header),
+                    ahead: true,
                 });
             }
         }
@@ -1254,10 +1283,9 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) {
         let Some(mail) = self
-            .mails
-            .get(self.selected)
+            .open_mail()
             .filter(|_| self.visible().contains(&self.selected))
-            .cloned()
+            .map(std::borrow::Cow::into_owned)
         else {
             return;
         };
@@ -1774,10 +1802,14 @@ impl Nimbra {
             return;
         }
         self.open_compose_from(ComposeKind::New, None, cx);
+        // From one of that account's own addresses: the one it opened with can be an alias
+        // of the account shown, which this list has never seen.
+        let from = self.new_message_from(account.as_deref().unwrap_or(&self.account_id));
         let Some(composer) = &mut self.compose else {
             return;
         };
         composer.account = account;
+        composer.from = from;
         composer
             .to
             .update(cx, |input, cx| input.set(mail.to, usize::MAX, cx));
@@ -2116,7 +2148,7 @@ impl Nimbra {
     /// Where text laid out as `layout` is drawn, as block `id` of `selectable`: pressing
     /// on it starts a selection there, dragging carries it across blocks (`selection.rs`),
     /// Shift extends it.
-    fn select_on_press(
+    pub(super) fn select_on_press(
         &self,
         id: usize,
         layout: gpui::TextLayout,
@@ -2504,33 +2536,54 @@ impl Nimbra {
                 .flex()
                 .flex_col()
                 .gap(dp(12.))
+                // However narrow the card: the count gives way first (cut short), then the
+                // keys go under the title, so nothing leaves the card.
                 .child(
                     div()
                         .flex()
+                        .flex_wrap()
                         .items_center()
                         .gap(dp(8.))
-                        .child(icon("sparkles", 16., t.mint))
+                        .child(
+                            // Never narrower than the sparkle and the title: below that the
+                            // keys go under it rather than over it.
+                            div()
+                                .flex()
+                                .flex_1()
+                                .items_center()
+                                .gap(dp(8.))
+                                .child(div().flex_none().child(icon("sparkles", 16., t.mint)))
+                                .child(
+                                    div()
+                                        .flex_none()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child(t!("reading-brief")),
+                                )
+                                .child(
+                                    meta(
+                                        match m.thread.as_deref().map(str::parse::<u64>) {
+                                            Some(Ok(n)) => t!("reading-brief-from", n = n),
+                                            Some(Err(_)) => t!(
+                                                "reading-brief-from",
+                                                n = m.thread.as_deref().unwrap_or_default()
+                                            ),
+                                            None => t!("reading-brief-from", n = 1),
+                                        },
+                                        t.text3,
+                                    )
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate(),
+                                ),
+                        )
                         .child(
                             div()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(t!("reading-brief")),
-                        )
-                        .child(
-                            meta(
-                                match m.thread.as_deref().map(str::parse::<u64>) {
-                                    Some(Ok(n)) => t!("reading-brief-from", n = n),
-                                    Some(Err(_)) => t!(
-                                        "reading-brief-from",
-                                        n = m.thread.as_deref().unwrap_or_default()
-                                    ),
-                                    None => t!("reading-brief-from", n = 1),
-                                },
-                                t.text3,
-                            )
-                            .flex_1(),
-                        )
-                        .child(kbd(t, "⌘"))
-                        .child(kbd(t, "J")),
+                                .flex()
+                                .flex_none()
+                                .gap(dp(8.))
+                                .child(kbd(t, "⌘"))
+                                .child(kbd(t, "J")),
+                        ),
                 )
                 // At the reader's text size, as the email under it is.
                 .child(
@@ -2938,7 +2991,12 @@ impl Nimbra {
                                 }),
                             ),
                     )
-                    .child(meta(m.participants.clone(), t.text3).flex_1())
+                    .child(
+                        meta(m.participants.clone(), t.text3)
+                            .flex_1()
+                            .min_w(dp(0.))
+                            .truncate(),
+                    )
                     .child(mono(m.time.clone(), t.text3))
                     .into_any_element(),
             );
@@ -2949,7 +3007,7 @@ impl Nimbra {
         }
         // The writing help's card, in either view: an email in its own formatting has it
         // over its first message as the reader has it under the subject.
-        if let Some(card) = self.ai_card_view(t, m, None, cx) {
+        if let Some(card) = self.ai_card_view(t, m, None, &selectable, cx) {
             under.push(card);
         }
         // In its own formatting, with remote images held back: the button that loads them
@@ -3362,7 +3420,7 @@ impl Nimbra {
                                         attached(&e.header),
                                         &when,
                                         turn,
-                                        bin_chip(t, &e.header, m.listed_in),
+                                        state_chip(t, &e.header, m.listed_in),
                                     )
                                     .px(dp(across));
                                     if !e.expanded {
@@ -3401,7 +3459,7 @@ impl Nimbra {
                                             m,
                                             k + 1,
                                             original,
-                                            &conv.selectable.place,
+                                            conv.selectable,
                                             cx,
                                         ))
                                         .child(self.message_text(
@@ -3459,14 +3517,7 @@ impl Nimbra {
                                 .px(dp(across))
                                 .border_t_1()
                                 .border_color(t.border)
-                                .child(self.message_header(
-                                    t,
-                                    m,
-                                    0,
-                                    original,
-                                    &conv.selectable.place,
-                                    cx,
-                                ))
+                                .child(self.message_header(t, m, 0, original, conv.selectable, cx))
                                 .child(
                                     self.message_text(
                                         t,
@@ -3539,7 +3590,7 @@ impl Nimbra {
                     .flex()
                     .flex_col()
                     .gap(dp(if original { ORIGINAL_GAP } else { 22. }))
-                    .child(self.message_header(t, m, 0, original, &conv.selectable.place, cx))
+                    .child(self.message_header(t, m, 0, original, conv.selectable, cx))
                     .child(
                         self.message_text(
                             t,
@@ -3705,7 +3756,7 @@ impl Nimbra {
                 .mail_views
                 .slot(&crate::mail_views::message_key(
                     &self.original_thread(m),
-                    &m.header.message_id,
+                    m,
                     0,
                 ))
                 .is_some_and(|slot| slot.waiting())
@@ -3767,9 +3818,10 @@ impl Nimbra {
         mail: &Mail,
         index: usize,
         original: bool,
-        place: &super::selection::Place,
+        selectable: &super::selection::Selectable,
         cx: &mut Context<Self>,
     ) -> Div {
+        let place = &selectable.place;
         let (header, sender, tone, initials, time) = match index {
             0 => (
                 &mail.header,
@@ -3890,7 +3942,7 @@ impl Nimbra {
                                 this.reply_in_window(kind, source(&mail), here, cx);
                             }
                             None => {
-                                let source = this.mails.get(this.selected).and_then(source);
+                                let source = this.open_mail().and_then(|mail| source(&mail));
                                 this.open_compose_from(kind, source, cx);
                             }
                         }
@@ -3899,6 +3951,7 @@ impl Nimbra {
         // An open message in a conversation folds again from its header row, as it opened
         // from its line (its buttons and recipients keep their own clicks).
         let foldable = index > 0;
+        let sender_id = super::selection::sender_block(index * BLOCK_IDS);
         let target = self.thread_key(mail);
         let middle = (2..mail.earlier.len()).contains(&index);
         // The details card needs an address to show.
@@ -3934,8 +3987,18 @@ impl Nimbra {
                     .items_start()
                     .gap(dp(12.))
                     .when(foldable, |d| {
+                        let place = place.clone();
+                        let sender_len = sender.len();
                         d.cursor_pointer()
                             .on_click(cx.listener(move |this, _, _, cx| {
+                                // A drag across the sender's name picked some of it.
+                                if this
+                                    .selection_in(&place)
+                                    .and_then(|s| s.in_block(sender_id, sender_len))
+                                    .is_some()
+                                {
+                                    return;
+                                }
                                 // A middle message open as it came (unread) stays in sight
                                 // folded, with the hidden ones around it.
                                 if middle {
@@ -3995,21 +4058,35 @@ impl Nimbra {
                                     .gap(dp(8.))
                                     .min_w(dp(0.))
                                     .overflow_hidden()
-                                    .child(
-                                        div()
+                                    .child({
+                                        // Picked as the subject is, ahead of the message's
+                                        // text: a drag selects, a click still folds.
+                                        let id = sender_id;
+                                        let selected = self
+                                            .selection_in(place)
+                                            .and_then(|s| s.in_block(id, sender.len()));
+                                        let styled = StyledText::new(sender.clone());
+                                        let layout = styled.layout().clone();
+                                        self.select_on_press(id, layout.clone(), selectable, cx)
+                                            .relative()
+                                            .child(super::selection::wash(
+                                                layout,
+                                                selected,
+                                                t.violet.opacity(0.3),
+                                            ))
                                             .flex_shrink_0()
                                             .max_w(relative(0.7))
                                             .truncate()
                                             .font_weight(FontWeight::SEMIBOLD)
-                                            .child(sender),
-                                    )
+                                            .child(styled)
+                                    })
                                     .children(super::certificates::security_seal(
                                         t,
                                         &header.security,
                                         index,
                                     ))
                                     .when(header.from.address.is_empty(), |d| {
-                                        d.children(bin_chip(t, header, mail.listed_in))
+                                        d.children(state_chip(t, header, mail.listed_in))
                                     })
                                     .when(!header.from.address.is_empty(), |d| {
                                         d.child(
@@ -4021,10 +4098,10 @@ impl Nimbra {
                                                 let rooms = self.address_room.clone();
                                                 let key = room_at.clone();
                                                 let room = rooms.borrow().get(&key).copied();
-                                                // In line after it, a deleted message's chip.
-                                                let chip = bin_chip(t, header, mail.listed_in);
-                                                let chip_w = bin_word(header, mail.listed_in)
-                                                    .map_or(0., |(_, word)| {
+                                                // In line after it, a deleted message's chip, or a draft's.
+                                                let chip = state_chip(t, header, mail.listed_in);
+                                                let chip_w = state_word(header, mail.listed_in)
+                                                    .map_or(0., |(_, word, _)| {
                                                         8. + 27. + 7.5 * word.chars().count() as f32
                                                     });
                                                 let shown = match room {
@@ -4291,19 +4368,30 @@ impl Nimbra {
                         .when(original, |card| card.mb(dp(ORIGINAL_SIDE - ORIGINAL_GAP))),
                 )
             })
-            // Encrypted to a certificate that is not here: why there is nothing to read.
+            // Encrypted to a certificate (or OpenPGP key) that is not here: why there is
+            // nothing to read.
             .when(
                 header.security.encryption == crate::smime::Encryption::Locked,
-                |d| d.child(div().mt(dp(12.)).child(super::certificates::locked_note(t))),
+                |d| {
+                    d.child(
+                        div()
+                            .mt(dp(12.))
+                            .child(super::certificates::locked_note(t, header.security.scheme)),
+                    )
+                },
+            )
+            // Signed with an OpenPGP key that replaced the one the sender had: say so.
+            .children(
+                self.changed_key_note(t, &header.security, index)
+                    .map(|note| div().mt(dp(12.)).child(note)),
+            )
+            // An OpenPGP key attached: Add key, to write to its owner encrypted.
+            .children(
+                self.attached_key_note(t, mail, header, index, cx)
+                    .map(|note| div().mt(dp(12.)).child(note)),
             )
             // Writing help asked from this message's own ⋯: at the top of the message.
-            .children(self.ai_message_card(
-                t,
-                mail,
-                index,
-                matches!(place, super::selection::Place::Window(_)),
-                cx,
-            ))
+            .children(self.ai_message_card(t, mail, index, selectable, cx))
     }
 
     /// A details chip was hovered or left: its copy button opens or closes (`copy_button`).
@@ -5242,6 +5330,10 @@ impl Nimbra {
                                     for m in this.copies_of(&shows) {
                                         m.show_aside(!showing);
                                     }
+                                    // And as it is shown while it is read again.
+                                    if let Some(held) = &mut this.held {
+                                        held.show_aside(!showing);
+                                    }
                                     cx.notify();
                                 },
                             )),
@@ -5925,14 +6017,13 @@ impl Nimbra {
                 (&e.blocks[..], &e.header)
             }
         };
-        let message_id = header.message_id.as_str();
         let slot = conv.emails.and_then(|(views, thread)| {
-            views.slot(&crate::mail_views::message_key(thread, message_id, index))
+            views.slot(&crate::mail_views::message_key(thread, m, index))
         });
         let thread = conv
             .emails
             .map_or_else(|| self.original_thread(m), |(_, thread)| thread.to_string());
-        let key = crate::mail_views::message_key(&thread, message_id, index);
+        let key = crate::mail_views::message_key(&thread, m, index);
         let shown = self.history_shown.contains(&key);
         // Its email's page dark, as the frame under it shows until it has painted.
         let darkened = self.darkens_mail() && !self.light_shown.contains(&key);
@@ -6180,20 +6271,27 @@ impl Nimbra {
     /// A message kept before `own_copy` was (false until read again) counts when it is from
     /// the account's own address.
     /// What a screen reader calls message `index` of `m` (0 the latest, `k + 1` for
-    /// `earlier[k]`): its sender and when it came. Empty while no screen reader is on.
+    /// `earlier[k]`): its sender and when it came, and that it is a draft when it was never
+    /// sent (`state_chip`). Empty while no screen reader is on.
     pub(super) fn message_said(&self, m: &Mail, index: usize) -> SharedString {
         if !listening() {
             return SharedString::default();
         }
-        let (sender, when) = match index {
-            0 => (self.latest_from(m), m.latest_time()),
+        let (sender, when, draft) = match index {
+            0 => (self.latest_from(m), m.latest_time(), m.header.draft),
             k => {
                 let (_, _, when) = m.earlier_look(k - 1);
-                let sender = m.earlier.get(k - 1).map(|e| e.sender.clone());
-                (sender.unwrap_or_default().into(), when)
+                let earlier = m.earlier.get(k - 1);
+                let sender = earlier.map(|e| e.sender.clone());
+                let draft = earlier.is_some_and(|e| e.header.draft);
+                (sender.unwrap_or_default().into(), when, draft)
             }
         };
-        t!("reading-message-a11y", sender = sender, when = when)
+        if draft {
+            t!("reading-message-draft-a11y", sender = sender, when = when)
+        } else {
+            t!("reading-message-a11y", sender = sender, when = when)
+        }
     }
 
     pub(super) fn latest_blocks<'a>(&self, m: &'a Mail) -> &'a [Block] {
@@ -6281,6 +6379,15 @@ impl Nimbra {
         if let Some(e) = m.earlier.get_mut(k) {
             e.expanded = open;
         }
+        // And as it is shown while it is read again.
+        if let Some(mut held) = self.held.take() {
+            if self.thread_key(&held) == *target
+                && let Some(e) = held.earlier.get_mut(k)
+            {
+                e.expanded = open;
+            }
+            self.held = Some(held);
+        }
     }
 
     /// The app's copies of a thread: the open mailbox's, then cached lists'.
@@ -6291,8 +6398,7 @@ impl Nimbra {
             .iter_mut()
             .chain(self.cache.values_mut().flatten())
             .filter(move |m| {
-                message_window::key_of(m) == *key
-                    && m.account.as_deref().unwrap_or(shown) == account
+                message_window::has_key(m, key) && m.account.as_deref().unwrap_or(shown) == account
             })
     }
 
@@ -6989,21 +7095,35 @@ const FULL_VIEW_WIDEST: f32 = 980.;
 /// The space between details chips.
 const CHIP_GAP: f32 = 2.;
 
-/// `bin_chip`'s icon and word.
-fn bin_word(
+/// `state_chip`'s icon and word, and whether it says the message is a draft.
+fn state_word(
     header: &crate::data::Header,
     listed_in: Option<mail::Bin>,
-) -> Option<(&'static str, SharedString)> {
-    Some(match header.bin.filter(|_| header.bin != listed_in)? {
-        mail::Bin::Trash => ("trash", t!("reading-message-deleted")),
-        mail::Bin::Spam => ("ban", t!("reading-message-in-spam")),
-    })
+) -> Option<(&'static str, SharedString, bool)> {
+    match header.bin.filter(|_| header.bin != listed_in) {
+        Some(mail::Bin::Trash) => Some(("trash", t!("reading-message-deleted"), false)),
+        Some(mail::Bin::Spam) => Some(("ban", t!("reading-message-in-spam"), false)),
+        None => header
+            .draft
+            .then(|| ("draft", t!("reading-message-draft"), true)),
+    }
 }
 
-/// A message shown among the others although it is elsewhere (in Trash or Spam, where
-/// the conversation is listed outside them): a chip saying so, as its banner does.
-fn bin_chip(t: &Theme, header: &crate::data::Header, listed_in: Option<mail::Bin>) -> Option<Div> {
-    let (name, word) = bin_word(header, listed_in)?;
+/// A chip on a message that is not simply one of the conversation: it is elsewhere (in Trash
+/// or Spam, where the conversation is listed outside them), as its banner says, or it was
+/// never sent. That one has the composer's accent: a draft looks just like the user's sent
+/// messages otherwise.
+fn state_chip(
+    t: &Theme,
+    header: &crate::data::Header,
+    listed_in: Option<mail::Bin>,
+) -> Option<Div> {
+    let (name, word, draft) = state_word(header, listed_in)?;
+    let (ink, words) = if draft {
+        (t.violet, t.text2)
+    } else {
+        (t.text3, t.text3)
+    };
     Some(
         div()
             .flex()
@@ -7013,9 +7133,9 @@ fn bin_chip(t: &Theme, header: &crate::data::Header, listed_in: Option<mail::Bin
             .px(dp(6.))
             .h(dp(18.))
             .rounded(dp(5.))
-            .bg(t.text3.opacity(0.14))
-            .child(icon(name, 11., t.text3))
-            .child(mono(word, t.text3)),
+            .bg(ink.opacity(0.14))
+            .child(icon(name, 11., ink))
+            .child(mono(word, words)),
     )
 }
 
@@ -7786,6 +7906,43 @@ mod tests {
         assert_eq!(typed, (false, "Remove me".to_string()));
     }
 
+    #[test]
+    fn an_unsubscribe_message_is_from_the_account_the_list_writes_to() {
+        use crate::app::app_tests::{launched_with, undo_time, wait};
+        use nimbra_core::testing::Fake;
+        let mut app = gpui::TestAppContext::single();
+        let work = Fake::new("me@work.example");
+        let home = Fake::new("me@home.example");
+        let (_one, ids, nimbra, cx) = launched_with(&mut app, &[work.clone(), home.clone()]);
+        wait(cx, std::time::Duration::from_secs(20));
+        nimbra.update(cx, |nimbra, cx| {
+            let account = nimbra.settings.accounts.iter_mut().find(|a| a.id == ids[0]);
+            account.unwrap().aliases.push(crate::settings::Alias {
+                address: "private@work.example".into(),
+                name: "Work Me".into(),
+                source: nimbra_core::settings::AliasSource::Gmail,
+                relay: String::new(),
+                reply_to: String::new(),
+                gmail_default: true,
+                gmail_signature: String::new(),
+            });
+            let link = "mailto:leave@list.example?subject=unsubscribe";
+            nimbra.unsubscribe(link, Some(ids[1].clone()), None, cx)
+        });
+        cx.run_until_parked();
+        nimbra.update(cx, |nimbra, cx| nimbra.send_mail(cx));
+        let undo = undo_time(&nimbra, cx);
+        wait(cx, undo + std::time::Duration::from_secs(2));
+        assert!(work.sent.lock().unwrap().is_empty());
+        let sent = home.sent.lock().unwrap();
+        assert_eq!(sent.len(), 1);
+        let from = sent[0].from.as_ref().map(|from| from.address.as_str());
+        assert!(
+            from.is_none_or(|from| from == "me@home.example"),
+            "{from:?}"
+        );
+    }
+
     fn from(address: &str, authenticity: mail::Authenticity) -> Header {
         Header {
             from: mail::Person {
@@ -8124,6 +8281,31 @@ mod tests {
         assert_eq!(
             with(Some(Bin::Spam), &[None, None]).unwrap(),
             "2 messages not in Spam"
+        );
+    }
+
+    #[test]
+    fn a_message_says_it_was_never_sent_or_is_set_aside() {
+        use mail::Bin;
+        let said = |draft: bool, bin: Option<Bin>, listed_in: Option<Bin>| {
+            let header = crate::data::Header {
+                own_copy: true,
+                draft,
+                bin,
+                ..Default::default()
+            };
+            state_word(&header, listed_in).map(|(_, word, draft)| (word.to_string(), draft))
+        };
+        assert_eq!(said(false, None, None), None, "sent");
+        assert_eq!(said(true, None, None), Some(("Draft".into(), true)));
+        let deleted = Some(("Deleted".into(), false));
+        assert_eq!(said(false, Some(Bin::Trash), None), deleted);
+        assert_eq!(said(true, Some(Bin::Trash), None), deleted);
+        // In Trash, being there goes without saying; never having gone out does not.
+        assert_eq!(said(false, Some(Bin::Trash), Some(Bin::Trash)), None);
+        assert_eq!(
+            said(true, Some(Bin::Trash), Some(Bin::Trash)),
+            Some(("Draft".into(), true))
         );
     }
 

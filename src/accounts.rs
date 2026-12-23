@@ -835,6 +835,8 @@ impl Nimbra {
                     this.scan_contacts(account.clone(), cx);
                     // Every account's mailbox on screen lists again, with this one's mail.
                     this.other_store_opened(&account, cx);
+                    // Its send-later list, for Scheduled and the checks before a conversion.
+                    this.read_scheduled_away(cx);
                     this.load_photo(account, cx);
                 }
             })
@@ -937,14 +939,7 @@ impl Nimbra {
         self.close_undo(cx);
         // What is being written is saved to its account's Drafts.
         self.close_compose(cx);
-        // What is still finishing in the background stays with the account it is from.
-        for (_, composer) in &mut self.parked {
-            let from = composer
-                .account
-                .take()
-                .unwrap_or_else(|| self.account_id.clone());
-            composer.account = (from != id).then_some(from);
-        }
+        self.keep_composers_accounts(&id);
         // Every account's mailboxes (All inboxes, and every account's Sent, Trash…) are the
         // same whichever account is shown: they outlive a switch, so that they do not load
         // again each time. Not for an account being added (its mail is not in them), and
@@ -1055,6 +1050,12 @@ impl Nimbra {
         self.done.clear();
         self.history.clear();
         self.history_groups.clear();
+        // Rows taken out of the lists let go of here would go back in this account's. Every
+        // account's lists stay, and so do theirs.
+        self.pruned.retain(|_, rows| {
+            rows.retain(|(view, _)| view.is_every());
+            !rows.is_empty()
+        });
         self.cache.clear();
         self.counts.clear();
         self.labels.clear();
@@ -1099,6 +1100,7 @@ impl Nimbra {
         self.undo_nested = None;
         self.wake_failures.clear();
         self.search_opened = None;
+        self.search_found_here = None;
         self.html_shown = None;
         self.mail_views.clear();
         // Other accounts' changes stay (every account's mailboxes still list them); label
@@ -1534,6 +1536,21 @@ impl Nimbra {
     pub(super) fn install(&mut self, fresh: Vec<Mail>, cx: &mut Context<Self>) {
         let anchor = self.list_anchor();
         let mut fresh = fresh;
+        // The search result opened from the search panel, open while the servers' results
+        // it belongs to were on their way (the kept mail's came first, `search_kept_first`),
+        // stays listed and open though they do not have it.
+        if self.mailbox.base() == View::Search
+            && self.open_when_listed.is_none()
+            && let Some(opened) = &self.search_opened
+            && let Some(open) = self.mails.get(self.selected)
+            && self.done.get(self.selected) != Some(&true)
+            && self.thread_key(open) == self.thread_key(opened)
+            && !fresh
+                .iter()
+                .any(|m| self.thread_key(m) == self.thread_key(open))
+        {
+            fresh.insert(0, open.clone());
+        }
         // With what was changed here and is not listed yet (`pending`): what left this
         // mailbox elsewhere is left out, but the rows cleared here stay for Undo.
         let shown = self.account_id.clone();
@@ -1580,11 +1597,28 @@ impl Nimbra {
             &self.mails,
             fresh,
             &self.history,
-            |m| self.thread_key(m),
+            |m| {
+                let elsewhere = m.account.as_deref().filter(|account| *account != shown);
+                (message_window::key(m), elsewhere)
+            },
             |m| m.timestamp_ms,
         );
+        // The open conversation as the reader shows it, should it be listed anew below.
+        let open = self
+            .mails
+            .get(self.selected)
+            .filter(|m| m.loaded && !self.reader_waits())
+            .cloned();
         self.mails = crate::data::merge(&self.mails, relisted.list);
         let now = |row: usize| relisted.moved.get(row).copied().flatten();
+        // Listed with another preview (an IMAP check has a longer one) or a new message, it
+        // has no content until `load_selected` below has read it: the reader shows what it
+        // had meanwhile, where it went blank.
+        if let Some(open) = open
+            && now(self.selected).is_some_and(|row| !self.mails[row].loaded)
+        {
+            self.held = Some(open);
+        }
         for &position in relisted.back.iter().rev() {
             self.forget_cleared(position, cx);
         }
@@ -1957,6 +1991,7 @@ impl Nimbra {
         self.inboxes_saved_empty.remove(account);
         // Signing out or removing it deletes its certificate (`forget_secrets_and_mail`).
         self.certificates.remove(account);
+        self.forget_openpgp_of(account);
         self.snoozed_elsewhere
             .retain(|s| s.mail.account.as_deref() != Some(account));
     }

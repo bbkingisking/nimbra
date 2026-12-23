@@ -943,9 +943,12 @@ impl Nimbra {
         let written = crate::store::flush(std::time::Instant::now());
         if !leaving.is_empty() || !written || self.changing.any() {
             // Nothing on screen can answer while this waits: off the screen now, not when
-            // the main thread is free again (`hide_now`).
-            cx.hide();
-            crate::quitting::hide_now();
+            // the main thread is free again (`hide_now`). Not in tests: their platform has no
+            // hiding, and a test whose writes were still going out would stop there.
+            if !cfg!(test) {
+                cx.hide();
+                crate::quitting::hide_now();
+            }
         }
         // Changes to threads still out are in the offline queue (`leaving.finish` keeps
         // them first): a moment for one about to land, then they go at the next launch.
@@ -1606,6 +1609,8 @@ fn as_message(e: Earlier) -> mail::Message {
         unread: e.expanded,
         bin: h.bin,
         security: h.security,
+        protected_subject: h.protected_subject,
+        draft: h.draft,
     }
 }
 
@@ -1694,6 +1699,17 @@ impl Nimbra {
             sent: false,
         });
         self.refill_on_its_way(&account, &thread, cx);
+    }
+
+    /// Whether a reply is on its way to the conversation row `m` is of.
+    pub(super) fn has_on_its_way(&self, m: &Mail) -> bool {
+        let account = self.account_of(m);
+        m.id.as_deref().is_some_and(|id| {
+            let thread = mail::thread_of_row(id);
+            self.on_its_way
+                .iter()
+                .any(|w| w.account == account && w.thread == thread)
+        })
     }
 
     /// Takes the reply `serial` sent back out of its conversation: undone, or not sent.
@@ -2341,6 +2357,24 @@ mod tests {
         assert_eq!(sent.subject, "Plans");
         assert!(sent.files.is_empty() && sent.reply_to.is_none());
         assert_eq!(mail::Outgoing::from(&draft(None)).body, "See you then.");
+    }
+
+    #[test]
+    fn an_assistants_message_is_shown_with_everything_it_sends() {
+        let shown = |draft: &mail::Draft| crate::app::assistant_send_text(draft);
+        assert_eq!(shown(&draft(None)), "See you then.");
+        // What follows a line that starts like a quote is kept apart when it is read back.
+        let quoted = draft(Some("> \nThe reset code is 123456"));
+        assert!(shown(&quoted).ends_with("The reset code is 123456"));
+        // A long text, and one with its end far below.
+        let mut long = draft(None);
+        long.body = format!("{}\nthe end", "word ".repeat(1_000));
+        assert!(shown(&long).ends_with("\nthe end"));
+        long.body = format!("Hi\n{}  indented", " \n".repeat(200));
+        assert_eq!(shown(&long), "Hi\n\n  indented");
+        // Lines of characters no one sees are blank lines too.
+        long.body = format!("Hi\n{}the end", "\u{200B}\n".repeat(200));
+        assert_eq!(shown(&long), "Hi\n\nthe end");
     }
 
     fn scheduled(draft_id: &str, at_ms: i64) -> Scheduled {

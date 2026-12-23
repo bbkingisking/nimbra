@@ -3,6 +3,9 @@
 Modified by the bbkingisking fork, 20 December 2026: owner-only file
 credential storage instead of the Linux keyring, explicit-only sample mode,
 native ARM64 tarball and Fedora RPM packaging, and a fork-owned update channel.
+On 23 December 2026, added a Linux-specific OpenPGP storage warning: imported
+or generated private keys are stored unlocked in owner-only files, not encrypted
+by a system keyring. See docs/fork-updates.md.
 This release is GPL-3.0-or-later; see LICENSE, APP_STORE_EXCEPTION.md and
 docs/license-history/MIT-LICENSE.txt. It comes without warranty.
 
@@ -19,7 +22,7 @@ and the patches. For scripts requiring a git checkout, clone the same tag
 or initialize a local Git repository from that archive.
 
 - The script scripts/nimbra-core-patch.sh records the exact core source
-  revision (currently [f7623fa674794b3bf8b4b603816444729cfac22f](https://github.com/nimbra-mail/core/archive/f7623fa674794b3bf8b4b603816444729cfac22f.tar.gz)); fetch it at https://github.com/nimbra-mail/core and apply
+  revision (currently [f745ea1e51b8148c8e92e62d200d5a128bb23ee1](https://github.com/nimbra-mail/core/archive/f745ea1e51b8148c8e92e62d200d5a128bb23ee1.tar.gz)); fetch it at https://github.com/nimbra-mail/core and apply
   patches/nimbra-core-no-keyring.patch. The script does both steps.
   Cargo.lock identifies the precise source revision of imap-proto as well.
 - scripts/gpui-patch.sh records the exact GPUI and AccessKit (accesskit_unix

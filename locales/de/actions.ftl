@@ -63,6 +63,7 @@ actions-menu-open-link = Link öffnen
 actions-menu-copy-link = Link kopieren
 actions-menu-copy-nimbra-link = Nimbra-Link kopieren
 actions-link-copied = Link kopiert
+actions-address-copied = Adresse kopiert
 
 # The composer's signature menu.
 actions-menu-no-signature = Keine Signatur

@@ -63,6 +63,7 @@ actions-menu-open-link = Avaa linkki
 actions-menu-copy-link = Kopioi linkki
 actions-menu-copy-nimbra-link = Kopioi Nimbra-linkki
 actions-link-copied = Linkki kopioitu
+actions-address-copied = Osoite kopioitu
 
 # The composer's signature menu.
 actions-menu-no-signature = Ei allekirjoitusta
