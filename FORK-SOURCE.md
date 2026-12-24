@@ -22,7 +22,7 @@ and the patches. For scripts requiring a git checkout, clone the same tag
 or initialize a local Git repository from that archive.
 
 - The script scripts/nimbra-core-patch.sh records the exact core source
-  revision (currently [f745ea1e51b8148c8e92e62d200d5a128bb23ee1](https://github.com/nimbra-mail/core/archive/f745ea1e51b8148c8e92e62d200d5a128bb23ee1.tar.gz)); fetch it at https://github.com/nimbra-mail/core and apply
+  revision (currently [2f6a83ee4d8f147be4dca65c3d7b900d45f0c02c](https://github.com/nimbra-mail/core/archive/2f6a83ee4d8f147be4dca65c3d7b900d45f0c02c.tar.gz)); fetch it at https://github.com/nimbra-mail/core and apply
   patches/nimbra-core-no-keyring.patch. The script does both steps.
   Cargo.lock identifies the precise source revision of imap-proto as well.
 - scripts/gpui-patch.sh records the exact GPUI and AccessKit (accesskit_unix
@@ -34,14 +34,14 @@ or initialize a local Git repository from that archive.
 - For WebKit and the Enchant spellchecker, linux/wpe.lock and
   scripts/wpe-build.sh identify source versions, hashes, compiler options,
   and patches. The WPE binary build source is the upstream
-  [wpe-2.54.5-1 tag](https://github.com/nimbra-mail/desktop/tree/wpe-2.54.5-1);
+  [wpe-2.54.5-2 tag](https://github.com/nimbra-mail/desktop/tree/wpe-2.54.5-2);
   [WebKit 2.54.5 source](https://wpewebkit.org/releases/wpewebkit-2.54.5.tar.xz)
   and [Enchant 2.3.2 source](https://github.com/AbiWord/enchant/releases/download/v2.3.2/enchant-2.3.2.tar.gz)
-  can be downloaded directly. The remaining bundled libraries are Ubuntu
+  can be downloaded directly. The build also uses [FreeType 2.13.3 headers](https://download.savannah.gnu.org/releases/freetype/freetype-2.13.3.tar.xz) for the COLRv1 emoji fix; FreeType itself remains the system library. The remaining bundled libraries are Ubuntu
   22.04 packages (see the upstream WPE build workflow and Ubuntu source
   package archive at https://launchpad.net/ubuntu/jammy/+source;
-  the [ARM64 build record](https://github.com/nimbra-mail/desktop/actions/runs/49462393358/job/152262464554)
-  identifies the 15 December 2026 build). The SHA-256-verified WPE bundle
+  the [ARM64 build record](https://github.com/nimbra-mail/desktop/actions/runs/51517121510/job/159211989958)
+  identifies the 24 December 2026 build). The SHA-256-verified WPE bundle
   contains the following additional Ubuntu source packages: [abseil](https://launchpad.net/ubuntu/jammy/+source/abseil),
   [aom](https://launchpad.net/ubuntu/jammy/+source/aom), [gcc-12](https://launchpad.net/ubuntu/jammy/+source/gcc-12) (libatomic),
   [libavif](https://launchpad.net/ubuntu/jammy/+source/libavif), [dav1d](https://launchpad.net/ubuntu/jammy/+source/dav1d),
