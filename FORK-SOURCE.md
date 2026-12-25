@@ -22,11 +22,11 @@ and the patches. For scripts requiring a git checkout, clone the same tag
 or initialize a local Git repository from that archive.
 
 - The script scripts/nimbra-core-patch.sh records the exact core source
-  revision (currently [2f6a83ee4d8f147be4dca65c3d7b900d45f0c02c](https://github.com/nimbra-mail/core/archive/2f6a83ee4d8f147be4dca65c3d7b900d45f0c02c.tar.gz)); fetch it at https://github.com/nimbra-mail/core and apply
+  revision (currently [7625450c85aae3da59b8073707610da6b8242277](https://github.com/nimbra-mail/core/archive/7625450c85aae3da59b8073707610da6b8242277.tar.gz)); fetch it at https://github.com/nimbra-mail/core and apply
   patches/nimbra-core-no-keyring.patch. The script does both steps.
   Cargo.lock identifies the precise source revision of imap-proto as well.
 - scripts/gpui-patch.sh records the exact GPUI and AccessKit (accesskit_unix
-  and accesskit_atspi_common) crates and SHA-256 checksums;
+  and accesskit_atspi_common), and cosmic-text crates and SHA-256 checksums;
   it downloads their source from https://static.crates.io and applies
   patches/gpui.patch. The remaining Rust dependency source packages are
   identified by name, version, checksum or Git revision in Cargo.lock:

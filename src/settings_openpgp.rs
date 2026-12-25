@@ -540,8 +540,17 @@ impl SettingsWindow {
             prompt: Some(t!("settings-openpgp-import-prompt")),
         });
         cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(paths))) = picked.await else {
-                return;
+            let paths = match crate::picker::answer(picked.await) {
+                Ok(Some(paths)) => paths,
+                Ok(None) => return,
+                Err(said) => {
+                    this.update(cx, |this, cx| {
+                        this.openpgp.note = Some((account.id.clone(), said, true));
+                        cx.notify();
+                    })
+                    .ok();
+                    return;
+                }
             };
             let Some(path) = paths.into_iter().next() else {
                 return;
@@ -652,8 +661,17 @@ impl SettingsWindow {
         let sample = self.owner.read(cx).openpgp_is_sample();
         let asked = cx.prompt_for_new_path(&save_dir(), Some(&name));
         cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(path))) = asked.await else {
-                return;
+            let path = match crate::picker::answer(asked.await) {
+                Ok(Some(path)) => path,
+                Ok(None) => return,
+                Err(said) => {
+                    this.update(cx, |this, cx| {
+                        this.openpgp.note = Some((account, said, true));
+                        cx.notify();
+                    })
+                    .ok();
+                    return;
+                }
             };
             let id = account.clone();
             let written = cx
@@ -693,8 +711,17 @@ impl SettingsWindow {
         let sample = self.owner.read(cx).openpgp_is_sample();
         let asked = cx.prompt_for_new_path(&save_dir(), Some(&name));
         cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(path))) = asked.await else {
-                return;
+            let path = match crate::picker::answer(asked.await) {
+                Ok(Some(path)) => path,
+                Ok(None) => return,
+                Err(said) => {
+                    this.update(cx, |this, cx| {
+                        this.openpgp.note = Some((account, said, true));
+                        cx.notify();
+                    })
+                    .ok();
+                    return;
+                }
             };
             let id = account.clone();
             let written = cx
@@ -1039,8 +1066,17 @@ impl SettingsWindow {
             prompt: Some(t!("settings-openpgp-import-prompt")),
         });
         cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(paths))) = picked.await else {
-                return;
+            let paths = match crate::picker::answer(picked.await) {
+                Ok(Some(paths)) => paths,
+                Ok(None) => return,
+                Err(said) => {
+                    this.update(cx, |this, cx| {
+                        this.openpgp.note = Some((PEOPLE.into(), said, true));
+                        cx.notify();
+                    })
+                    .ok();
+                    return;
+                }
             };
             let Some(path) = paths.into_iter().next() else {
                 return;

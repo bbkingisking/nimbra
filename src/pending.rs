@@ -19,6 +19,7 @@ const KEPT: Duration = Duration::from_secs(120);
 /// every one's), the account and the thread. One each: a later change replaces it.
 type Key = (View, String, String);
 
+#[derive(Clone)]
 struct Entry {
     /// The thread as it is now, when it went in; `None` when it went out. As `reflect`
     /// gives it: without its messages' text and HTML, which opening it reads again.
@@ -28,7 +29,7 @@ struct Entry {
     order: u64,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Pending {
     entries: HashMap<Key, Entry>,
     made: u64,
@@ -183,6 +184,11 @@ impl Pending {
         for key in agreed {
             self.entries.remove(&key);
         }
+    }
+
+    /// Forgets the changes to `account`'s threads: it was signed out or turned off.
+    pub fn forget_account(&mut self, account: &str) {
+        self.entries.retain(|(_, of, _), _| of != account);
     }
 
     /// Forgets the changes to label mailboxes, which are known by their place in one

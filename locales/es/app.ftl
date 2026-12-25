@@ -179,10 +179,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = Aún sin respuesta
 app-mailbox-back-from-snooze = Vuelve de posponer
-app-mailbox-not-checked = { $n ->
-        [one] No se pudo comprobar { $n } cuenta; se muestran las demás.
-       *[other] No se pudieron comprobar { $n } cuentas; se muestran las demás.
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }: última actualización { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }: no se pudo comprobar si hay correo nuevo
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = No se eliminó el borrador: { $error }
 app-mailbox-account-offline = Esa cuenta está sin conexión. El cambio se hará cuando vuelva.
@@ -268,3 +269,4 @@ app-cooldown-body = { $account } alcanzó el límite de su servicio de correo. N
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Conversaciones
+app-file-window-failed = No se pudo abrir la ventana de archivos: { $error }
