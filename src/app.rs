@@ -2279,8 +2279,14 @@ impl Nimbra {
                 settings.switch_space(&id);
             }
         }
-        // Only use sample data when explicitly requested or testing.
-        let demo = sample || cfg!(test);
+        // In the fork, an ordinary launch without Google OAuth must still offer sign-in.
+        // Tests without a configured server use sample mail; fake IMAP accounts must
+        // instead exercise the same saved-account startup path as real accounts.
+        let demo = sample
+            || (cfg!(test)
+                && !settings
+                    .on_accounts()
+                    .any(|a| a.kind() != AccountKind::Gmail));
         // With its Spaces, each sample account has an inbox of its own.
         let mails = match (demo, sample_spaces) {
             (true, true) => crate::data::sample_accounts::inboxes(),

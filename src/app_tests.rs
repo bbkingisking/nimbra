@@ -523,6 +523,18 @@ fn the_app_opens_on_the_sample_mail() {
 }
 
 #[test]
+fn a_saved_imap_account_does_not_open_in_sample_mode() {
+    let fake = server_with("me@example.com", "first");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[fake]);
+    nimbra.read_with(cx, |nimbra, _| {
+        assert!(!nimbra.is_demo());
+        assert_eq!(nimbra.account_id, ids[0]);
+        assert!(nimbra.connection.is_some());
+    });
+}
+
+#[test]
 fn j_and_k_move_through_the_list() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = open(&mut app);
