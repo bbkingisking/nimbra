@@ -49,7 +49,9 @@ jobs:
     if: needs.prepare.outputs.ready == 'true'
     permissions:
       contents: read
-    runs-on: ubuntu-24.04-arm
+    # Jammy has native user namespaces without Noble's AppArmor restriction.
+    # Keep the normal sandbox gate; no host policy changes or app fallback.
+    runs-on: ubuntu-22.04-arm
     defaults:
       run:
         shell: bash
@@ -82,9 +84,11 @@ jobs:
             libdbus-1-dev libzstd-dev rpm \
             libglib2.0-dev libepoxy0 libgcrypt20 libtasn1-6 libsqlite3-0 libwebp7 libwebpdemux2 \
             libwebpmux3 liblcms2-2 libseccomp2 libgbm1 libdrm2 libegl1 libenchant-2-2 \
-            libatk1.0-0t64 libatk-bridge2.0-0t64 libharfbuzz0b libpng16-16t64 libexpat1 \
+            libatk1.0-0 libatk-bridge2.0-0 libharfbuzz0b libpng16-16 libexpat1 \
             bubblewrap xdg-dbus-proxy glib-networking patchelf \
-            xvfb dbus-daemon mesa-vulkan-drivers fonts-dejavu-core python3
+            xvfb dbus-daemon mesa-vulkan-drivers libgles2 libgl1-mesa-dri fonts-dejavu-core python3 dpkg-dev
+      - name: Require normal user-namespace sandbox before building
+        run: bwrap --ro-bind / / --unshare-all true
       # WPE WebKit, pinned by linux/wpe.lock: downloaded from its release and checked by its
       # SHA-256, never built here. Until the lock pins one (wpe-fetch.sh exits 3), the build
       # fails closed rather than shipping a native-reader-only release.
@@ -109,7 +113,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: desktop
-          key: rpm-aarch64
+          key: rpm-aarch64-jammy
       - name: Build
         run: cargo build --locked --release
         env:
