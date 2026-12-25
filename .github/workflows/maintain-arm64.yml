@@ -123,7 +123,7 @@ jobs:
       - name: Mail preservation and offline-send regressions
         run: |
           set -euo pipefail
-          for filter in mail_safety_tests:: no_network_tests::; do
+          for filter in app_tests::a_saved_imap_account_does_not_open_in_sample_mode mail_safety_tests:: no_network_tests::; do
             cargo test --locked --release --bin nimbra "$filter" -- --test-threads=1 | tee /tmp/nimbra-mail-test.log
             grep -Eq 'test result: ok\. [1-9][0-9]* passed; 0 failed' /tmp/nimbra-mail-test.log
           done
