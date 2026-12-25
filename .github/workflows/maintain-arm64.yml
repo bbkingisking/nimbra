@@ -60,6 +60,11 @@ jobs:
           path: desktop
           ref: ${{ needs.prepare.outputs.sha }}
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: control
+          ref: ${{ github.sha }}
+          persist-credentials: false
       # GPUI (X11, Vulkan, fonts), D-Bus, and OpenSSL for the encrypted store's SQLCipher.
       # clang and cmake for the crates that build C code. For WPE WebKit
       # (scripts/wpe-fetch.sh): what its pkg-config files ask for (GLib, libsoup), the
@@ -78,18 +83,19 @@ jobs:
             libglib2.0-dev libepoxy0 libgcrypt20 libtasn1-6 libsqlite3-0 libwebp7 libwebpdemux2 \
             libwebpmux3 liblcms2-2 libseccomp2 libgbm1 libdrm2 libegl1 libenchant-2-2 \
             libatk1.0-0t64 libatk-bridge2.0-0t64 libharfbuzz0b libpng16-16t64 libexpat1 \
-            bubblewrap xdg-dbus-proxy glib-networking patchelf
+            bubblewrap xdg-dbus-proxy glib-networking patchelf \
+            xvfb dbus-daemon mesa-vulkan-drivers fonts-dejavu-core python3
       # WPE WebKit, pinned by linux/wpe.lock: downloaded from its release and checked by its
       # SHA-256, never built here. Until the lock pins one (wpe-fetch.sh exits 3), the build
-      # goes on without it.
+      # fails closed rather than shipping a native-reader-only release.
       - name: Fetch WPE WebKit
         run: |
           set +e -uo pipefail  # wpe-fetch.sh's exit status is read below
           dir="$(scripts/wpe-fetch.sh "$GITHUB_WORKSPACE/wpewebkit")"
           status=$?
           if [ "$status" = 3 ]; then
-            echo "::warning::linux/wpe.lock pins no WPE WebKit yet (scripts/wpe-bump.sh build)"
-            exit 0
+            echo "::error::Release requires the pinned WPE WebKit bundle"
+            exit 1
           fi
           [ "$status" = 0 ] || exit "$status"
           { echo "NIMBRA_WPE_DIR=$dir"; echo "PKG_CONFIG_PATH=$dir/lib/pkgconfig"; } >> "$GITHUB_ENV"
@@ -114,15 +120,35 @@ jobs:
         env:
           NIMBRA_FORK_UPDATES: '1'
           LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
+      - name: Mail preservation and offline-send regressions
+        run: |
+          set -euo pipefail
+          for filter in mail_safety_tests:: no_network_tests::; do
+            cargo test --locked --release --bin nimbra "$filter" -- --test-threads=1 | tee /tmp/nimbra-mail-test.log
+            grep -Eq 'test result: ok\. [1-9][0-9]* passed; 0 failed' /tmp/nimbra-mail-test.log
+          done
+        env:
+          NIMBRA_FORK_UPDATES: '1'
+          LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
       - name: Verify native ARM64 and package
         run: |
           set -euo pipefail
           test "$(uname -m)" = aarch64
           LC_ALL=C readelf -h target/release/nimbra | grep -Eq 'Machine:[[:space:]]+AArch64'
+          LC_ALL=C readelf -h target/release/libnimbra_wpe.so | grep -Eq 'Machine:[[:space:]]+AArch64'
           NIMBRA_BINARY=target/release/nimbra scripts/bundle-linux.sh
           set -- dist/nimbra-*.aarch64.rpm
           test "$#" -eq 1
           test "$(rpm -qp --qf '%{ARCH}' "$1")" = aarch64
+      - name: Previous tarball upgrade and sandboxed first-email smoke
+        env:
+          PREVIOUS: ${{ needs.prepare.outputs.previous }}
+          BASE: ${{ needs.prepare.outputs.base }}
+        run: |
+          set -euo pipefail
+          set -- dist/nimbra-*-linux-aarch64.tar.gz
+          test "$#" -eq 1
+          bash ../control/check-upgrade.sh "$1" "$PREVIOUS" "$BASE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: nimbra-fedora-aarch64-rpm
@@ -142,6 +168,11 @@ jobs:
     runs-on: ubuntu-24.04-arm
     container: fedora:45
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: control
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: nimbra-fedora-aarch64-rpm
@@ -150,13 +181,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          dnf install -y ./packages/nimbra-*.aarch64.rpm
+          dnf install -y ./packages/nimbra-*.aarch64.rpm findutils xorg-x11-server-Xvfb \
+            dbus-daemon procps-ng mesa-vulkan-drivers dejavu-sans-fonts python3 util-linux shadow-utils
           test "$(rpm -q --qf '%{ARCH}' nimbra)" = aarch64
           test -x /usr/bin/nimbra
           ldd /usr/bin/nimbra > /tmp/nimbra-ldd
           cat /tmp/nimbra-ldd
           if grep -Fq 'not found' /tmp/nimbra-ldd; then exit 1; fi
           grep -Fx 'enabled=0' /etc/yum.repos.d/nimbra.repo
+          # Dedicated unprivileged user, synthetic sample only; normal sandbox if supported.
+          useradd --create-home nimbra-smoke
+          runuser -u nimbra-smoke -- python3 control/check-renderer.py /usr/bin/nimbra --ci-container-fallback
 
 
   publish:
