@@ -114,14 +114,15 @@ jobs:
         with:
           workspaces: desktop
           key: rpm-aarch64-jammy
-      - name: Build
-        run: cargo build --locked --release
-        env:
-          NIMBRA_FORK_UPDATES: '1'
-          LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
       - name: Test release selection and update verification
-        run: "cargo test --locked --release --bin nimbra update::tests::"
+        run: |
+          set -euo pipefail
+          cargo test --locked --release --bin nimbra update::tests:: | tee /tmp/nimbra-update-test.log
+          grep -Eq 'test result: ok\. [1-9][0-9]* passed; 0 failed' /tmp/nimbra-update-test.log
         env:
+          # GPUI debug selectors used by UI assertions are intentionally absent in production.
+          # Enable debug assertions for the test executable and its dependencies only.
+          CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: 'true'
           NIMBRA_FORK_UPDATES: '1'
           LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
       - name: Mail preservation, local drafts and sandbox decisions
@@ -131,6 +132,15 @@ jobs:
             cargo test --locked --release --bin nimbra "$filter" -- --test-threads=1 | tee /tmp/nimbra-mail-test.log
             grep -Eq 'test result: ok\. [1-9][0-9]* passed; 0 failed' /tmp/nimbra-mail-test.log
           done
+        env:
+          # GPUI debug selectors used by UI assertions are intentionally absent in production.
+          # Enable debug assertions for the test executable and its dependencies only.
+          CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: 'true'
+          NIMBRA_FORK_UPDATES: '1'
+          LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
+      # Build the actual production package after tests, without the test-only override.
+      - name: Build
+        run: cargo build --locked --release
         env:
           NIMBRA_FORK_UPDATES: '1'
           LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
