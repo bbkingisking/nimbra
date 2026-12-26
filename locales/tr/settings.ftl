@@ -175,8 +175,9 @@ settings-tray-detail =
         [macos] Menü çubuğundaki simgesinden Nimbra’yı açın, yeni postaları denetleyin veya Nimbra’dan çıkın.
        *[other] Pencereyi kapattığınızda Nimbra bildirim alanında çalışmaya devam eder, yeni postaları denetler ve sizi bilgilendirir. Simgenin menüsünden çıkabilirsiniz.
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = Masaüstünüzde Nimbra’nın kalabileceği bir bildirim alanı yok, bu nedenle pencereyi kapatmak Nimbra’dan çıkar.
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = Nimbra’yı arka planda çalışır durumda tut
+settings-tray-none-detail = Pencereyi kapattığınızda Nimbra çalışmaya devam eder, yeni postaları denetler ve sizi bilgilendirir. Pencereyi geri getirmek için Nimbra’yı yeniden açın, çıkmak için pencerede { -mod }Q tuşlarına basın.
 settings-auto-update = Otomatik olarak güncelle
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -234,6 +235,16 @@ settings-colors-tokyonight = Tokyo Night
 settings-colors-gruvbox = Gruvbox
 settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Özel
+settings-theme-json = JSON olarak tema
+settings-theme-json-detail = Paylaşmak için bu renkleri kopyalayın veya paylaşılan bir temayı yapıştırın
+settings-theme-json-copied = Kopyalandı. Paylaşmak için istediğiniz yere yapıştırın.
+settings-theme-json-pasted = Yapıştırdığınız tema artık özel renkleriniz
+settings-theme-json-pasted-name = “{ $name }” artık özel renkleriniz
+settings-theme-json-none = Panoda tema yok. JSON’unu kopyalayıp buraya yapıştırın.
+settings-theme-json-bad-color = { $field } değeri “{ $value }”, #6e5cf6 gibi bir renk değil
+settings-community-themes = Topluluk temaları
+settings-community-themes-detail = Tarayıcınızda bir galeri: orada bir tema kopyalayın, sonra buraya yapıştırın
+settings-community-themes-open = Göz at
 settings-custom-start = Başlangıç
 settings-custom-start-detail = Bir setin açık ve koyu renklerini kopyalar, oradan değiştirirsiniz
 settings-custom-start-pick = Seç…
@@ -741,6 +752,7 @@ settings-important-only-important = Yalnızca Önemli.
 settings-mailbox-behaviors = Posta kutusu davranışları
 settings-mailbox-behavior = Posta kutusu davranışı
 settings-mailbox-archive = Arşiv
+settings-mailbox-archive-detail = Bitti olarak işaretlenen postalar buraya gider. Kenar çubuğunda Klasörler altında değil, Bitenler olarak görünür.
 settings-mailbox-trash = Çöp Kutusu
 settings-mailbox-spam = Spam
 settings-mailbox-sent = Gönderilenler

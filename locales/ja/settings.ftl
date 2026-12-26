@@ -170,8 +170,9 @@ settings-tray-detail =
         [macos] メニューバーのアイコンから、Nimbraを開いたり、新着メールを確認したり、終了したりできます。
        *[other] ウインドウを閉じてもNimbraは通知領域で動作を続け、新着メールを確認して通知します。終了するには、アイコンのメニューを使います。
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = お使いのデスクトップにはNimbraを常駐させる通知領域がないため、ウインドウを閉じるとNimbraは終了します。
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = Nimbraをバックグラウンドで動作させ続ける
+settings-tray-none-detail = ウインドウを閉じてもNimbraは動作を続け、新着メールを確認して通知します。もう一度Nimbraを開くとウインドウが戻ります。終了するには、ウインドウで{ -mod }Qを押します。
 settings-auto-update = 自動的にアップデート
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -229,6 +230,16 @@ settings-colors-tokyonight = Tokyo Night
 settings-colors-gruvbox = Gruvbox
 settings-colors-rosepine = Rosé Pine
 settings-colors-custom = カスタム
+settings-theme-json = テーマのJSON
+settings-theme-json-detail = この配色をコピーして共有するか、共有されたテーマをペーストします
+settings-theme-json-copied = コピーしました。好きな場所にペーストして共有できます。
+settings-theme-json-pasted = ペーストしたテーマをカスタムの色にしました
+settings-theme-json-pasted-name = 「{ $name }」をカスタムの色にしました
+settings-theme-json-none = クリップボードにテーマがありません。JSONをコピーしてから、ここにペーストしてください。
+settings-theme-json-bad-color = { $field } の「{ $value }」は #6e5cf6 のような色ではありません
+settings-community-themes = コミュニティのテーマ
+settings-community-themes-detail = ブラウザで開くギャラリーです。テーマをコピーして、ここにペーストします
+settings-community-themes-open = 見る
 settings-custom-start = 元にするセット
 settings-custom-start-detail = セットのライトとダークの色をコピーし、そこから変更します
 settings-custom-start-pick = 選択…
@@ -726,6 +737,7 @@ settings-important-only-important = 重要のみ。
 settings-mailbox-behaviors = メールボックスの動作
 settings-mailbox-behavior = メールボックスの動作
 settings-mailbox-archive = アーカイブ
+settings-mailbox-archive-detail = 完了にしたメールの移動先です。サイドバーでは「フォルダ」ではなく「完了」として表示されます。
 settings-mailbox-trash = ゴミ箱
 settings-mailbox-spam = 迷惑メール
 settings-mailbox-sent = 送信済み

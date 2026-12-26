@@ -211,8 +211,9 @@ settings-tray-detail =
         [macos] Z ikony v řádku nabídek otevřeš Nimbru, zkontroluješ poštu nebo ji ukončíš.
        *[other] Po zavření okna Nimbra dál běží v oznamovací oblasti, kontroluje poštu a upozorní tě. Ukončit ji můžeš z nabídky její ikony.
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = Tvoje prostředí nemá oznamovací oblast, kde by Nimbra mohla zůstat, takže zavřením okna se Nimbra ukončí.
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = Nechávat Nimbru běžet na pozadí
+settings-tray-none-detail = Po zavření okna Nimbra běží dál, kontroluje poštu a upozorní tě. Okno vrátíš, když Nimbru znovu otevřeš, a ukončíš ji v něm klávesami { -mod }Q.
 settings-auto-update = Aktualizovat automaticky
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -270,6 +271,16 @@ settings-colors-tokyonight = Tokyo Night
 settings-colors-gruvbox = Gruvbox
 settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Vlastní
+settings-theme-json = Motiv jako JSON
+settings-theme-json-detail = Zkopírujte tyto barvy a sdílejte je, nebo vložte motiv, který někdo sdílel
+settings-theme-json-copied = Zkopírováno. Sdílejte vložením kamkoli.
+settings-theme-json-pasted = Vložený motiv je teď ve vašich vlastních barvách
+settings-theme-json-pasted-name = „{ $name }“ je teď ve vašich vlastních barvách
+settings-theme-json-none = Ve schránce není žádný motiv. Zkopírujte jeho JSON a vložte ho sem.
+settings-theme-json-bad-color = { $field } je „{ $value }“, ne barva jako #6e5cf6
+settings-community-themes = Motivy komunity
+settings-community-themes-detail = Galerie ve vašem prohlížeči: zkopírujte tam motiv a vložte ho sem
+settings-community-themes-open = Procházet
 settings-custom-start = Začít od
 settings-custom-start-detail = Zkopíruje světlé a tmavé barvy sady, abyste je mohli upravit
 settings-custom-start-pick = Vybrat…
@@ -831,6 +842,7 @@ settings-important-only-important = Jen Důležité.
 settings-mailbox-behaviors = Chování schránek
 settings-mailbox-behavior = Chování schránky
 settings-mailbox-archive = Archiv
+settings-mailbox-archive-detail = Sem se přesouvá pošta označená jako hotová. V postranním panelu se zobrazuje jako Hotovo, ne pod Složkami.
 settings-mailbox-trash = Koš
 settings-mailbox-spam = Spam
 settings-mailbox-sent = Odeslané

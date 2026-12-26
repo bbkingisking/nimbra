@@ -187,8 +187,9 @@ settings-tray-detail =
         [macos] Åbn Nimbra, tjek for ny mail eller slut fra symbolet på menulinjen.
        *[other] Når du lukker vinduet, kører Nimbra videre i meddelelsesområdet, tjekker for ny mail og giver dig besked. Slut fra symbolets menu.
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = Dit skrivebord har intet meddelelsesområde, som Nimbra kan blive i, så Nimbra afsluttes, når du lukker vinduet.
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = Lad Nimbra køre i baggrunden
+settings-tray-none-detail = Når du lukker vinduet, kører Nimbra videre, tjekker for ny mail og giver dig besked. Åbn Nimbra igen for at få vinduet tilbage, eller tryk på { -mod }Q i det for at slutte.
 settings-auto-update = Opdater automatisk
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -246,6 +247,16 @@ settings-colors-tokyonight = Tokyo Night
 settings-colors-gruvbox = Gruvbox
 settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Tilpasset
+settings-theme-json = Tema som JSON
+settings-theme-json-detail = Kopiér disse farver for at dele dem, eller indsæt et tema, nogen har delt
+settings-theme-json-copied = Kopieret. Indsæt det hvor som helst for at dele det.
+settings-theme-json-pasted = Det indsatte tema er nu dine tilpassede farver
+settings-theme-json-pasted-name = “{ $name }” er nu dine tilpassede farver
+settings-theme-json-none = Der er intet tema på udklipsholderen. Kopiér dets JSON, og indsæt det her.
+settings-theme-json-bad-color = { $field } er “{ $value }”, ikke en farve som #6e5cf6
+settings-community-themes = Temaer fra fællesskabet
+settings-community-themes-detail = Et galleri i din browser: kopiér et tema der, og indsæt det her
+settings-community-themes-open = Gennemse
 settings-custom-start = Start fra
 settings-custom-start-detail = Kopierer et sæts lyse og mørke farver, så du kan ændre dem derfra
 settings-custom-start-pick = Vælg…
@@ -753,6 +764,7 @@ settings-important-only-important = Kun Vigtigt.
 settings-mailbox-behaviors = Postkasseadfærd
 settings-mailbox-behavior = Postkasseadfærd
 settings-mailbox-archive = Arkiv
+settings-mailbox-archive-detail = Her havner mail, du markerer som færdig. Den vises som Færdig i sidebjælken, ikke under Mapper.
 settings-mailbox-trash = Papirkurv
 settings-mailbox-spam = Spam
 settings-mailbox-sent = Sendt

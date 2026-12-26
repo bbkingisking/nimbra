@@ -424,7 +424,6 @@ fn tab_stops_on_the_toolbar_the_files_and_the_footer() {
         walk,
         [
             Stop::To,
-            Stop::ShowCc,
             Stop::Subject,
             Stop::Toolbar,
             Stop::Body,

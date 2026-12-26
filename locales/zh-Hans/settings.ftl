@@ -170,8 +170,9 @@ settings-tray-detail =
         [macos] 通过菜单栏中的图标打开 Nimbra、收取邮件或退出。
        *[other] 关闭窗口后，Nimbra 会继续在系统托盘中运行，收取邮件并通知你。从托盘图标的菜单中退出。
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = 你的桌面没有可以保留 Nimbra 的系统托盘，因此关闭窗口会退出 Nimbra。
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = 让 Nimbra 在后台继续运行
+settings-tray-none-detail = 关闭窗口后，Nimbra 会继续运行，收取邮件并通知你。再次打开 Nimbra 可恢复窗口，在窗口中按 { -mod }Q 可退出。
 settings-auto-update = 自动更新
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -229,6 +230,16 @@ settings-colors-tokyonight = Tokyo Night
 settings-colors-gruvbox = Gruvbox
 settings-colors-rosepine = Rosé Pine
 settings-colors-custom = 自定义
+settings-theme-json = JSON 主题
+settings-theme-json-detail = 拷贝这些颜色来分享，或粘贴别人分享的主题
+settings-theme-json-copied = 已拷贝。粘贴到任意位置即可分享。
+settings-theme-json-pasted = 粘贴的主题现已成为你的自定义颜色
+settings-theme-json-pasted-name = “{ $name }”现已成为你的自定义颜色
+settings-theme-json-none = 剪贴板中没有主题。请先拷贝它的 JSON，再粘贴到这里。
+settings-theme-json-bad-color = { $field } 是“{ $value }”，不是 #6e5cf6 这样的颜色
+settings-community-themes = 社区主题
+settings-community-themes-detail = 在浏览器中打开的主题库：在那里拷贝主题，再粘贴到这里
+settings-community-themes-open = 浏览
 settings-custom-start = 起始配色
 settings-custom-start-detail = 复制某套配色的浅色和深色，再从那里修改
 settings-custom-start-pick = 选择…
@@ -730,6 +741,7 @@ settings-important-only-important = 仅限重要。
 settings-mailbox-behaviors = 邮箱行为
 settings-mailbox-behavior = 邮箱行为
 settings-mailbox-archive = 归档
+settings-mailbox-archive-detail = 标记为完成的邮件会移到这里。它在侧边栏中显示为“已完成”，不在“文件夹”下。
 settings-mailbox-trash = 废纸篓
 settings-mailbox-spam = 垃圾邮件
 settings-mailbox-sent = 已发送

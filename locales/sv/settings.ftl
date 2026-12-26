@@ -187,8 +187,9 @@ settings-tray-detail =
         [macos] Öppna Nimbra, hämta ny post eller avsluta från symbolen i menyraden.
        *[other] När du stänger fönstret fortsätter Nimbra att köras i meddelandefältet, hämtar ny post och meddelar dig. Avsluta från symbolens meny.
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = Ditt skrivbord har inget meddelandefält där Nimbra kan ligga kvar, så Nimbra avslutas när du stänger fönstret.
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = Låt Nimbra köras i bakgrunden
+settings-tray-none-detail = När du stänger fönstret fortsätter Nimbra att köras, hämtar ny post och meddelar dig. Öppna Nimbra igen för att få tillbaka fönstret, eller tryck på { -mod }Q i det för att avsluta.
 settings-auto-update = Uppdatera automatiskt
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -246,6 +247,16 @@ settings-colors-tokyonight = Tokyo Night
 settings-colors-gruvbox = Gruvbox
 settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Anpassad
+settings-theme-json = Tema som JSON
+settings-theme-json-detail = Kopiera de här färgerna för att dela dem, eller klistra in ett tema någon har delat
+settings-theme-json-copied = Kopierat. Klistra in det var som helst för att dela det.
+settings-theme-json-pasted = Det inklistrade temat är nu dina anpassade färger
+settings-theme-json-pasted-name = ”{ $name }” är nu dina anpassade färger
+settings-theme-json-none = Det finns inget tema i urklipp. Kopiera dess JSON och klistra in den här.
+settings-theme-json-bad-color = { $field } är ”{ $value }”, inte en färg som #6e5cf6
+settings-community-themes = Teman från communityn
+settings-community-themes-detail = Ett galleri i din webbläsare: kopiera ett tema där och klistra in det här
+settings-community-themes-open = Bläddra
 settings-custom-start = Utgå från
 settings-custom-start-detail = Kopierar en uppsättnings ljusa och mörka färger att ändra därifrån
 settings-custom-start-pick = Välj…
@@ -753,6 +764,7 @@ settings-important-only-important = Bara Viktigt.
 settings-mailbox-behaviors = Brevlådebeteenden
 settings-mailbox-behavior = Brevlådebeteende
 settings-mailbox-archive = Arkiv
+settings-mailbox-archive-detail = Hit går e-post du markerar som klar. Den visas som Klart i sidofältet, inte under Mappar.
 settings-mailbox-trash = Papperskorg
 settings-mailbox-spam = Skräppost
 settings-mailbox-sent = Skickat

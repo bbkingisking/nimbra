@@ -187,8 +187,9 @@ settings-tray-detail =
         [macos] Apri Nimbra, controlla la posta o esci dalla sua icona nella barra dei menu.
        *[other] Chiudendo la finestra, Nimbra resta attivo nell’area di notifica, controlla la posta e ti avvisa. Per uscire, usa il menu della sua icona.
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = Il tuo desktop non ha un’area di notifica in cui tenere Nimbra, quindi chiudere la finestra chiude Nimbra.
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = Tieni Nimbra attivo in background
+settings-tray-none-detail = Chiudendo la finestra, Nimbra resta attivo, controlla la posta e ti avvisa. Apri di nuovo Nimbra per far tornare la finestra, o premi { -mod }Q al suo interno per uscire.
 settings-auto-update = Aggiorna automaticamente
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -246,6 +247,16 @@ settings-colors-tokyonight = Tokyo Night
 settings-colors-gruvbox = Gruvbox
 settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Personalizzati
+settings-theme-json = Tema in JSON
+settings-theme-json-detail = Copia questi colori per condividerli, o incolla un tema condiviso da altri
+settings-theme-json-copied = Copiato. Incollalo dove vuoi per condividerlo.
+settings-theme-json-pasted = Il tema incollato è ora nei tuoi colori personalizzati
+settings-theme-json-pasted-name = “{ $name }” è ora nei tuoi colori personalizzati
+settings-theme-json-none = Negli appunti non c’è nessun tema. Copia il suo JSON, poi incollalo qui.
+settings-theme-json-bad-color = { $field } è “{ $value }”, non un colore come #6e5cf6
+settings-community-themes = Temi della community
+settings-community-themes-detail = Una galleria nel browser: copia lì un tema, poi incollalo qui
+settings-community-themes-open = Sfoglia
 settings-custom-start = Parti da
 settings-custom-start-detail = Copia i colori chiari e scuri di un set, da modificare poi
 settings-custom-start-pick = Scegli…
@@ -760,6 +771,7 @@ settings-important-only-important = Solo Importanti.
 settings-mailbox-behaviors = Comportamenti delle caselle
 settings-mailbox-behavior = Comportamento della casella
 settings-mailbox-archive = Archivio
+settings-mailbox-archive-detail = Qui va la posta segnata come fatta. Nella barra laterale appare come Fatti, non in Cartelle.
 settings-mailbox-trash = Cestino
 settings-mailbox-spam = Spam
 settings-mailbox-sent = Inviati

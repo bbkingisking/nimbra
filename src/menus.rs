@@ -34,6 +34,8 @@ pub(super) enum MessageAction {
     EditDraft,
     /// To Trash, the rest of the conversation staying (`delete_message`).
     Delete,
+    /// A draft, deleted for good, the rest of the conversation staying (`discard_message`).
+    DiscardDraft,
     /// A message deleted alone, back among the others (`restore_message`).
     Restore,
     /// It and every later one unread, then back to the list (`mark_unread_from`).
@@ -68,7 +70,7 @@ impl MessageAction {
             Self::EditDraft | Self::MarkUnreadFromHere | Self::ForwardAsAttachment => 0,
             Self::AiSummarize | Self::AiTranslate | Self::TextSize | Self::ToggleLight => 1,
             Self::Print | Self::CopyLink | Self::ViewSource => 2,
-            Self::Category | Self::Block | Self::Delete | Self::Restore => 3,
+            Self::Category | Self::Block | Self::Delete | Self::DiscardDraft | Self::Restore => 3,
         }
     }
 }
@@ -84,6 +86,8 @@ pub(super) enum RowAction {
     MoveToInbox,
     Trash,
     DeleteForever,
+    /// In Drafts: the draft, deleted for good (`sync`).
+    DiscardDraft,
     ReportSpam,
     /// Opens Move to or Labels beside the menu, for the thread (`row_sub`).
     MoveTo,
@@ -110,6 +114,7 @@ impl RowAction {
             RowAction::MoveToInbox => ("inbox", t!("actions-menu-move-to-inbox")),
             RowAction::Trash => ("trash", t!("actions-menu-move-to-trash")),
             RowAction::DeleteForever => ("trash", t!("actions-menu-delete-forever")),
+            RowAction::DiscardDraft => ("trash", t!("reading-discard-draft")),
             RowAction::ReportSpam => ("ban", t!("actions-menu-report-spam")),
             RowAction::MoveTo => ("folder-input", t!("reading-move-to")),
             RowAction::Label => ("tag", t!("reading-add-label")),
@@ -129,7 +134,7 @@ impl RowAction {
             RowAction::MarkRead | RowAction::MarkUnread => "mark-unread",
             RowAction::Star | RowAction::Unstar => "toggle-star",
             RowAction::Done => "mark-done",
-            RowAction::Trash => "trash",
+            RowAction::Trash | RowAction::DiscardDraft => "trash",
             RowAction::ReportSpam => "report-spam",
             RowAction::MoveTo => "move-to",
             RowAction::Label => "label",
@@ -824,6 +829,9 @@ pub(super) struct MenuPopup {
     pub(super) pending: Option<usize>,
     /// Labels and Move to, with labels: a search over them, as a tree.
     pub(super) picker: Option<Picker>,
+    /// Label: each label's tick, by item (`Nimbra::label_ticks`). A label picked here goes
+    /// on, or off when all have it, and the menu stays open for the next.
+    pub(super) ticks: Vec<Tick>,
     /// Actions: the queue as it was last told (`Nimbra::queue_rows`). Kept here, not read
     /// from the owner as it is drawn: a window of its own draws as it opens, while the
     /// owner is still being changed.
@@ -904,6 +912,27 @@ const MENU_ROW: f32 = 32.;
 const MENU_LINE: f32 = 9.;
 /// The widest the picker grows for its labels' names.
 const PICK_WIDTH: f32 = 320.;
+/// The room a Label menu's tick takes after a label's name: the tick and the gap before it.
+const TICK_ROOM: f32 = 15. + 10.;
+
+/// Whether the threads a Label menu is for have a label: none, only some, or all of them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Tick {
+    None,
+    Some,
+    All,
+}
+
+impl Tick {
+    /// The tick for a label that `on` of `of` threads have.
+    pub(super) fn of(on: usize, of: usize) -> Tick {
+        match on {
+            0 => Tick::None,
+            on if on == of => Tick::All,
+            _ => Tick::Some,
+        }
+    }
+}
 
 /// Where an update's progress is shown: over the main window's `frame`, in its look, and
 /// as big as the notice that takes its place when the update is ready.
@@ -1929,6 +1958,19 @@ impl MenuPopup {
             cx.notify();
             return;
         }
+        // A label goes on or off where it is, the menu staying open. Gone, or the threads
+        // it was for moved: picked as before, which says so.
+        if index < self.ticks.len()
+            && let Some(ticks) = self
+                .owner
+                .update(cx, |owner, cx| owner.tick_label(index, cx))
+                .ok()
+                .flatten()
+        {
+            self.ticks = ticks;
+            cx.notify();
+            return;
+        }
         // Writing help's languages: what was typed, for the row that takes it.
         let typed = self
             .picker
@@ -2082,8 +2124,13 @@ impl MenuPopup {
                 }
                 cx.notify();
             }
-            // Space types in the picker's search.
-            "enter" | "space" if keystroke.key == "enter" || self.picker.is_none() => {
+            // Space types in the picker's search, unless it is empty in Label, where it
+            // ticks the lit label as Return does (a search starting with a space is none).
+            "enter" | "space"
+                if keystroke.key == "enter"
+                    || self.picker.is_none()
+                    || (!self.ticks.is_empty() && !self.searching(cx)) =>
+            {
                 if let Some(index) = self.active.filter(|i| order.contains(i)) {
                     self.choose(index, window, cx)
                 }
@@ -2447,9 +2494,21 @@ impl MenuPopup {
             .switch
             .filter(|(row, _)| *row == index)
             .map(|(_, light)| light);
+        let tick = self.ticks.get(index).copied();
         div()
             .id(("menu-item", index))
-            .role(gpui::Role::MenuItem)
+            .role(if tick.is_some() {
+                gpui::Role::MenuItemCheckBox
+            } else {
+                gpui::Role::MenuItem
+            })
+            .when_some(tick, |d, tick| {
+                d.aria_toggled(match tick {
+                    Tick::None => gpui::Toggled::False,
+                    Tick::Some => gpui::Toggled::Mixed,
+                    Tick::All => gpui::Toggled::True,
+                })
+            })
             .aria_label(spoken)
             .aria_position_in_set(index + 1)
             .aria_size_of_set(self.items.len())
@@ -2494,6 +2553,11 @@ impl MenuPopup {
                     .child(div().min_w(dp(0.)).truncate().child(label))
                     .children(after),
             )
+            .children(tick.and_then(|tick| match tick {
+                Tick::None => None,
+                Tick::Some => Some(icon("minus", 15., t.text3)),
+                Tick::All => Some(icon("done", 15., t.violet)),
+            }))
             .children(
                 self.switch
                     .filter(|(row, _)| *row == index)
@@ -2563,6 +2627,7 @@ impl MenuPopup {
                 })
                 .collect()
         };
+        let chrome = MENU_ROW_CHROME + if self.ticks.is_empty() { 0. } else { TICK_ROOM };
         let labels = shown
             .into_iter()
             .map(|(label, folding)| {
@@ -2594,7 +2659,7 @@ impl MenuPopup {
                 let fit = |text: &str, room: f32| sidebar::fit_at(text, room, 13., cx);
                 if searching {
                     // Its own name, then the labels it is in, dimmed and cut off first.
-                    let room = picker.width - MENU_ROW_CHROME;
+                    let room = picker.width - chrome;
                     let path = label.whole.strip_suffix(&label.own).unwrap_or_default();
                     let path = path.trim_end_matches('/');
                     let left = room - text_width(&label.own, 13., crate::theme::SANS, cx) - 4.;
@@ -2609,7 +2674,7 @@ impl MenuPopup {
                 } else {
                     // Its own part of the name, in from the label it is under.
                     let room = picker.width
-                        - MENU_ROW_CHROME
+                        - chrome
                         - sidebar::LABEL_INDENT * label.depth as f32
                         - if label.parent {
                             sidebar::FOLD_ARROW + 4.
@@ -3158,6 +3223,8 @@ impl Nimbra {
                 }
                 if self.mailbox.base() == View::Trash {
                     actions.push(RowAction::DeleteForever);
+                } else if self.mailbox.base() == View::Drafts {
+                    actions.push(RowAction::DiscardDraft);
                 } else {
                     actions.push(RowAction::Trash);
                 }
@@ -3271,6 +3338,12 @@ impl Nimbra {
             (matches!(menu, Menu::Labels | Menu::MoveTo) && enabled && !tree.is_empty())
                 .then_some((tree, account_labels.len(), None))
         };
+        // Label ticks the labels the threads already have.
+        let ticks = if menu == Menu::Labels && picking.is_some() {
+            self.label_ticks()
+        } else {
+            Vec::new()
+        };
 
         // Where the menu goes, in window coordinates: under its button.
         let viewport = window.viewport_size();
@@ -3317,7 +3390,8 @@ impl Nimbra {
                 .iter()
                 .map(|(_, label, _)| text_width(label, 13., crate::theme::SANS, cx))
                 .fold(0., f32::max);
-            let width = MENU_WIDTH.max((longest + MENU_ROW_CHROME).ceil());
+            let tick = if ticks.is_empty() { 0. } else { TICK_ROOM };
+            let width = MENU_WIDTH.max((longest + MENU_ROW_CHROME + tick).ceil());
             // A label's whole name can be long: the picker cuts it off.
             if picking.is_some() {
                 width.min(PICK_WIDTH)
@@ -3505,11 +3579,18 @@ impl Nimbra {
                             this.searched(cx);
                         }
                     });
+                    // Label opens the labels that hold one the threads have, so each tick
+                    // shows.
+                    let open = tree
+                        .iter()
+                        .filter(|l| ticks.get(l.item).is_some_and(|t| *t != Tick::None))
+                        .flat_map(|l| l.above.iter().copied())
+                        .collect();
                     Picker {
                         tree,
                         rest,
                         search,
-                        open: HashSet::new(),
+                        open,
                         folding: HashMap::new(),
                         folds: 0,
                         scroll: gpui::ScrollHandle::new(),
@@ -3526,6 +3607,7 @@ impl Nimbra {
                     inline,
                     focus,
                     picker,
+                    ticks: ticks.clone(),
                     queue: queue_rows,
                     owner,
                     menu,
@@ -3977,12 +4059,14 @@ impl Nimbra {
         let Some(header) = self.message_header_at(at) else {
             return Vec::new();
         };
-        let draft = self.mailbox.base() == View::Drafts && !demo;
+        // A draft, in Drafts or in its conversation elsewhere: written, not yet sent.
+        let is_draft = self.draft_message(mail) == Some(at);
+        let draft = is_draft || (self.mailbox.base() == View::Drafts && !demo);
         let mut items = Vec::new();
         // In groups (`MessageAction::group`), each under a line: what keeps or passes it on,
         // how it reads, what is seldom wanted, then what removes it last, away from the
         // harmless ones.
-        if self.draft_message(mail) == Some(at) {
+        if is_draft {
             items.push((MessageAction::EditDraft, "pencil", t!("reading-edit-draft")));
         }
         if !draft {
@@ -4069,7 +4153,22 @@ impl Nimbra {
         // Last. With others beside it, this one alone, out of a bin (there the conversation
         // goes, as the toolbar's Delete); a lone message is its conversation.
         let in_bin = matches!(self.mailbox.base(), View::Trash | View::Spam);
-        if !draft && !in_bin && header.bin == Some(mail::Bin::Trash) {
+        // A lone draft outside Drafts is its conversation: deleted as one (`delete_message`).
+        // One beside another draft goes to Trash: only that is sure to be the one picked.
+        let discards = !mail.earlier.is_empty() && self.discards(mail, at);
+        if is_draft && (self.mailbox.base() == View::Drafts || discards) {
+            items.push((
+                MessageAction::DiscardDraft,
+                "trash",
+                t!("reading-discard-draft"),
+            ));
+        } else if is_draft && (mail.earlier.is_empty() || !header.key.is_empty()) {
+            items.push((
+                MessageAction::Delete,
+                "trash",
+                t!("actions-menu-delete-message"),
+            ));
+        } else if !draft && !in_bin && header.bin == Some(mail::Bin::Trash) {
             // One deleted alone, shown with the others ("Show"): back among them.
             items.push((
                 MessageAction::Restore,
@@ -4348,6 +4447,7 @@ impl Nimbra {
                     self.edit_message(at, in_window, cx)
                 }
                 Some(MessageAction::Delete) => self.delete_message(at, cx),
+                Some(MessageAction::DiscardDraft) => self.discard_message(at, cx),
                 Some(MessageAction::Restore) => self.restore_message(at, cx),
                 Some(MessageAction::MarkUnreadFromHere) => self.mark_unread_from(at, cx),
                 Some(MessageAction::Block) => {
@@ -4604,7 +4704,7 @@ impl Nimbra {
             RowAction::MarkRead | RowAction::MarkUnread => self.toggle_unread(cx),
             RowAction::Star | RowAction::Unstar => self.toggle_star(cx),
             RowAction::Done | RowAction::MoveToInbox => self.mark_done(cx),
-            RowAction::Trash | RowAction::DeleteForever => self.trash(cx),
+            RowAction::Trash | RowAction::DeleteForever | RowAction::DiscardDraft => self.trash(cx),
             RowAction::ReportSpam => self.remove_selected(mail::Change::Spam, cx),
             // Offered for one thread only; the pickers open from `menu_choice`.
             RowAction::OpenInGmail
@@ -4629,12 +4729,13 @@ impl Nimbra {
             | RowAction::MoveToInbox
             | RowAction::Trash
             | RowAction::DeleteForever
+            | RowAction::DiscardDraft
             | RowAction::ReportSpam => {
                 // That row alone. Only if it is the open one does the next open, as with E;
                 // any other leaves what is open as it is, and nothing else is marked read.
                 let open = row == self.selected && self.picked.len() < 2;
                 match action {
-                    RowAction::Trash | RowAction::DeleteForever => {
+                    RowAction::Trash | RowAction::DeleteForever | RowAction::DiscardDraft => {
                         self.trash_thread(row, cx);
                     }
                     RowAction::ReportSpam => self.remove_thread(row, mail::Change::Spam, cx),
@@ -4726,6 +4827,7 @@ impl Nimbra {
         // A new pill is for what it says: a message deleted before it is not undone, nor one
         // put away for another (`replace_compose`).
         self.undo_message = None;
+        self.undo_discard = None;
         self.replaced = None;
         let countdown = sending.map(|(_, countdown)| countdown);
         // Something else to undo now: Z no longer schedules a cancelled message again.

@@ -187,8 +187,9 @@ settings-tray-detail =
         [macos] Ανοίξτε το Nimbra, ελέγξτε για νέα μηνύματα ή κλείστε το από το εικονίδιό του στη γραμμή μενού.
        *[other] Όταν κλείνετε το παράθυρο, το Nimbra συνεχίζει να εκτελείται στην περιοχή ειδοποιήσεων, ελέγχει για νέα μηνύματα και σας ειδοποιεί. Για έξοδο, χρησιμοποιήστε το μενού του εικονιδίου.
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = Η επιφάνεια εργασίας σας δεν έχει περιοχή ειδοποιήσεων για το Nimbra, οπότε το κλείσιμο του παραθύρου κλείνει και το Nimbra.
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = Το Nimbra να συνεχίζει να εκτελείται στο παρασκήνιο
+settings-tray-none-detail = Όταν κλείνετε το παράθυρο, το Nimbra συνεχίζει να εκτελείται, ελέγχει για νέα μηνύματα και σας ειδοποιεί. Ανοίξτε ξανά το Nimbra για να επανέλθει το παράθυρο ή πατήστε { -mod }Q σε αυτό για έξοδο.
 settings-auto-update = Αυτόματη ενημέρωση
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -246,6 +247,16 @@ settings-colors-tokyonight = Tokyo Night
 settings-colors-gruvbox = Gruvbox
 settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Προσαρμοσμένα
+settings-theme-json = Θέμα ως JSON
+settings-theme-json-detail = Αντιγράψτε αυτά τα χρώματα για να τα μοιραστείτε ή επικολλήστε ένα θέμα που μοιράστηκε κάποιος
+settings-theme-json-copied = Αντιγράφηκε. Επικολλήστε το οπουδήποτε για να το μοιραστείτε.
+settings-theme-json-pasted = Το θέμα που επικολλήσατε είναι τώρα στα προσαρμοσμένα χρώματά σας
+settings-theme-json-pasted-name = Το «{ $name }» είναι τώρα στα προσαρμοσμένα χρώματά σας
+settings-theme-json-none = Δεν υπάρχει θέμα στο πρόχειρο. Αντιγράψτε το JSON του και επικολλήστε το εδώ.
+settings-theme-json-bad-color = Το { $field } είναι «{ $value }», όχι χρώμα όπως #6e5cf6
+settings-community-themes = Θέματα της κοινότητας
+settings-community-themes-detail = Μια συλλογή στο πρόγραμμα περιήγησής σας: αντιγράψτε εκεί ένα θέμα και επικολλήστε το εδώ
+settings-community-themes-open = Περιήγηση
 settings-custom-start = Έναρξη από
 settings-custom-start-detail = Αντιγράφει τα φωτεινά και σκούρα χρώματα ενός σετ, για να τα αλλάξετε από εκεί
 settings-custom-start-pick = Επιλογή…
@@ -753,6 +764,7 @@ settings-important-only-important = Μόνο Σημαντικά.
 settings-mailbox-behaviors = Συμπεριφορές γραμματοκιβωτίου
 settings-mailbox-behavior = Συμπεριφορά γραμματοκιβωτίου
 settings-mailbox-archive = Αρχείο
+settings-mailbox-archive-detail = Εδώ πηγαίνει η αλληλογραφία που ολοκληρώνετε. Στην πλαϊνή στήλη εμφανίζεται ως Ολοκληρωμένα, όχι στους Φακέλους.
 settings-mailbox-trash = Κάδος
 settings-mailbox-spam = Ανεπιθύμητα
 settings-mailbox-sent = Απεσταλμένα

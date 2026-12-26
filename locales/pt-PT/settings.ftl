@@ -187,8 +187,9 @@ settings-tray-detail =
         [macos] Abra o Nimbra, verifique o correio ou saia a partir do ícone na barra de menus.
        *[other] Ao fechar a janela, o Nimbra continua a funcionar na área de notificação, a verificar o correio e a avisá-lo. Saia a partir do menu do ícone.
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = O seu ambiente de trabalho não tem área de notificação para manter o Nimbra, por isso fechar a janela fecha o Nimbra.
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = Manter o Nimbra a funcionar em segundo plano
+settings-tray-none-detail = Ao fechar a janela, o Nimbra continua a funcionar, a verificar o correio e a avisá-lo. Abra novamente o Nimbra para recuperar a janela ou prima { -mod }Q na mesma para sair.
 settings-auto-update = Atualizar automaticamente
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -246,6 +247,16 @@ settings-colors-tokyonight = Tokyo Night
 settings-colors-gruvbox = Gruvbox
 settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Personalizado
+settings-theme-json = Tema em JSON
+settings-theme-json-detail = Copie estas cores para as partilhar ou cole um tema que alguém partilhou
+settings-theme-json-copied = Copiado. Cole onde quiser para o partilhar.
+settings-theme-json-pasted = O tema colado está agora nas suas cores personalizadas
+settings-theme-json-pasted-name = “{ $name }” está agora nas suas cores personalizadas
+settings-theme-json-none = Não há nenhum tema na área de transferência. Copie o JSON dele e cole-o aqui.
+settings-theme-json-bad-color = { $field } é “{ $value }”, não uma cor como #6e5cf6
+settings-community-themes = Temas da comunidade
+settings-community-themes-detail = Uma galeria no seu navegador: copie lá um tema e cole-o aqui
+settings-community-themes-open = Explorar
 settings-custom-start = Começar a partir de
 settings-custom-start-detail = Copia as cores claras e escuras de um conjunto para as alterar a partir daí
 settings-custom-start-pick = Escolher…
@@ -753,6 +764,7 @@ settings-important-only-important = Só Importante.
 settings-mailbox-behaviors = Comportamento das caixas
 settings-mailbox-behavior = Comportamento da caixa
 settings-mailbox-archive = Arquivo
+settings-mailbox-archive-detail = É para onde vai o correio marcado como concluído. Na barra lateral, aparece como Concluídos, não em Pastas.
 settings-mailbox-trash = Lixo
 settings-mailbox-spam = Spam
 settings-mailbox-sent = Enviados
