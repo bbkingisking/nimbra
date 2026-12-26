@@ -20,6 +20,7 @@ print(a["digest"][7:])
 PY
 )
 if [ "$previous" = linux-v0.1.85 ]; then test "$digest" = 039f2106be650441e9734aad4a8014207ee5f2fb731f8ecb8c6de7688909421b; fi
+if [ "$previous" = linux-v0.1.86 ]; then test "$digest" = 2ba5e9fca3038dd60fd092ee8731a3d06a7f71b0d69f13fb11534ec82b19ad3b; fi
 curl -fsSL --retry 2 "https://github.com/bbkingisking/nimbra/releases/download/$previous/$name" -o "$work/old.tar.gz"
 echo "$digest  $work/old.tar.gz" | sha256sum -c -
 mkdir "$work/old" "$work/staged"

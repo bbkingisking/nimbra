@@ -86,7 +86,7 @@ jobs:
             libwebpmux3 liblcms2-2 libseccomp2 libgbm1 libdrm2 libegl1 libenchant-2-2 \
             libatk1.0-0 libatk-bridge2.0-0 libharfbuzz0b libpng16-16 libexpat1 \
             bubblewrap xdg-dbus-proxy glib-networking patchelf \
-            xvfb dbus-daemon mesa-vulkan-drivers libgles2 libgl1-mesa-dri fonts-dejavu-core python3 dpkg-dev
+            xvfb dbus-daemon mesa-vulkan-drivers libgles2 libgl1-mesa-dri fonts-dejavu-core python3 dpkg-dev openbox wmctrl xdotool libglib2.0-bin
       - name: Require normal user-namespace sandbox before building
         run: bwrap --ro-bind / / --unshare-all true
       # WPE WebKit, pinned by linux/wpe.lock: downloaded from its release and checked by its
@@ -124,10 +124,10 @@ jobs:
         env:
           NIMBRA_FORK_UPDATES: '1'
           LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
-      - name: Mail preservation and offline-send regressions
+      - name: Mail preservation, local drafts and sandbox decisions
         run: |
           set -euo pipefail
-          for filter in app_tests::a_saved_imap_account_does_not_open_in_sample_mode mail_safety_tests:: no_network_tests::; do
+          for filter in app_tests::a_saved_imap_account_does_not_open_in_sample_mode mail_safety_tests:: no_network_tests:: local_drafts_tests:: webview::wpe::sandbox::tests:: tray::tests::; do
             cargo test --locked --release --bin nimbra "$filter" -- --test-threads=1 | tee /tmp/nimbra-mail-test.log
             grep -Eq 'test result: ok\. [1-9][0-9]* passed; 0 failed' /tmp/nimbra-mail-test.log
           done
@@ -153,6 +153,14 @@ jobs:
           set -- dist/nimbra-*-linux-aarch64.tar.gz
           test "$#" -eq 1
           bash ../control/check-upgrade.sh "$1" "$PREVIOUS" "$BASE"
+      - name: Candidate trayless close, reopen and quit applies staged update
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          set -- dist/nimbra-*-linux-aarch64.tar.gz
+          test "$#" -eq 1
+          dbus-run-session -- python3 ../control/check-lifecycle.py "$1" "$VERSION"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: nimbra-fedora-aarch64-rpm
