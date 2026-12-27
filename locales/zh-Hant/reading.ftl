@@ -279,3 +279,12 @@ reading-more-files-a11y =
 reading-labels-a11y = 標籤
 
 reading-also-in = 同時位於 { $accounts }
+
+screener-ask = { $name } 第一次寫信給你。要接受其郵件嗎？
+screener-yes = 接受
+screener-no = 封鎖
+screener-yes-tip = 接受：其郵件今後會進入收件匣
+screener-no-tip = 封鎖：其郵件今後會進入「已封鎖」
+screener-let-in = { $name } 現在可以寫信給你了
+screener-offline = 你已離線。封鎖寄件人需要網路連線。
+screener-not-saved = 無法更改此設定。

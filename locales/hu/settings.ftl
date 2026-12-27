@@ -13,6 +13,7 @@ settings-tab-composing = Írás
 settings-tab-notifications = Értesítések
 settings-tab-privacy = Adatvédelem és biztonság
 settings-tab-assistants = Asszisztensek MCP
+settings-tab-filters = Szűrők
 settings-tab-shortcuts = Billentyűparancsok
 settings-tab-about = Névjegy
 settings-tab-diagnostics = Diagnosztika
@@ -113,6 +114,9 @@ settings-diagnostics-clear-title = Törli a naplót?
 settings-diagnostics-clear-detail = A Nimbra naplója ezen a számítógépen kiürül, és az új sorok mostantól kezdődnek. Ez nem vonható vissza.
 settings-diagnostics-clear-confirm = Törlés
 settings-diagnostics-clear-failed = A naplót nem sikerült törölni.
+
+settings-screener = Gatekeeper
+settings-screener-what = Az első levél valakitől, akit nem ismersz, a Gatekeeperben vár, amíg el nem fogadod vagy le nem tiltod a feladót. Nem jelenik meg a Bejövőben, és nem küld értesítést. A többi levelezőapp továbbra is mutatja.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -304,7 +308,7 @@ settings-two-line-preview-detail = A tárgy alatt az e-mail eleje két sort fogl
 settings-unread-stand-out = Olvasatlan levelek kiemelése
 settings-unread-stand-out-detail = Olvasatlan levelek félkövéren, olvasottak visszafogottabban.
 settings-account-colors = Fiókszínek
-settings-account-colors-detail = Több fiók listájában, például az Összes bejövőben, minden levél bal oldalán egy keskeny sáv mutatja a fiókja színét.
+settings-account-colors-detail = Több fiók listájában, például az Összes bejövőben, minden levél bal oldalán egy keskeny sáv mutatja a fiókja színét. A fiók képét az oldalsávon ugyanilyen színű gyűrű veszi körül: a szín módosításához kattintson ott jobb gombbal a fiókra.
 settings-inbox-zero = Inbox Zero
 # What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
 settings-inbox-zero-daylight = Nap és hold
@@ -739,7 +743,7 @@ settings-account-edit = Fiók szerkesztése
 settings-account-nickname = Név
 settings-account-nickname-detail = A címe helyett ez látszik az oldalsávon. Soha nem kerül elküldésre.
 settings-account-color = Szín
-settings-account-color-detail = Ezzel a színnel jelöli a kijelölést az oldalsávon, amíg ez a fiók látható.
+settings-account-color-detail = Ezzel a színnel jelöli a kijelölést az oldalsávon, amíg ez a fiók látható. A fiók leveleit is jelöli, ha a megjelenés beállításai között a Fiókszínek be van kapcsolva.
 settings-account-avatar-color = Avatar színe
 settings-account-avatar-color-detail = A monogramod mögött mindenhol, ahol nincs fénykép, a saját leveleiden is.
 settings-inbox-categories = Beérkezett kategóriák
@@ -864,6 +868,9 @@ settings-assistants-did-draft = { $name } írt egy piszkozatot
 settings-assistants-did-edit-draft = { $name } szerkesztett egy piszkozatot
 settings-assistants-did-delete-draft = { $name } törölt egy piszkozatot
 settings-assistants-did-send = { $name } egy piszkozat elküldését kérte
+settings-assistants-did-filters = { $name } listázta a szűrőket
+settings-assistants-did-add-filter = { $name } egy szűrő hozzáadását kérte
+settings-assistants-did-delete-filter = { $name } egy szűrő törlését kérte
 settings-assistants-no-activity = Még semmi.
 settings-assistants-was-refused = Elutasítva
 settings-assistants-failed = Sikertelen
@@ -873,7 +880,7 @@ settings-assistants-fact-provider = Az asszisztens által olvasott leveleket az 
 settings-assistants-fact-send-title = Minden üzenetet Ön hagy jóvá
 settings-assistants-fact-send = Az Ön igenje nélkül a Nimbra semmit sem küld el, és utána még néhány másodpercig visszavonhatja.
 settings-assistants-fact-never-title = Néhány dolog mindig tiltott
-settings-assistants-fact-never = Az asszisztensek soha nem törölhetnek véglegesen levelet, nem módosíthatnak szűrőket vagy beállításokat, és nem láthatják a bejelentkezési adatait.
+settings-assistants-fact-never = Az asszisztensek soha nem törölhetnek véglegesen levelet, nem módosíthatnak beállításokat, és nem láthatják a bejelentkezési adatait. Szűrőt csak az Ön igenjével adhatnak hozzá vagy törölhetnek.
 settings-assistants-fact-injection-title = A levelek utasításokat hordozhatnak
 settings-assistants-fact-injection = Egy e-mail megpróbálhat utasításokat adni egy asszisztensnek. Minden fióknak csak akkora szintet adjon, amekkorára szüksége van.
 settings-sidebar = Oldalsáv
@@ -994,6 +1001,81 @@ settings-row-notes = Jegyzetek megjelenítése a listában
 settings-row-notes-detail = A listában minden levél alatt megmutatja a jegyzetét.
 settings-note-color = Jegyzetek színe
 settings-note-color-detail = A listában és a megnyitott levelekben lévő jegyzetekhez.
+
+## Settings › Filters
+settings-filters-what = Új levelek rendezése érkezéskor.
+settings-filters-none = Nincs szűrő
+settings-filters-how = Létrehozáshoz válaszd az üzenet ⋯ menüjében a Hasonló üzenetek szűrése lehetőséget, vagy az Új szűrőt.
+settings-filters-when = A szűrők automatikusan rendezik az új leveleket. A Nimbra bezárt állapotában érkező leveleket a Nimbra következő indításakor rendezi. A szűrők ezen a számítógépen tárolódnak.
+settings-filter-new = Új szűrő
+settings-filter-edit = Szűrő szerkesztése
+settings-filter-edit-button = Szerkesztés
+settings-filter-delete = Törlés
+settings-filter-matches = Ha az új levél megfelel ennek
+settings-filter-do = Művelet
+settings-filter-from = Feladó
+settings-filter-to = Címzett
+settings-filter-subject = Tárgy
+settings-filter-words = Tartalmazza a szavakat
+settings-filter-without = Nem tartalmazza
+settings-filter-attachment = Van melléklete
+settings-filter-from-placeholder = Név, cím vagy domain
+settings-filter-any = Bármi
+settings-filter-words-placeholder = Szavak vagy keresési kifejezések, pl. szállítás OR feladva
+settings-filter-none = Nincs
+settings-filter-count =
+    { $count ->
+        [0] Egy meglévő beszélgetés sem egyezik
+        [one] { $count } meglévő beszélgetés egyezik
+       *[other] { $count } meglévő beszélgetés egyezik
+    }
+settings-filter-count-many = Több mint { $count } meglévő beszélgetés egyezik
+settings-filter-archive = Beérkezett mappa kihagyása
+settings-filter-read = Megjelölés olvasottként
+settings-filter-star = Csillagozás
+settings-filter-label = Címkék hozzáadása
+settings-filter-move = Áthelyezés mappába
+settings-filter-place-none = Nincs
+settings-filter-place-more = További címke
+settings-filter-trash = Áthelyezés a kukába
+settings-filter-also = Alkalmazás a meglévő üzenetekre
+settings-filter-also-count =
+    { $count ->
+        [one] Alkalmazás { $count } meglévő beszélgetésre
+       *[other] Alkalmazás { $count } meglévő beszélgetésre
+    }
+settings-filter-create = Szűrő létrehozása
+settings-filter-save = Mentés
+settings-filter-gone = Ez a címke vagy mappa már nem létezik. Szerkeszd a szűrőt, és válassz másikat.
+settings-filter-needs-match = Adj meg valamit, aminek a levélben szerepelnie kell.
+settings-filter-needs-action = Válaszd ki, mit tegyen a szűrő.
+settings-filter-too-many = Egy fióknak legfeljebb 200 szűrője lehet.
+settings-filter-cannot-use = Szűrő nem használhatja ezt a keresést. Vegye ki, amit csak a Gmail keresője ismer, vagy rövidítse le.
+settings-filter-not-saved = A szűrőt nem sikerült menteni. Próbálja újra.
+settings-filter-applied =
+    { $count ->
+        [one] Alkalmazva { $count } beszélgetésre.
+       *[other] Alkalmazva { $count } beszélgetésre.
+    }
+settings-filter-not-applied = Nem sikerült alkalmazni a meglévő üzenetekre. Ellenőrizze a kapcsolatot, majd az újrapróbáláshoz szerkessze a szűrőt.
+settings-filter-does-archive = beérkezett mappa kihagyása
+settings-filter-does-read = megjelölés olvasottként
+settings-filter-does-star = csillagozás
+settings-filter-does-label = címke: { $name }
+settings-filter-does-move = áthelyezés ide: { $name }
+settings-filter-does-trash = áthelyezés a kukába
 settings-attachment-reminder = Csatolmány-emlékeztető
 settings-attachment-reminder-detail = Küldés előtt rákérdez, ha az üzenet csatolmányt említ, de nincs benne.
 settings-compose-in-window = Új üzenetek és válaszok megnyitása új ablakban
+
+# Settings › Shortcuts: the list of quick actions, and what they are.
+settings-quick-actions = Gyorsműveletek
+settings-quick-actions-detail = Több lépés egyetlen billentyűvel, például megjelölés olvasottként, címke hozzáadása és áthelyezés.
+
+## Composing › Templates (the composer's saved messages)
+
+settings-templates-how = Sablon létrehozásához írjon egy üzenetet, és a Sablonok menüben válassza a Mentés sablonként lehetőséget. Frissítéshez mentse az új változatot ugyanazzal a névvel.
+settings-templates-rename = Átnevezés
+settings-templates-delete = Sablon törlése
+settings-templates-deleted = „{ $name }” törölve
+settings-templates-undo = Visszavonás

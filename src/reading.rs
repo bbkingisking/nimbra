@@ -96,7 +96,7 @@ pub(super) enum Fetch {
 /// the sender claims alone: `invoice.pdf.exe` sent as a PDF is named `invoice.pdf.exe.pdf`.
 /// SVG is left out: it opens in a browser, which runs the scripts in it. Decided on the name
 /// the file is saved under, so the card and the copy it opens always agree.
-fn viewable(name: &str, mime: &str) -> Option<String> {
+pub(super) fn viewable(name: &str, mime: &str) -> Option<String> {
     const SHOWN: [&str; 11] = [
         "pdf", "png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff", "heic", "heif",
     ];
@@ -408,12 +408,17 @@ fn clipped_note(
 /// stands out from the rest. `bottom` is how far up it sits: over a reply docked under
 /// the conversation, never on it.
 pub(super) fn link_peek(t: &Theme, link: &str, bottom: f32) -> Div {
-    let (before, host, after) = link_parts(link);
-    div()
+    link_pill(t, link)
         .absolute()
         .left(dp(8.))
         .bottom(dp(bottom))
         .max_w(gpui::relative(0.8))
+}
+
+/// The address itself, wherever it is drawn (`link_peek`, `link_window`).
+pub(crate) fn link_pill(t: &Theme, link: &str) -> Div {
+    let (before, host, after) = link_parts(link);
+    div()
         .flex()
         .overflow_hidden()
         .px(dp(10.))
@@ -431,18 +436,24 @@ pub(super) fn link_peek(t: &Theme, link: &str, bottom: f32) -> Div {
 }
 
 /// `link_peek` for the link under the pointer in an email in its own formatting, noting
-/// where it is drawn, for the hole the email leaves there.
+/// where it is drawn, for the window over the email that shows it (`link_window`) or the
+/// hole the email leaves there.
 pub(super) fn emails_link_peek(
     t: &Theme,
     views: &crate::mail_views::MailViews,
     bottom: f32,
 ) -> Option<Div> {
-    let drawn = views.peek.drawn.clone();
+    let link = views.link()?;
+    let (drawn, over) = (views.peek.drawn.clone(), views.peek.window.clone());
+    let (goes_to, dark) = (link.to_string(), t.dark);
     Some(
-        link_peek(t, views.link()?, bottom).child(
+        link_peek(t, link, bottom).child(
             gpui::canvas(
                 // Moved: the hole follows at the next frame.
-                move |bounds, window, _| {
+                move |bounds, window, cx| {
+                    // All of the pill: `bounds` is what is inside its border.
+                    let pill = bounds.dilate(px(1.));
+                    crate::link_window::show(&over, Some((&goes_to, dark, pill)), window, cx);
                     if drawn.replace(Some(bounds)) != Some(bounds) {
                         window.request_animation_frame();
                     }
@@ -2321,6 +2332,10 @@ impl Nimbra {
         if self.palette || self.pane == Pane::Sidebar || self.visible().is_empty() {
             return;
         }
+        // Files, its list in view: Space looks at the file the keys are on.
+        if down && self.files_look(cx) {
+            return;
+        }
         // Nothing open to page through.
         if self.space_lights() {
             if down && let Some(row) = self.space_start() {
@@ -2985,18 +3000,33 @@ impl Nimbra {
         narrow: bool,
         cx: &mut Context<Self>,
     ) -> Div {
+        let targets = self.targets();
+        // Where Done would not archive, it says what it does (`done_instead`); E does it
+        // too, unless it moves threads already out of the inbox.
+        let (icon, word, tip, key) = match self.done_instead(&targets) {
+            Some((icon, word)) => {
+                let key = if self.back_to_inbox(&targets) {
+                    SharedString::default()
+                } else {
+                    crate::shortcuts::label("mark-done")
+                };
+                (icon, word.clone(), word, key)
+            }
+            None => (
+                "done",
+                t!("reading-done"),
+                t!("reading-mark-done"),
+                crate::shortcuts::label("mark-done"),
+            ),
+        };
         d.child(
-            action_button(t, "done", &t!("reading-done"), !narrow)
+            action_button(t, icon, &word, !narrow)
                 .id("mark-done")
                 .accessibility_id("reader-mark-done")
                 .press(t)
                 .role(gpui::Role::Button)
-                .labelled_tip(
-                    t.dark,
-                    t!("reading-mark-done"),
-                    crate::shortcuts::label("mark-done"),
-                )
-                .on_click(cx.listener(|this, _, _, cx| this.mark_done(cx))),
+                .labelled_tip(t.dark, tip, key)
+                .on_click(cx.listener(|this, _, _, cx| this.press_done(cx))),
         )
         .child({
             // In Drafts it deletes the draft itself (`sync`), and says so.
@@ -3051,8 +3081,8 @@ impl Nimbra {
         })
     }
 
-    /// Mark as read or unread, Star (lit when `starred`), Label, Move to and More: the
-    /// reading toolbar's icons on its right, for the open thread or the picked ones. No
+    /// Mark as read or unread, Star (lit when `starred`), Label, Move to, quick actions (once there is one)
+    /// and More: the reading toolbar's icons on its right, for the open thread or the picked ones. No
     /// Label where they are in folders.
     pub(super) fn last_actions(
         &self,
@@ -3142,6 +3172,25 @@ impl Nimbra {
                     cx.listener(|this, _, window, cx| this.toggle_menu(Menu::MoveTo, window, cx)),
                 ),
         )
+        .when(self.quick_button(), |d| {
+            d.child(
+                icon_button(t, "zap")
+                    .id("quick-actions")
+                    .accessibility_id("reader-quick-actions")
+                    .aria_expanded(self.menu == Some(Menu::Quick))
+                    .relative()
+                    .child(menus::anchor_for(&self.menu_anchors, Menu::Quick))
+                    .press(t)
+                    .role(gpui::Role::Button)
+                    .labelled_tip(t.dark, t!("settings-quick-actions"), "")
+                    .when(self.menu == Some(Menu::Quick), |d| d.bg(t.selected))
+                    .on_click(
+                        cx.listener(|this, _, window, cx| {
+                            this.toggle_menu(Menu::Quick, window, cx)
+                        }),
+                    ),
+            )
+        })
         .child(
             icon_button(t, "more")
                 .id("more")
@@ -3168,8 +3217,12 @@ impl Nimbra {
         // drops them); replying is each message's own (its header's buttons, R, A and F). A narrow
         // pane also drops the previous and next arrows (the list, J and K do that too). Show
         // original is in More actions (and V).
-        let narrow =
-            pane_w < worded_toolbar(self.mailbox.base() == View::Drafts && !self.is_demo(), cx);
+        let narrow = pane_w
+            < worded_toolbar(
+                self.mailbox.base() == View::Drafts && !self.is_demo(),
+                &self.done_word(),
+                cx,
+            ) + if self.quick_button() { 32. } else { 0. };
         let visible = self.visible();
         let pos = visible
             .iter()
@@ -3294,6 +3347,9 @@ impl Nimbra {
             if !self.ai_thread_card_shows(m, None) && !m.brief.is_empty() {
                 under.push(self.brief(t, m).into_any_element());
             }
+        }
+        if self.in_screener() {
+            under.push(self.screener_card(t, m, cx).into_any_element());
         }
         // The writing help's card, in either view: an email in its own formatting has it
         // over its first message as the reader has it under the subject.
@@ -5303,8 +5359,15 @@ impl Nimbra {
                     .filter(|s| !s.is_empty())
                     .collect::<Vec<_>>()
                     .join(" · ");
+                // The file chosen in Files: outlined, and brought into view once.
+                let target = self.file_target(att);
                 card(t)
                     .id(("attachment", base + i))
+                    .when(target, |d| {
+                        d.relative()
+                            .border_color(t.violet)
+                            .when(self.found_scroll.get(), |d| d.child(self.found_mark(0.)))
+                    })
                     .role(gpui::Role::ListItem)
                     .aria_label(att.name.clone())
                     .when_some(said, |d, said| d.aria_description(said))
@@ -5497,7 +5560,9 @@ impl Nimbra {
         let indent = attachments_indent(under_email && !above);
         let width = width - indent;
         let all = (self.thread_key(m), base);
-        let shown = if above && !self.all_files.contains(&all) {
+        // The file chosen in Files shows, however many are above it.
+        let target = attachments.iter().any(|att| self.file_target(att));
+        let shown = if above && !target && !self.all_files.contains(&all) {
             let cards: Vec<f32> = attachments
                 .iter()
                 .map(|att| card_width(att, width, cx))
@@ -8230,14 +8295,14 @@ fn fit_text_in(text: &str, size: f32, weight: FontWeight, room: f32, cx: &App) -
 /// its distance from the edge. The words are measured (in the regular face, a little more
 /// for their medium weight); the rest is the toolbar's fixed parts, as `reading` lays them
 /// out: its padding, the icons, the two lines and the 2pt gaps between them.
-fn worded_toolbar(draft: bool, cx: &App) -> f32 {
+fn worded_toolbar(draft: bool, done: &str, cx: &App) -> f32 {
     let word = |label: &str| worded_action(label, cx);
     // The list button, Done, Delete and Snooze as words, the five icons on the right, the
     // arrows, the two lines and the space that pushes the right icons over (14 in all).
     let mut width = 2. * (LIST_RIGHT - 7.)
         + 30.
         + rule(7., 9.)
-        + word(&t!("reading-done"))
+        + word(done)
         + word(&trash_word(draft))
         + word(&t!("reading-snooze"))
         + 5. * 30.
@@ -8270,11 +8335,11 @@ fn rule(before: f32, after: f32) -> f32 {
 /// How wide the toolbar for several picked threads is with Done, Delete and Snooze as words, and
 /// `extra` (how many are picked, Select all) before the space that pushes the icons over:
 /// a pane narrower than this drops the words.
-pub(super) fn worded_bulk(extra: f32, drafts: bool, cx: &App) -> f32 {
+pub(super) fn worded_bulk(extra: f32, drafts: bool, done: &str, cx: &App) -> f32 {
     2. * (LIST_RIGHT - 7.)
         + 30.
         + rule(7., 9.)
-        + worded_action(&t!("reading-done"), cx)
+        + worded_action(done, cx)
         + worded_action(&trash_word(drafts), cx)
         + worded_action(&t!("reading-snooze"), cx)
         + extra

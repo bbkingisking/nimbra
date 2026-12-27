@@ -319,6 +319,11 @@ impl Nimbra {
                 .and_then(|counts| counts.get(&id))
                 .map_or(0, |(unread, all)| if total { *all } else { *unread }),
         };
+        // What waits in the Screener is in the servers' counts, not in the lists.
+        let screened = |account: &str| match id.is_empty() {
+            true => self.screened_unread(account, view.base()),
+            false => 0,
+        };
         let sum: u32 = self
             .settings
             .space_accounts()
@@ -331,8 +336,10 @@ impl Nimbra {
             })
             .map(|a| match (a.id == self.account_id, id == "INBOX") {
                 (_, true) => self.inbox_unread_of(&a.id),
-                (true, false) => of(Some(&self.counts)),
-                (false, false) => of(self.account_counts.get(&a.id)),
+                (true, false) => of(Some(&self.counts)).saturating_sub(screened(&a.id)),
+                (false, false) => {
+                    of(self.account_counts.get(&a.id)).saturating_sub(screened(&a.id))
+                }
             })
             .sum();
         let sum = if view == View::ALL_INBOXES && self.look.deduplicate_mail {
@@ -445,6 +452,7 @@ impl Nimbra {
             hidden: &self.settings.sidebar_hidden,
             revealing: &self.revealing,
             scheduled: self.waiting_count() > 0,
+            screener: self.screened_count() > 0,
             proton: !every && keyboard::on_bridge(&self.labels),
             label_shared: if every {
                 Vec::new()
@@ -1565,6 +1573,34 @@ impl Nimbra {
         })
     }
 
+    /// An account's row with its menu (`Menu::Account`), opened as a mailbox's (`menu_row`).
+    fn account_menu_row(
+        &self,
+        row: Stateful<Div>,
+        id: &str,
+        cursor: &Option<SidebarRow>,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let keyed = matches!(cursor, Some(SidebarRow::Account(on)) if on == id);
+        let (clicked, shown) = (id.to_string(), id.to_string());
+        row.when(keyed, |d| {
+            d.relative().child(super::keyboard_menus::keyed_place(
+                super::keyboard_menus::Keyed::Account(crate::glide::key_of(id)),
+            ))
+        })
+        .on_mouse_down(
+            MouseButton::Right,
+            cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
+                this.open_account_menu(clicked.clone(), event.position, window, cx);
+            }),
+        )
+        .map(|d| {
+            super::keyboard_menus::on_show_menu(d, cx, move |this, window, cx| {
+                this.open_account_menu_by_keys(shown.clone(), window, cx)
+            })
+        })
+    }
+
     /// The sidebar's search field, at the top of its rows (an empty Space's too): click or
     /// / to search, ✕ to end a search.
     pub(super) fn search_field(
@@ -1738,6 +1774,7 @@ impl Nimbra {
                         FontWeight::NORMAL
                     };
                     let hover = t.hover;
+                    let ring = self.account_ring(&account.id);
                     let said = count_said(count.as_deref(), true);
                     let row = div()
                         .id(("account-row", i))
@@ -1759,11 +1796,12 @@ impl Nimbra {
                         .when(shown, |d| d.relative().child(active_pill(t)))
                         .when(!shown, |d| d.hover(move |s| s.bg(hover)))
                         .press(t)
-                        .child(super::menus::account_face(
+                        .child(super::menus::ringed_face(
                             &initial,
                             &account.email,
                             self.photos.get(&account.id),
                             18.,
+                            ring,
                         ))
                         // Cut to fit with "…": GPUI's own truncation measures the text
                         // before the row has its width, and crops it instead.
@@ -1794,6 +1832,7 @@ impl Nimbra {
                                 this.switch_account(id.clone(), cx);
                             }
                         }));
+                    let row = self.account_menu_row(row, &account.id, &cursor, cx);
                     // Dragged onto another account, it takes that one's place (as in
                     // Settings › Accounts: the same order).
                     let look: crate::glide::Look = {
@@ -1817,11 +1856,12 @@ impl Nimbra {
                                 .h(dp(30.))
                                 .rounded(dp(NAV_RADIUS))
                                 .when(shown, |d| d.relative().child(active_pill(&t)))
-                                .child(super::menus::account_face(
+                                .child(super::menus::ringed_face(
                                     &initial,
                                     &email,
                                     photo.as_ref(),
                                     18.,
+                                    ring,
                                 ))
                                 .child(
                                     div()
@@ -2094,6 +2134,7 @@ impl Nimbra {
                     (
                         category_icon(view),
                         category_unread(view, &self.counts)
+                            .map(|n| n.saturating_sub(self.screened_unread(&self.account_id, view)))
                             .filter(|n| *n > 0)
                             .map(|n| n.to_string()),
                     )
@@ -2110,6 +2151,7 @@ impl Nimbra {
                 View::Sent => ("send", None),
                 // Done is done: nothing there waits for you, so no count.
                 View::Done => ("done", None),
+                View::Files => ("clip", None),
                 View::AllMail => ("archive", None),
                 // Its unread: a real message caught there is seen.
                 View::Spam => ("ban", unread_in("SPAM")),
@@ -2119,13 +2161,17 @@ impl Nimbra {
         };
         let look = |view: View| -> (&'static str, Option<String>) {
             // Every account's: summed over the accounts (Done has none).
+            if view.base() == View::Screener {
+                let waiting = self.new_sender_count();
+                return ("eye", (waiting > 0).then(|| waiting.to_string()));
+            }
             if view.base() == View::Scheduled {
                 return (
                     "clock-arrow-up",
                     crate::scheduled_box::count(self.waiting_listed(view.is_every()).len()),
                 );
             }
-            if view.is_every() && view.base() != View::Done {
+            if view.is_every() && !matches!(view.base(), View::Done | View::Files) {
                 let (icon_name, _) = look_own(view.base());
                 return (icon_name, self.every_count(view));
             }

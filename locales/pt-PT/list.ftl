@@ -69,6 +69,7 @@ list-empty-search-title = Sem resultados
 # { $query } is what was searched for.
 list-empty-search-line = Nada corresponde a “{ $query }”.
 list-search-for = Resultados para “{ $query }”
+list-create-filter = Criar filtro
 list-search-count =
     { $n ->
         [one] { $count } resultado
@@ -84,6 +85,9 @@ list-empty-unlisted-line = Não foi possível verificar o resto. Recarregue para
 # { $mailbox } is the mailbox's name, such as Snoozed.
 list-empty-title = Nada em { $mailbox }
 list-empty-snoozed-line = Prima H numa conversa para a guardar para mais tarde.
+new-senders-show-all = Mostrar tudo ({ $n })
+list-empty-screener-title = Ninguém está à espera
+list-empty-screener-line = Os e-mails de quem não conhece esperam aqui pela sua resposta.
 list-empty-scheduled-line = As mensagens a enviar mais tarde esperam aqui até partirem.
 list-empty-reminders-line = Prima H e escolha “Lembrar se não houver resposta” para receber um aviso quando ninguém responder.
 list-empty-line = As conversas aparecem aqui.
@@ -124,6 +128,7 @@ list-mailbox-done = Concluídos
 
 ## The list's sections
 
+list-section-senders = NOVOS REMETENTES
 list-section-starred = COM ESTRELA
 list-section-rest = TUDO O RESTO
 
@@ -160,3 +165,42 @@ list-loading-a11y = A carregar correio
 list-loading-more-a11y = A carregar mais conversas
 
 list-duplicate-also-in = Também em { $accounts }
+
+## Files: every file attached to the mail kept on this device.
+
+files-all = Todos os ficheiros
+files-kind-image = Imagens
+files-kind-pdf = PDF
+files-kind-document = Documentos
+files-kind-sheet = Folhas de cálculo
+files-kind-slides = Apresentações
+files-kind-video = Vídeos
+files-kind-audio = Áudio
+files-kind-archive = Ficheiros ZIP
+files-kind-invite = Convites
+files-kind-code = Código
+files-kind-other = Outros ficheiros
+files-anyone = Qualquer pessoa
+files-you = Eu
+files-find = Procurar um ficheiro
+files-kinds-a11y = Tipo de ficheiro
+files-senders-a11y = Enviado por
+files-since = Ficheiros desde { $date }
+files-everything = Todos os ficheiros
+files-kept = Ficheiros do correio guardado de cada conta
+files-keep-more = Guardar correio mais antigo
+files-downloading = O correio mais antigo ainda está a ser descarregado.
+files-empty = Ainda sem ficheiros
+files-empty-line = Ficheiros que enviou e recebeu.
+files-empty-match = Nenhum ficheiro corresponde
+files-show-all = Mostrar todos os ficheiros
+files-save-all = Guardar todos
+files-clear = Limpar
+files-picked = { $n ->
+    [one] 1 ficheiro escolhido
+   *[other] { $n } ficheiros escolhidos
+}
+files-saved = { $n ->
+    [one] 1 ficheiro guardado em { $folder }.
+   *[other] { $n } ficheiros guardados em { $folder }.
+}

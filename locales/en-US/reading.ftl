@@ -317,3 +317,14 @@ reading-labels-a11y = Labels
 # On an open email that came to other accounts too. { $accounts } is their addresses, separated
 # by commas.
 reading-also-in = Also in { $accounts }
+
+# The Screener: mail from someone the user does not know waits for a yes or a no.
+# { $name } is the sender's name or address.
+screener-ask = { $name } is writing to you for the first time. Accept their mail?
+screener-yes = Accept
+screener-no = Block
+screener-yes-tip = Accept: their mail goes to your inbox from now on
+screener-no-tip = Block: their mail goes to Blocked from now on
+screener-let-in = { $name } can reach your inbox
+screener-offline = You're offline. Blocking a sender needs a connection.
+screener-not-saved = This setting could not be changed.

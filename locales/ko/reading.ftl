@@ -279,3 +279,12 @@ reading-more-files-a11y =
 reading-labels-a11y = 라벨
 
 reading-also-in = { $accounts }에도 있음
+
+screener-ask = { $name } 님이 처음으로 메일을 보냈습니다. 메일을 수락할까요?
+screener-yes = 수락
+screener-no = 차단
+screener-yes-tip = 수락: 앞으로 이 발신자의 메일이 받은 편지함으로 들어옵니다
+screener-no-tip = 차단: 앞으로 이 발신자의 메일이 차단됨으로 이동합니다
+screener-let-in = 이제 { $name } 님의 메일이 받은 편지함으로 들어옵니다
+screener-offline = 오프라인입니다. 발신자를 차단하려면 연결이 필요합니다.
+screener-not-saved = 이 설정을 변경할 수 없습니다.

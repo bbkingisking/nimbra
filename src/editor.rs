@@ -648,6 +648,13 @@ mod platform {
             self.call("replaceBody", &[html.into()]);
         }
 
+        /// Puts a template's `html` into the message: where its cursor was, or in place of a
+        /// message with nothing written. Never into the signature or the quote; one step
+        /// Undo takes back.
+        pub fn insert_template(&self, html: &str) {
+            self.call("insertTemplate", &[html.into()]);
+        }
+
         /// Inserts `text` at the cursor as plain text, with no formatting.
         pub fn insert_plain(&self, text: &str) {
             self.call("insertPlain", &[text.into()]);
@@ -832,6 +839,7 @@ mod platform {
         pub fn pin_selection(&self) {}
         pub fn replace_selection(&self, _: &str) {}
         pub fn replace_body(&self, _: &str) {}
+        pub fn insert_template(&self, _: &str) {}
         pub fn allow_images(&self, _: bool) {}
         pub fn signature_pictures(&self, _: bool) {}
         pub fn clear_images(&self) {}
@@ -969,6 +977,10 @@ mod drawn {
 
         pub fn replace_body(&self, html: &str) {
             self.call("replaceBody", &[html.into()]);
+        }
+
+        pub fn insert_template(&self, html: &str) {
+            self.call("insertTemplate", &[html.into()]);
         }
 
         pub fn insert_plain(&self, text: &str) {

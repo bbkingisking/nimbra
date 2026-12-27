@@ -1,6 +1,7 @@
 //! Labels: putting them on threads and taking them off, moving a thread to one, and the
 //! sheet that creates, renames and deletes them.
 
+use super::mailbox::{Ends, Over};
 use super::*;
 use crate::outbox;
 
@@ -1171,16 +1172,102 @@ impl Nimbra {
     /// message in no folder goes to Archive, which not every server has or lets be made.
     pub(super) fn unlabel_undone(&mut self, account: &str, id: &str, cx: &mut Context<Self>) {
         let key = (id.to_string(), account.to_string());
-        let Some(label) = self.unlabelling.remove(&key) else {
+        let Some((label, part)) = self.unlabelling.remove(&key) else {
             return;
         };
         // Moved there again meanwhile: it stays.
         if self.moved.get(&key) == Some(&label) {
             return;
         }
-        if let Some(client) = self.client_for(Some(account)) {
-            drop(self.unlabel(client, key.1, vec![key.0], label, cx));
+        // Undone before it was known, which it is by now.
+        let part = part.or_else(|| self.moved_part.remove(&key).flatten());
+        let ids = part.unwrap_or_else(|| vec![key.0]);
+        self.unlabel_moved(account, ids, label, cx);
+    }
+
+    /// Takes the label a move put on off `ids` again: the thread, or the messages the move
+    /// put there (`moved_part`), of which there may be none.
+    pub(super) fn unlabel_moved(
+        &mut self,
+        account: &str,
+        ids: Vec<String>,
+        label: String,
+        cx: &mut Context<Self>,
+    ) {
+        if ids.is_empty() {
+            return;
         }
+        if let Some(client) = self.client_for(Some(account)) {
+            drop(self.unlabel(client, account.to_string(), ids, label, cx));
+        }
+    }
+
+    /// Asks which messages of `threads` are not in `label` yet, before a move puts them all
+    /// there (`moved_part`). Over once that is known; `None` when there is nothing to ask.
+    fn filed_before(
+        &mut self,
+        account: &str,
+        threads: Vec<String>,
+        label: &str,
+        after: Option<super::mailbox::Over>,
+        cx: &mut Context<Self>,
+    ) -> Option<super::mailbox::Over> {
+        // A message listed on its own was in it whole: the move puts nothing there.
+        let (messages, threads): (Vec<String>, Vec<String>) = threads
+            .into_iter()
+            .partition(|id| mail::message_row(id).is_some());
+        for message in messages {
+            self.moved_part
+                .insert((message, account.to_string()), Some(Vec::new()));
+        }
+        let client = self
+            .client_for(Some(account))
+            .filter(|_| !threads.is_empty())?;
+        for thread in &threads {
+            self.moved_part
+                .insert((thread.clone(), account.to_string()), None);
+        }
+        let (end, over) = super::mailbox::over();
+        let (account, label) = (account.to_string(), label.to_string());
+        cx.spawn(async move |this, cx| {
+            // A label just ticked is on by then, so it was there before.
+            if let Some(after) = after {
+                after.await.ok();
+            }
+            let asked = threads.clone();
+            let rows = cx
+                .background_executor()
+                .spawn(async move { client.message_rows(&asked, false) })
+                .await
+                .unwrap_or_default();
+            this.update(cx, |this, _| {
+                for (n, thread) in threads.into_iter().enumerate() {
+                    let key = (thread, account.clone());
+                    // Undone or moved again meanwhile: not this answer's.
+                    if this.moved_part.get(&key) != Some(&None) {
+                        continue;
+                    }
+                    match rows.get(n).cloned().flatten().filter(|r| !r.is_empty()) {
+                        Some(rows) => {
+                            let put = rows
+                                .into_iter()
+                                .filter(|row| !row.labels.contains(&label))
+                                .map(|row| row.id)
+                                .collect();
+                            this.moved_part.insert(key, Some(put));
+                        }
+                        // Not known (offline, say): Undo takes the label off them all.
+                        None => {
+                            this.moved_part.remove(&key);
+                        }
+                    }
+                }
+            })
+            .ok();
+            end.send(()).ok();
+        })
+        .detach();
+        Some(over)
     }
 
     /// Opens the label sheet to edit a label: its own name in the field, the label it is
@@ -2132,7 +2219,26 @@ impl Nimbra {
                     });
                 // The label goes first, and the threads leave after it, so none is
                 // archived before it is in the label.
+                // Those with a message in it already: which of their messages are not is
+                // asked first, and the label waits for the answer, so that Undo takes it
+                // off those alone.
+                let partly: Vec<String> = rows
+                    .iter()
+                    .filter(|&&row| self.mails[row].labels.contains(&label_id))
+                    .filter_map(|&row| self.mails[row].id.clone())
+                    .collect();
+                for thread in &threads {
+                    self.moved_part.remove(&(thread.clone(), account.clone()));
+                }
+                let outer = self.tick_after.take();
+                self.tick_after = if leaves || from.is_some() {
+                    self.filed_before(&account, partly, &label_id, outer.clone(), cx)
+                } else {
+                    None
+                }
+                .or(outer.clone());
                 let after = self.labelled(label_id.clone(), false, cx);
+                self.tick_after = outer;
                 if let Some(from) = from.filter(|_| !leaves) {
                     let shown = aside == Some(self.selected);
                     for (&row, thread) in rows.iter().zip(&threads) {
@@ -2347,7 +2453,7 @@ impl Nimbra {
 
     /// `back_to_label`'s change, on the server.
     fn send_back(&mut self, account: &str, id: String, label: String, cx: &mut Context<Self>) {
-        self.relabel_on_server(account, id, label, "INBOX".into(), cx);
+        self.relabel_on_server(account, id, label, "INBOX".into(), (None, None), cx);
     }
 
     /// Into `add` and out of `remove` in one change, on the server: written down first,
@@ -2358,6 +2464,7 @@ impl Nimbra {
         id: String,
         add: String,
         remove: String,
+        (after, done): (Option<Over>, Option<std::rc::Rc<Ends>>),
         cx: &mut Context<Self>,
     ) {
         let Some(client) = self.client_for(Some(account)) else {
@@ -2373,6 +2480,10 @@ impl Nimbra {
         };
         let working = self.writes.begin();
         cx.spawn(async move |this, cx| {
+            let _done = done;
+            if let Some(after) = after {
+                after.await.ok();
+            }
             let write_down = going.write_down();
             let result = cx
                 .background_executor()
@@ -2551,7 +2662,9 @@ impl Nimbra {
         let after = self.label_row(index, label.clone(), None, cx);
         if leaves {
             // Archived once it is in Blocked, as a move is (`move_selected`).
-            self.moved.insert((thread, account), label);
+            let key = (thread, account);
+            self.moved_part.remove(&key);
+            self.moved.insert(key, label);
             self.gather_after(Some(after), cx, |this, cx| {
                 this.remove_selected(mail::Change::Archive, cx)
             });
@@ -2695,7 +2808,8 @@ impl Nimbra {
     }
 
     /// Moves what blocked senders left in an account's inbox (while Nimbra was closed),
-    /// learning the senders already in its Blocked label the first time.
+    /// learning the senders already in its Blocked label the first time, then lets its
+    /// filters catch up on that mail (`filters::sweep`).
     pub(super) fn sweep_blocked(&mut self, account: String, cx: &mut Context<Self>) {
         let (Some(client), Some(store)) =
             (self.client_for(Some(&account)), self.store_of(&account))
@@ -2709,9 +2823,12 @@ impl Nimbra {
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
+                    // Blocked senders first: filters see what they left.
                     crate::blocking::sweep(&*client, &store)
+                        + nimbra_core::filters::sweep(&*client, &store)
                 })
                 .await;
+            this.update(cx, |this, cx| this.read_screeners(cx)).ok();
             if moved > 0 {
                 this.update(cx, |this, cx| {
                     if this.account_gen == generation
@@ -2921,7 +3038,7 @@ impl Nimbra {
 /// on a server that keeps each message in one folder (`Provider::folders_only`). None into
 /// a Proton Mail Bridge label or an IMAP tag, which sit beside the message's folder
 /// (`keyboard::is_tag`), nor out of one.
-fn folders_left(labels: &[mail::Label], on: &[String], target: &str) -> Vec<String> {
+pub(super) fn folders_left(labels: &[mail::Label], on: &[String], target: &str) -> Vec<String> {
     let folder = |l: &mail::Label| !keyboard::is_tag(l);
     if !labels.iter().any(|l| l.id == target && folder(l)) {
         return Vec::new();
@@ -3210,6 +3327,8 @@ pub(super) struct PickLabel {
     pub(super) inbox: bool,
     /// Another name the search finds it by (a language's English name); empty for labels.
     pub(super) also: String,
+    /// Said after the name, dimmed and cut off first (a sender's address); empty for labels.
+    pub(super) note: String,
 }
 
 /// An account's labels as a tree, as the sidebar has them: each parent just before the
@@ -3255,6 +3374,7 @@ pub(super) fn pick_tree(labels: &[mail::Label], inbox: &str) -> Vec<PickLabel> {
             parent: false,
             inbox: under_inbox.is_some() && depth == 0,
             also: String::new(),
+            note: String::new(),
         });
     }
     tree

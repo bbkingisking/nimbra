@@ -289,3 +289,12 @@ reading-more-files-a11y =
 reading-labels-a11y = Etichette
 
 reading-also-in = Anche in { $accounts }
+
+screener-ask = { $name } ti scrive per la prima volta. Accettare la sua posta?
+screener-yes = Accetta
+screener-no = Blocca
+screener-yes-tip = Accetta: d’ora in poi la sua posta arriva nella Posta in arrivo
+screener-no-tip = Blocca: d’ora in poi la sua posta va in Bloccati
+screener-let-in = { $name } ora può scriverti
+screener-offline = Sei offline. Per bloccare un mittente serve una connessione.
+screener-not-saved = Non è stato possibile modificare questa impostazione.

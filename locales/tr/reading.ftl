@@ -289,3 +289,12 @@ reading-more-files-a11y =
 reading-labels-a11y = Etiketler
 
 reading-also-in = Şurada da var: { $accounts }
+
+screener-ask = { $name } sana ilk kez yazıyor. Postaları kabul edilsin mi?
+screener-yes = Kabul et
+screener-no = Engelle
+screener-yes-tip = Kabul et: postaları bundan sonra gelen kutuna gider
+screener-no-tip = Engelle: postaları bundan sonra Engellenenler’e gider
+screener-let-in = { $name } artık sana yazabilir
+screener-offline = Çevrimdışısın. Bir göndereni engellemek için bağlantı gerekir.
+screener-not-saved = Bu ayar değiştirilemedi.

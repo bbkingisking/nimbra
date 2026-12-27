@@ -279,3 +279,12 @@ reading-more-files-a11y =
 reading-labels-a11y = ラベル
 
 reading-also-in = { $accounts } にもあります
+
+screener-ask = { $name }から初めてのメールです。今後のメールを受け入れますか？
+screener-yes = 受け入れる
+screener-no = ブロック
+screener-yes-tip = 受け入れる：今後のメールは受信ボックスに届きます
+screener-no-tip = ブロック：今後のメールは「ブロック中」に入ります
+screener-let-in = { $name }からのメールが受信ボックスに届くようになりました
+screener-offline = オフラインです。送信者をブロックするには、接続が必要です。
+screener-not-saved = この設定を変更できませんでした。

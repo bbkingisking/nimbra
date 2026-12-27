@@ -13,6 +13,7 @@ settings-tab-composing = Shkrimi
 settings-tab-notifications = Njoftimet
 settings-tab-privacy = Privatësia dhe siguria
 settings-tab-assistants = Asistentët MCP
+settings-tab-filters = Filtrat
 settings-tab-shortcuts = Shkurtoret
 settings-tab-about = Rreth Nimbra-s
 settings-tab-diagnostics = Diagnostikimi
@@ -113,6 +114,9 @@ settings-diagnostics-clear-title = Të pastrohet regjistri?
 settings-diagnostics-clear-detail = Regjistri i Nimbra në këtë kompjuter zbrazet dhe rreshtat e rinj nisin që tani. Kjo nuk mund të zhbëhet.
 settings-diagnostics-clear-confirm = Pastro
 settings-diagnostics-clear-failed = Regjistri nuk u pastrua dot.
+
+settings-screener = Gatekeeper
+settings-screener-what = Posta e parë nga dikush që nuk e njeh pret te Gatekeeper derisa ta pranosh ose ta bllokosh. Nuk shfaqet te kutia hyrëse dhe nuk njofton. Aplikacionet e tjera të postës e shfaqin ende.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -319,7 +323,7 @@ settings-two-line-preview-detail = Nën subjekt, fillimi i mesazhit zë dy rresh
 settings-unread-stand-out = Bëji të dallohen mesazhet e palexuara
 settings-unread-stand-out-detail = Mesazhet e palexuara me shkronja të trasha, të lexuarat më të qeta.
 settings-account-colors = Ngjyrat e llogarive
-settings-account-colors-detail = Në një listë me disa llogari, si Të gjitha kutitë hyrëse, një shirit i hollë në të majtë të çdo mesazhi tregon ngjyrën e llogarisë së tij.
+settings-account-colors-detail = Në një listë me disa llogari, si Të gjitha kutitë hyrëse, një shirit i hollë në të majtë të çdo mesazhi tregon ngjyrën e llogarisë së tij. Një unazë me të njëjtën ngjyrë rrethon foton e llogarisë në shiritin anësor: klikoni me të djathtën mbi llogarinë për t’ia ndryshuar ngjyrën.
 settings-inbox-zero = Inbox Zero
 # What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
 settings-inbox-zero-daylight = Dielli dhe hëna
@@ -754,7 +758,7 @@ settings-account-edit = Ndrysho llogarinë
 settings-account-nickname = Emri
 settings-account-nickname-detail = Shfaqet në shiritin anësor në vend të adresës. Nuk dërgohet kurrë.
 settings-account-color = Ngjyra
-settings-account-color-detail = Ngjyros përzgjedhjen në shiritin anësor sa kohë shfaqet kjo llogari.
+settings-account-color-detail = Ngjyros përzgjedhjen në shiritin anësor sa kohë shfaqet kjo llogari. Shënon edhe mesazhet e saj kur Ngjyrat e llogarive është aktiv, te Pamja.
 settings-account-avatar-color = Ngjyra e avatarit
 settings-account-avatar-color-detail = Pas inicialeve tuaja kudo ku nuk ka foto, edhe në postën tuaj.
 settings-inbox-categories = Kategoritë e kutisë hyrëse
@@ -879,6 +883,9 @@ settings-assistants-did-draft = { $name } shkroi një skicë
 settings-assistants-did-edit-draft = { $name } redaktoi një skicë
 settings-assistants-did-delete-draft = { $name } fshiu një skicë
 settings-assistants-did-send = { $name } kërkoi të dërgojë një skicë
+settings-assistants-did-filters = { $name } listoi filtrat
+settings-assistants-did-add-filter = { $name } kërkoi të shtojë një filtër
+settings-assistants-did-delete-filter = { $name } kërkoi të fshijë një filtër
 settings-assistants-no-activity = Ende asgjë.
 settings-assistants-was-refused = U refuzua
 settings-assistants-failed = Dështoi
@@ -888,7 +895,7 @@ settings-assistants-fact-provider = Posta që lexon një asistent trajtohet sipa
 settings-assistants-fact-send-title = Ju miratoni çdo mesazh
 settings-assistants-fact-send = Asgjë nuk dërgohet pa “po”-në tuaj në Nimbra, dhe mund ta zhbëni edhe për disa sekonda pas dërgimit.
 settings-assistants-fact-never-title = Disa gjëra mbeten të ndaluara
-settings-assistants-fact-never = Asistentët nuk mund të fshijnë kurrë postë përgjithmonë, të ndryshojnë filtrat ose preferencat, apo të shohin kredencialet tuaja të hyrjes.
+settings-assistants-fact-never = Asistentët nuk mund të fshijnë kurrë postë përgjithmonë, të ndryshojnë preferencat, apo të shohin kredencialet tuaja të hyrjes. Mund të shtojnë ose të fshijnë një filtër vetëm me miratimin tuaj.
 settings-assistants-fact-injection-title = Posta mund të mbartë udhëzime
 settings-assistants-fact-injection = Një email mund të përpiqet t’i japë udhëzime një asistenti. Jepini çdo llogarie vetëm nivelin që i duhet.
 settings-sidebar = Shiriti anësor
@@ -993,6 +1000,81 @@ settings-row-notes = Shfaq shënimet në listë
 settings-row-notes-detail = Shfaq çdo shënim nën email-in e tij në listë.
 settings-note-color = Ngjyra e shënimeve
 settings-note-color-detail = Për shënimet në listë dhe në email-et e hapura.
+
+## Settings › Filters
+settings-filters-what = Rendit postën e re sapo mbërrin.
+settings-filters-none = Asnjë filtër
+settings-filters-how = Për të krijuar një, zgjidh Filtro mesazhe si ky në menynë ⋯ të një mesazhi, ose Filtër i ri.
+settings-filters-when = Filtrat e rendisin postën e re automatikisht. Posta që mbërrin ndërsa Nimbra është e mbyllur renditet herën tjetër që hap Nimbra. Filtrat ruhen në këtë kompjuter.
+settings-filter-new = Filtër i ri
+settings-filter-edit = Ndrysho filtrin
+settings-filter-edit-button = Ndrysho
+settings-filter-delete = Fshi
+settings-filter-matches = Kur posta e re përputhet me
+settings-filter-do = Bëj këtë
+settings-filter-from = Nga
+settings-filter-to = Për
+settings-filter-subject = Subjekti
+settings-filter-words = Ka fjalët
+settings-filter-without = Nuk ka
+settings-filter-attachment = Ka bashkëngjitje
+settings-filter-from-placeholder = Emër, adresë ose domen
+settings-filter-any = Çdo
+settings-filter-words-placeholder = Fjalë ose terma kërkimi, si dorëzim OR dërguar
+settings-filter-none = Asnjë
+settings-filter-count =
+    { $count ->
+        [0] Asnjë bisedë ekzistuese nuk përputhet
+        [one] Përputhet { $count } bisedë ekzistuese
+       *[other] Përputhen { $count } biseda ekzistuese
+    }
+settings-filter-count-many = Përputhen më shumë se { $count } biseda ekzistuese
+settings-filter-archive = Kapërce kutinë hyrëse
+settings-filter-read = Shëno si të lexuar
+settings-filter-star = Shëno me yll
+settings-filter-label = Vendos etiketa
+settings-filter-move = Zhvendos në dosje
+settings-filter-place-none = Asnjë
+settings-filter-place-more = Etiketë shtesë
+settings-filter-trash = Zhvendos te koshi
+settings-filter-also = Zbato te mesazhet ekzistuese
+settings-filter-also-count =
+    { $count ->
+        [one] Zbato te { $count } bisedë ekzistuese
+       *[other] Zbato te { $count } biseda ekzistuese
+    }
+settings-filter-create = Krijo filtër
+settings-filter-save = Ruaj
+settings-filter-gone = Ajo etiketë ose dosje nuk ekziston më. Ndrysho filtrin për të zgjedhur një tjetër.
+settings-filter-needs-match = Shto diçka që posta duhet të ketë për t’u përputhur.
+settings-filter-needs-action = Zgjidh çfarë të bëjë filtri.
+settings-filter-too-many = Një llogari mund të ketë deri në 200 filtra.
+settings-filter-cannot-use = Një filtër nuk mund ta përdorë këtë kërkim. Hiqni atë që e njeh vetëm kërkimi i Gmail, ose shkurtojeni.
+settings-filter-not-saved = Filtri nuk mund të ruhej. Provoni përsëri.
+settings-filter-applied =
+    { $count ->
+        [one] U zbatua te { $count } bisedë.
+       *[other] U zbatua te { $count } biseda.
+    }
+settings-filter-not-applied = Nuk mund të zbatohej te mesazhet ekzistuese. Kontrolloni lidhjen, pastaj redaktoni filtrin për të provuar përsëri.
+settings-filter-does-archive = kapërce kutinë hyrëse
+settings-filter-does-read = shëno si të lexuar
+settings-filter-does-star = shëno me yll
+settings-filter-does-label = etiketa { $name }
+settings-filter-does-move = zhvendos në { $name }
+settings-filter-does-trash = zhvendos te koshi
 settings-attachment-reminder = Kujtues për bashkëngjitje
 settings-attachment-reminder-detail = Para dërgimit, pyet kur mesazhi përmend një bashkëngjitje, por nuk ka asnjë.
 settings-compose-in-window = Hapi mesazhet e reja dhe përgjigjet në një dritare të re
+
+# Settings › Shortcuts: the list of quick actions, and what they are.
+settings-quick-actions = Veprime të shpejta
+settings-quick-actions-detail = Disa hapa me një tast, si shënimi si të lexuar, vendosja e një etikete dhe zhvendosja.
+
+## Composing › Templates (the composer's saved messages)
+
+settings-templates-how = Për të krijuar një shabllon, shkruani një mesazh dhe zgjidhni Ruaje si shabllon te menyja Shabllonet. Për ta përditësuar, ruajeni versionin e ri me të njëjtin emër.
+settings-templates-rename = Riemërtoje
+settings-templates-delete = Fshije shabllonin
+settings-templates-deleted = “{ $name }” u fshi
+settings-templates-undo = Zhbëje

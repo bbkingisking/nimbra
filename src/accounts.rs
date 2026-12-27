@@ -97,9 +97,12 @@ struct EveryList {
     scroll: gpui::Point<gpui::Pixels>,
     history: Vec<usize>,
     history_groups: Vec<usize>,
+    undo_quick: Option<super::quick_run::UndoQuick>,
+    quick_behind: Vec<super::quick_run::UndoQuick>,
     removed_by: HashMap<ThreadKey, mail::Change>,
     removed_duplicates: HashMap<ThreadKey, Vec<super::RemovedDuplicate>>,
     moved: HashMap<ThreadKey, String>,
+    moved_part: HashMap<ThreadKey, Option<Vec<String>>>,
     left_folder: HashMap<ThreadKey, String>,
 }
 
@@ -465,9 +468,12 @@ impl Nimbra {
             scroll: self.list_scroll.offset(),
             history: self.history.clone(),
             history_groups: self.history_groups.clone(),
+            undo_quick: self.undo_quick.clone(),
+            quick_behind: self.quick_behind.clone(),
             removed_by: self.removed_by.clone(),
             removed_duplicates: self.removed_duplicates.clone(),
             moved: self.moved.clone(),
+            moved_part: self.moved_part.clone(),
             left_folder: self.left_folder.clone(),
         })
     }
@@ -483,9 +489,12 @@ impl Nimbra {
         self.list_scroll.set_offset(list.scroll);
         self.history = list.history;
         self.history_groups = list.history_groups;
+        self.undo_quick = list.undo_quick;
+        self.quick_behind = list.quick_behind;
         self.removed_by = list.removed_by;
         self.removed_duplicates = list.removed_duplicates;
         self.moved = list.moved;
+        self.moved_part = list.moved_part;
         self.left_folder = list.left_folder;
         self.loaded();
         self.load_selected(cx);
@@ -1003,6 +1012,7 @@ impl Nimbra {
                     this.read_snoozed_elsewhere();
                     // Snoozes kept elsewhere for this account move to its own list.
                     this.refile_snoozes();
+                    this.read_screeners(cx);
                     this.scan_contacts(account.clone(), cx);
                     // Every account's mailbox on screen lists again, with this one's mail.
                     this.other_store_opened(&account, cx);
@@ -1151,7 +1161,8 @@ impl Nimbra {
         // While it was shown its count was kept in `counts`: hand that on, or the sidebar
         // and the Dock go back to the number from before it was shown.
         if listed(&self.account_id) && self.counts.contains_key("INBOX") {
-            let unread = self.inbox_unread();
+            // With what waits in the Screener, as the server counts it.
+            let unread = self.inbox_unread() + self.screened_unread(&self.account_id, View::Inbox);
             self.account_unread.insert(self.account_id.clone(), unread);
         }
         // Its other counts too, for the sidebar's counts of every account's mailboxes.
@@ -1233,8 +1244,7 @@ impl Nimbra {
         self.mailbox = View::Inbox;
         self.mails.clear();
         self.done.clear();
-        self.history.clear();
-        self.history_groups.clear();
+        self.forget_undo();
         // Rows taken out of the lists let go of here would go back in this account's. Every
         // account's lists stay, and so do theirs.
         self.pruned.retain(|_, rows| {
@@ -1281,12 +1291,14 @@ impl Nimbra {
         self.drafted.clear();
         self.removed_duplicates.clear();
         self.moved.clear();
+        self.moved_part.clear();
         self.left_folder.clear();
         crate::integration::end_pauses();
         self.details = None;
         self.open_when_listed = None;
         self.undo_in_place = None;
         self.undo_nested = None;
+        self.undo_away.clear();
         self.wake_failures.clear();
         self.search_opened = None;
         self.search_found_here = None;
@@ -1733,6 +1745,11 @@ impl Nimbra {
     /// threads cleared in the meantime, then saves it. Scrolled down, what is on screen
     /// stays where it is (`list_anchor`).
     pub(super) fn install(&mut self, fresh: Vec<Mail>, cx: &mut Context<Self>) {
+        // Files' rows go with its files: both are read again (an account turned off, say).
+        if self.in_files() && !self.is_demo() {
+            self.load_files(cx);
+            return;
+        }
         let anchor = self.list_anchor();
         let mut fresh = crate::data::flatten_mails(fresh);
         // The search result opened from the search panel, open while the servers' results
@@ -1799,6 +1816,7 @@ impl Nimbra {
         }
         self.leave_out_gone(&mut fresh);
         if inbox_like(self.mailbox) {
+            self.read_screeners(cx);
             self.unsnooze_answered(&fresh);
         }
         let (fresh, overlap) = self.deduplicate_rows(self.mailbox, fresh);
@@ -1983,6 +2001,20 @@ impl Nimbra {
     /// The order is the sidebar's, All inboxes' and From's.
     pub(super) fn move_account(&mut self, id: &str, to: usize, cx: &mut Context<Self>) {
         if self.settings.move_account(id, to) {
+            self.save_settings(cx);
+            cx.notify();
+        }
+    }
+
+    /// Colours account `id` `color`; None gives back the automatic one.
+    pub(super) fn set_account_color(
+        &mut self,
+        id: &str,
+        color: Option<&str>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(account) = self.settings.accounts.iter_mut().find(|a| a.id == id) {
+            account.set_color(color);
             self.save_settings(cx);
             cx.notify();
         }
@@ -2274,7 +2306,17 @@ impl Nimbra {
             threads.retain(|thread| thread.account != account);
             threads.is_empty()
         });
-        if message.is_some() || discard.is_some() || unscheduled.is_some() || in_place.is_some() {
+        let quick = self.forget_quick_of(account);
+        let kept = self.undo_away.len();
+        self.undo_away.retain(|away| away.key.1 != account);
+        let away = kept > 0 && self.undo_away.is_empty();
+        if message.is_some()
+            || discard.is_some()
+            || unscheduled.is_some()
+            || in_place.is_some()
+            || quick
+            || away
+        {
             self.close_undo(cx);
         }
         self.jobs.forget_account(account);
@@ -2399,9 +2441,9 @@ impl Nimbra {
         self.cache.clear();
         self.mails.clear();
         self.done.clear();
-        self.history.clear();
+        self.undo_away.clear();
+        self.forget_undo();
         self.picked.clear();
-        self.history_groups.clear();
         self.back.clear();
         self.forward.clear();
         self.scheduled.clear();
@@ -2655,9 +2697,10 @@ fn check_shared_mailbox(
 /// Empties an account's record store and mail database (`clear_kept_of`, and Clear all for
 /// the accounts turned off), keeping the picture the user chose and the messages to send
 /// later, with the records of those on their way.
-fn clear_store(store: &Arc<crate::store::Store>) {
+pub(super) fn clear_store(store: &Arc<crate::store::Store>) {
     let chosen = store.load::<serde_json::Value>(nimbra_core::accounts::CHOSEN_PHOTO);
-    store.clear_mail_soon();
+    // Gatekeeper's switch and answers stay too.
+    nimbra_core::screener::clear_mail_soon(store);
     if let Some(chosen) = chosen {
         store.save_soon(nimbra_core::accounts::CHOSEN_PHOTO, chosen);
     }

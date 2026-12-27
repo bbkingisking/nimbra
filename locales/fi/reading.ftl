@@ -289,3 +289,12 @@ reading-more-files-a11y =
 reading-labels-a11y = Tunnisteet
 
 reading-also-in = Myös tilillä { $accounts }
+
+screener-ask = { $name } kirjoittaa sinulle ensimmäistä kertaa. Hyväksytäänkö viestit?
+screener-yes = Hyväksy
+screener-no = Estä
+screener-yes-tip = Hyväksy: viestit tulevat tästä lähtien Saapuneisiin
+screener-no-tip = Estä: viestit menevät tästä lähtien Estettyihin
+screener-let-in = { $name } voi nyt kirjoittaa sinulle
+screener-offline = Olet offline-tilassa. Lähettäjän estäminen vaatii yhteyden.
+screener-not-saved = Asetusta ei voitu muuttaa.

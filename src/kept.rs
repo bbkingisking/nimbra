@@ -158,6 +158,16 @@ pub(super) fn next_token(more: bool, cursor: Option<String>) -> Option<String> {
     cursor.filter(|_| more).map(|cursor| kept_token(&cursor))
 }
 
+/// What takes `change` back here: `Change::inverse`, and for the read state too, which the
+/// engine leaves out.
+pub(super) fn opposite(change: mail::Change) -> Option<mail::Change> {
+    match change {
+        mail::Change::MarkRead => Some(mail::Change::MarkUnread),
+        mail::Change::MarkUnread => Some(mail::Change::MarkRead),
+        _ => change.inverse(),
+    }
+}
+
 /// The labels a change adds and takes off, as the store keeps them, so every kept mailbox
 /// shows it before the change feed confirms it.
 pub(super) fn relabeling(
@@ -806,6 +816,10 @@ impl Nimbra {
                         // Finished, not stopped: said a moment, then folded away.
                         if !going && done {
                             this.downloaded = Some(false);
+                            // The files of what it kept are known now.
+                            if this.in_files() {
+                                this.load_files(cx);
+                            }
                         }
                         going
                     })
@@ -1505,7 +1519,13 @@ impl Nimbra {
                     mut page,
                     changed,
                 } = request.load(&*client, &db)?;
-                super::mailbox::screened(store.as_deref(), view, &mut page.rows);
+                super::mailbox::screened_new(
+                    &*client,
+                    store.as_deref(),
+                    view,
+                    &mut page.rows,
+                    true,
+                );
                 let refills = refills(&page, messages);
                 let rows: Vec<Mail> = page
                     .rows
@@ -1617,7 +1637,13 @@ impl Nimbra {
                         messages,
                     )
                 })?;
-                super::mailbox::screened(store.as_deref(), view, &mut page.rows);
+                super::mailbox::screened_new(
+                    &*client,
+                    store.as_deref(),
+                    view,
+                    &mut page.rows,
+                    false,
+                );
                 let refills = refills(&page, messages);
                 let rows: Vec<Mail> = page
                     .rows
@@ -2622,6 +2648,7 @@ mod tests {
             snippet: String::new(),
             timestamp_ms,
             received_ms: None,
+            arrived_ms: None,
             message_count: 1,
             unread: false,
             starred: false,

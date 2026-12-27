@@ -17,6 +17,7 @@ settings-tab-composing = Psaní
 settings-tab-notifications = Oznámení
 settings-tab-privacy = Soukromí a zabezpečení
 settings-tab-assistants = Asistenti MCP
+settings-tab-filters = Filtry
 settings-tab-shortcuts = Zkratky
 settings-tab-about = O aplikaci
 settings-tab-diagnostics = Diagnostika
@@ -127,6 +128,9 @@ settings-diagnostics-clear-title = Vymazat protokol?
 settings-diagnostics-clear-detail = Protokol Nimbry na tomto počítači se vyprázdní a nové řádky začnou od teď. Tuto akci nelze vrátit.
 settings-diagnostics-clear-confirm = Vymazat
 settings-diagnostics-clear-failed = Protokol se nepodařilo vymazat.
+
+settings-screener = Gatekeeper
+settings-screener-what = První zpráva od někoho, koho neznáte, čeká v Gatekeeper, dokud odesílatele nepřijmete nebo nezablokujete. V doručené poště se nezobrazí a neupozorní. Ostatní poštovní aplikace ji ukazují dál.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -340,7 +344,7 @@ settings-two-line-preview-detail = Pod předmětem zabírá začátek e-mailu dv
 settings-unread-stand-out = Zvýraznit nepřečtené e-maily
 settings-unread-stand-out-detail = Nepřečtené e-maily tučně, přečtené tlumeněji.
 settings-account-colors = Barvy účtů
-settings-account-colors-detail = V seznamu více účtů, například Všechny doručené, ukazuje úzký pruh vlevo od každého e-mailu barvu jeho účtu.
+settings-account-colors-detail = V seznamu více účtů, například Všechny doručené, ukazuje úzký pruh vlevo od každého e-mailu barvu jeho účtu. Kroužek ve stejné barvě obklopuje obrázek účtu v postranním panelu: barvu změníte kliknutím pravým tlačítkem na účet.
 settings-inbox-zero = Inbox Zero
 # What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
 settings-inbox-zero-daylight = Slunce a měsíc
@@ -829,7 +833,7 @@ settings-account-edit = Upravit účet
 settings-account-nickname = Název
 settings-account-nickname-detail = Zobrazuje se v postranním panelu místo adresy. Nikdy se neodesílá.
 settings-account-color = Barva
-settings-account-color-detail = Obarví výběr v postranním panelu, když je zobrazen tento účet.
+settings-account-color-detail = Obarví výběr v postranním panelu, když je zobrazen tento účet. Označí i jeho e-maily, když je v nastavení vzhledu zapnuto Barvy účtů.
 settings-account-avatar-color = Barva avataru
 settings-account-avatar-color-detail = Za vašimi iniciálami všude, kde chybí fotka, i u vaší pošty.
 settings-inbox-categories = Kategorie doručené pošty
@@ -962,6 +966,9 @@ settings-assistants-did-draft = { $name }: napsán koncept
 settings-assistants-did-edit-draft = { $name }: upraven koncept
 settings-assistants-did-delete-draft = { $name }: smazán koncept
 settings-assistants-did-send = { $name }: žádost o odeslání konceptu
+settings-assistants-did-filters = { $name }: vypsány filtry
+settings-assistants-did-add-filter = { $name }: žádost o přidání filtru
+settings-assistants-did-delete-filter = { $name }: žádost o smazání filtru
 settings-assistants-no-activity = Zatím nic.
 settings-assistants-was-refused = Odmítnuto
 settings-assistants-failed = Selhalo
@@ -971,7 +978,7 @@ settings-assistants-fact-provider = S poštou, kterou asistent čte, se zacház�
 settings-assistants-fact-send-title = Každou zprávu schvaluješ ty
 settings-assistants-fact-send = Bez tvého „ano“ v Nimbře se nic neodešle a ještě pár sekund potom to můžeš vrátit zpět.
 settings-assistants-fact-never-title = Něco zůstává mimo dosah
-settings-assistants-fact-never = Asistenti nikdy nemohou smazat poštu natrvalo, měnit filtry či nastavení ani vidět tvé přihlašovací údaje.
+settings-assistants-fact-never = Asistenti nikdy nemohou smazat poštu natrvalo, měnit nastavení ani vidět tvé přihlašovací údaje. Filtr mohou přidat nebo smazat jen s tvým souhlasem.
 settings-assistants-fact-injection-title = Pošta může nést pokyny
 settings-assistants-fact-injection = E-mail se může pokusit dát asistentovi pokyny. Dej každému účtu jen takovou úroveň, jakou potřebuje.
 settings-sidebar = Postranní panel
@@ -1102,6 +1109,87 @@ settings-row-notes = Zobrazovat poznámky v seznamu
 settings-row-notes-detail = Pod každým e-mailem v seznamu ukazuje jeho poznámku.
 settings-note-color = Barva poznámek
 settings-note-color-detail = Pro poznámky v seznamu i v otevřených e-mailech.
+
+## Settings › Filters
+settings-filters-what = Třídit novou poštu hned po doručení.
+settings-filters-none = Žádné filtry
+settings-filters-how = Filtr vytvoříte volbou Filtrovat podobné zprávy v nabídce ⋯ u zprávy nebo volbou Nový filtr.
+settings-filters-when = Filtry třídí novou poštu automaticky. Pošta doručená, když je Nimbra zavřená, se roztřídí při příštím spuštění Nimbry. Filtry jsou uložené v tomto počítači.
+settings-filter-new = Nový filtr
+settings-filter-edit = Upravit filtr
+settings-filter-edit-button = Upravit
+settings-filter-delete = Smazat
+settings-filter-matches = Když nová pošta odpovídá
+settings-filter-do = Provést
+settings-filter-from = Od
+settings-filter-to = Komu
+settings-filter-subject = Předmět
+settings-filter-words = Obsahuje slova
+settings-filter-without = Neobsahuje
+settings-filter-attachment = Má přílohu
+settings-filter-from-placeholder = Jméno, adresa nebo doména
+settings-filter-any = Cokoli
+settings-filter-words-placeholder = Slova nebo hledané výrazy, např. doručení OR odesláno
+settings-filter-none = Žádné
+settings-filter-count =
+    { $count ->
+        [0] Žádná existující konverzace neodpovídá
+        [one] Odpovídá { $count } existující konverzace
+        [few] Odpovídají { $count } existující konverzace
+        [many] Odpovídá { $count } existující konverzace
+       *[other] Odpovídá { $count } existujících konverzací
+    }
+settings-filter-count-many = Odpovídá více než { $count } existujících konverzací
+settings-filter-archive = Přeskočit doručenou poštu
+settings-filter-read = Označit jako přečtené
+settings-filter-star = Označit hvězdičkou
+settings-filter-label = Přidat štítky
+settings-filter-move = Přesunout do složky
+settings-filter-place-none = Žádná
+settings-filter-place-more = Další štítek
+settings-filter-trash = Přesunout do koše
+settings-filter-also = Použít na existující zprávy
+settings-filter-also-count =
+    { $count ->
+        [one] Použít na { $count } existující konverzaci
+        [few] Použít na { $count } existující konverzace
+        [many] Použít na { $count } existující konverzace
+       *[other] Použít na { $count } existujících konverzací
+    }
+settings-filter-create = Vytvořit filtr
+settings-filter-save = Uložit
+settings-filter-gone = Tento štítek nebo složka už neexistuje. Upravte filtr a vyberte jiný.
+settings-filter-needs-match = Přidejte něco, co pošta musí obsahovat.
+settings-filter-needs-action = Vyberte, co má filtr dělat.
+settings-filter-too-many = Účet může mít nejvýše 200 filtrů.
+settings-filter-cannot-use = Toto hledání ve filtru použít nejde. Odeberte, co zná jen hledání Gmailu, nebo ho zkraťte.
+settings-filter-not-saved = Filtr se nepodařilo uložit. Zkuste to znovu.
+settings-filter-applied =
+    { $count ->
+        [one] Použito na { $count } konverzaci.
+        [few] Použito na { $count } konverzace.
+        [many] Použito na { $count } konverzace.
+       *[other] Použito na { $count } konverzací.
+    }
+settings-filter-not-applied = Na existující zprávy se ho nepodařilo použít. Zkontrolujte připojení a zkuste to znovu úpravou filtru.
+settings-filter-does-archive = přeskočit doručenou poštu
+settings-filter-does-read = označit jako přečtené
+settings-filter-does-star = označit hvězdičkou
+settings-filter-does-label = štítek { $name }
+settings-filter-does-move = přesunout do { $name }
+settings-filter-does-trash = přesunout do koše
 settings-attachment-reminder = Připomínka přílohy
 settings-attachment-reminder-detail = Před odesláním se zeptá, když zpráva zmiňuje přílohu, ale žádnou nemá.
 settings-compose-in-window = Otevírat nové zprávy a odpovědi v novém okně
+
+# Settings › Shortcuts: the list of quick actions, and what they are.
+settings-quick-actions = Rychlé akce
+settings-quick-actions-detail = Několik kroků jednou klávesou, třeba označit jako přečtené, přidat štítek a přesunout.
+
+## Composing › Templates (the composer's saved messages)
+
+settings-templates-how = Šablonu vytvoříš tak, že napíšeš zprávu a v nabídce Šablony zvolíš Uložit jako šablonu. Chceš-li ji změnit, ulož novou verzi pod stejným názvem.
+settings-templates-rename = Přejmenovat
+settings-templates-delete = Smazat šablonu
+settings-templates-deleted = „{ $name }“ smazána
+settings-templates-undo = Zpět

@@ -211,3 +211,27 @@ compose-quoted-a11y = Цитируемое письмо
 # name and address (or the address alone), and its place in the list.
 compose-suggestion-a11y = { $name }, { $address }, { $position } из { $count }
 compose-suggestion-address-a11y = { $address }, { $position } из { $count }
+
+## Templates: saved messages to start from (the button beside Attach files)
+
+compose-templates = Шаблоны
+compose-templates-search = Поиск шаблонов
+compose-templates-none = Нет сохранённых шаблонов
+compose-templates-save = Сохранить как шаблон…
+compose-templates-manage = Управление шаблонами…
+compose-templates-save-title = Сохранить как шаблон
+compose-templates-save-detail = Сохраняет тему и текст письма. Получатели, вложения, подпись и цитата не сохраняются.
+compose-templates-name = Название шаблона
+# The name a template gets when none is typed.
+compose-templates-untitled = Без названия
+compose-templates-replace = Заменить
+compose-templates-do-save = Сохранить
+compose-templates-replaces = Шаблон с таким названием уже есть. Заменить его?
+# Under the name field until a name already used is typed.
+compose-templates-replace-how = Чтобы заменить существующий шаблон, введите его название.
+compose-templates-saved = Сохранено как шаблон «{ $name }»
+compose-templates-empty = Напишите что-нибудь в письме, чтобы сохранить его как шаблон.
+compose-templates-too-large = Слишком большой для шаблона. Уберите изображение и попробуйте снова.
+compose-templates-full = Шаблонов может быть не больше { $n }. Удалите один в разделе «Настройки › Написание».
+compose-templates-no-room = Для шаблонов больше нет места. Удалите один в разделе «Настройки › Написание».
+compose-templates-taken = Шаблон с таким названием уже есть.

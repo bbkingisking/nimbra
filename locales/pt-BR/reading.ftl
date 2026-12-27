@@ -289,3 +289,12 @@ reading-more-files-a11y =
 reading-labels-a11y = Marcadores
 
 reading-also-in = Também em { $accounts }
+
+screener-ask = { $name } está escrevendo para você pela primeira vez. Aceitar os e-mails?
+screener-yes = Aceitar
+screener-no = Bloquear
+screener-yes-tip = Aceitar: os e-mails vão para a sua Caixa de Entrada a partir de agora
+screener-no-tip = Bloquear: os e-mails vão para Bloqueados a partir de agora
+screener-let-in = { $name } já pode escrever para você
+screener-offline = Você está offline. Bloquear um remetente exige conexão.
+screener-not-saved = Não foi possível alterar este ajuste.

@@ -451,6 +451,19 @@ with the system's `/usr/bin/bwrap` and `/usr/bin/xdg-dbus-proxy`: the packages d
 installs `/etc/apparmor.d/nimbra` (unconfined, `userns`, as Ubuntu's own profile for
 Epiphany).
 
+A package for a system that keeps these programs elsewhere, such as NixOS, builds both WebKit
+and Nimbra for it. Nimbra's side is three variables, read only when it is built:
+
+| Variable | What | Must match, in the package's WebKit |
+| --- | --- | --- |
+| `NIMBRA_BWRAP` | bubblewrap's absolute path | CMake's `BWRAP_EXECUTABLE` |
+| `NIMBRA_DBUS_PROXY` | xdg-dbus-proxy's absolute path | CMake's `DBUS_PROXY_EXECUTABLE` |
+| `NIMBRA_SANDBOX_FOLDERS` | more folders its sandbox shows, separated by colons (`/nix/store`) | a patch to `BubblewrapLauncher.cpp` that binds them, read-only |
+
+They only tell Nimbra's check what that WebKit does. Setting them does not change WebKit or
+open its sandbox: with the prebuilt WebKit, which has the `/usr/bin` paths and does not show
+`/nix/store`, the check could pass and the first email would then end the app.
+
 To build Nimbra against it:
 
 ```sh
@@ -555,7 +568,8 @@ What the packages install comes from `linux/`:
 - `com.riangle.nimbra.desktop`: the app's launcher. The id is the one the Mac bundle and
   Windows use, and the X11 window's class (`StartupWMClass`), so the dock matches the window
   to its icon. `Exec=nimbra %u` and `MimeType=x-scheme-handler/mailto;` let Nimbra be the
-  mail app for `mailto:` links.
+  mail app for `mailto:` links. Its **New Message** action, in the menu of the app's icon
+  (the dock, the app grid), starts Nimbra with a blank `mailto:` link.
 - `com.riangle.nimbra.metainfo.xml`: the AppStream entry software centers show. Add a
   `<release>` for each version. Check it with `appstreamcli validate --no-net`, and the
   desktop file with `desktop-file-validate`.

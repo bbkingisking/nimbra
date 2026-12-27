@@ -317,6 +317,30 @@ impl Mail {
             }
             _ => return,
         }
+        self.add_up_copies();
+    }
+
+    /// Makes `change` to the star or read state of one copy, here alone: the duplicate `at`,
+    /// or the row's own. The row then shows what its copies add up to.
+    pub fn flag_copy(&mut self, at: Option<usize>, change: mail::Change) {
+        let (starred, on) = match change {
+            mail::Change::Star => (true, true),
+            mail::Change::Unstar => (true, false),
+            mail::Change::MarkUnread => (false, true),
+            mail::Change::MarkRead => (false, false),
+            _ => return,
+        };
+        match at.map(|at| self.duplicates.get_mut(at)) {
+            Some(Some(copy)) if starred => copy.starred = on,
+            Some(Some(copy)) => copy.unread = on,
+            Some(None) => return,
+            None if starred => self.set_primary_starred(on),
+            None => self.set_primary_unread(on),
+        }
+        self.add_up_copies();
+    }
+
+    fn add_up_copies(&mut self) {
         if !self.duplicates.is_empty() {
             self.starred = self.raw_starred() || self.duplicates.iter().any(|m| m.starred);
             self.unread = self.raw_unread() || self.duplicates.iter().any(|m| m.unread);
@@ -551,7 +575,7 @@ pub fn tone_for(name: &str) -> Tone {
 }
 
 /// A short label for a time, as the Mac shows times (`when`), and how old it is.
-fn format_time(timestamp_ms: i64) -> (String, crate::when::Age) {
+pub(crate) fn format_time(timestamp_ms: i64) -> (String, crate::when::Age) {
     use chrono::{Local, TimeZone};
     let Some(when) = Local.timestamp_millis_opt(timestamp_ms).single() else {
         return (String::new(), crate::when::Age::Year(0));

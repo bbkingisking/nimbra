@@ -13,6 +13,7 @@ settings-tab-composing = Redacción
 settings-tab-notifications = Notificaciones
 settings-tab-privacy = Privacidad y seguridad
 settings-tab-assistants = Asistentes MCP
+settings-tab-filters = Filtros
 settings-tab-shortcuts = Atajos
 settings-tab-about = Acerca de
 settings-tab-diagnostics = Diagnóstico
@@ -113,6 +114,9 @@ settings-diagnostics-clear-title = ¿Borrar el registro?
 settings-diagnostics-clear-detail = El registro de Nimbra en este equipo se vacía y las nuevas líneas empiezan desde ahora. No se puede deshacer.
 settings-diagnostics-clear-confirm = Borrar
 settings-diagnostics-clear-failed = No se pudo borrar el registro.
+
+settings-screener = Gatekeeper
+settings-screener-what = El primer correo de alguien que no conoces espera en Gatekeeper hasta que lo aceptes o lo bloquees. No aparece en Recibidos ni avisa. Las demás apps de correo lo siguen mostrando.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -316,7 +320,7 @@ settings-two-line-preview-detail = Bajo el asunto, el inicio del correo ocupa do
 settings-unread-stand-out = Destacar el correo no leído
 settings-unread-stand-out-detail = Correo no leído en negrita, el leído más discreto.
 settings-account-colors = Colores de las cuentas
-settings-account-colors-detail = En una lista de varias cuentas, como Todas las bandejas, una barra fina a la izquierda de cada correo muestra el color de su cuenta.
+settings-account-colors-detail = En una lista de varias cuentas, como Todas las bandejas, una barra fina a la izquierda de cada correo muestra el color de su cuenta. Un anillo del mismo color rodea la foto de la cuenta en la barra lateral: haz clic derecho en la cuenta para cambiar su color.
 settings-inbox-zero = Inbox Zero
 # What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
 settings-inbox-zero-daylight = Sol y luna
@@ -751,7 +755,7 @@ settings-account-edit = Editar cuenta
 settings-account-nickname = Nombre
 settings-account-nickname-detail = Se muestra en la barra lateral en lugar de la dirección. Nunca se envía.
 settings-account-color = Color
-settings-account-color-detail = Tiñe lo seleccionado en la barra lateral mientras se muestra esta cuenta.
+settings-account-color-detail = Tiñe lo seleccionado en la barra lateral mientras se muestra esta cuenta. También marca sus correos cuando Colores de las cuentas está activado, en Apariencia.
 settings-account-avatar-color = Color del avatar
 settings-account-avatar-color-detail = Detrás de tus iniciales donde no haya foto, también en tu correo.
 settings-inbox-categories = Categorías de la bandeja de entrada
@@ -876,6 +880,9 @@ settings-assistants-did-draft = { $name } escribió un borrador
 settings-assistants-did-edit-draft = { $name } editó un borrador
 settings-assistants-did-delete-draft = { $name } eliminó un borrador
 settings-assistants-did-send = { $name } pidió enviar un borrador
+settings-assistants-did-filters = { $name } listó los filtros
+settings-assistants-did-add-filter = { $name } pidió añadir un filtro
+settings-assistants-did-delete-filter = { $name } pidió eliminar un filtro
 settings-assistants-no-activity = Nada todavía.
 settings-assistants-was-refused = Rechazado
 settings-assistants-failed = Falló
@@ -885,7 +892,7 @@ settings-assistants-fact-provider = El correo que lee un asistente se trata seg�
 settings-assistants-fact-send-title = Apruebas cada mensaje
 settings-assistants-fact-send = No se envía nada sin tu sí en Nimbra, y aún puedes deshacerlo durante unos segundos después.
 settings-assistants-fact-never-title = Algunas cosas quedan fuera de su alcance
-settings-assistants-fact-never = Los asistentes nunca pueden eliminar correo definitivamente, cambiar filtros ni ajustes, ni ver tus inicios de sesión.
+settings-assistants-fact-never = Los asistentes nunca pueden eliminar correo definitivamente, cambiar ajustes ni ver tus inicios de sesión. Solo pueden añadir o eliminar un filtro con tu sí.
 settings-assistants-fact-injection-title = El correo puede traer instrucciones
 settings-assistants-fact-injection = Un correo puede intentar dar instrucciones a un asistente. Da a cada cuenta solo el nivel que necesita.
 settings-sidebar = Barra lateral
@@ -990,6 +997,81 @@ settings-row-notes = Mostrar notas en la lista
 settings-row-notes-detail = Muestra cada nota bajo su correo en la lista.
 settings-note-color = Color de las notas
 settings-note-color-detail = Para las notas de la lista y de los correos abiertos.
+
+## Settings › Filters
+settings-filters-what = Ordena el correo nuevo cuando llega.
+settings-filters-none = No hay filtros
+settings-filters-how = Para crear uno, elige Filtrar mensajes como este en el menú ⋯ de un mensaje, o Nuevo filtro.
+settings-filters-when = Los filtros ordenan el correo nuevo automáticamente. El correo que llega mientras Nimbra está cerrado se ordena la próxima vez que abras Nimbra. Los filtros se guardan en este ordenador.
+settings-filter-new = Nuevo filtro
+settings-filter-edit = Editar filtro
+settings-filter-edit-button = Editar
+settings-filter-delete = Eliminar
+settings-filter-matches = Cuando el correo nuevo coincida con
+settings-filter-do = Hacer esto
+settings-filter-from = De
+settings-filter-to = Para
+settings-filter-subject = Asunto
+settings-filter-words = Contiene las palabras
+settings-filter-without = No contiene
+settings-filter-attachment = Tiene archivo adjunto
+settings-filter-from-placeholder = Nombre, dirección o dominio
+settings-filter-any = Cualquiera
+settings-filter-words-placeholder = Palabras o términos de búsqueda, como entrega OR enviado
+settings-filter-none = Ninguno
+settings-filter-count =
+    { $count ->
+        [0] No coincide ninguna conversación existente
+        [one] Coincide { $count } conversación existente
+       *[other] Coinciden { $count } conversaciones existentes
+    }
+settings-filter-count-many = Coinciden más de { $count } conversaciones existentes
+settings-filter-archive = Omitir la bandeja de entrada
+settings-filter-read = Marcar como leído
+settings-filter-star = Destacar
+settings-filter-label = Aplicar etiquetas
+settings-filter-move = Mover a carpeta
+settings-filter-place-none = Ninguna
+settings-filter-place-more = Etiqueta adicional
+settings-filter-trash = Mover a la papelera
+settings-filter-also = Aplicar a mensajes existentes
+settings-filter-also-count =
+    { $count ->
+        [one] Aplicar a { $count } conversación existente
+       *[other] Aplicar a { $count } conversaciones existentes
+    }
+settings-filter-create = Crear filtro
+settings-filter-save = Guardar
+settings-filter-gone = Esa etiqueta o carpeta ya no existe. Edita el filtro para elegir otra.
+settings-filter-needs-match = Añade algo que deba tener el correo para coincidir.
+settings-filter-needs-action = Elige qué debe hacer el filtro.
+settings-filter-too-many = Una cuenta puede tener como máximo 200 filtros.
+settings-filter-cannot-use = Un filtro no puede usar esta búsqueda. Quita lo que solo entiende la búsqueda de Gmail o acórtala.
+settings-filter-not-saved = No se ha podido guardar el filtro. Inténtalo de nuevo.
+settings-filter-applied =
+    { $count ->
+        [one] Aplicado a { $count } conversación.
+       *[other] Aplicado a { $count } conversaciones.
+    }
+settings-filter-not-applied = No se ha podido aplicar a los mensajes existentes. Comprueba tu conexión y edita el filtro para volver a intentarlo.
+settings-filter-does-archive = omitir la bandeja de entrada
+settings-filter-does-read = marcar como leído
+settings-filter-does-star = destacar
+settings-filter-does-label = etiqueta { $name }
+settings-filter-does-move = mover a { $name }
+settings-filter-does-trash = mover a la papelera
 settings-attachment-reminder = Recordatorio de adjuntos
 settings-attachment-reminder-detail = Antes de enviar, pregunta si el mensaje menciona un adjunto pero no tiene ninguno.
 settings-compose-in-window = Abrir los mensajes nuevos y las respuestas en una ventana nueva
+
+# Settings › Shortcuts: the list of quick actions, and what they are.
+settings-quick-actions = Acciones rápidas
+settings-quick-actions-detail = Varios pasos con una tecla, como marcar como leído, añadir una etiqueta y mover.
+
+## Composing › Templates (the composer's saved messages)
+
+settings-templates-how = Para crear una plantilla, escribe un mensaje y elige Guardar como plantilla en el menú Plantillas. Para actualizarla, guarda la nueva versión con el mismo nombre.
+settings-templates-rename = Cambiar nombre
+settings-templates-delete = Eliminar plantilla
+settings-templates-deleted = «{ $name }» eliminada
+settings-templates-undo = Deshacer

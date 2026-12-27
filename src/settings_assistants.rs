@@ -1081,7 +1081,7 @@ fn did(name: &str, tool: &str) -> String {
         "search_threads" => t!("settings-assistants-did-search", name = name),
         "read_thread" => t!("settings-assistants-did-read", name = name),
         "get_open" => t!("settings-assistants-did-open", name = name),
-        "list_attachments" | "get_attachment" => {
+        "list_attachments" | "get_attachment" | "search_files" => {
             t!("settings-assistants-did-attachments", name = name)
         }
         "change_threads" | "change_messages" | "label_threads" => {
@@ -1091,6 +1091,10 @@ fn did(name: &str, tool: &str) -> String {
         "update_draft" => t!("settings-assistants-did-edit-draft", name = name),
         "delete_draft" => t!("settings-assistants-did-delete-draft", name = name),
         "send_draft" => t!("settings-assistants-did-send", name = name),
+        "list_filters" => t!("settings-assistants-did-filters", name = name),
+        // Only the user's yes adds or deletes one.
+        "create_filter" => t!("settings-assistants-did-add-filter", name = name),
+        "delete_filter" => t!("settings-assistants-did-delete-filter", name = name),
         _ => return format!("{name} · {tool}"),
     };
     said.to_string()

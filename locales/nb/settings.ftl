@@ -13,6 +13,7 @@ settings-tab-composing = Skriving
 settings-tab-notifications = Varslinger
 settings-tab-privacy = Personvern og sikkerhet
 settings-tab-assistants = Assistenter MCP
+settings-tab-filters = Filtre
 settings-tab-shortcuts = Snarveier
 settings-tab-about = Om
 settings-tab-diagnostics = Diagnose
@@ -113,6 +114,9 @@ settings-diagnostics-clear-title = Tømme loggen?
 settings-diagnostics-clear-detail = Nimbras logg på denne datamaskinen tømmes, og nye linjer starter fra nå. Dette kan ikke angres.
 settings-diagnostics-clear-confirm = Tøm
 settings-diagnostics-clear-failed = Loggen kunne ikke tømmes.
+
+settings-screener = Gatekeeper
+settings-screener-what = Den første e-posten fra noen du ikke kjenner, venter i Gatekeeper til du godtar eller blokkerer avsenderen. Den vises ikke i innboksen og varsler ikke. Andre e-postapper viser den fortsatt.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -316,7 +320,7 @@ settings-two-line-preview-detail = Under emnet tar starten av e-posten to linjer
 settings-unread-stand-out = La uleste e-poster skille seg ut
 settings-unread-stand-out-detail = Uleste e-poster i fet skrift, leste mer dempet.
 settings-account-colors = Kontofarger
-settings-account-colors-detail = I en liste med flere kontoer, som Alle innbokser, viser en smal stolpe til venstre for hver e-post kontoens farge.
+settings-account-colors-detail = I en liste med flere kontoer, som Alle innbokser, viser en smal stolpe til venstre for hver e-post kontoens farge. En ring i samme farge omgir kontoens bilde i sidepanelet: høyreklikk på kontoen der for å endre fargen.
 settings-inbox-zero = Tom innboks
 # What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
 settings-inbox-zero-daylight = Sol og måne
@@ -751,7 +755,7 @@ settings-account-edit = Rediger konto
 settings-account-nickname = Navn
 settings-account-nickname-detail = Vises i sidepanelet i stedet for adressen. Sendes aldri.
 settings-account-color = Farge
-settings-account-color-detail = Farger det valgte i sidepanelet mens denne kontoen vises.
+settings-account-color-detail = Farger det valgte i sidepanelet mens denne kontoen vises. Merker også e-postene når Kontofarger er på, under Utseende.
 settings-account-avatar-color = Avatarfarge
 settings-account-avatar-color-detail = Bak initialene dine overalt der det ikke er bilde, også på e-posten din.
 settings-inbox-categories = Innbokskategorier
@@ -876,6 +880,9 @@ settings-assistants-did-draft = { $name } skrev et utkast
 settings-assistants-did-edit-draft = { $name } redigerte et utkast
 settings-assistants-did-delete-draft = { $name } slettet et utkast
 settings-assistants-did-send = { $name } ba om å sende et utkast
+settings-assistants-did-filters = { $name } listet opp filtre
+settings-assistants-did-add-filter = { $name } ba om å legge til et filter
+settings-assistants-did-delete-filter = { $name } ba om å slette et filter
 settings-assistants-no-activity = Ingenting ennå.
 settings-assistants-was-refused = Avvist
 settings-assistants-failed = Mislyktes
@@ -885,7 +892,7 @@ settings-assistants-fact-provider = E-post som en assistent leser, behandles ett
 settings-assistants-fact-send-title = Du godkjenner hver melding
 settings-assistants-fact-send = Ingenting sendes uten ditt ja i Nimbra, og du kan fortsatt angre det i noen sekunder etterpå.
 settings-assistants-fact-never-title = Noe er alltid utenfor rekkevidde
-settings-assistants-fact-never = Assistenter kan aldri slette e-post for godt, endre filtre eller innstillinger eller se påloggingene dine.
+settings-assistants-fact-never = Assistenter kan aldri slette e-post for godt, endre innstillinger eller se påloggingene dine. De kan bare legge til eller slette et filter med ditt ja.
 settings-assistants-fact-injection-title = E-post kan inneholde instrukser
 settings-assistants-fact-injection = En e-post kan prøve å gi en assistent instrukser. Gi hver konto bare det nivået den trenger.
 settings-sidebar = Sidepanel
@@ -990,6 +997,81 @@ settings-row-notes = Vis notater i listevisning
 settings-row-notes-detail = Viser hvert notat under e-posten i listen.
 settings-note-color = Notatfarge
 settings-note-color-detail = Brukes for notater i listen og i åpne e-poster.
+
+## Settings › Filters
+settings-filters-what = Sorter ny e-post når den kommer.
+settings-filters-none = Ingen filtre
+settings-filters-how = Velg Filtrer meldinger som denne i ⋯-menyen til en melding, eller Nytt filter, for å lage et.
+settings-filters-when = Filtre sorterer ny e-post automatisk. E-post som kommer mens Nimbra er lukket, sorteres neste gang du starter Nimbra. Filtre lagres på denne datamaskinen.
+settings-filter-new = Nytt filter
+settings-filter-edit = Rediger filter
+settings-filter-edit-button = Rediger
+settings-filter-delete = Slett
+settings-filter-matches = Når ny e-post samsvarer med
+settings-filter-do = Gjør dette
+settings-filter-from = Fra
+settings-filter-to = Til
+settings-filter-subject = Emne
+settings-filter-words = Inneholder ordene
+settings-filter-without = Inneholder ikke
+settings-filter-attachment = Har vedlegg
+settings-filter-from-placeholder = Navn, adresse eller domene
+settings-filter-any = Alle
+settings-filter-words-placeholder = Ord eller søkeord, som levering OR sendt
+settings-filter-none = Ingen
+settings-filter-count =
+    { $count ->
+        [0] Ingen eksisterende samtaler samsvarer
+        [one] { $count } eksisterende samtale samsvarer
+       *[other] { $count } eksisterende samtaler samsvarer
+    }
+settings-filter-count-many = Mer enn { $count } eksisterende samtaler samsvarer
+settings-filter-archive = Hopp over innboksen
+settings-filter-read = Merk som lest
+settings-filter-star = Stjernemerk
+settings-filter-label = Legg til etiketter
+settings-filter-move = Flytt til mappe
+settings-filter-place-none = Ingen
+settings-filter-place-more = Ekstra etikett
+settings-filter-trash = Flytt til papirkurven
+settings-filter-also = Bruk på eksisterende meldinger
+settings-filter-also-count =
+    { $count ->
+        [one] Bruk på { $count } eksisterende samtale
+       *[other] Bruk på { $count } eksisterende samtaler
+    }
+settings-filter-create = Opprett filter
+settings-filter-save = Lagre
+settings-filter-gone = Den etiketten eller mappen finnes ikke lenger. Rediger filteret for å velge en annen.
+settings-filter-needs-match = Legg til noe e-posten må ha for å samsvare.
+settings-filter-needs-action = Velg hva filteret skal gjøre.
+settings-filter-too-many = En konto kan ha høyst 200 filtre.
+settings-filter-cannot-use = Et filter kan ikke bruke dette søket. Ta ut det som bare Gmails søk kjenner, eller gjør det kortere.
+settings-filter-not-saved = Filteret kunne ikke lagres. Prøv igjen.
+settings-filter-applied =
+    { $count ->
+        [one] Brukt på { $count } samtale.
+       *[other] Brukt på { $count } samtaler.
+    }
+settings-filter-not-applied = Det kunne ikke brukes på eksisterende meldinger. Sjekk tilkoblingen, og rediger filteret for å prøve igjen.
+settings-filter-does-archive = hopp over innboksen
+settings-filter-does-read = merk som lest
+settings-filter-does-star = stjernemerk
+settings-filter-does-label = etikett { $name }
+settings-filter-does-move = flytt til { $name }
+settings-filter-does-trash = flytt til papirkurven
 settings-attachment-reminder = Påminnelse om vedlegg
 settings-attachment-reminder-detail = Spør før sending når meldingen nevner et vedlegg, men ikke har noe.
 settings-compose-in-window = Åpne nye meldinger og svar i et nytt vindu
+
+# Settings › Shortcuts: the list of quick actions, and what they are.
+settings-quick-actions = Hurtighandlinger
+settings-quick-actions-detail = Flere trinn med én tast, som å merke som lest, legge til en etikett og flytte.
+
+## Composing › Templates (the composer's saved messages)
+
+settings-templates-how = Lag en mal ved å skrive en melding og velge Lagre som mal i Maler-menyen. Oppdater en mal ved å lagre den nye versjonen med samme navn.
+settings-templates-rename = Gi nytt navn
+settings-templates-delete = Slett mal
+settings-templates-deleted = «{ $name }» slettet
+settings-templates-undo = Angre

@@ -289,3 +289,12 @@ reading-more-files-a11y =
 reading-labels-a11y = Etiketter
 
 reading-also-in = Även i { $accounts }
+
+screener-ask = { $name } skriver till dig för första gången. Vill du godkänna deras e-post?
+screener-yes = Godkänn
+screener-no = Blockera
+screener-yes-tip = Godkänn: deras e-post hamnar i inkorgen från och med nu
+screener-no-tip = Blockera: deras e-post hamnar i Blockerat från och med nu
+screener-let-in = { $name } kan nu skriva till dig
+screener-offline = Du är offline. Att blockera en avsändare kräver en anslutning.
+screener-not-saved = Inställningen kunde inte ändras.

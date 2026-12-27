@@ -292,3 +292,12 @@ reading-more-files-a11y =
 reading-labels-a11y = Etiketat
 
 reading-also-in = Edhe në { $accounts }
+
+screener-ask = { $name } po të shkruan për herë të parë. Ta pranosh postën?
+screener-yes = Prano
+screener-no = Blloko
+screener-yes-tip = Prano: posta shkon te kutia hyrëse tani e tutje
+screener-no-tip = Blloko: posta shkon te Të bllokuarat tani e tutje
+screener-let-in = { $name } tani mund të të shkruajë
+screener-offline = Je jashtë linje. Bllokimi i një dërguesi kërkon lidhje.
+screener-not-saved = Ky cilësim nuk u ndryshua dot.

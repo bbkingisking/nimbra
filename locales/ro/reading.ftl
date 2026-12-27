@@ -299,3 +299,12 @@ reading-more-files-a11y =
 reading-labels-a11y = Etichete
 
 reading-also-in = Și în { $accounts }
+
+screener-ask = { $name } îți scrie pentru prima dată. Accepți mesajele?
+screener-yes = Acceptă
+screener-no = Blochează
+screener-yes-tip = Acceptă: mesajele ajung de acum în Inbox
+screener-no-tip = Blochează: mesajele ajung de acum la Blocați
+screener-let-in = { $name } îți poate scrie acum
+screener-offline = Ești offline. Blocarea unui expeditor necesită o conexiune.
+screener-not-saved = Această setare nu a putut fi modificată.

@@ -279,3 +279,12 @@ reading-more-files-a11y =
 reading-labels-a11y = 标签
 
 reading-also-in = 同时位于 { $accounts }
+
+screener-ask = { $name } 首次给你发邮件。要接受其邮件吗？
+screener-yes = 接受
+screener-no = 阻止
+screener-yes-tip = 接受：其邮件今后会进入收件箱
+screener-no-tip = 阻止：其邮件今后会进入“已阻止”
+screener-let-in = { $name } 现在可以给你发邮件了
+screener-offline = 你已离线。阻止发件人需要网络连接。
+screener-not-saved = 无法更改此设置。

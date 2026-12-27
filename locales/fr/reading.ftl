@@ -289,3 +289,14 @@ reading-more-files-a11y =
 reading-labels-a11y = Libellés
 
 reading-also-in = Aussi dans { $accounts }
+
+# The Screener: mail from someone the user does not know waits for a yes or a no.
+# { $name } is the sender's name or address.
+screener-ask = { $name } vous écrit pour la première fois. Accepter ses messages ?
+screener-yes = Accepter
+screener-no = Bloquer
+screener-yes-tip = Accepter : ses messages arriveront dans votre boîte de réception
+screener-no-tip = Bloquer : ses messages iront dans Bloqués
+screener-let-in = { $name } peut vous écrire
+screener-offline = Vous êtes hors ligne. Bloquer un expéditeur demande une connexion.
+screener-not-saved = Ce réglage n’a pas pu être modifié.

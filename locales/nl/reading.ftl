@@ -289,3 +289,12 @@ reading-more-files-a11y =
 reading-labels-a11y = Labels
 
 reading-also-in = Ook in { $accounts }
+
+screener-ask = { $name } schrijft je voor het eerst. E-mail accepteren?
+screener-yes = Accepteren
+screener-no = Blokkeren
+screener-yes-tip = Accepteren: e-mail gaat voortaan naar je inbox
+screener-no-tip = Blokkeren: e-mail gaat voortaan naar Geblokkeerd
+screener-let-in = { $name } kan je nu schrijven
+screener-offline = Je bent offline. Een afzender blokkeren vraagt om een verbinding.
+screener-not-saved = Deze instelling kon niet worden gewijzigd.

@@ -32,6 +32,12 @@ pub enum Event {
         thread: String,
         action: NoteAction,
     },
+    /// A click on Copy code, on the notification of mail with a verification code.
+    CopyCode {
+        account: Option<String>,
+        thread: String,
+        code: String,
+    },
     /// Quitting was put off: it would lose something (see `quitting`).
     QuitPutOff,
     Woke,
@@ -71,6 +77,9 @@ pub enum Event {
     },
     /// An assistant asks to send one of its drafts: Nimbra shows it and asks the user.
     McpSend(Box<crate::mcp::SendAsked>),
+    /// An assistant asks to make or delete a filter: Nimbra shows it and asks the user.
+    #[cfg_attr(test, allow(dead_code))]
+    McpFilter(Box<crate::mcp::FilterAsked>),
     /// An assistant connected, or its connection ended.
     McpConnected {
         client: String,

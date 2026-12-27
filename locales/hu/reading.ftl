@@ -289,3 +289,12 @@ reading-more-files-a11y =
 reading-labels-a11y = Címkék
 
 reading-also-in = Itt is: { $accounts }
+
+screener-ask = { $name } először ír neked. Elfogadod a leveleit?
+screener-yes = Elfogadás
+screener-no = Letiltás
+screener-yes-tip = Elfogadás: a levelei mostantól a Bejövőbe kerülnek
+screener-no-tip = Letiltás: a levelei mostantól a Letiltott címkéhez kerülnek
+screener-let-in = { $name } mostantól írhat neked
+screener-offline = Offline vagy. A feladó letiltásához kapcsolat kell.
+screener-not-saved = Ezt a beállítást nem sikerült módosítani.

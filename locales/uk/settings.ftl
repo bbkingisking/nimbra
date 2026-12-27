@@ -13,6 +13,7 @@ settings-tab-composing = Написання
 settings-tab-notifications = Сповіщення
 settings-tab-privacy = Приватність і безпека
 settings-tab-assistants = Асистенти MCP
+settings-tab-filters = Фільтри
 settings-tab-shortcuts = Скорочення
 settings-tab-about = Про програму
 settings-tab-diagnostics = Діагностика
@@ -123,6 +124,9 @@ settings-diagnostics-clear-title = Очистити журнал?
 settings-diagnostics-clear-detail = Журнал Nimbra на цьому комп’ютері буде очищено, нові рядки почнуться з цієї миті. Цю дію не можна скасувати.
 settings-diagnostics-clear-confirm = Очистити
 settings-diagnostics-clear-failed = Не вдалося очистити журнал.
+
+settings-screener = Gatekeeper
+settings-screener-what = Перший лист від незнайомої людини чекає в Gatekeeper, доки ви не приймете або не заблокуєте відправника. Він не з’являється у «Вхідних» і не надсилає сповіщення. Інші поштові програми й далі його показують.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -332,7 +336,7 @@ settings-two-line-preview-detail = Під темою початок листа �
 settings-unread-stand-out = Виділяти непрочитані листи
 settings-unread-stand-out-detail = Непрочитані листи жирним, прочитані приглушено.
 settings-account-colors = Кольори облікових записів
-settings-account-colors-detail = У списку кількох облікових записів, як-от «Усі вхідні», вузька смуга ліворуч від кожного листа показує колір його облікового запису.
+settings-account-colors-detail = У списку кількох облікових записів, як-от «Усі вхідні», вузька смуга ліворуч від кожного листа показує колір його облікового запису. Кільце того самого кольору оточує фото облікового запису на бічній панелі: щоб змінити колір, клацніть обліковий запис правою кнопкою миші.
 settings-inbox-zero = Inbox Zero
 # What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
 settings-inbox-zero-daylight = Сонце й місяць
@@ -791,7 +795,7 @@ settings-account-edit = Змінити обліковий запис
 settings-account-nickname = Назва
 settings-account-nickname-detail = Показується на бічній панелі замість адреси. Ніколи не надсилається.
 settings-account-color = Колір
-settings-account-color-detail = Забарвлює виділення на бічній панелі, поки показано цей обліковий запис.
+settings-account-color-detail = Забарвлює виділення на бічній панелі, поки показано цей обліковий запис. Також позначає його листи, коли в налаштуваннях оформлення ввімкнено «Кольори облікових записів».
 settings-account-avatar-color = Колір аватара
 settings-account-avatar-color-detail = Фон ваших ініціалів усюди, де немає фото, і у ваших листах теж.
 settings-inbox-categories = Категорії вхідних
@@ -916,6 +920,9 @@ settings-assistants-did-draft = { $name }: створення чернетки
 settings-assistants-did-edit-draft = { $name }: редагування чернетки
 settings-assistants-did-delete-draft = { $name }: видалення чернетки
 settings-assistants-did-send = { $name }: запит на надсилання чернетки
+settings-assistants-did-filters = { $name }: список фільтрів
+settings-assistants-did-add-filter = { $name }: запит на додавання фільтра
+settings-assistants-did-delete-filter = { $name }: запит на видалення фільтра
 settings-assistants-no-activity = Поки нічого.
 settings-assistants-was-refused = Відмовлено
 settings-assistants-failed = Помилка
@@ -925,7 +932,7 @@ settings-assistants-fact-provider = Пошта, яку читає асистен
 settings-assistants-fact-send-title = Кожен лист схвалюєте ви
 settings-assistants-fact-send = Без вашого «так» у Nimbra нічого не надсилається, і ще кілька секунд після надсилання це можна скасувати.
 settings-assistants-fact-never-title = Дещо залишається під забороною
-settings-assistants-fact-never = Асистенти ніколи не можуть остаточно видаляти пошту, змінювати фільтри чи параметри або бачити ваші дані для входу.
+settings-assistants-fact-never = Асистенти ніколи не можуть остаточно видаляти пошту, змінювати параметри або бачити ваші дані для входу. Додати чи видалити фільтр вони можуть лише з вашої згоди.
 settings-assistants-fact-injection-title = Пошта може містити інструкції
 settings-assistants-fact-injection = Лист може спробувати дати асистенту інструкції. Надавайте кожному обліковому запису лише той рівень, який йому потрібен.
 settings-sidebar = Бічна панель
@@ -1048,6 +1055,87 @@ settings-row-notes = Показувати нотатки в списку
 settings-row-notes-detail = Показує кожну нотатку під її листом у списку.
 settings-note-color = Колір нотаток
 settings-note-color-detail = Для нотаток у списку й у відкритих листах.
+
+## Settings › Filters
+settings-filters-what = Сортувати нову пошту, щойно вона надходить.
+settings-filters-none = Немає фільтрів
+settings-filters-how = Щоб створити фільтр, виберіть «Фільтрувати схожі листи» в меню ⋯ листа або «Новий фільтр».
+settings-filters-when = Фільтри сортують нову пошту автоматично. Пошта, що надходить, поки Nimbra закрита, сортується під час наступного запуску Nimbra. Фільтри зберігаються на цьому комп’ютері.
+settings-filter-new = Новий фільтр
+settings-filter-edit = Змінити фільтр
+settings-filter-edit-button = Змінити
+settings-filter-delete = Видалити
+settings-filter-matches = Коли новий лист відповідає
+settings-filter-do = Дії
+settings-filter-from = Від
+settings-filter-to = Кому
+settings-filter-subject = Тема
+settings-filter-words = Містить слова
+settings-filter-without = Не містить
+settings-filter-attachment = Має вкладення
+settings-filter-from-placeholder = Ім’я, адреса або домен
+settings-filter-any = Будь-які
+settings-filter-words-placeholder = Слова чи умови пошуку, наприклад доставка OR надіслано
+settings-filter-none = Немає
+settings-filter-count =
+    { $count ->
+        [0] Немає відповідних розмов
+        [one] Відповідає { $count } наявна розмова
+        [few] Відповідають { $count } наявні розмови
+        [many] Відповідають { $count } наявних розмов
+       *[other] Відповідає { $count } наявної розмови
+    }
+settings-filter-count-many = Відповідає понад { $count } наявних розмов
+settings-filter-archive = Пропустити «Вхідні»
+settings-filter-read = Позначити як прочитане
+settings-filter-star = Позначити зірочкою
+settings-filter-label = Додати мітки
+settings-filter-move = Перемістити до папки
+settings-filter-place-none = Немає
+settings-filter-place-more = Ще мітка
+settings-filter-trash = Перемістити в кошик
+settings-filter-also = Застосувати до наявних листів
+settings-filter-also-count =
+    { $count ->
+        [one] Застосувати до { $count } наявної розмови
+        [few] Застосувати до { $count } наявних розмов
+        [many] Застосувати до { $count } наявних розмов
+       *[other] Застосувати до { $count } наявної розмови
+    }
+settings-filter-create = Створити фільтр
+settings-filter-save = Зберегти
+settings-filter-gone = Цієї мітки чи папки більше немає. Змініть фільтр, щоб вибрати іншу.
+settings-filter-needs-match = Додайте те, що має бути в листі.
+settings-filter-needs-action = Виберіть, що має робити фільтр.
+settings-filter-too-many = В обліковому записі може бути не більше 200 фільтрів.
+settings-filter-cannot-use = Фільтр не може використовувати цей пошук. Приберіть те, що розуміє лише пошук Gmail, або скоротіть його.
+settings-filter-not-saved = Не вдалося зберегти фільтр. Спробуйте ще раз.
+settings-filter-applied =
+    { $count ->
+        [one] Застосовано до { $count } розмови.
+        [few] Застосовано до { $count } розмов.
+        [many] Застосовано до { $count } розмов.
+       *[other] Застосовано до { $count } розмови.
+    }
+settings-filter-not-applied = Не вдалося застосувати його до наявних листів. Перевірте з’єднання та змініть фільтр, щоб спробувати ще раз.
+settings-filter-does-archive = пропустити «Вхідні»
+settings-filter-does-read = позначити як прочитане
+settings-filter-does-star = позначити зірочкою
+settings-filter-does-label = мітка { $name }
+settings-filter-does-move = перемістити до { $name }
+settings-filter-does-trash = перемістити в кошик
 settings-attachment-reminder = Нагадування про вкладення
 settings-attachment-reminder-detail = Перед надсиланням питає, якщо лист згадує вкладення, але його немає.
 settings-compose-in-window = Відкривати нові листи й відповіді в новому вікні
+
+# Settings › Shortcuts: the list of quick actions, and what they are.
+settings-quick-actions = Швидкі дії
+settings-quick-actions-detail = Кілька кроків однією клавішею, як-от позначити прочитаним, додати мітку і перемістити.
+
+## Composing › Templates (the composer's saved messages)
+
+settings-templates-how = Щоб створити шаблон, напишіть лист і виберіть «Зберегти як шаблон» у меню «Шаблони». Щоб оновити шаблон, збережіть нову версію під тією самою назвою.
+settings-templates-rename = Перейменувати
+settings-templates-delete = Видалити шаблон
+settings-templates-deleted = «{ $name }» видалено
+settings-templates-undo = Скасувати

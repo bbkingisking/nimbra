@@ -214,6 +214,7 @@ pub(super) fn one_app() -> OneApp {
     sign_ins().clear();
     // Keys a test changed in Settings › Shortcuts are the process's own: back to the defaults.
     crate::shortcuts::set_current(Default::default());
+    crate::quick_actions::set_current(Default::default());
     one
 }
 
@@ -1675,6 +1676,34 @@ fn an_account_left_before_its_labels_were_read_keeps_those_known_in_all_inboxes(
 }
 
 #[test]
+fn deleting_a_jmap_label_does_not_name_gmail() {
+    let server = server_with("me@fastmail.example", "f1");
+    let label = mail::Client::create_label(&*server, "Old").expect("a label");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[server]);
+    let body = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |nimbra, _| nimbra.delete_label_words(&label.id).0)
+    };
+    // The tests' accounts are IMAP ones, whose labels are folders: this one is Google's.
+    nimbra.update(cx, |nimbra, _| nimbra.settings.accounts[0].servers = None);
+    assert_eq!(body(&nimbra, cx), t!("app-delete-label-body"), "Gmail's");
+    nimbra.update(cx, |nimbra, _| {
+        let entry = nimbra
+            .settings
+            .accounts
+            .iter_mut()
+            .find(|a| a.id == ids[0])
+            .expect("the account shown");
+        entry.jmap = Some(crate::jmap::Server {
+            login: None,
+            session_url: "https://api.fastmail.com/jmap/session".into(),
+            username: "me@fastmail.example".into(),
+        });
+    });
+    assert_eq!(body(&nimbra, cx), t!("app-delete-jmap-label-body"));
+}
+
+#[test]
 fn an_account_left_with_its_last_label_deleted_brings_none_to_all_inboxes() {
     let (work, home) = (
         server_with("me@work.example", "w1"),
@@ -2473,7 +2502,7 @@ fn queue_pill(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Opti
 }
 
 /// The action made last.
-fn last_job(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> u64 {
+pub(super) fn last_job(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> u64 {
     nimbra.read_with(cx, |nimbra, _| {
         let rows = nimbra.queue_rows();
         rows.now

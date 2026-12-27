@@ -2766,6 +2766,8 @@ impl Nimbra {
         }
         self.search_words = read_query(&query).map_or_else(Vec::new, |q| found_words(&q));
         self.query = sent_query(&query, self.search_anywhere);
+        // Before the list goes, as on the way to a mailbox (`enter_mailbox`).
+        self.keep_undo_away();
         self.mailbox = view;
         self.back.clear();
         self.forward.clear();
@@ -2777,8 +2779,7 @@ impl Nimbra {
         } else {
             self.mails.clear();
             self.done.clear();
-            self.history.clear();
-            self.history_groups.clear();
+            self.forget_undo();
             self.selected = 0;
             // A result clicked in the search panel is listed (and opened) straight away, so
             // only the reading pane loads instead of the whole window.
@@ -3533,6 +3534,7 @@ mod tests {
             snippet: String::new(),
             timestamp_ms,
             received_ms: None,
+            arrived_ms: None,
             message_count: 1,
             unread: false,
             starred: false,

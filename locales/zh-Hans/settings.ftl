@@ -13,6 +13,7 @@ settings-tab-composing = 撰写
 settings-tab-notifications = 通知
 settings-tab-privacy = 隐私与安全性
 settings-tab-assistants = 助手 MCP
+settings-tab-filters = 过滤器
 settings-tab-shortcuts = 快捷键
 settings-tab-about = 关于
 settings-tab-diagnostics = 诊断
@@ -108,6 +109,9 @@ settings-diagnostics-clear-title = 要清除日志吗？
 settings-diagnostics-clear-detail = 这台电脑上的 Nimbra 日志将被清空，新的记录从现在开始。此操作无法撤销。
 settings-diagnostics-clear-confirm = 清除
 settings-diagnostics-clear-failed = 无法清除日志。
+
+settings-screener = Gatekeeper
+settings-screener-what = 陌生人的第一封邮件会在 Gatekeeper 中等待，直到你接受或阻止对方。它不会显示在收件箱中，也不会发出通知。其他邮件应用仍会显示它。
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -299,7 +303,7 @@ settings-two-line-preview-detail = 在主题下方，邮件开头以一行的高
 settings-unread-stand-out = 突出显示未读邮件
 settings-unread-stand-out-detail = 未读邮件以粗体显示，已读邮件更淡。
 settings-account-colors = 账户颜色
-settings-account-colors-detail = 在多个账户的列表中（如所有收件箱），每封邮件左侧的细条显示其账户的颜色。
+settings-account-colors-detail = 在多个账户的列表中（如所有收件箱），每封邮件左侧的细条显示其账户的颜色。侧边栏中账户的照片也会围上同色圆环：在那里右键点按账户即可更改颜色。
 settings-inbox-zero = 收件箱清空
 # What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
 settings-inbox-zero-daylight = 太阳和月亮
@@ -728,7 +732,7 @@ settings-account-edit = 编辑账户
 settings-account-nickname = 名称
 settings-account-nickname-detail = 在侧边栏中代替地址显示。不会被发送。
 settings-account-color = 颜色
-settings-account-color-detail = 显示此账户时，用此颜色标示侧边栏中的选中项。
+settings-account-color-detail = 显示此账户时，用此颜色标示侧边栏中的选中项。在外观中打开“账户颜色”后，也会标示此账户的邮件。
 settings-account-avatar-color = 头像颜色
 settings-account-avatar-color-detail = 没有照片时显示在你的姓名首字母后面，你的邮件中也是如此。
 settings-inbox-categories = 收件箱类别
@@ -853,6 +857,9 @@ settings-assistants-did-draft = { $name } 撰写了一份草稿
 settings-assistants-did-edit-draft = { $name } 编辑了一份草稿
 settings-assistants-did-delete-draft = { $name } 删除了一份草稿
 settings-assistants-did-send = { $name } 请求发送一份草稿
+settings-assistants-did-filters = { $name } 列出了过滤器
+settings-assistants-did-add-filter = { $name } 请求添加过滤器
+settings-assistants-did-delete-filter = { $name } 请求删除过滤器
 settings-assistants-no-activity = 暂无记录。
 settings-assistants-was-refused = 已拒绝
 settings-assistants-failed = 失败
@@ -862,7 +869,7 @@ settings-assistants-fact-provider = 助手读取的邮件将按照该提供商�
 settings-assistants-fact-send-title = 每封邮件都由你批准
 settings-assistants-fact-send = 未经你在 Nimbra 中同意，不会发送任何内容；发送后几秒内你仍可撤销。
 settings-assistants-fact-never-title = 有些操作始终禁止
-settings-assistants-fact-never = 助手永远无法永久删除邮件、更改过滤规则或设置，也无法看到你的登录信息。
+settings-assistants-fact-never = 助手永远无法永久删除邮件、更改设置，也无法看到你的登录信息。只有经你同意，它们才能添加或删除过滤器。
 settings-assistants-fact-injection-title = 邮件可能包含指令
 settings-assistants-fact-injection = 电子邮件可能会试图向助手下达指令。只为每个账户授予所需的权限级别。
 settings-sidebar = 边栏
@@ -966,6 +973,78 @@ settings-row-notes = 在列表中显示备注
 settings-row-notes-detail = 在列表中每封邮件下方显示其备注。
 settings-note-color = 备注颜色
 settings-note-color-detail = 用于列表和已打开邮件中的备注。
+
+## Settings › Filters
+settings-filters-what = 在新邮件到达时进行整理。
+settings-filters-none = 没有过滤器
+settings-filters-how = 要创建过滤器，请在邮件的 ⋯ 菜单中选择“过滤类似邮件”，或选择“新建过滤器”。
+settings-filters-when = 过滤器会自动整理新邮件。Nimbra 关闭期间收到的邮件会在下次启动 Nimbra 时整理。过滤器保存在这台电脑上。
+settings-filter-new = 新建过滤器
+settings-filter-edit = 编辑过滤器
+settings-filter-edit-button = 编辑
+settings-filter-delete = 删除
+settings-filter-matches = 当新邮件符合以下条件时
+settings-filter-do = 执行操作
+settings-filter-from = 发件人
+settings-filter-to = 收件人
+settings-filter-subject = 主题
+settings-filter-words = 包含字词
+settings-filter-without = 不包含
+settings-filter-attachment = 带附件
+settings-filter-from-placeholder = 名称、地址或域名
+settings-filter-any = 任意
+settings-filter-words-placeholder = 字词或搜索词，如 快递 OR 已发货
+settings-filter-none = 无
+settings-filter-count =
+    { $count ->
+        [0] 没有符合的现有会话
+       *[other] { $count } 个现有会话符合
+    }
+settings-filter-count-many = 超过 { $count } 个现有会话符合
+settings-filter-archive = 跳过收件箱
+settings-filter-read = 标记为已读
+settings-filter-star = 加星标
+settings-filter-label = 添加标签
+settings-filter-move = 移到文件夹
+settings-filter-place-none = 无
+settings-filter-place-more = 其他标签
+settings-filter-trash = 移到废纸篓
+settings-filter-also = 应用到现有邮件
+settings-filter-also-count =
+    { $count ->
+       *[other] 应用到 { $count } 个现有会话
+    }
+settings-filter-create = 创建过滤器
+settings-filter-save = 保存
+settings-filter-gone = 该标签或文件夹已不存在。请编辑过滤器另选一个。
+settings-filter-needs-match = 请添加邮件必须符合的条件。
+settings-filter-needs-action = 请选择过滤器要执行的操作。
+settings-filter-too-many = 每个账户最多 200 个过滤器。
+settings-filter-cannot-use = 过滤器无法使用此搜索。请去掉只有 Gmail 搜索才支持的内容，或将其缩短。
+settings-filter-not-saved = 无法保存过滤器。请重试。
+settings-filter-applied =
+    { $count ->
+       *[other] 已应用到 { $count } 个会话。
+    }
+settings-filter-not-applied = 无法应用到现有邮件。请检查网络连接，然后编辑过滤器重试。
+settings-filter-does-archive = 跳过收件箱
+settings-filter-does-read = 标记为已读
+settings-filter-does-star = 加星标
+settings-filter-does-label = 标签 { $name }
+settings-filter-does-move = 移到 { $name }
+settings-filter-does-trash = 移到废纸篓
 settings-attachment-reminder = 附件提醒
 settings-attachment-reminder-detail = 发送前，如果邮件提到附件却没有附件，会先询问。
 settings-compose-in-window = 在新窗口中打开新邮件和回复
+
+# Settings › Shortcuts: the list of quick actions, and what they are.
+settings-quick-actions = 快速操作
+settings-quick-actions-detail = 用一个按键完成多个步骤，例如标记为已读、添加标签并移动。
+
+## Composing › Templates (the composer's saved messages)
+
+settings-templates-how = 要创建模板，请写好邮件，然后在“模板”菜单中选择“存为模板”。要更新模板，请以相同名称保存新版本。
+settings-templates-rename = 重命名
+settings-templates-delete = 删除模板
+settings-templates-deleted = 已删除“{ $name }”
+settings-templates-undo = 撤销

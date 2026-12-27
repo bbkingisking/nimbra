@@ -67,6 +67,8 @@ pub struct Sidebar<'a> {
     /// Something is scheduled to send (for the account shown, or under All inboxes for
     /// any): Scheduled is listed, under Snoozed.
     pub scheduled: bool,
+    /// Mail waits in the Screener (as `scheduled`): it is listed, under the inbox.
+    pub screener: bool,
     /// The account shown is on Proton Mail Bridge (`on_bridge`).
     pub proton: bool,
     /// The shared mailbox each label is a folder of, by index (`mail::Label::shared`):
@@ -256,6 +258,8 @@ pub fn view_name(view: View) -> Option<&'static str> {
         View::Snoozed => "snoozed",
         View::Reminders => "reminders",
         View::Scheduled => "scheduled",
+        View::Screener => "screener",
+        View::Files => "files",
         View::Drafts => "drafts",
         View::Sent => "sent",
         View::Done => "done",
@@ -264,6 +268,14 @@ pub fn view_name(view: View) -> Option<&'static str> {
         View::Trash => "trash",
         View::Every(_) | View::Search | View::Label(_) => return None,
     })
+}
+
+/// Where Files comes among a section's mailboxes: under Done, else last.
+fn files_place(views: &[View]) -> usize {
+    views
+        .iter()
+        .position(|view| view.base() == View::Done)
+        .map_or(views.len(), |at| at + 1)
 }
 
 /// `defaults` in the order dragged (`order`, by name); any not named keep their default
@@ -341,6 +353,16 @@ impl Sidebar<'_> {
                 .map_or(views.len(), |at| at + 1);
             views.insert(at, View::Scheduled);
         }
+        if section == "mailbox" && self.screener {
+            let at = views
+                .iter()
+                .position(|view| *view == View::Inbox)
+                .map_or(0, |at| at + 1);
+            views.insert(at, View::Screener);
+        }
+        if section == "mailbox" {
+            views.insert(files_place(&views), View::Files);
+        }
         views
     }
 
@@ -406,6 +428,24 @@ impl Sidebar<'_> {
                 .position(|v| v.base() == View::Snoozed)
                 .map_or(arranged.len().min(at), |at| at + 1);
             arranged.insert(under, scheduled);
+        }
+        // Nor is the Screener: under the inbox, or first.
+        if !order.iter().any(|name| name == "screener")
+            && let Some(at) = arranged.iter().position(|v| v.base() == View::Screener)
+        {
+            let screener = arranged.remove(at);
+            let under = arranged
+                .iter()
+                .position(|v| v.base() == View::Inbox)
+                .map_or(0, |at| at + 1);
+            arranged.insert(under, screener);
+        }
+        // The same for Files, under Done.
+        if !order.iter().any(|name| name == "files")
+            && let Some(at) = arranged.iter().position(|v| v.base() == View::Files)
+        {
+            let files = arranged.remove(at);
+            arranged.insert(files_place(&arranged), files);
         }
         arranged
             .into_iter()
@@ -1145,6 +1185,7 @@ mod tests {
             hidden: &[],
             revealing: &[],
             scheduled: false,
+            screener: false,
             proton: false,
             label_shared: Vec::new(),
             spaces: false,
@@ -1936,7 +1977,8 @@ mod tests {
         assert!(!rows.contains(&Row::Section("accounts")));
         assert_eq!(rows[rows.len() - 2], Row::Mailbox(View::Label(2)));
         assert_eq!(rows.last(), Some(&Row::Settings));
-        assert_eq!(rows.len(), 1 + 1 + 4 + 1 + 10 + 1 + 3 + 1);
+        // Mailbox has 11 rows: Files under Done.
+        assert_eq!(rows.len(), 1 + 1 + 4 + 1 + 11 + 1 + 3 + 1);
     }
 
     #[test]
@@ -2161,6 +2203,7 @@ mod tests {
         assert!(!bar.section("mailbox").contains(&View::Scheduled));
         let waiting = Sidebar {
             scheduled: true,
+            screener: false,
             ..sidebar(&one, &[], View::Inbox)
         };
         let views = waiting.section("mailbox");
@@ -2171,6 +2214,7 @@ mod tests {
         let two = ids(2);
         let every = Sidebar {
             scheduled: true,
+            screener: false,
             ..sidebar(&two, &[], View::ALL_INBOXES)
         };
         assert!(
@@ -2194,6 +2238,7 @@ mod tests {
         );
         let bar = Sidebar {
             scheduled: true,
+            screener: false,
             order: &order,
             ..sidebar(&one, &[], View::Inbox)
         };
@@ -2209,6 +2254,7 @@ mod tests {
         );
         let bar = Sidebar {
             scheduled: true,
+            screener: false,
             order: &order,
             ..sidebar(&one, &[], View::Inbox)
         };

@@ -326,3 +326,12 @@ reading-more-files-a11y =
 reading-labels-a11y = Štítky
 
 reading-also-in = Také v { $accounts }
+
+screener-ask = { $name } vám píše poprvé. Přijímat poštu od tohoto odesílatele?
+screener-yes = Přijmout
+screener-no = Blokovat
+screener-yes-tip = Přijmout: pošta od tohoto odesílatele půjde do doručené pošty
+screener-no-tip = Blokovat: pošta od tohoto odesílatele půjde do Blokovaných
+screener-let-in = { $name } vám teď může psát
+screener-offline = Jste offline. Zablokování odesílatele vyžaduje připojení.
+screener-not-saved = Toto nastavení se nepodařilo změnit.

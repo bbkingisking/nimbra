@@ -609,6 +609,11 @@ impl Nimbra {
                 thread,
                 action,
             } => self.answer_notification(account, thread, action, cx),
+            Event::CopyCode {
+                account,
+                thread,
+                code,
+            } => self.copy_notified_code(account, thread, code, cx),
             Event::QuitPutOff => {
                 self.tell(t!("system-quit-would-lose"));
                 cx.notify();
@@ -639,6 +644,7 @@ impl Nimbra {
                     |id| self.client_for(Some(id)),
                     |id| self.new_protection(id),
                     |id| self.leaving_later(id),
+                    |id| self.db_of(id),
                 );
                 let _ = answer.send(linked);
             }
@@ -668,6 +674,7 @@ impl Nimbra {
                 cx.notify();
             }
             Event::McpSend(asked) => self.ask_to_send_for_assistant(*asked, cx),
+            Event::McpFilter(asked) => self.ask_about_filter_for_assistant(*asked, cx),
             Event::McpConnected { client, on } => {
                 if on {
                     self.assistants_connected.push(client);
@@ -743,6 +750,10 @@ impl Nimbra {
             cx.notify();
             return;
         };
+        // New Message, in the menu of the app's icon (Linux): the one being written is it.
+        if self.compose.is_some() && mail == crate::mailto::Mailto::default() {
+            return;
+        }
         // Never into a message that is being written: it would gain the link's recipients.
         if self.compose.is_some() || self.palette {
             self.notice = Some(t!("system-mailto-busy"));
@@ -835,6 +846,46 @@ impl Nimbra {
 
     /// Archive or Mark as Read from a notification does what the same action does in the
     /// app, to the thread and account the notification is about; a click opens it.
+    /// Copy code on a new mail's notification: Nimbra stays where it is, and says whether the
+    /// code was copied. The click took the notification away, so on Windows and Linux another
+    /// says so in its place, for a moment; a Mac's would be one banner too many.
+    fn copy_notified_code(
+        &mut self,
+        account: Option<String>,
+        thread: String,
+        code: String,
+        cx: &mut Context<Self>,
+    ) {
+        const SAID_FOR: Duration = Duration::from_secs(4);
+        let account = account.unwrap_or_else(|| self.account_id.clone());
+        let copying = crate::background_copy::copy(code.clone(), cx);
+        cx.spawn(async move |this, cx| {
+            let copied = copying.await;
+            let said = if copied {
+                t!("system-notification-code-copied")
+            } else {
+                t!("system-notification-code-failed")
+            };
+            this.update(cx, |this, cx| {
+                this.tell(said.clone());
+                cx.notify();
+            })
+            .ok();
+            if cfg!(target_os = "macos") {
+                return;
+            }
+            let id = format!("acct:{account}:{thread}");
+            // Not copied, it stays: the code is there to type.
+            let body = if copied { "" } else { code.as_str() };
+            crate::notify::show(&id, &said, body, false);
+            if copied {
+                cx.background_executor().timer(SAID_FOR).await;
+                crate::notify::withdraw(&account, &thread);
+            }
+        })
+        .detach();
+    }
+
     pub(super) fn answer_notification(
         &mut self,
         account: Option<String>,
@@ -995,7 +1046,10 @@ impl Nimbra {
                 .count();
             return u32::try_from(unread).unwrap_or(u32::MAX);
         }
-        self.counts.get("INBOX").map_or(0, |(unread, _)| *unread)
+        self.counts
+            .get("INBOX")
+            .map_or(0, |(unread, _)| *unread)
+            .saturating_sub(self.screened_unread(&self.account_id, View::Inbox))
     }
 
     /// The Dock icon's number: unread conversations in every signed-in account's inbox, and
@@ -1044,11 +1098,19 @@ impl Nimbra {
         }
         let shown = (self.connection.is_some() && !off_badge(&self.settings, &self.account_id))
             .then(|| self.inbox_unread());
+        let unread: HashMap<String, u32> = self
+            .account_unread
+            .iter()
+            .map(|(id, n)| {
+                let waiting = self.screened_unread(id, View::Inbox);
+                (id.clone(), n.saturating_sub(waiting))
+            })
+            .collect();
         let raw = badge(
             self.settings.badge_count,
             &self.account_id,
             shown,
-            &self.account_unread,
+            &unread,
             &self.unread_elsewhere,
             |id| self.others.contains_key(id) && !off_badge(&self.settings, id),
         );
@@ -1830,6 +1892,30 @@ mod window_tests {
     }
 
     #[test]
+    fn new_message_from_the_apps_icon_opens_one_or_leaves_the_one_being_written() {
+        let fake = Fake::new("me@example.com");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        // What the launcher's action starts Nimbra with (linux/com.riangle.nimbra.desktop).
+        event(&nimbra, cx, from_app("mailto:"));
+        assert!(nimbra.read_with(cx, |nimbra, _| nimbra.compose.is_some()));
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        write_new(cx, "ana@example.com", "Plans", "Tomorrow");
+        event(&nimbra, cx, from_app("mailto:"));
+        assert_eq!(notice(&nimbra, cx), None, "it is no link to open again");
+        cx.simulate_keystrokes("secondary-enter");
+        let undo = undo_time(&nimbra, cx);
+        wait(cx, undo);
+        let plans = (
+            "ana@example.com".to_string(),
+            "Plans".to_string(),
+            "Tomorrow".to_string(),
+        );
+        assert_eq!(sent(&fake), [plans]);
+    }
+
+    #[test]
     fn a_notification_marks_its_thread_read_archives_or_trashes_it() {
         let fake = inbox();
         let mut app = gpui::TestAppContext::single();
@@ -1844,6 +1930,24 @@ mod window_tests {
         // "more" stands for several threads: only opening it means something.
         event(&nimbra, cx, note(None, "more", NoteAction::Archive));
         assert!(asked_of(&fake, "more").is_empty());
+    }
+
+    #[test]
+    fn copy_code_on_a_notification_copies_the_code_and_says_so() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+        let copy = Event::CopyCode {
+            account: None,
+            thread: "t1".into(),
+            code: "482913".into(),
+        };
+        event(&nimbra, cx, copy);
+        let copied = cx.read_from_clipboard().and_then(|item| item.text());
+        assert_eq!(copied.as_deref(), Some("482913"));
+        assert_eq!(
+            notice(&nimbra, cx),
+            Some(t!("system-notification-code-copied"))
+        );
     }
 
     #[test]
@@ -2106,5 +2210,64 @@ mod window_tests {
             Some("claude"),
             "the second waits"
         );
+    }
+
+    #[test]
+    fn an_assistants_filter_waits_for_a_yes() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        let ask = |delete| {
+            let (answer, answered) = futures::channel::oneshot::channel();
+            let asked = crate::mcp::FilterAsked {
+                client: "claude".into(),
+                email: "me@example.com".into(),
+                filter: nimbra_core::filters::Filter {
+                    query: "from:bank".into(),
+                    trash: true,
+                    ..Default::default()
+                },
+                delete,
+                labels: Vec::new(),
+                answer,
+            };
+            (Event::McpFilter(Box::new(asked)), answered)
+        };
+        let asking = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+            nimbra.read_with(cx, |n, _| {
+                matches!(n.confirm, Some(Ask::FilterForAssistant(_)))
+            })
+        };
+        let (first, mut answered) = ask(false);
+        event(&nimbra, cx, first);
+        assert!(asking(&nimbra, cx));
+        assert_eq!(
+            answered.try_recv(),
+            Ok(None),
+            "nothing until the user answers"
+        );
+        // Another meanwhile is told to come back, and the first stays.
+        let (second, mut busy) = ask(true);
+        event(&nimbra, cx, second);
+        assert_eq!(busy.try_recv(), Ok(Some(false)));
+        assert!(asking(&nimbra, cx));
+        // Yes, by the sheet's button.
+        crate::app::a11y_tests::screen_reader_on(cx);
+        crate::app::a11y_tests::redraw(cx);
+        let tree = crate::app::a11y_tests::A11yTree::of(cx);
+        let sheet = tree.expect("AlertDialog", "Let Claude add a filter?");
+        assert!(
+            sheet
+                .description()
+                .is_some_and(|d| d.contains("me@example.com"))
+        );
+        tree.expect("Button", &t!("settings-filter-create"));
+        nimbra.update(cx, |n, cx| n.confirm_yes(cx));
+        assert_eq!(answered.try_recv(), Ok(Some(true)));
+        assert!(!asking(&nimbra, cx));
+        // Closed: no.
+        let (third, mut closed) = ask(true);
+        event(&nimbra, cx, third);
+        nimbra.update(cx, |n, _| n.confirm = None);
+        assert!(closed.try_recv().is_err());
     }
 }

@@ -36,7 +36,11 @@ app-view-other = Other
 app-view-starred = Starred
 app-view-snoozed = Snoozed
 app-view-reminders = Reminders
+# Gatekeeper is the feature's name, the same in every language: mail from people the user
+# does not know waits there for an answer.
+app-view-screener = Gatekeeper
 app-view-scheduled = Scheduled
+app-view-files = Files
 app-view-drafts = Drafts
 app-view-sent = Sent
 app-view-done = Done
@@ -97,6 +101,12 @@ app-assistant-send-subject = Subject
 app-assistant-send-files = Files
 app-assistant-sending = Sending for { $name }…
 app-assistant-unsent = Not sent. The draft is still in Drafts.
+# An assistant asks to make or delete a filter, which is shown below. { $name } is the
+# assistant, { $account } the address.
+app-assistant-filter-title = Let { $name } add a filter?
+app-assistant-filter-body = { $name } wants to add this filter to { $account }. It sorts new mail there from now on. You can change it in Settings › Filters.
+app-assistant-filter-delete-title = Let { $name } delete a filter?
+app-assistant-filter-delete-body = { $name } wants to delete this filter from { $account }. Mail it already sorted stays where it is.
 app-full-access-title = One more permission
 app-full-access-body = Deleting permanently needs Google’s full mail access, which Nimbra does not ask for until it is needed. Google opens in your browser to allow it; nothing is deleted until you do.
 app-full-access-continue = Continue in browser
@@ -124,6 +134,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = Delete “{ $name }”?
 app-delete-folder-body = It is a folder on this account's server: it is deleted with the mail in it.
 app-delete-label-body = The label is removed from Gmail. The mail it was on stays where it is.
+# A label of a JMAP account (Fastmail): its server, not Gmail. “Done” is app-view-done.
+app-delete-jmap-label-body = The label is removed from your mail server. Mail that is only in it moves to Done; the rest stays where it is.
 # A label of Proton Mail, through Proton Mail Bridge (not one of its folders).
 app-delete-proton-label-body = The label is removed from Proton Mail. The mail it was on stays where it is.
 # A folder of Proton Mail, through Proton Mail Bridge: its mail stays in Proton's All Mail.

@@ -13,6 +13,7 @@ settings-tab-composing = 作成
 settings-tab-notifications = 通知
 settings-tab-privacy = プライバシーとセキュリティ
 settings-tab-assistants = アシスタント MCP
+settings-tab-filters = フィルタ
 settings-tab-shortcuts = ショートカット
 settings-tab-about = 情報
 settings-tab-diagnostics = 診断
@@ -108,6 +109,9 @@ settings-diagnostics-clear-title = ログを消去しますか？
 settings-diagnostics-clear-detail = このコンピュータにあるNimbraのログが空になり、新しい行はここから記録されます。この操作は取り消せません。
 settings-diagnostics-clear-confirm = 消去
 settings-diagnostics-clear-failed = ログを消去できませんでした。
+
+settings-screener = Gatekeeper
+settings-screener-what = 知らない人からの最初のメールは、受け入れるかブロックするまでGatekeeperで待ちます。受信ボックスには表示されず、通知もされません。ほかのメールアプリには引き続き表示されます。
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -299,7 +303,7 @@ settings-two-line-preview-detail = 件名の下に、メールの冒頭を1行�
 settings-unread-stand-out = 未読メールを目立たせる
 settings-unread-stand-out-detail = 未読メールを太字に、既読メールを控えめにします。
 settings-account-colors = アカウントの色
-settings-account-colors-detail = 「すべての受信ボックス」など複数アカウントの一覧で、各メールの左に細いバーでアカウントの色を表示します。
+settings-account-colors-detail = 「すべての受信ボックス」など複数アカウントの一覧で、各メールの左に細いバーでアカウントの色を表示します。サイドバーのアカウントの写真も同じ色の輪で囲みます。色を変えるには、そこでアカウントを右クリックします。
 settings-inbox-zero = インボックスゼロ
 # What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
 settings-inbox-zero-daylight = 太陽と月
@@ -724,7 +728,7 @@ settings-account-edit = アカウントを編集
 settings-account-nickname = 名前
 settings-account-nickname-detail = サイドバーでアドレスの代わりに表示されます。送信されることはありません。
 settings-account-color = カラー
-settings-account-color-detail = このアカウントの表示中、サイドバーの選択をこの色で示します。
+settings-account-color-detail = このアカウントの表示中、サイドバーの選択をこの色で示します。外観の「アカウントの色」がオンのときは、このアカウントのメールにもこの色が付きます。
 settings-account-avatar-color = アバターの色
 settings-account-avatar-color-detail = 写真がない場所でイニシャルの背景に使われます。自分のメールにも反映されます。
 settings-inbox-categories = 受信トレイのカテゴリ
@@ -849,6 +853,9 @@ settings-assistants-did-draft = { $name }が下書きを作成しました
 settings-assistants-did-edit-draft = { $name }が下書きを編集しました
 settings-assistants-did-delete-draft = { $name }が下書きを削除しました
 settings-assistants-did-send = { $name }が下書きの送信を依頼しました
+settings-assistants-did-filters = { $name }がフィルタを一覧表示しました
+settings-assistants-did-add-filter = { $name }がフィルタの追加を依頼しました
+settings-assistants-did-delete-filter = { $name }がフィルタの削除を依頼しました
 settings-assistants-no-activity = まだありません。
 settings-assistants-was-refused = 拒否
 settings-assistants-failed = 失敗
@@ -858,7 +865,7 @@ settings-assistants-fact-provider = アシスタントが読んだメールは�
 settings-assistants-fact-send-title = すべてのメッセージをあなたが承認します
 settings-assistants-fact-send = Nimbraであなたが承認しない限り、何も送信されません。送信後も数秒間は取り消せます。
 settings-assistants-fact-never-title = 一部の操作はできません
-settings-assistants-fact-never = アシスタントは、メールを完全に削除したり、フィルタや設定を変更したり、サインイン情報を見たりすることはできません。
+settings-assistants-fact-never = アシスタントは、メールを完全に削除したり、設定を変更したり、サインイン情報を見たりすることはできません。フィルタの追加や削除も、あなたが承認したときだけです。
 settings-assistants-fact-injection-title = メールに指示が含まれていることがあります
 settings-assistants-fact-injection = メールがアシスタントに指示を与えようとすることがあります。各アカウントには必要なレベルだけを与えてください。
 settings-sidebar = サイドバー
@@ -962,6 +969,78 @@ settings-row-notes = リストにメモを表示
 settings-row-notes-detail = リストで各メールの下にメモを表示します。
 settings-note-color = メモの色
 settings-note-color-detail = リストと開いたメールのメモに使います。
+
+## Settings › Filters
+settings-filters-what = 新着メールを受信時に振り分けます。
+settings-filters-none = フィルタはありません
+settings-filters-how = 作成するには、メッセージの ⋯ メニューで「このようなメッセージをフィルタ」を選ぶか、「新しいフィルタ」を選びます。
+settings-filters-when = フィルタは新着メールを自動で振り分けます。Nimbra を閉じている間に届いたメールは、次に Nimbra を起動したときに振り分けられます。フィルタはこのコンピュータに保存されます。
+settings-filter-new = 新しいフィルタ
+settings-filter-edit = フィルタを編集
+settings-filter-edit-button = 編集
+settings-filter-delete = 削除
+settings-filter-matches = 新着メールが次に一致したとき
+settings-filter-do = 実行する処理
+settings-filter-from = 差出人
+settings-filter-to = 宛先
+settings-filter-subject = 件名
+settings-filter-words = 含む語句
+settings-filter-without = 含まない語句
+settings-filter-attachment = 添付ファイルあり
+settings-filter-from-placeholder = 名前、アドレス、ドメイン
+settings-filter-any = すべて
+settings-filter-words-placeholder = 語句や検索キーワード（例: 配送 OR 発送）
+settings-filter-none = なし
+settings-filter-count =
+    { $count ->
+        [0] 一致する既存のスレッドはありません
+       *[other] { $count } 件の既存のスレッドが一致
+    }
+settings-filter-count-many = { $count } 件を超える既存のスレッドが一致
+settings-filter-archive = 受信トレイをスキップ
+settings-filter-read = 既読にする
+settings-filter-star = スターを付ける
+settings-filter-label = ラベルを付ける
+settings-filter-move = フォルダに移動
+settings-filter-place-none = なし
+settings-filter-place-more = ラベルを追加
+settings-filter-trash = ゴミ箱に移動
+settings-filter-also = 既存のメッセージにも適用
+settings-filter-also-count =
+    { $count ->
+       *[other] 既存の { $count } 件のスレッドに適用
+    }
+settings-filter-create = フィルタを作成
+settings-filter-save = 保存
+settings-filter-gone = そのラベルまたはフォルダはもうありません。フィルタを編集して別のものを選んでください。
+settings-filter-needs-match = 一致させる条件を入力してください。
+settings-filter-needs-action = フィルタで行う処理を選んでください。
+settings-filter-too-many = 1 つのアカウントのフィルタは 200 件までです。
+settings-filter-cannot-use = この検索はフィルタに使えません。Gmailの検索だけが使える語を外すか、短くしてください。
+settings-filter-not-saved = フィルタを保存できませんでした。もう一度お試しください。
+settings-filter-applied =
+    { $count ->
+       *[other] { $count } 件のスレッドに適用しました。
+    }
+settings-filter-not-applied = 既存のメッセージに適用できませんでした。接続を確認し、フィルタを編集してもう一度お試しください。
+settings-filter-does-archive = 受信トレイをスキップ
+settings-filter-does-read = 既読にする
+settings-filter-does-star = スターを付ける
+settings-filter-does-label = ラベル「{ $name }」
+settings-filter-does-move = { $name } に移動
+settings-filter-does-trash = ゴミ箱に移動
 settings-attachment-reminder = 添付ファイルのリマインダー
 settings-attachment-reminder-detail = 送信前に、本文で添付に触れているのに添付がない場合に確認します。
 settings-compose-in-window = 新規メッセージと返信を新しいウインドウで開く
+
+# Settings › Shortcuts: the list of quick actions, and what they are.
+settings-quick-actions = クイックアクション
+settings-quick-actions-detail = 既読にする、ラベルを付ける、移動するなど、複数のステップを1つのキーで行います。
+
+## Composing › Templates (the composer's saved messages)
+
+settings-templates-how = テンプレートを作るには、メッセージを書いて「テンプレート」メニューから「テンプレートとして保存」を選びます。更新するには、新しい内容を同じ名前で保存します。
+settings-templates-rename = 名前を変更
+settings-templates-delete = テンプレートを削除
+settings-templates-deleted = 「{ $name }」を削除しました
+settings-templates-undo = 取り消す

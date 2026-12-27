@@ -289,3 +289,12 @@ reading-more-files-a11y =
 reading-labels-a11y = Etiketter
 
 reading-also-in = Også i { $accounts }
+
+screener-ask = { $name } skriver til deg for første gang. Vil du godta e-posten?
+screener-yes = Godta
+screener-no = Blokker
+screener-yes-tip = Godta: e-posten går til innboksen fra nå av
+screener-no-tip = Blokker: e-posten går til Blokkert fra nå av
+screener-let-in = { $name } kan nå skrive til deg
+screener-offline = Du er frakoblet. Å blokkere en avsender krever tilkobling.
+screener-not-saved = Innstillingen kunne ikke endres.

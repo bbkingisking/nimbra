@@ -199,3 +199,27 @@ compose-quoted-a11y = Citeret besked
 # name and address (or the address alone), and its place in the list.
 compose-suggestion-a11y = { $name }, { $address }, { $position } af { $count }
 compose-suggestion-address-a11y = { $address }, { $position } af { $count }
+
+## Templates: saved messages to start from (the button beside Attach files)
+
+compose-templates = Skabeloner
+compose-templates-search = Søg i skabeloner
+compose-templates-none = Ingen gemte skabeloner
+compose-templates-save = Gem som skabelon…
+compose-templates-manage = Administrer skabeloner…
+compose-templates-save-title = Gem som skabelon
+compose-templates-save-detail = Gemmer emnet og beskeden. Modtagere, vedhæftede filer, din signatur og citeret tekst kommer ikke med.
+compose-templates-name = Skabelonens navn
+# The name a template gets when none is typed.
+compose-templates-untitled = Uden navn
+compose-templates-replace = Erstat
+compose-templates-do-save = Gem
+compose-templates-replaces = Der findes allerede en skabelon med dette navn. Vil du erstatte den?
+# Under the name field until a name already used is typed.
+compose-templates-replace-how = Skriv navnet på en eksisterende skabelon for at erstatte den.
+compose-templates-saved = Gemt som skabelonen “{ $name }”
+compose-templates-empty = Skriv noget i beskeden for at gemme den som skabelon.
+compose-templates-too-large = For stor til en skabelon. Fjern et billede, og prøv igen.
+compose-templates-full = Du kan højst have { $n } skabeloner. Slet en i Indstillinger › Skrivning.
+compose-templates-no-room = Der er ikke plads til flere skabeloner. Slet en i Indstillinger › Skrivning.
+compose-templates-taken = En anden skabelon har allerede dette navn.

@@ -13,6 +13,7 @@ settings-tab-composing = Escrita
 settings-tab-notifications = Notificações
 settings-tab-privacy = Privacidade e Segurança
 settings-tab-assistants = Assistentes MCP
+settings-tab-filters = Filtros
 settings-tab-shortcuts = Atalhos
 settings-tab-about = Sobre
 settings-tab-diagnostics = Diagnóstico
@@ -113,6 +114,9 @@ settings-diagnostics-clear-title = Limpar o log?
 settings-diagnostics-clear-detail = O log do Nimbra neste computador é esvaziado, e as novas linhas começam a partir de agora. Isso não pode ser desfeito.
 settings-diagnostics-clear-confirm = Limpar
 settings-diagnostics-clear-failed = Não foi possível limpar o log.
+
+settings-screener = Gatekeeper
+settings-screener-what = O primeiro e-mail de alguém que você não conhece espera no Gatekeeper até você aceitar ou bloquear a pessoa. Ele não aparece na Caixa de Entrada nem notifica. Outros apps de e-mail continuam mostrando.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -316,7 +320,7 @@ settings-two-line-preview-detail = Abaixo do assunto, o início do e-mail ocupa 
 settings-unread-stand-out = Destacar e-mails não lidos
 settings-unread-stand-out-detail = E-mails não lidos em negrito, lidos mais discretos.
 settings-account-colors = Cores das contas
-settings-account-colors-detail = Em uma lista de várias contas, como Todas as caixas, uma barra fina à esquerda de cada e-mail mostra a cor da sua conta.
+settings-account-colors-detail = Em uma lista de várias contas, como Todas as caixas, uma barra fina à esquerda de cada e-mail mostra a cor da sua conta. Um anel da mesma cor envolve a foto da conta na barra lateral: clique com o botão direito na conta para mudar a cor.
 settings-inbox-zero = Inbox Zero
 # What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
 settings-inbox-zero-daylight = Sol e lua
@@ -755,7 +759,7 @@ settings-account-edit = Editar conta
 settings-account-nickname = Nome
 settings-account-nickname-detail = Mostrado na barra lateral no lugar do endereço. Nunca é enviado.
 settings-account-color = Cor
-settings-account-color-detail = Colore o que está selecionado na barra lateral enquanto esta conta aparece.
+settings-account-color-detail = Colore o que está selecionado na barra lateral enquanto esta conta aparece. Também marca os e-mails dela quando Cores das contas está ativado, em Aparência.
 settings-account-avatar-color = Cor do avatar
 settings-account-avatar-color-detail = Atrás das suas iniciais onde não houver foto, também nos seus e-mails.
 settings-inbox-categories = Categorias da caixa de entrada
@@ -880,6 +884,9 @@ settings-assistants-did-draft = { $name } escreveu um rascunho
 settings-assistants-did-edit-draft = { $name } editou um rascunho
 settings-assistants-did-delete-draft = { $name } excluiu um rascunho
 settings-assistants-did-send = { $name } pediu para enviar um rascunho
+settings-assistants-did-filters = { $name } listou filtros
+settings-assistants-did-add-filter = { $name } pediu para adicionar um filtro
+settings-assistants-did-delete-filter = { $name } pediu para excluir um filtro
 settings-assistants-no-activity = Nada ainda.
 settings-assistants-was-refused = Recusado
 settings-assistants-failed = Falhou
@@ -889,7 +896,7 @@ settings-assistants-fact-provider = Os e-mails que um assistente lê seguem os t
 settings-assistants-fact-send-title = Você aprova cada mensagem
 settings-assistants-fact-send = Nada é enviado sem o seu sim no Nimbra, e você ainda pode desfazer por alguns segundos depois.
 settings-assistants-fact-never-title = Algumas coisas ficam fora de alcance
-settings-assistants-fact-never = Assistentes nunca podem excluir e-mails para sempre, alterar filtros ou ajustes, nem ver seus logins.
+settings-assistants-fact-never = Assistentes nunca podem excluir e-mails para sempre, alterar ajustes, nem ver seus logins. Eles só podem adicionar ou excluir um filtro com o seu sim.
 settings-assistants-fact-injection-title = E-mails podem trazer instruções
 settings-assistants-fact-injection = Um e-mail pode tentar dar instruções a um assistente. Dê a cada conta só o nível de que ela precisa.
 settings-sidebar = Barra lateral
@@ -994,6 +1001,81 @@ settings-row-notes = Mostrar notas na lista
 settings-row-notes-detail = Mostra cada nota abaixo do e-mail na lista.
 settings-note-color = Cor das notas
 settings-note-color-detail = Para as notas na lista e nos e-mails abertos.
+
+## Settings › Filters
+settings-filters-what = Organize os novos e-mails assim que chegam.
+settings-filters-none = Nenhum filtro
+settings-filters-how = Para criar um, escolha Filtrar mensagens como esta no menu ⋯ de uma mensagem, ou Novo filtro.
+settings-filters-when = Os filtros organizam os novos e-mails automaticamente. E-mails que chegam com o Nimbra fechado são organizados na próxima vez que você abrir o Nimbra. Os filtros ficam salvos neste computador.
+settings-filter-new = Novo filtro
+settings-filter-edit = Editar filtro
+settings-filter-edit-button = Editar
+settings-filter-delete = Excluir
+settings-filter-matches = Quando um novo e-mail corresponder a
+settings-filter-do = Fazer isto
+settings-filter-from = De
+settings-filter-to = Para
+settings-filter-subject = Assunto
+settings-filter-words = Contém as palavras
+settings-filter-without = Não contém
+settings-filter-attachment = Tem anexo
+settings-filter-from-placeholder = Nome, endereço ou domínio
+settings-filter-any = Qualquer
+settings-filter-words-placeholder = Palavras ou termos de busca, como entrega OR enviado
+settings-filter-none = Nenhum
+settings-filter-count =
+    { $count ->
+        [0] Nenhuma conversa existente corresponde
+        [one] { $count } conversa existente corresponde
+       *[other] { $count } conversas existentes correspondem
+    }
+settings-filter-count-many = Mais de { $count } conversas existentes correspondem
+settings-filter-archive = Pular a caixa de entrada
+settings-filter-read = Marcar como lida
+settings-filter-star = Marcar com estrela
+settings-filter-label = Aplicar marcadores
+settings-filter-move = Mover para a pasta
+settings-filter-place-none = Nenhum
+settings-filter-place-more = Marcador adicional
+settings-filter-trash = Mover para a lixeira
+settings-filter-also = Aplicar às mensagens existentes
+settings-filter-also-count =
+    { $count ->
+        [one] Aplicar a { $count } conversa existente
+       *[other] Aplicar a { $count } conversas existentes
+    }
+settings-filter-create = Criar filtro
+settings-filter-save = Salvar
+settings-filter-gone = Esse marcador ou pasta não existe mais. Edite o filtro para escolher outro.
+settings-filter-needs-match = Adicione algo que o e-mail precisa ter para corresponder.
+settings-filter-needs-action = Escolha o que o filtro deve fazer.
+settings-filter-too-many = Uma conta pode ter no máximo 200 filtros.
+settings-filter-cannot-use = Um filtro não pode usar esta busca. Tire o que só a busca do Gmail conhece ou deixe-a mais curta.
+settings-filter-not-saved = Não foi possível salvar o filtro. Tente de novo.
+settings-filter-applied =
+    { $count ->
+        [one] Aplicado a { $count } conversa.
+       *[other] Aplicado a { $count } conversas.
+    }
+settings-filter-not-applied = Não foi possível aplicá-lo às mensagens existentes. Verifique sua conexão e edite o filtro para tentar de novo.
+settings-filter-does-archive = pular a caixa de entrada
+settings-filter-does-read = marcar como lida
+settings-filter-does-star = marcar com estrela
+settings-filter-does-label = marcador { $name }
+settings-filter-does-move = mover para { $name }
+settings-filter-does-trash = mover para a lixeira
 settings-attachment-reminder = Lembrete de anexo
 settings-attachment-reminder-detail = Antes de enviar, pergunta quando a mensagem menciona um anexo mas não tem nenhum.
 settings-compose-in-window = Abrir novas mensagens e respostas em uma nova janela
+
+# Settings › Shortcuts: the list of quick actions, and what they are.
+settings-quick-actions = Ações rápidas
+settings-quick-actions-detail = Várias etapas com uma tecla, como marcar como lida, adicionar um marcador e mover.
+
+## Composing › Templates (the composer's saved messages)
+
+settings-templates-how = Para criar um modelo, escreva uma mensagem e escolha Salvar como modelo no menu Modelos. Para atualizar, salve a nova versão com o mesmo nome.
+settings-templates-rename = Renomear
+settings-templates-delete = Excluir modelo
+settings-templates-deleted = “{ $name }” excluído
+settings-templates-undo = Desfazer

@@ -13,6 +13,7 @@ settings-tab-composing = Skriva
 settings-tab-notifications = Notiser
 settings-tab-privacy = Integritet och säkerhet
 settings-tab-assistants = Assistenter MCP
+settings-tab-filters = Filter
 settings-tab-shortcuts = Kortkommandon
 settings-tab-about = Om
 settings-tab-diagnostics = Diagnostik
@@ -113,6 +114,9 @@ settings-diagnostics-clear-title = Rensa loggen?
 settings-diagnostics-clear-detail = Nimbras logg på den här datorn töms, och nya rader börjar från och med nu. Det går inte att ångra.
 settings-diagnostics-clear-confirm = Rensa
 settings-diagnostics-clear-failed = Loggen kunde inte rensas.
+
+settings-screener = Gatekeeper
+settings-screener-what = Det första mejlet från någon du inte känner väntar i Gatekeeper tills du godkänner eller blockerar avsändaren. Det visas inte i inkorgen och ger ingen notis. Andra e-postappar visar det fortfarande.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -316,7 +320,7 @@ settings-two-line-preview-detail = Under ämnet tar början av mejlet två rader
 settings-unread-stand-out = Låt olästa mejl synas
 settings-unread-stand-out-detail = Olästa mejl i fetstil, lästa mer dämpade.
 settings-account-colors = Kontofärger
-settings-account-colors-detail = I en lista med flera konton, som Alla inkorgar, visar en smal stapel till vänster om varje mejl kontots färg.
+settings-account-colors-detail = I en lista med flera konton, som Alla inkorgar, visar en smal stapel till vänster om varje mejl kontots färg. En ring i samma färg omger kontots bild i sidofältet: högerklicka på kontot där för att ändra färgen.
 settings-inbox-zero = Inbox zero
 # What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
 settings-inbox-zero-daylight = Sol och måne
@@ -751,7 +755,7 @@ settings-account-edit = Redigera konto
 settings-account-nickname = Namn
 settings-account-nickname-detail = Visas i sidofältet i stället för adressen. Skickas aldrig.
 settings-account-color = Färg
-settings-account-color-detail = Färgar det markerade i sidofältet medan det här kontot visas.
+settings-account-color-detail = Färgar det markerade i sidofältet medan det här kontot visas. Markerar även dess mejl när Kontofärger är på, under Utseende.
 settings-account-avatar-color = Avatarfärg
 settings-account-avatar-color-detail = Bakom dina initialer överallt där det inte finns något foto, även på din e-post.
 settings-inbox-categories = Inkorgskategorier
@@ -876,6 +880,9 @@ settings-assistants-did-draft = { $name } skrev ett utkast
 settings-assistants-did-edit-draft = { $name } redigerade ett utkast
 settings-assistants-did-delete-draft = { $name } raderade ett utkast
 settings-assistants-did-send = { $name } bad om att skicka ett utkast
+settings-assistants-did-filters = { $name } listade filter
+settings-assistants-did-add-filter = { $name } bad om att lägga till ett filter
+settings-assistants-did-delete-filter = { $name } bad om att radera ett filter
 settings-assistants-no-activity = Inget än.
 settings-assistants-was-refused = Nekad
 settings-assistants-failed = Misslyckades
@@ -885,7 +892,7 @@ settings-assistants-fact-provider = E-post som en assistent läser hanteras enli
 settings-assistants-fact-send-title = Du godkänner varje meddelande
 settings-assistants-fact-send = Inget skickas utan ditt ja i Nimbra, och du kan fortfarande ångra det i några sekunder efteråt.
 settings-assistants-fact-never-title = Vissa saker är alltid spärrade
-settings-assistants-fact-never = Assistenter kan aldrig radera e-post för gott, ändra filter eller inställningar eller se dina inloggningar.
+settings-assistants-fact-never = Assistenter kan aldrig radera e-post för gott, ändra inställningar eller se dina inloggningar. De kan bara lägga till eller radera ett filter med ditt ja.
 settings-assistants-fact-injection-title = E-post kan innehålla instruktioner
 settings-assistants-fact-injection = Ett mejl kan försöka ge en assistent instruktioner. Ge varje konto bara den nivå det behöver.
 settings-sidebar = Sidofält
@@ -990,6 +997,81 @@ settings-row-notes = Visa anteckningar i listvyn
 settings-row-notes-detail = Visar varje anteckning under dess mejl i listan.
 settings-note-color = Anteckningsfärg
 settings-note-color-detail = För anteckningar i listan och i öppnade mejl.
+
+## Settings › Filters
+settings-filters-what = Sortera ny e-post när den kommer.
+settings-filters-none = Inga filter
+settings-filters-how = Välj Filtrera meddelanden som detta i ett meddelandes ⋯-meny, eller Nytt filter, för att skapa ett.
+settings-filters-when = Filter sorterar ny e-post automatiskt. E-post som kommer medan Nimbra är stängt sorteras nästa gång du startar Nimbra. Filter sparas på den här datorn.
+settings-filter-new = Nytt filter
+settings-filter-edit = Redigera filter
+settings-filter-edit-button = Redigera
+settings-filter-delete = Radera
+settings-filter-matches = När ny e-post matchar
+settings-filter-do = Gör detta
+settings-filter-from = Från
+settings-filter-to = Till
+settings-filter-subject = Ämne
+settings-filter-words = Innehåller orden
+settings-filter-without = Innehåller inte
+settings-filter-attachment = Har bilaga
+settings-filter-from-placeholder = Namn, adress eller domän
+settings-filter-any = Alla
+settings-filter-words-placeholder = Ord eller söktermer, som leverans OR skickad
+settings-filter-none = Inga
+settings-filter-count =
+    { $count ->
+        [0] Inga befintliga konversationer matchar
+        [one] { $count } befintlig konversation matchar
+       *[other] { $count } befintliga konversationer matchar
+    }
+settings-filter-count-many = Fler än { $count } befintliga konversationer matchar
+settings-filter-archive = Hoppa över inkorgen
+settings-filter-read = Markera som läst
+settings-filter-star = Stjärnmarkera
+settings-filter-label = Lägg till etiketter
+settings-filter-move = Flytta till mapp
+settings-filter-place-none = Ingen
+settings-filter-place-more = Ytterligare etikett
+settings-filter-trash = Flytta till papperskorgen
+settings-filter-also = Tillämpa på befintliga meddelanden
+settings-filter-also-count =
+    { $count ->
+        [one] Tillämpa på { $count } befintlig konversation
+       *[other] Tillämpa på { $count } befintliga konversationer
+    }
+settings-filter-create = Skapa filter
+settings-filter-save = Spara
+settings-filter-gone = Den etiketten eller mappen finns inte längre. Redigera filtret för att välja en annan.
+settings-filter-needs-match = Lägg till något som e-posten måste ha för att matcha.
+settings-filter-needs-action = Välj vad filtret ska göra.
+settings-filter-too-many = Ett konto kan ha högst 200 filter.
+settings-filter-cannot-use = Ett filter kan inte använda den här sökningen. Ta bort det som bara Gmails sökning förstår, eller gör den kortare.
+settings-filter-not-saved = Filtret kunde inte sparas. Försök igen.
+settings-filter-applied =
+    { $count ->
+        [one] Tillämpat på { $count } konversation.
+       *[other] Tillämpat på { $count } konversationer.
+    }
+settings-filter-not-applied = Det kunde inte användas på befintliga meddelanden. Kontrollera anslutningen och redigera filtret för att försöka igen.
+settings-filter-does-archive = hoppa över inkorgen
+settings-filter-does-read = markera som läst
+settings-filter-does-star = stjärnmarkera
+settings-filter-does-label = etikett { $name }
+settings-filter-does-move = flytta till { $name }
+settings-filter-does-trash = flytta till papperskorgen
 settings-attachment-reminder = Påminnelse om bilaga
 settings-attachment-reminder-detail = Frågar innan du skickar om meddelandet nämner en bilaga men saknar en.
 settings-compose-in-window = Öppna nya meddelanden och svar i ett nytt fönster
+
+# Settings › Shortcuts: the list of quick actions, and what they are.
+settings-quick-actions = Snabbåtgärder
+settings-quick-actions-detail = Flera steg med en tangent, som att markera som läst, lägga till en etikett och flytta.
+
+## Composing › Templates (the composer's saved messages)
+
+settings-templates-how = Skapa en mall genom att skriva ett meddelande och välja Spara som mall i menyn Mallar. Uppdatera en mall genom att spara den nya versionen med samma namn.
+settings-templates-rename = Byt namn
+settings-templates-delete = Radera mall
+settings-templates-deleted = ”{ $name }” raderad
+settings-templates-undo = Ångra

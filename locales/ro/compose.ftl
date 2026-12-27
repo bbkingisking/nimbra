@@ -205,3 +205,27 @@ compose-quoted-a11y = Mesaj citat
 # name and address (or the address alone), and its place in the list.
 compose-suggestion-a11y = { $name }, { $address }, { $position } din { $count }
 compose-suggestion-address-a11y = { $address }, { $position } din { $count }
+
+## Templates: saved messages to start from (the button beside Attach files)
+
+compose-templates = Șabloane
+compose-templates-search = Căutați șabloane
+compose-templates-none = Niciun șablon salvat
+compose-templates-save = Salvați ca șablon…
+compose-templates-manage = Gestionați șabloanele…
+compose-templates-save-title = Salvați ca șablon
+compose-templates-save-detail = Salvează subiectul și mesajul. Destinatarii, atașamentele, semnătura și textul citat nu sunt incluse.
+compose-templates-name = Numele șablonului
+# The name a template gets when none is typed.
+compose-templates-untitled = Fără titlu
+compose-templates-replace = Înlocuiți
+compose-templates-do-save = Salvați
+compose-templates-replaces = Există deja un șablon cu acest nume. Îl înlocuiți?
+# Under the name field until a name already used is typed.
+compose-templates-replace-how = Pentru a înlocui un șablon existent, introduceți numele lui.
+compose-templates-saved = Salvat ca șablonul „{ $name }”
+compose-templates-empty = Scrieți ceva în mesaj ca să-l salvați ca șablon.
+compose-templates-too-large = Prea mare pentru un șablon. Scoateți o imagine și încercați din nou.
+compose-templates-full = Puteți avea cel mult { $n } șabloane. Ștergeți unul din Setări › Compunere.
+compose-templates-no-room = Nu mai este loc pentru șabloane. Ștergeți unul din Setări › Compunere.
+compose-templates-taken = Alt șablon are deja acest nume.

@@ -13,6 +13,7 @@ settings-tab-composing = 작성
 settings-tab-notifications = 알림
 settings-tab-privacy = 개인정보 보호 및 보안
 settings-tab-assistants = 어시스턴트 MCP
+settings-tab-filters = 필터
 settings-tab-shortcuts = 단축키
 settings-tab-about = 정보
 settings-tab-diagnostics = 진단
@@ -108,6 +109,9 @@ settings-diagnostics-clear-title = 로그를 지우시겠습니까?
 settings-diagnostics-clear-detail = 이 컴퓨터에 있는 Nimbra 로그가 비워지고, 새 줄은 지금부터 기록됩니다. 이 작업은 되돌릴 수 없습니다.
 settings-diagnostics-clear-confirm = 지우기
 settings-diagnostics-clear-failed = 로그를 지울 수 없습니다.
+
+settings-screener = Gatekeeper
+settings-screener-what = 모르는 사람이 보낸 첫 메일은 수락하거나 차단할 때까지 Gatekeeper에서 기다립니다. 받은 편지함에 표시되지 않고 알림도 표시되지 않습니다. 다른 메일 앱에는 계속 표시됩니다.
 
 # Settings › Privacy & Security › Blocked senders
 
@@ -299,7 +303,7 @@ settings-two-line-preview-detail = 제목 아래에 이메일의 앞부분을 �
 settings-unread-stand-out = 읽지 않은 메일 강조
 settings-unread-stand-out-detail = 읽지 않은 메일은 굵게, 읽은 메일은 차분하게 표시합니다.
 settings-account-colors = 계정 색상
-settings-account-colors-detail = 모든 받은 편지함처럼 여러 계정의 목록에서 각 이메일 왼쪽에 가는 막대로 계정 색상을 표시합니다.
+settings-account-colors-detail = 모든 받은 편지함처럼 여러 계정의 목록에서 각 이메일 왼쪽에 가는 막대로 계정 색상을 표시합니다. 사이드바의 계정 사진에도 같은 색 테두리가 표시됩니다. 색을 바꾸려면 그곳에서 계정을 마우스 오른쪽 버튼으로 클릭하세요.
 settings-inbox-zero = 받은 편지함 비움
 # What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
 settings-inbox-zero-daylight = 해와 달
@@ -724,7 +728,7 @@ settings-account-edit = 계정 편집
 settings-account-nickname = 이름
 settings-account-nickname-detail = 사이드바에 주소 대신 표시됩니다. 보내지지 않습니다.
 settings-account-color = 색상
-settings-account-color-detail = 이 계정을 보는 동안 사이드바의 선택 항목을 이 색으로 표시합니다.
+settings-account-color-detail = 이 계정을 보는 동안 사이드바의 선택 항목을 이 색으로 표시합니다. 화면 모드 설정에서 ‘계정 색상’이 켜져 있으면 이 계정의 이메일에도 표시됩니다.
 settings-account-avatar-color = 아바타 색상
 settings-account-avatar-color-detail = 사진이 없는 곳에서 이니셜 뒤에 표시됩니다. 내 메일에도 적용됩니다.
 settings-inbox-categories = 받은편지함 카테고리
@@ -849,6 +853,9 @@ settings-assistants-did-draft = { $name }에서 임시 저장 메일을 작성�
 settings-assistants-did-edit-draft = { $name }에서 임시 저장 메일을 편집했습니다
 settings-assistants-did-delete-draft = { $name }에서 임시 저장 메일을 삭제했습니다
 settings-assistants-did-send = { $name }에서 임시 저장 메일 보내기를 요청했습니다
+settings-assistants-did-filters = { $name }에서 필터 목록을 확인했습니다
+settings-assistants-did-add-filter = { $name }에서 필터 추가를 요청했습니다
+settings-assistants-did-delete-filter = { $name }에서 필터 삭제를 요청했습니다
 settings-assistants-no-activity = 아직 없습니다.
 settings-assistants-was-refused = 거부됨
 settings-assistants-failed = 실패
@@ -858,7 +865,7 @@ settings-assistants-fact-provider = 어시스턴트가 읽은 메일은 해당 �
 settings-assistants-fact-send-title = 모든 메시지를 직접 승인합니다
 settings-assistants-fact-send = Nimbra에서 승인하지 않으면 아무것도 보내지지 않으며, 보낸 후에도 몇 초 동안은 실행 취소할 수 있습니다.
 settings-assistants-fact-never-title = 일부 작업은 허용되지 않습니다
-settings-assistants-fact-never = 어시스턴트는 메일을 영구적으로 삭제하거나, 필터나 설정을 변경하거나, 로그인 정보를 볼 수 없습니다.
+settings-assistants-fact-never = 어시스턴트는 메일을 영구적으로 삭제하거나, 설정을 변경하거나, 로그인 정보를 볼 수 없습니다. 필터는 사용자가 승인해야만 추가하거나 삭제할 수 있습니다.
 settings-assistants-fact-injection-title = 메일에 지시가 담겨 있을 수 있습니다
 settings-assistants-fact-injection = 이메일이 어시스턴트에게 지시를 내리려 할 수 있습니다. 각 계정에는 필요한 수준만 부여하십시오.
 settings-sidebar = 사이드바
@@ -962,6 +969,78 @@ settings-row-notes = 목록에 메모 표시
 settings-row-notes-detail = 목록에서 각 메일 아래에 메모를 보여 줍니다.
 settings-note-color = 메모 색상
 settings-note-color-detail = 목록과 열어 본 메일의 메모에 쓰입니다.
+
+## Settings › Filters
+settings-filters-what = 새 메일이 도착하면 분류합니다.
+settings-filters-none = 필터 없음
+settings-filters-how = 만들려면 메시지의 ⋯ 메뉴에서 이와 같은 메시지 필터링을 선택하거나 새 필터를 선택하세요.
+settings-filters-when = 필터는 새 메일을 자동으로 분류합니다. Nimbra가 닫혀 있는 동안 도착한 메일은 다음에 Nimbra를 실행할 때 분류됩니다. 필터는 이 컴퓨터에 저장됩니다.
+settings-filter-new = 새 필터
+settings-filter-edit = 필터 편집
+settings-filter-edit-button = 편집
+settings-filter-delete = 삭제
+settings-filter-matches = 새 메일이 다음과 일치하면
+settings-filter-do = 실행할 작업
+settings-filter-from = 보낸사람
+settings-filter-to = 받는사람
+settings-filter-subject = 제목
+settings-filter-words = 포함하는 단어
+settings-filter-without = 제외할 단어
+settings-filter-attachment = 첨부파일 있음
+settings-filter-from-placeholder = 이름, 주소 또는 도메인
+settings-filter-any = 모두
+settings-filter-words-placeholder = 단어 또는 검색어 (예: 배송 OR 발송)
+settings-filter-none = 없음
+settings-filter-count =
+    { $count ->
+        [0] 일치하는 기존 대화 없음
+       *[other] 기존 대화 { $count }개 일치
+    }
+settings-filter-count-many = 기존 대화 { $count }개 이상 일치
+settings-filter-archive = 받은편지함 건너뛰기
+settings-filter-read = 읽음으로 표시
+settings-filter-star = 별표 표시
+settings-filter-label = 라벨 적용
+settings-filter-move = 폴더로 이동
+settings-filter-place-none = 없음
+settings-filter-place-more = 라벨 추가
+settings-filter-trash = 휴지통으로 이동
+settings-filter-also = 기존 메시지에 적용
+settings-filter-also-count =
+    { $count ->
+       *[other] 기존 대화 { $count }개에 적용
+    }
+settings-filter-create = 필터 만들기
+settings-filter-save = 저장
+settings-filter-gone = 해당 라벨 또는 폴더가 더 이상 없습니다. 필터를 편집해 다른 것을 선택하세요.
+settings-filter-needs-match = 메일이 일치하려면 포함해야 할 조건을 추가하세요.
+settings-filter-needs-action = 필터가 할 작업을 선택하세요.
+settings-filter-too-many = 계정당 필터는 최대 200개입니다.
+settings-filter-cannot-use = 필터에 이 검색을 사용할 수 없습니다. Gmail 검색에서만 쓰는 검색어를 빼거나 더 짧게 줄이십시오.
+settings-filter-not-saved = 필터를 저장할 수 없습니다. 다시 시도하십시오.
+settings-filter-applied =
+    { $count ->
+       *[other] 대화 { $count }개에 적용했습니다.
+    }
+settings-filter-not-applied = 기존 메시지에 적용할 수 없습니다. 연결을 확인한 다음 필터를 편집하여 다시 시도하십시오.
+settings-filter-does-archive = 받은편지함 건너뛰기
+settings-filter-does-read = 읽음으로 표시
+settings-filter-does-star = 별표 표시
+settings-filter-does-label = 라벨 { $name }
+settings-filter-does-move = { $name }(으)로 이동
+settings-filter-does-trash = 휴지통으로 이동
 settings-attachment-reminder = 첨부 파일 알림
 settings-attachment-reminder-detail = 보내기 전에 메시지에서 첨부를 언급했는데 첨부 파일이 없으면 확인합니다.
 settings-compose-in-window = 새 메시지와 답장을 새 창에서 열기
+
+# Settings › Shortcuts: the list of quick actions, and what they are.
+settings-quick-actions = 빠른 동작
+settings-quick-actions-detail = 읽음으로 표시, 라벨 추가, 이동 같은 여러 단계를 키 하나로 실행합니다.
+
+## Composing › Templates (the composer's saved messages)
+
+settings-templates-how = 템플릿을 만들려면 메시지를 쓴 다음 템플릿 메뉴에서 템플릿으로 저장을 선택하세요. 업데이트하려면 새 버전을 같은 이름으로 저장하세요.
+settings-templates-rename = 이름 변경
+settings-templates-delete = 템플릿 삭제
+settings-templates-deleted = “{ $name }” 삭제됨
+settings-templates-undo = 실행 취소

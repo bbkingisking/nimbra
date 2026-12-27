@@ -309,3 +309,12 @@ reading-more-files-a11y =
 reading-labels-a11y = Мітки
 
 reading-also-in = Також у { $accounts }
+
+screener-ask = { $name } пише вам уперше. Приймати листи від цього відправника?
+screener-yes = Прийняти
+screener-no = Заблокувати
+screener-yes-tip = Прийняти: листи цього відправника надходитимуть у «Вхідні»
+screener-no-tip = Заблокувати: листи цього відправника потраплятимуть до «Заблоковані»
+screener-let-in = { $name } тепер може вам писати
+screener-offline = Немає з’єднання. Щоб заблокувати відправника, потрібне з’єднання.
+screener-not-saved = Не вдалося змінити це налаштування.

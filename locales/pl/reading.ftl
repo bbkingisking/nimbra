@@ -309,3 +309,12 @@ reading-more-files-a11y =
 reading-labels-a11y = Etykiety
 
 reading-also-in = Także w { $accounts }
+
+screener-ask = { $name } pisze do Ciebie po raz pierwszy. Przyjmować pocztę od tego nadawcy?
+screener-yes = Przyjmij
+screener-no = Zablokuj
+screener-yes-tip = Przyjmij: poczta od tego nadawcy będzie trafiać do Odebranych
+screener-no-tip = Zablokuj: poczta od tego nadawcy będzie trafiać do Zablokowanych
+screener-let-in = { $name } może już do Ciebie pisać
+screener-offline = Jesteś offline. Zablokowanie nadawcy wymaga połączenia.
+screener-not-saved = Nie udało się zmienić tego ustawienia.

@@ -35,7 +35,11 @@ app-view-other = Autres
 app-view-starred = Suivis
 app-view-snoozed = Reportés
 app-view-reminders = Rappels
+# Gatekeeper is the feature's name, the same in every language: mail from people the user
+# does not know waits there for an answer.
+app-view-screener = Gatekeeper
 app-view-scheduled = Programmés
+app-view-files = Fichiers
 app-view-drafts = Brouillons
 app-view-sent = Envoyés
 app-view-done = Terminés
@@ -94,6 +98,10 @@ app-assistant-send-subject = Objet
 app-assistant-send-files = Fichiers
 app-assistant-sending = Envoi pour { $name }…
 app-assistant-unsent = Non envoyé. Le brouillon est toujours dans Brouillons.
+app-assistant-filter-title = Autoriser { $name } à ajouter un filtre ?
+app-assistant-filter-body = { $name } souhaite ajouter ce filtre à { $account }. Il y triera désormais les nouveaux e-mails. Vous pouvez le modifier dans Réglages › Filtres.
+app-assistant-filter-delete-title = Autoriser { $name } à supprimer un filtre ?
+app-assistant-filter-delete-body = { $name } souhaite supprimer ce filtre de { $account }. Les e-mails déjà triés restent où ils sont.
 app-full-access-title = Une autorisation de plus
 app-full-access-body = La suppression définitive demande l’accès complet de Google à votre courrier, que Nimbra ne demande qu’en cas de besoin. Google s’ouvre dans votre navigateur pour l’autoriser ; rien n’est supprimé avant votre accord.
 app-full-access-continue = Continuer dans le navigateur
@@ -121,6 +129,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = Supprimer « { $name } » ?
 app-delete-folder-body = C’est un dossier sur le serveur de ce compte : il est supprimé avec les messages qu’il contient.
 app-delete-label-body = Le libellé est retiré de Gmail. Les messages qui le portaient restent où ils sont.
+# A label of a JMAP account (Fastmail): its server, not Gmail. “Done” is app-view-done.
+app-delete-jmap-label-body = Le libellé est retiré de votre serveur de messagerie. Les messages qui ne sont que sous ce libellé vont dans Terminés ; les autres restent où ils sont.
 app-delete-proton-label-body = Le libellé est retiré de Proton Mail. Les messages qui le portaient restent où ils sont.
 app-delete-proton-folder-body = Le dossier est retiré de Proton Mail. Les messages qu’il contient restent dans « Tous les messages ».
 # A tag of an IMAP account (a keyword on its messages).
