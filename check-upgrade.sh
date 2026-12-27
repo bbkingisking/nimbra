@@ -21,11 +21,22 @@ PY
 )
 if [ "$previous" = linux-v0.1.85 ]; then test "$digest" = 039f2106be650441e9734aad4a8014207ee5f2fb731f8ecb8c6de7688909421b; fi
 if [ "$previous" = linux-v0.1.86 ]; then test "$digest" = 2ba5e9fca3038dd60fd092ee8731a3d06a7f71b0d69f13fb11534ec82b19ad3b; fi
+if [ "$previous" = linux-v0.1.87 ]; then test "$digest" = 5eeb43e6c1263c94dc053b3c7461867bb7c84da0769c9cc7a1bc2a1fedd41fa9; fi
 curl -fsSL --retry 2 "https://github.com/bbkingisking/nimbra/releases/download/$previous/$name" -o "$work/old.tar.gz"
 echo "$digest  $work/old.tar.gz" | sha256sum -c -
 mkdir "$work/old" "$work/staged"
 tar -xzf "$work/old.tar.gz" --strip-components=1 -C "$work/old"
 tar -xzf "$new_archive" --strip-components=1 -C "$work/staged"
+# Real old installer in a disposable non-default prefix; never modify a user's launcher.
+mkdir -p "$work/home" "$work/config" "$work/data" "$work/cache" "$work/runtime"
+chmod 700 "$work/runtime"
+export HOME="$work/home" XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache" XDG_RUNTIME_DIR="$work/runtime"
+export PREFIX="$work/installed"
+bash "$work/old/install.sh"
+launcher="$PREFIX/share/applications/com.riangle.nimbra.desktop"
+grep -Fx "Exec=$PREFIX/bin/nimbra %u" "$launcher"
+printf '\n# CI synthetic customized launcher\n' >>"$launcher"
+cp "$launcher" "$work/launcher-before.desktop"
 curl -fsSL --retry 2 "https://raw.githubusercontent.com/bbkingisking/nimbra/$base/src/update_linux.rs" -o "$work/old-update.rs"
 python3 - "$work/old-update.rs" "$work/swap.sh" <<'PY'
 import re,sys
@@ -36,11 +47,24 @@ PY
 new_bin=$(sha256sum "$work/staged/bin/nimbra" | cut -d' ' -f1)
 new_glue=$(sha256sum "$work/staged/lib/nimbra/libnimbra_wpe.so" | cut -d' ' -f1)
 (sleep 0.01) & exited=$!; wait "$exited"
-sh "$work/swap.sh" "$exited" "$work/staged" "$work/old/bin/nimbra" 0
-test "$(sha256sum "$work/old/bin/nimbra" | cut -d' ' -f1)" = "$new_bin"
-test "$(sha256sum "$work/old/lib/nimbra/libnimbra_wpe.so" | cut -d' ' -f1)" = "$new_glue"
-test ! -e "$work/old/lib/nimbra.old"
+sh "$work/swap.sh" "$exited" "$work/staged" "$PREFIX/bin/nimbra" 0
+test "$(sha256sum "$PREFIX/bin/nimbra" | cut -d' ' -f1)" = "$new_bin"
+test "$(sha256sum "$PREFIX/lib/nimbra/libnimbra_wpe.so" | cut -d' ' -f1)" = "$new_glue"
+test ! -e "$PREFIX/lib/nimbra.old"
 test ! -e "$work/staged/bin"
-echo "Previous $previous swap installed exact new binary and glue"
+cmp "$launcher" "$work/launcher-before.desktop"
+echo "Previous $previous swap installed exact new binary and glue; customized launcher unchanged"
 # Native runner uses the default sandbox; if unavailable, fail rather than claim sandbox coverage.
-python3 "$(dirname "$0")/check-renderer.py" "$work/old/bin/nimbra"
+python3 "$(dirname "$0")/check-renderer.py" "$PREFIX/bin/nimbra"
+
+# Test an intentional launcher refresh in the same disposable prefix, not automatic updating.
+mkdir "$work/refresh"
+tar -xzf "$new_archive" --strip-components=1 -C "$work/refresh"
+bash "$work/refresh/install.sh"
+grep -Fx "Actions=new-message;" "$launcher"
+grep -Fx "[Desktop Action new-message]" "$launcher"
+grep -Fx "Exec=$PREFIX/bin/nimbra %u" "$launcher"
+grep -Fx "Exec=$PREFIX/bin/nimbra mailto:" "$launcher"
+test "$(grep -c '^Exec=' "$launcher")" = 2
+test "$(sha256sum "$PREFIX/bin/nimbra" | cut -d' ' -f1)" = "$new_bin"
+echo "Same-prefix installer refresh writes both exact launcher Exec targets; no live dock test"
