@@ -133,7 +133,9 @@ jobs:
       - name: Mail preservation, drafts, routing, account sync, color rules and sandbox decisions
         run: |
           set -euo pipefail
-          for filter in app_tests::a_saved_imap_account_does_not_open_in_sample_mode mail_safety_tests:: no_network_tests:: local_drafts_tests:: webview::wpe::sandbox::tests:: tray::tests:: screener_tests:: files_view_tests:: quick_tests:: templates_tests:: app_tests::only_the_fill_of_the_account_that_is_busy_waits app_tests::the_fills_start_though_the_first_check_fails color_rules_tests:: mailbox::filed_mail_tests::a_muted_label_silences_its_mail_in_the_inbox_and_filed_but_keeps_its_rows mailbox::filed_mail_tests::a_reply_in_the_inbox_to_mail_in_a_muted_folder_still_notifies keyboard_menus_tests::a_folders_menu_mutes_its_notifications_and_unmutes_them question_tests::a_scam_in_spam_already_is_not_offered_to_go_there; do
+          # Exercise the failed draft test alone AND in its full original group.
+          # Also check the new upstream app-teardown regression.
+          for filter in local_drafts_tests::an_expired_sign_in_leaves_one_copy_of_an_open_draft_kept_here app_tests::an_app_closes_with_its_test app_tests::a_saved_imap_account_does_not_open_in_sample_mode mail_safety_tests:: no_network_tests:: local_drafts_tests:: webview::wpe::sandbox::tests:: tray::tests:: screener_tests:: files_view_tests:: quick_tests:: templates_tests:: app_tests::only_the_fill_of_the_account_that_is_busy_waits app_tests::the_fills_start_though_the_first_check_fails color_rules_tests:: mailbox::filed_mail_tests::a_muted_label_silences_its_mail_in_the_inbox_and_filed_but_keeps_its_rows mailbox::filed_mail_tests::a_reply_in_the_inbox_to_mail_in_a_muted_folder_still_notifies keyboard_menus_tests::a_folders_menu_mutes_its_notifications_and_unmutes_them question_tests::a_scam_in_spam_already_is_not_offered_to_go_there; do
             cargo test --locked --release --bin nimbra "$filter" -- --test-threads=1 | tee /tmp/nimbra-mail-test.log
             grep -Eq 'test result: ok\. [1-9][0-9]* passed; 0 failed' /tmp/nimbra-mail-test.log
           done
@@ -146,6 +148,7 @@ jobs:
           CARGO_PROFILE_RELEASE_LTO: 'off'
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
           CARGO_PROFILE_RELEASE_OPT_LEVEL: '2'
+          RUST_BACKTRACE: '1'
           NIMBRA_FORK_UPDATES: '1'
           LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
       # Build the actual production package after tests, without the test-only override.
