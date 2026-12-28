@@ -357,6 +357,7 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) {
         self.move_label_colors(account, &listed, old, new);
+        self.move_label_mutes(account, &listed, old, new);
         self.move_label_order(account, &listed, old, new);
         if account != self.account_id {
             let kept = listed.clone();
@@ -402,6 +403,28 @@ impl Nimbra {
         }
         for (_, to, color) in &moved {
             self.settings.set_label_color(account, to, Some(color));
+        }
+    }
+
+    /// `account`'s muted labels stay muted under the ids they are `listed` by after a rename
+    /// of `old` to `new`, as their colours do (`move_label_colors`).
+    fn move_label_mutes(&mut self, account: &str, listed: &[mail::Label], old: &str, new: &str) {
+        let moved: Vec<(String, String)> = self
+            .labels_of(account)
+            .iter()
+            .filter(|label| self.settings.is_label_muted(account, &label.id))
+            .filter_map(|label| {
+                let name = renamed_path(&label.name, old, new)?;
+                let to = listed.iter().find(|l| l.name == name)?;
+                (to.id != label.id).then(|| (label.id.clone(), to.id.clone()))
+            })
+            .collect();
+        // Every old id off first: a new id may be one an old one had.
+        for (from, _) in &moved {
+            self.settings.mute_label(account, from, false);
+        }
+        for (_, to) in &moved {
+            self.settings.mute_label(account, to, true);
         }
     }
 
@@ -516,6 +539,10 @@ impl Nimbra {
                             }
                         }
                     }
+                    // An IMAP folder's id is its name: one made again by it is not muted.
+                    if this.settings.mute_label(&account, &id, false) {
+                        this.save_settings(cx);
+                    }
                     this.merge_every_labels();
                     let deleted = if tag {
                         t!("labels-tag-deleted")
@@ -546,7 +573,8 @@ impl Nimbra {
             .into_iter()
             .map(|(account, id)| (account, id, true))
             .collect();
-        self.confirm = Some(Ask::DeleteEveryLabel(label.name, accounts));
+        let name = keyboard::label_said(&label.name).into_owned();
+        self.confirm = Some(Ask::DeleteEveryLabel(name, accounts));
         cx.notify();
     }
 
@@ -815,7 +843,11 @@ impl Nimbra {
     /// A label of `account` by its name as shown (`keyboard::shown_label`): one kept inside
     /// the inbox ("INBOX/Work") without the inbox's part ("Work"), one of Proton Mail
     /// Bridge's without Bridge's ("Work" for "Folders/Work").
-    pub(super) fn label_shown<'a>(&self, account: &str, name: &'a str) -> &'a str {
+    pub(super) fn label_shown<'a>(
+        &self,
+        account: &str,
+        name: &'a str,
+    ) -> std::borrow::Cow<'a, str> {
         keyboard::shown_label(name, keyboard::Holders::of(self.labels_of(account)))
     }
 
@@ -1319,11 +1351,16 @@ impl Nimbra {
     }
 
     /// Opens the New label sheet from the Labels menu, which also labels the open thread,
-    /// or from Move to (`moves`), which moves it there.
-    pub(super) fn open_new_label(&mut self, moves: bool, cx: &mut Context<Self>) {
+    /// or from Move to (`moves`), which moves it there. Its name starts as `typed`, what was
+    /// looked for there.
+    pub(super) fn open_new_label(&mut self, moves: bool, typed: &str, cx: &mut Context<Self>) {
         self.label_for = Some(self.meant_for(&self.targets()));
         self.label_moves = moves;
         self.open_label_sheet(LabelSheet::New { apply: true }, cx);
+        if let Some(input) = &self.new_label {
+            let typed = typed.trim().to_string();
+            input.update(cx, |input, cx| input.set(typed, usize::MAX, cx));
+        }
     }
 
     pub(super) fn open_label_sheet(&mut self, sheet: LabelSheet, cx: &mut Context<Self>) {
@@ -2025,6 +2062,9 @@ impl Nimbra {
                 .map(
                     |(whole, depth, own)| match keyboard::Proton::named(&whole) {
                         Some(place) if proton => (Some(whole), depth, proton_shown(place)),
+                        _ if is_blocked_label(&whole) => {
+                            (Some(whole), depth, keyboard::label_said(&own).into_owned())
+                        }
                         _ => (Some(whole), depth, own),
                     },
                 ),
@@ -2764,7 +2804,10 @@ impl Nimbra {
                 match result {
                     Ok(()) => {
                         if let Some(name) = labelled {
-                            this.notice = Some(t!("labels-labelled", name = short(&name, 30)));
+                            this.notice = Some(t!(
+                                "labels-labelled",
+                                name = short(&keyboard::label_said(&name), 30)
+                            ));
                             cx.notify();
                         }
                     }
@@ -2932,7 +2975,10 @@ impl Nimbra {
                 Some(error) => this.fail(error, cx),
                 None => {
                     if let Some(name) = name.filter(|_| say) {
-                        this.notice = Some(t!("labels-labelled", name = short(&name, 30)));
+                        this.notice = Some(t!(
+                            "labels-labelled",
+                            name = short(&keyboard::label_said(&name), 30)
+                        ));
                         cx.notify();
                     }
                 }
@@ -3072,13 +3118,7 @@ fn adding(label_id: &str) -> outbox::Action {
 /// Mail Bridge's Folders or Labels it is kept in, as the sidebar shows it, and from its end
 /// when long, so its own name always shows.
 fn moved_name(name: &str) -> SharedString {
-    let name = keyboard::inside_inbox(name)
-        .or_else(|| {
-            in_proton(name)
-                .map(|(_, rest)| rest)
-                .filter(|rest| !rest.is_empty())
-        })
-        .unwrap_or(name);
+    let name = keyboard::label_said(without_holder(name));
     let count = name.chars().count();
     if count <= 40 {
         return name.to_string().into();
@@ -3233,6 +3273,25 @@ pub(super) fn in_proton(name: &str) -> Option<(keyboard::Proton, &str)> {
         .or_else(|| keyboard::Proton::part(name))
 }
 
+/// A label's whole name without the inbox or Proton Mail Bridge's Folders or Labels it is
+/// kept in.
+fn without_holder(name: &str) -> &str {
+    keyboard::inside_inbox(name)
+        .or_else(|| {
+            in_proton(name)
+                .map(|(_, rest)| rest)
+                .filter(|rest| !rest.is_empty())
+        })
+        .unwrap_or(name)
+}
+
+/// `name` is the label Nimbra keeps the blocked senders' mail under, not one of the user's
+/// with "Blocked" inside another: its row says it in the language shown
+/// (`keyboard::label_said`).
+fn is_blocked_label(name: &str) -> bool {
+    without_holder(name) == crate::blocking::LABEL
+}
+
 /// Proton Mail Bridge's Folders or Labels, by the name Nimbra gives it.
 pub(super) fn proton_shown(place: keyboard::Proton) -> String {
     match place {
@@ -3362,18 +3421,28 @@ pub(super) fn pick_tree(labels: &[mail::Label], inbox: &str) -> Vec<PickLabel> {
             }
             None => Vec::new(),
         };
+        // Found by its name on the server too.
+        let blocked = is_blocked_label(&whole);
+        let said = |name: String| match blocked {
+            true => keyboard::label_said(&name).into_owned(),
+            false => name,
+        };
         tree.push(PickLabel {
             item,
             depth,
-            own,
-            whole: match &under_inbox {
-                Some((holder, rest)) => format!("{holder}/{rest}"),
-                None => whole,
+            own: said(own),
+            whole: match under_inbox.clone() {
+                Some((holder, rest)) => format!("{holder}/{}", said(rest)),
+                None => said(whole),
             },
             above,
             parent: false,
             inbox: under_inbox.is_some() && depth == 0,
-            also: String::new(),
+            also: if blocked {
+                crate::blocking::LABEL.into()
+            } else {
+                String::new()
+            },
             note: String::new(),
         });
     }
@@ -3572,6 +3641,27 @@ mod blocked_tests {
             .map(|l| l.whole.as_str())
             .collect();
         assert_eq!(found, ["Finance/Investing", "Finance/Investing/UBS"]);
+    }
+
+    #[test]
+    fn blocked_is_said_in_the_language_shown_and_a_label_of_the_users_as_it_is() {
+        use crate::blocking::LABEL;
+        use crate::i18n::{Language, lookup_in};
+        // The word there is in every language; the server's name is English in all of them.
+        for language in Language::ALL {
+            let said = lookup_in(language, "app-view-blocked").expect("a word for it");
+            assert_eq!(said == LABEL, language == Language::English, "{said}");
+        }
+        assert_eq!(keyboard::label_said(LABEL), t!("app-view-blocked").as_ref());
+        assert!(is_blocked_label(LABEL) && is_blocked_label("INBOX/Blocked"));
+        for own in ["Spark/Blocked", "Blocked/Ads", "blocked", "Unblocked"] {
+            assert!(!is_blocked_label(own), "{own}");
+            assert_eq!(keyboard::label_said(own), own);
+        }
+        // The pickers find it by the server's name too, and only that one.
+        let tree = pick_tree(&labels(&["Blocked", "Spark", "Spark/Blocked"]), "Inbox");
+        let also: Vec<_> = tree.iter().map(|l| l.also.as_str()).collect();
+        assert_eq!(also, [LABEL, "", ""]);
     }
 
     #[test]

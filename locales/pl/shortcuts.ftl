@@ -39,6 +39,7 @@ shortcuts-action-label = Dodaj etykietę
 shortcuts-action-note = Dodaj lub edytuj notatkę
 shortcuts-action-trash = Przenieś do kosza
 shortcuts-action-report-spam = Zgłoś spam
+shortcuts-action-person = Pokaż historię z nadawcą
 shortcuts-action-find-from = Znajdź pocztę od nadawcy
 shortcuts-action-find-with = Znajdź całą pocztę z nadawcą
 shortcuts-action-find-subject = Znajdź pocztę z tym samym tematem

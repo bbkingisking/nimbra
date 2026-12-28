@@ -3128,6 +3128,7 @@ dependencies = [
  "gpui_platform_macos",
  "gpui_platform_web",
  "gpui_platform_windows",
+ "gpui_renderer_wgpu",
 ]
 
 [[package]]
@@ -3345,6 +3346,7 @@ dependencies = [
  "find-msvc-tools",
  "gpui",
  "gpui_util",
+ "image",
  "itertools 0.14.0",
  "log",
  "parking_lot",
@@ -3361,6 +3363,7 @@ dependencies = [
  "etagere",
  "gpui",
  "gpui_util",
+ "image",
  "itertools 0.14.0",
  "js-sys",
  "log",
@@ -3713,7 +3716,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.61.2",
+ "windows-core 0.57.0",
 ]
 
 [[package]]
@@ -3958,7 +3961,7 @@ dependencies = [
 [[package]]
 name = "imap-proto"
 version = "0.16.7"
-source = "git+https://github.com/nimbra-mail/core?rev=2ce345d3e1ee867be9f683c13f6e660e06b9f70b#2ce345d3e1ee867be9f683c13f6e660e06b9f70b"
+source = "git+https://github.com/nimbra-mail/core?rev=e638ab0c72dd97c3bd23f3c8fb4925c88e3026c8#e638ab0c72dd97c3bd23f3c8fb4925c88e3026c8"
 dependencies = [
  "nom 7.1.3",
 ]
@@ -4747,7 +4750,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nimbra"
-version = "0.1.88"
+version = "0.1.89"
 dependencies = [
  "accesskit_unix",
  "anyhow",
@@ -4767,6 +4770,7 @@ dependencies = [
  "glib",
  "gpui",
  "gpui_platform",
+ "gpui_platform_apple",
  "gpui_platform_linux",
  "gpui_platform_windows",
  "image",
@@ -4806,12 +4810,13 @@ dependencies = [
  "winresource",
  "wry",
  "x11rb",
+ "xxhash-rust",
  "zbus 6.8.0",
 ]
 
 [[package]]
 name = "nimbra-core"
-version = "0.1.132"
+version = "0.1.135"
 dependencies = [
  "anyhow",
  "apple-native-keyring-store",
@@ -9751,6 +9756,12 @@ name = "xmlwriter"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
+
+[[package]]
+name = "xxhash-rust"
+version = "0.8.21"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "40de123dbb523ebcc00d61ec01840ad192578afc378d859f3429caa38308fad5"
 
 [[package]]
 name = "y4m"

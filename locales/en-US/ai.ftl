@@ -19,7 +19,7 @@ ai-source-local = On this { -device }
 
 settings-tab-ai = AI
 settings-ai-on = Writing help
-settings-ai-on-detail = Summaries, translations and edits from a model you choose. Nimbra has no server of its own: requests go only where you pick below.
+settings-ai-on-detail = Summaries, translations and edits from a model you choose. Nimbra has no server of its own: requests go only where you pick.
 settings-ai-missing-model = Choose a model below. Until then, writing help stays hidden in your mail.
 settings-ai-missing-key = Add your API key below. Until then, writing help stays hidden in your mail.
 settings-ai-missing-program = The program isn't installed where Nimbra looks. Install it and sign in, or choose another provider. Until then, writing help stays hidden in your mail.

@@ -166,6 +166,26 @@ fn a_messages_own_menu_marks_it_unread_and_goes_back_to_the_list() {
 }
 
 #[test]
+fn answers_with_no_room_in_the_header_are_first_in_its_menu() {
+    let work = server_with("me@work.example", "w1");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+    nimbra.update(cx, |n, _| {
+        n.message_answers = vec![ComposeKind::Reply, ComposeKind::Forward]
+    });
+    toolbar(&nimbra, cx, Menu::Message(0));
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.message_actions[0] == MessageAction::Answer(ComposeKind::Reply));
+        assert!(n.message_actions[1] == MessageAction::Answer(ComposeKind::Forward));
+    });
+    choose(&nimbra, cx, Menu::Message(0), |_| Some(0));
+    nimbra.read_with(cx, |n, _| {
+        let kind = n.compose.as_ref().and_then(|c| c.answer_kind());
+        assert!(kind == Some(ComposeKind::Reply), "a reply is open");
+    });
+}
+
+#[test]
 fn a_lone_messages_delete_trashes_its_conversation() {
     let work = server_with("me@work.example", "w1");
     let mut app = gpui::TestAppContext::single();
@@ -1745,7 +1765,10 @@ fn view_source_sits_with_the_seldom_used_and_hides_when_unavailable() {
     assert!(src > print);
     assert!(actions[src + 1..].iter().all(|a| matches!(
         a,
-        MessageAction::Filter | MessageAction::Block | MessageAction::Delete
+        MessageAction::Person
+            | MessageAction::Filter
+            | MessageAction::Block
+            | MessageAction::Delete
     )));
 
     // Without a key, View source is hidden.

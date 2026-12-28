@@ -19,7 +19,7 @@ ai-source-local = 이 { -device }에서
 
 settings-tab-ai = AI
 settings-ai-on = 글쓰기 도우미
-settings-ai-on-detail = 직접 고른 모델로 요약, 번역, 편집을 합니다. Nimbra에는 자체 서버가 없으며, 요청은 아래에서 고른 곳으로만 전송됩니다.
+settings-ai-on-detail = 직접 고른 모델로 요약, 번역, 편집을 합니다. Nimbra에는 자체 서버가 없으며, 요청은 직접 고른 곳으로만 전송됩니다.
 settings-ai-missing-model = 아래에서 모델을 선택하세요. 그전까지 메일에 글쓰기 도우미가 표시되지 않습니다.
 settings-ai-missing-key = 아래에 API 키를 추가하세요. 그전까지 메일에 글쓰기 도우미가 표시되지 않습니다.
 settings-ai-missing-program = Nimbra가 찾는 위치에 프로그램이 설치되어 있지 않습니다. 설치하고 로그인하거나 다른 제공업체를 선택하세요. 그전까지 메일에 글쓰기 도우미가 표시되지 않습니다.

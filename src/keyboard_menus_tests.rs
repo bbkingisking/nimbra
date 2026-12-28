@@ -161,6 +161,31 @@ fn a_screen_readers_show_menu_on_a_row_opens_its_menu() {
 }
 
 #[test]
+fn a_folders_menu_mutes_its_notifications_and_unmutes_them() {
+    let mut app = gpui::TestAppContext::single();
+    let fake = Fake::new("me@example.com");
+    let (_one, nimbra, cx) = with_folders(&mut app, &fake, &["Bank", "Clients"]);
+    let View::Label(index) = label(&nimbra, cx, "Clients") else {
+        unreachable!()
+    };
+    let menu = Menu::Label(index);
+    let muted = |cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |n, _| {
+            let id = &n.labels[index].id;
+            n.settings.is_label_muted(&n.account_id, id)
+        })
+    };
+    for (action, after) in [(SideAction::Mute, true), (SideAction::Unmute, false)] {
+        nimbra.update(cx, |n, cx| {
+            assert!(n.side_actions(menu).contains(&action));
+            n.menu_labels = vec![n.labels[index].clone()];
+            n.run_side_action(menu, action, cx);
+        });
+        assert_eq!(muted(cx), after);
+    }
+}
+
+#[test]
 fn shift_f10_on_a_folder_opens_its_menu_with_move_up_and_down() {
     let mut app = gpui::TestAppContext::single();
     let fake = Fake::new("me@example.com");
@@ -182,6 +207,7 @@ fn shift_f10_on_a_folder_opens_its_menu_with_move_up_and_down() {
             t!("actions-menu-new-folder-inside"),
             t!("actions-menu-move-up"),
             t!("actions-menu-move-down"),
+            t!("actions-menu-mute-notifications"),
             t!("actions-menu-delete-folder"),
         ]
     );

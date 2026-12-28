@@ -21,7 +21,7 @@ ai-source-local = Ezen a { -device }
 
 settings-tab-ai = MI
 settings-ai-on = Írássegéd
-settings-ai-on-detail = Összefoglalók, fordítások és szerkesztések egy Ön által választott modelltől. A Nimbrának nincs saját szervere: a kérések csak oda mennek, ahová lent megadja.
+settings-ai-on-detail = Összefoglalók, fordítások és szerkesztések egy Ön által választott modelltől. A Nimbrának nincs saját szervere: a kérések csak oda mennek, ahová Ön megadja.
 settings-ai-missing-model = Válasszon alább egy modellt. Addig az Írássegéd rejtve marad a leveleiben.
 settings-ai-missing-key = Adja meg alább az API-kulcsát. Addig az Írássegéd rejtve marad a leveleiben.
 settings-ai-missing-program = A program nincs ott telepítve, ahol a Nimbra keresi. Telepítse és jelentkezzen be, vagy válasszon másik szolgáltatót. Addig az Írássegéd rejtve marad a leveleiben.

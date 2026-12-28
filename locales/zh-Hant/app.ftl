@@ -49,6 +49,7 @@ app-view-trash = 垃圾桶
 app-view-search = 搜尋
 # A label whose name is not known yet.
 app-view-label = 標籤
+app-view-blocked = 已封鎖
 
 ## Search fields.
 
@@ -80,7 +81,7 @@ app-delete-forever-body = 它們會從伺服器上永久刪除。此動作無法
 app-delete-forever = 永久刪除
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = 要允許 { $name } 嗎？
-app-allow-assistant-body = { $name } 想要使用 Nimbra 的助理工具。它只能存取你在「設定 › 助理 MCP」中開啟的帳號，而且在寄出任何郵件之前，Nimbra 都會先詢問你。它讀取的郵件會傳送給該助理的供應商。
+app-allow-assistant-body = { $name } 想要使用 Nimbra 的助理工具。它只能存取你在「設定 › MCP 助理」中開啟的帳號，而且在寄出任何郵件之前，Nimbra 都會先詢問你。它讀取的郵件會傳送給該助理的供應商。
 app-allow-assistant = 允許
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = 要代替 { $name } 寄出嗎？
@@ -223,7 +224,7 @@ app-contacts-count = { $n ->
 ## Settings › Privacy, the hint under “Keep mail on this { -device } for”: how far the mail kept is filled in.
 
 # { $date } is a month and year ("March 2025").
-app-kept-through = 已保存至 { $date }
+app-kept-through = 已保存{ $date }以來的郵件
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
        *[other] 正在計算郵件：目前 { $count } 個對話
@@ -261,13 +262,14 @@ app-loading-slow = 郵件伺服器需要一些時間回應：大型信箱首次�
 app-loading-rate-limited = 郵件服務要求 Nimbra 暫時放慢速度。它會自動持續嘗試，你不需要做任何事。
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = { $account } 的同步已暫停：已達到郵件服務的限制
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = 已達到郵件服務的限制：{ $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = { $time } 後重試
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = 正在重試…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = 同步已暫停
 app-cooldown-body = { $account } 已達到其郵件服務的限制。Nimbra 會在 { $time } 後自動重試。
 

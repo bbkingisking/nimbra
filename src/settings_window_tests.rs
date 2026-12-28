@@ -570,10 +570,18 @@ fn rich_settings(
         // Signed in with Google: no servers of its own.
         let gmail = account(n, &ids[2]);
         n.settings.accounts[gmail].servers = None;
+        // A muted label, under Notify about.
+        n.labels.push(muted_label());
+        let shown = n.account_id.clone();
+        n.settings.mute_label(&shown, "Label_news", true);
         cx.notify();
     });
     cx.run_until_parked();
     (one, ids, nimbra, cx)
+}
+
+fn muted_label() -> nimbra_core::mail::Label {
+    serde_json::from_str(r#"{"id":"Label_news","name":"News"}"#).expect("a label")
 }
 
 /// Every search entry available now chosen in turn: its page shown, its control focused
@@ -684,6 +692,10 @@ fn every_titled_row_drawn_is_in_search() {
     look(&mut scx, &|s, cx| {
         s.show(Tab::Privacy, None, cx);
         s.blocked_page = true;
+    });
+    look(&mut scx, &|s, cx| {
+        s.show(Tab::Appearance, None, cx);
+        s.open_color_rules(cx);
     });
     look(&mut scx, &|s, cx| {
         s.show(Tab::Assistants, None, cx);
@@ -2505,6 +2517,52 @@ fn notifications_mutes_a_space_and_keeps_one_off_the_badge() {
 }
 
 #[test]
+fn notifications_lists_muted_labels_under_notify_about_and_unmutes_one() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = rich_settings(&mut app);
+    let settings = open_settings(&nimbra, cx);
+    settings
+        .update(cx, |s, _, cx| {
+            s.tab = Tab::Notifications;
+            cx.notify();
+        })
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    scx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(2400.)));
+    settle(&mut scx, 2);
+    let at = bounds_of(&mut scx, "mute-label-0".to_string()).center();
+    scx.simulate_click(at, gpui::Modifiers::none());
+    settle(&mut scx, 2);
+    nimbra.read_with(&scx, |n, _| assert!(n.settings.muted_labels.is_empty()));
+    assert!(scx.debug_bounds("mute-label-0").is_none());
+}
+
+#[test]
+fn the_add_chips_picker_offers_each_label_once_and_not_one_muted_already() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = rich_settings(&mut app);
+    let settings = open_settings(&nimbra, cx);
+    let (options, tree, ids) = settings
+        .update(cx, |s, _, cx| s.mute_choices(cx))
+        .expect("the Settings window is open");
+    assert_eq!((options.len(), tree.len()), (ids.len(), ids.len()));
+    let news = options
+        .iter()
+        .position(|o| o == "News")
+        .expect("News offered");
+    assert!(ids[news].is_none(), "muted already: picks nothing");
+    assert!(tree[news].own.ends_with(&*t!("settings-notify-muted")));
+    assert!(tree[news].heading, "and is said to be unavailable");
+    // With several accounts, each heads its own: a heading picks nothing.
+    let heading = tree
+        .iter()
+        .position(|row| row.heading)
+        .expect("an account heading");
+    assert!(ids[heading].is_none() && tree[news].above.contains(&heading));
+}
+
+#[test]
 fn notifications_lists_no_spaces_without_them() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _nimbra, settings, mut scx) = no_spaces_page(&mut app);
@@ -3283,7 +3341,10 @@ fn deleting_a_space_is_answered_from_the_keyboard() {
     release(settings, cx, "space");
     assert!(settings.read_with(cx, |s, _| s.dialog_open()).unwrap());
     keys(settings, cx, "enter");
-    // Down to one, there are none any more (`delete_space`).
+    // The other one stays, and can be deleted in turn.
+    assert_eq!(spaces(cx), 1);
+    press(settings, cx, ("space-delete", 0usize), "space");
+    keys(settings, cx, "enter");
     assert_eq!(spaces(cx), 0);
 }
 

@@ -29,7 +29,7 @@ ai-source-local = { $os ->
 
 settings-tab-ai = AI
 settings-ai-on = Pomoc s psaním
-settings-ai-on-detail = Shrnutí, překlady a úpravy od modelu, který si vybereš. Nimbra nemá žádný vlastní server: požadavky jdou jen tam, kam určíš níže.
+settings-ai-on-detail = Shrnutí, překlady a úpravy od modelu, který si vybereš. Nimbra nemá žádný vlastní server: požadavky jdou jen tam, kam určíš.
 settings-ai-missing-model = Níže vyberte model. Do té doby zůstane Pomoc s psaním v poště skrytá.
 settings-ai-missing-key = Níže přidejte svůj klíč API. Do té doby zůstane Pomoc s psaním v poště skrytá.
 settings-ai-missing-program = Program není nainstalován tam, kde ho Nimbra hledá. Nainstalujte ho a přihlaste se, nebo vyberte jiného poskytovatele. Do té doby zůstane Pomoc s psaním v poště skrytá.

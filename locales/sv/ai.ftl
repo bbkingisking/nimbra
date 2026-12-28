@@ -19,7 +19,7 @@ ai-source-local = På din { -device }
 
 settings-tab-ai = AI
 settings-ai-on = Skrivhjälp
-settings-ai-on-detail = Sammanfattningar, översättningar och redigeringar från en modell du väljer. Nimbra har ingen egen server: förfrågningar går bara dit du väljer nedan.
+settings-ai-on-detail = Sammanfattningar, översättningar och redigeringar från en modell du väljer. Nimbra har ingen egen server: förfrågningar går bara dit du väljer.
 settings-ai-missing-model = Välj en modell nedan. Tills dess är Skrivhjälp dold i din e-post.
 settings-ai-missing-key = Lägg till din API-nyckel nedan. Tills dess är Skrivhjälp dold i din e-post.
 settings-ai-missing-program = Programmet är inte installerat där Nimbra letar. Installera det och logga in, eller välj en annan leverantör. Tills dess är Skrivhjälp dold i din e-post.

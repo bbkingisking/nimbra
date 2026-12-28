@@ -49,6 +49,7 @@ app-view-trash = Papierkorb
 app-view-search = Suche
 # A label whose name is not known yet.
 app-view-label = Label
+app-view-blocked = Blockiert
 
 ## Search fields.
 
@@ -80,7 +81,7 @@ app-delete-forever-body = Sie werden endgültig vom Server gelöscht. Das kann n
 app-delete-forever = Endgültig löschen
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = { $name } erlauben?
-app-allow-assistant-body = { $name } möchte die Assistenten-Werkzeuge von Nimbra nutzen. Es erreicht nur die Konten, die du in Einstellungen › Assistenten MCP einschaltest, und Nimbra fragt dich, bevor etwas gesendet wird. E-Mails, die es liest, gehen an den Anbieter dieses Assistenten.
+app-allow-assistant-body = { $name } möchte die Assistenten-Werkzeuge von Nimbra nutzen. Es erreicht nur die Konten, die du in Einstellungen › MCP-Assistenten einschaltest, und Nimbra fragt dich, bevor etwas gesendet wird. E-Mails, die es liest, gehen an den Anbieter dieses Assistenten.
 app-allow-assistant = Erlauben
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = Für { $name } senden?
@@ -263,13 +264,14 @@ app-loading-slow = Der Mailserver braucht eine Weile für die Antwort: Ein groß
 app-loading-rate-limited = Der Maildienst hat Nimbra gebeten, kurz langsamer zu machen. Es versucht es von selbst weiter; du musst nichts tun.
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = Synchronisierung für { $account } pausiert: Limit des Maildienstes erreicht
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = Limit des Maildienstes erreicht: { $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = Neuer Versuch in { $time }
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = Neuer Versuch…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = Synchronisierung pausiert
 app-cooldown-body = { $account } hat das Limit seines Maildienstes erreicht. Nimbra versucht es in { $time } von selbst erneut.
 

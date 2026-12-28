@@ -19,7 +19,7 @@ ai-source-local = På denne { -device }
 
 settings-tab-ai = KI
 settings-ai-on = Skrivehjelp
-settings-ai-on-detail = Sammendrag, oversettelser og redigeringer fra en modell du velger. Nimbra har ingen egen tjener: forespørsler går bare dit du velger nedenfor.
+settings-ai-on-detail = Sammendrag, oversettelser og redigeringer fra en modell du velger. Nimbra har ingen egen tjener: forespørsler går bare dit du velger.
 settings-ai-missing-model = Velg en modell nedenfor. Inntil da er Skrivehjelp skjult i e-posten din.
 settings-ai-missing-key = Legg til API-nøkkelen din nedenfor. Inntil da er Skrivehjelp skjult i e-posten din.
 settings-ai-missing-program = Programmet er ikke installert der Nimbra leter. Installer det og logg på, eller velg en annen leverandør. Inntil da er Skrivehjelp skjult i e-posten din.
@@ -142,7 +142,7 @@ ai-chip-more-time = Be om mer tid
 ai-review-notice = Dette sender det du har skrevet, og samtalen du svarer på, til { $provider }, på deres vilkår. Du blir bare spurt én gang.
 # The same, with Settings › AI › Write like me on.
 ai-review-notice-voice = Dette sender det du har skrevet, samtalen du svarer på, og opptil 10 e-poster du har sendt før, som eksempler på hvordan du skriver, til { $provider }, på deres vilkår. Du blir bare spurt én gang.
-ai-review-nothing = Skriv noe først, eller merk teksten som skal endres.
+ai-review-nothing = Skriv noe først, eller marker teksten som skal endres.
 ai-review-replace = Erstatt
 ai-review-insert = Sett inn
 ai-review-apply-tip = Sett det inn i meldingen

@@ -49,6 +49,7 @@ app-view-trash = Κάδος
 app-view-search = Αναζήτηση
 # A label whose name is not known yet.
 app-view-label = Ετικέτα
+app-view-blocked = Αποκλεισμένοι
 
 ## Search fields.
 
@@ -225,7 +226,7 @@ app-contacts-count = { $n ->
 ## Settings › Privacy, the hint under “Keep mail on this { -device } for”: how far the mail kept is filled in.
 
 # { $date } is a month and year ("March 2025").
-app-kept-through = Φυλάσσονται έως: { $date }
+app-kept-through = Φυλάσσονται από: { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
         [one] Καταμέτρηση αλληλογραφίας: { $count } συζήτηση μέχρι στιγμής
@@ -263,13 +264,14 @@ app-loading-slow = Ο διακομιστής αλληλογραφίας αργε
 app-loading-rate-limited = Η υπηρεσία αλληλογραφίας ζήτησε από το Nimbra να επιβραδύνει για λίγο. Συνεχίζει να προσπαθεί μόνο του· δεν χρειάζεται να κάνετε τίποτα.
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = Ο συγχρονισμός του { $account } σε παύση: εξαντλήθηκε το όριο της υπηρεσίας αλληλογραφίας
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = Εξαντλήθηκε το όριο της υπηρεσίας αλληλογραφίας: { $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = Νέα προσπάθεια σε { $time }
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = Νέα προσπάθεια…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = Ο συγχρονισμός σε παύση
 app-cooldown-body = Ο λογαριασμός { $account } έφτασε το όριο της υπηρεσίας αλληλογραφίας του. Το Nimbra θα ξαναπροσπαθήσει μόνο του σε { $time }.
 

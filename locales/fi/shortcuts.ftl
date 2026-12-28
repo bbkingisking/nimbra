@@ -39,6 +39,7 @@ shortcuts-action-label = Lisää tunniste
 shortcuts-action-note = Lisää tai muokkaa muistiinpanoa
 shortcuts-action-trash = Siirrä roskakoriin
 shortcuts-action-report-spam = Ilmoita roskapostiksi
+shortcuts-action-person = Näytä historia lähettäjän kanssa
 shortcuts-action-find-from = Etsi lähettäjän viestit
 shortcuts-action-find-with = Etsi kaikki viestit lähettäjän kanssa
 shortcuts-action-find-subject = Etsi viestit samalla aiheella

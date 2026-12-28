@@ -39,6 +39,7 @@ shortcuts-action-label = Añadir una etiqueta
 shortcuts-action-note = Añadir o editar una nota
 shortcuts-action-trash = Mover a la papelera
 shortcuts-action-report-spam = Marcar como spam
+shortcuts-action-person = Mostrar el historial con el remitente
 shortcuts-action-find-from = Buscar correo del remitente
 shortcuts-action-find-with = Buscar todo el correo con el remitente
 shortcuts-action-find-subject = Buscar correo con el mismo asunto

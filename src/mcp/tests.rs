@@ -1240,7 +1240,22 @@ async fn assistants_find_files_in_kept_mail_by_kind_sender_and_name() {
             .map(|f| f["name"].as_str().unwrap().to_string())
             .collect()
     };
-    // Mail kept from before the index is not all in it yet: said, not left to look whole.
+    // Mail kept from before the index is not all in it yet: said, not left to look whole. A
+    // store made new has none, so this one is made an older one.
+    let older = kept.clone();
+    tokio::task::spawn_blocking(move || {
+        older
+            .write(|tx| {
+                tx.execute(
+                    "DELETE FROM state WHERE key IN ('files_settled', 'files_settled_to')",
+                    [],
+                )?;
+                Ok(())
+            })
+            .unwrap();
+    })
+    .await
+    .unwrap();
     let partial = structured(&search(json!({"account": "work@example.com"})).await);
     assert_eq!(names(&partial).len(), 3);
     assert_eq!(partial["errors"].as_array().map(Vec::len), Some(1));

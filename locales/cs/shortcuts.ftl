@@ -39,6 +39,7 @@ shortcuts-action-label = Přidat štítek
 shortcuts-action-note = Přidat nebo upravit poznámku
 shortcuts-action-trash = Přesunout do koše
 shortcuts-action-report-spam = Nahlásit spam
+shortcuts-action-person = Zobrazit historii s odesílatelem
 shortcuts-action-find-from = Najít poštu od odesílatele
 shortcuts-action-find-with = Najít veškerou poštu s odesílatelem
 shortcuts-action-find-subject = Najít poštu se stejným předmětem

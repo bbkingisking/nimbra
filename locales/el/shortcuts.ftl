@@ -39,6 +39,7 @@ shortcuts-action-label = Προσθήκη ετικέτας
 shortcuts-action-note = Προσθήκη ή επεξεργασία σημείωσης
 shortcuts-action-trash = Μετακίνηση στον Κάδο
 shortcuts-action-report-spam = Αναφορά ως ανεπιθύμητου
+shortcuts-action-person = Εμφάνιση ιστορικού με τον αποστολέα
 shortcuts-action-find-from = Εύρεση μηνυμάτων από τον αποστολέα
 shortcuts-action-find-with = Εύρεση όλων των μηνυμάτων με τον αποστολέα
 shortcuts-action-find-subject = Εύρεση μηνυμάτων με το ίδιο θέμα

@@ -39,6 +39,7 @@ shortcuts-action-label = Címke hozzáadása
 shortcuts-action-note = Jegyzet hozzáadása vagy szerkesztése
 shortcuts-action-trash = Áthelyezés a Kukába
 shortcuts-action-report-spam = Spam bejelentése
+shortcuts-action-person = Előzmények megjelenítése a feladóval
 shortcuts-action-find-from = A feladó leveleinek keresése
 shortcuts-action-find-with = Minden levél keresése a feladóval
 shortcuts-action-find-subject = Azonos tárgyú levelek keresése

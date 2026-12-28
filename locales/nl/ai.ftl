@@ -19,7 +19,7 @@ ai-source-local = Op deze { -device }
 
 settings-tab-ai = AI
 settings-ai-on = Schrijfhulp
-settings-ai-on-detail = Samenvattingen, vertalingen en bewerkingen door een model dat je zelf kiest. Nimbra heeft geen eigen server: verzoeken gaan alleen naar wat je hieronder kiest.
+settings-ai-on-detail = Samenvattingen, vertalingen en bewerkingen door een model dat je zelf kiest. Nimbra heeft geen eigen server: verzoeken gaan alleen naar wat je kiest.
 settings-ai-missing-model = Kies hieronder een model. Tot die tijd blijft Schrijfhulp verborgen in je mail.
 settings-ai-missing-key = Voeg hieronder je API-sleutel toe. Tot die tijd blijft Schrijfhulp verborgen in je mail.
 settings-ai-missing-program = Het programma is niet geïnstalleerd waar Nimbra zoekt. Installeer het en meld je aan, of kies een andere aanbieder. Tot die tijd blijft Schrijfhulp verborgen in je mail.

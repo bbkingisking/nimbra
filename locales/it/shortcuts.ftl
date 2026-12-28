@@ -39,6 +39,7 @@ shortcuts-action-label = Aggiungi un’etichetta
 shortcuts-action-note = Aggiungi o modifica una nota
 shortcuts-action-trash = Sposta nel Cestino
 shortcuts-action-report-spam = Segnala come spam
+shortcuts-action-person = Mostra la cronologia con il mittente
 shortcuts-action-find-from = Trova la posta del mittente
 shortcuts-action-find-with = Trova tutta la posta con il mittente
 shortcuts-action-find-subject = Trova la posta con lo stesso oggetto

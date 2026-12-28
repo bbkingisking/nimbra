@@ -6,7 +6,7 @@
 //! and build a multi-line editor out of several of them.
 
 use std::ops::Range;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, ElementId, ElementInputHandler, Entity,
@@ -136,9 +136,12 @@ pub struct TextInput {
     /// Whether the field's suggestions are open, for a field that offers them
     /// (`set_expanded`): a screen reader then hears it as a combo box.
     expanded: Option<bool>,
-    /// Colours for the placeholder, the cursor and the selection.
+    /// Colours for the placeholder, the cursor and the selection, as they were given: see
+    /// `tones`.
     pub muted: Hsla,
     pub accent: Hsla,
+    /// They are the theme's of when the field was made: light then, or dark.
+    made_dark: Option<bool>,
     selected_range: Range<usize>,
     selection_reversed: bool,
     marked_range: Option<Range<usize>>,
@@ -151,6 +154,11 @@ pub struct TextInput {
     /// whole words from the word it picked (`drag_origin`), or after a triple-click all.
     drag_unit: DragUnit,
     drag_origin: Range<usize>,
+    /// Where the button went down, and the pointer since it left there (`dragged`).
+    pressed_at: Point<Pixels>,
+    dragged_to: Option<Point<Pixels>>,
+    /// The last step of a drag that scrolls the line (`drag_step`).
+    stepped: Option<Instant>,
     /// A password: drawn as dots, and never copied out.
     secret: bool,
     /// The cursor's blink: whether it shows now, which blink is current (a newer one ends
@@ -208,6 +216,11 @@ impl TextInput {
             expanded: None,
             muted,
             accent,
+            made_dark: {
+                let dark = crate::theme::shown_dark();
+                let t = crate::theme::Theme::of(dark);
+                ([t.faint, t.text3].contains(&muted) && accent == t.violet).then_some(dark)
+            },
             selected_range: 0..0,
             selection_reversed: false,
             marked_range: None,
@@ -217,6 +230,9 @@ impl TextInput {
             is_selecting: false,
             drag_unit: DragUnit::Character,
             drag_origin: 0..0,
+            pressed_at: Point::default(),
+            dragged_to: None,
+            stepped: None,
             secret: false,
             cursor_shown: true,
             blink_epoch: 0,
@@ -365,6 +381,26 @@ impl TextInput {
         let mut input = Self::new(cx, &hint(), muted, accent);
         input.hint = Some(hint);
         input
+    }
+
+    /// The placeholder's colour and the cursor's: a field that was there before the window
+    /// turned light or dark has those it would be made with now.
+    fn tones(&self) -> (Hsla, Hsla) {
+        use crate::theme::Theme;
+        let dark = crate::theme::shown_dark();
+        match self.made_dark {
+            Some(made) if made != dark => {
+                let now = Theme::of(dark);
+                let faint = self.muted == Theme::of(made).faint;
+                (if faint { now.faint } else { now.text3 }, now.violet)
+            }
+            _ => (self.muted, self.accent),
+        }
+    }
+
+    /// Follows Settings › Language from now on, as `translated`: the placeholder is `hint`.
+    pub fn set_hint(&mut self, hint: fn() -> SharedString) {
+        self.hint = Some(hint);
     }
 
     /// What a screen reader calls the field ("To", "Search"), a `t!` message. Without one it
@@ -618,11 +654,20 @@ impl TextInput {
         cx: &mut Context<Self>,
     ) {
         self.is_selecting = true;
+        self.pressed_at = event.position;
+        self.dragged_to = None;
+        self.stepped = None;
         // A double-click picks the word under the pointer, a triple-click everything, as
         // in a Mac's (and Windows') own fields. A password is one word: it is all picked.
         match event.click_count {
             2 if !self.secret => {
-                let word = self.word_under(event.position);
+                // Where the first click put the caret: the line may have moved since
+                // (`reveal_caret`).
+                let word = if self.selected_range.is_empty() {
+                    word_range_at(&self.content, self.cursor_offset())
+                } else {
+                    self.word_under(event.position)
+                };
                 self.drag_unit = DragUnit::Word;
                 self.drag_origin = word.clone();
                 self.set_selection(word, false, cx);
@@ -642,26 +687,112 @@ impl TextInput {
         }
     }
 
-    fn on_mouse_up(&mut self, _: &MouseUpEvent, _window: &mut Window, _: &mut Context<Self>) {
-        self.is_selecting = false;
+    fn on_mouse_up(&mut self, _: &MouseUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        if !std::mem::take(&mut self.is_selecting) {
+            return;
+        }
+        let clicked = self.dragged_to.take().is_none();
+        if clicked && self.drag_unit == DragUnit::Character && self.selected_range.is_empty() {
+            self.reveal_caret(cx);
+        }
     }
 
-    fn on_mouse_move(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
+    /// The pointer moved with the button held, over the field or out of it.
+    fn dragged(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
         if !self.is_selecting {
             return;
         }
+        // Let go where the field was not told.
+        if event.pressed_button != Some(MouseButton::Left) {
+            self.is_selecting = false;
+            self.dragged_to = None;
+            return;
+        }
+        // A click wavers a little: not a drag yet.
+        let gone = event.position - self.pressed_at;
+        if self.dragged_to.is_none() && gone.x.abs().max(gone.y.abs()) < DRAG_STARTS {
+            return;
+        }
+        self.dragged_to = Some(event.position);
+        self.select_to_pointer(event.position, cx);
+    }
+
+    /// Selects up to the pointer, by what the drag selects by. In a field of one line no
+    /// further than it shows: past its ends the line scrolls instead (`drag_step`).
+    fn select_to_pointer(&mut self, mut at: Point<Pixels>, cx: &mut Context<Self>) {
+        if let Some(bounds) = self.last_bounds.filter(|_| !self.multiline) {
+            at.x = at.x.clamp(bounds.left(), bounds.right());
+        }
         match self.drag_unit {
-            DragUnit::Character => {
-                self.select_to(self.index_for_mouse_position(event.position), cx)
-            }
+            DragUnit::Character => self.select_to(self.index_for_mouse_position(at), cx),
             // Grows by whole words from the one double-clicked, either way.
             DragUnit::Word => {
-                let word = self.word_under(event.position);
+                let word = self.word_under(at);
                 let (range, reversed) = word_drag(self.drag_origin.clone(), word);
                 self.set_selection(range, reversed, cx);
             }
             DragUnit::All => {}
         }
+    }
+
+    /// How far the line can be scrolled left.
+    fn max_scroll(&self) -> Pixels {
+        match (&self.last_layout, &self.last_bounds) {
+            (Some(line), Some(bounds)) if !self.content.is_empty() => {
+                (line.width - bounds.size.width + px(2.)).max(px(0.))
+            }
+            _ => px(0.),
+        }
+    }
+
+    /// How fast the line scrolls under the drag, in pixels a second (to the text's end is
+    /// positive): 0 away from the field's ends, or with no more text past the one it is at.
+    fn drag_speed(&self) -> f32 {
+        let (Some(at), Some(bounds)) = (self.dragged_to, self.last_bounds.as_ref()) else {
+            return 0.;
+        };
+        if !self.is_selecting || self.multiline || self.drag_unit == DragUnit::All {
+            return 0.;
+        }
+        let speed = edge_speed(at.x, bounds);
+        let more = if speed < 0. {
+            self.scroll_x > px(0.)
+        } else {
+            self.scroll_x < self.max_scroll()
+        };
+        if more { speed } else { 0. }
+    }
+
+    /// Scrolls the line for a drag held at an end of the field, or past it, for `dt`, and
+    /// selects what comes in.
+    fn drag_step(&mut self, dt: Duration, cx: &mut Context<Self>) {
+        let speed = self.drag_speed();
+        let Some(at) = self.dragged_to.filter(|_| speed != 0.) else {
+            return;
+        };
+        self.scroll_x = (self.scroll_x + px(speed * dt.min(MAX_DRAG_STEP).as_secs_f32()))
+            .clamp(px(0.), self.max_scroll());
+        self.select_to_pointer(at, cx);
+    }
+
+    /// After a click near an end of the field: some of the text past it comes in, so what
+    /// is around the caret can be read.
+    fn reveal_caret(&mut self, cx: &mut Context<Self>) {
+        let (Some(line), Some(bounds)) = (&self.last_layout, &self.last_bounds) else {
+            return;
+        };
+        if self.multiline || self.content.is_empty() {
+            return;
+        }
+        let caret = line.x_for_index(self.shown_offset(self.cursor_offset()));
+        let width = bounds.size.width;
+        let room = (bounds.size.height * REVEALED).min(width / 3.);
+        self.scroll_x = self
+            .scroll_x
+            .max(caret - width + room)
+            .min(caret - room)
+            .clamp(px(0.), self.max_scroll());
+        cx.notify();
     }
 
     fn show_character_palette(
@@ -729,12 +860,6 @@ impl TextInput {
         else {
             return 0;
         };
-        if position.y < bounds.top() {
-            return 0;
-        }
-        if position.y > bounds.bottom() {
-            return self.content.len();
-        }
         self.text_offset(line.closest_index_for_x(position.x - bounds.left() + self.scroll_x))
     }
 
@@ -1090,7 +1215,7 @@ impl WrapElement {
                 input
                     .hint
                     .map_or_else(|| input.placeholder.clone(), |hint| hint()),
-                input.muted,
+                input.tones().0,
             )
         } else {
             (input.content.clone(), style.color)
@@ -1170,7 +1295,7 @@ impl Element for WrapElement {
         let (disabled, shown, accent, empty) = (
             input.disabled,
             input.cursor_shown,
-            input.accent,
+            input.tones().1,
             input.content.is_empty(),
         );
         let (selected, cursor) = (input.selected_range.clone(), input.cursor_offset());
@@ -1231,6 +1356,9 @@ impl Element for WrapElement {
             input.line_h = line_h;
             input.last_bounds = Some(bounds);
         });
+        if !disabled {
+            follow_drag(&self.input, window, cx);
+        }
     }
 }
 
@@ -1292,7 +1420,7 @@ impl Element for TextElement {
                 input
                     .hint
                     .map_or_else(|| input.placeholder.clone(), |hint| hint()),
-                input.muted,
+                input.tones().0,
             )
         } else {
             (content, style.color)
@@ -1340,7 +1468,7 @@ impl Element for TextElement {
                             size(px(2.), h),
                         )
                     },
-                    input.accent,
+                    input.tones().1,
                 )),
             )
         } else {
@@ -1350,7 +1478,7 @@ impl Element for TextElement {
                         point(left + line.x_for_index(selected_range.start), bounds.top()),
                         point(left + line.x_for_index(selected_range.end), bounds.bottom()),
                     ),
-                    input.accent.opacity(0.25),
+                    input.tones().1.opacity(0.25),
                 )),
                 None,
             )
@@ -1414,6 +1542,9 @@ impl Element for TextElement {
             input.last_bounds = Some(bounds);
             input.scroll_x = scroll_x;
         });
+        if !disabled {
+            follow_drag(&self.input, window, cx);
+        }
     }
 }
 
@@ -1503,7 +1634,6 @@ impl Render for TextInput {
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
-            .on_mouse_move(cx.listener(Self::on_mouse_move))
             .on_action(cx.listener(Self::enter))
             .on_action(cx.listener(Self::submit))
             .on_action(cx.listener(Self::up))
@@ -1540,6 +1670,57 @@ fn extend(range: Range<usize>, reversed: bool, offset: usize) -> (Range<usize>, 
         (offset..anchor, true)
     } else {
         (anchor..offset, false)
+    }
+}
+
+/// How far the pointer goes with the button held before it drags.
+const DRAG_STARTS: Pixels = px(3.);
+/// The longest step a drag scrolls at once: a slow frame doesn't make the text jump.
+const MAX_DRAG_STEP: Duration = Duration::from_millis(50);
+/// How much text a click near an end brings in (`reveal_caret`), in heights of the line.
+const REVEALED: f32 = 1.5;
+
+/// How fast a line scrolls with a drag at `x` in a field at `bounds`, in pixels a second:
+/// from half its height inside an end, faster the further past it, and 0 between them.
+fn edge_speed(x: Pixels, bounds: &Bounds<Pixels>) -> f32 {
+    let height = bounds.size.height;
+    // Never more than a third of a narrow field at either end: the middle holds still.
+    let zone = (height * 0.5).min(bounds.size.width / 3.);
+    let before = f32::from(bounds.left() + zone - x).max(0.);
+    let after = f32::from(x - bounds.right() + zone).max(0.);
+    let fastest = f32::from(height) * 40.;
+    ((after - before) * 10.).clamp(-fastest, fastest)
+}
+
+/// Tells the field where a drag goes, out of it too, and scrolls its line on a frame at a
+/// time while the drag is held at an end.
+fn follow_drag(input: &Entity<TextInput>, window: &mut Window, cx: &mut App) {
+    let field = input.downgrade();
+    window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+        if phase.bubble() {
+            field.update(cx, |input, cx| input.dragged(event, cx)).ok();
+        }
+    });
+    let scrolls = input.update(cx, |input, _| {
+        let scrolls = input.drag_speed() != 0.;
+        if !scrolls {
+            input.stepped = None;
+        }
+        scrolls
+    });
+    if scrolls {
+        let field = input.downgrade();
+        window.on_next_frame(move |_, cx| {
+            field
+                .update(cx, |input, cx| {
+                    let now = Instant::now();
+                    let last = input.stepped.replace(now).unwrap_or(now);
+                    input.drag_step(now - last, cx);
+                    // The first step only starts the clock.
+                    cx.notify();
+                })
+                .ok();
+        });
     }
 }
 
@@ -2339,6 +2520,117 @@ mod tests {
             input.character_index_for_point(inside, window, cx)
         });
         assert_eq!(cleared_after_paint, None);
+    }
+
+    /// A field in the middle of its window, 200 wide, with more text than it shows.
+    struct Narrow(Entity<TextInput>);
+
+    impl Render for Narrow {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .p(px(100.))
+                .child(div().w(px(200.)).child(self.0.clone()))
+        }
+    }
+
+    const LONG: &str = "one two three four five six seven eight nine ten eleven twelve \
+                        thirteen fourteen fifteen sixteen seventeen eighteen nineteen";
+
+    fn narrow(
+        app: &mut gpui::TestAppContext,
+    ) -> (
+        Entity<TextInput>,
+        Bounds<Pixels>,
+        &mut gpui::VisualTestContext,
+    ) {
+        let (view, cx) = app.add_window_view(|_, cx| {
+            let grey = gpui::hsla(0., 0., 0.5, 1.);
+            Narrow(cx.new(|cx| {
+                let mut input = TextInput::new(cx, "Search", grey, grey);
+                input.set(LONG.into(), 0, cx);
+                input
+            }))
+        });
+        cx.run_until_parked();
+        let input = view.read_with(cx, |view, _| view.0.clone());
+        let bounds = input.read_with(cx, |i, _| i.last_bounds).expect("drawn");
+        (input, bounds, cx)
+    }
+
+    #[test]
+    fn a_drag_held_past_an_end_scrolls_the_line_and_selects_what_comes_in() {
+        let mut app = gpui::TestAppContext::single();
+        let (input, bounds, cx) = narrow(&mut app);
+        let none = gpui::Modifiers::none();
+        let now = |cx: &mut gpui::VisualTestContext| {
+            input.read_with(cx, |i, _| (i.selected_range.clone(), i.scroll_x))
+        };
+        let hold = |cx: &mut gpui::VisualTestContext| {
+            for _ in 0..400 {
+                input.update(cx, |i, cx| i.drag_step(MAX_DRAG_STEP, cx));
+                cx.run_until_parked();
+            }
+        };
+        cx.simulate_mouse_down(bounds.center(), MouseButton::Left, none);
+        let from = now(cx).0.start;
+        assert!(from > 0);
+        // Out of the field, and a little below it.
+        let past = point(bounds.right() + px(40.), bounds.bottom() + px(30.));
+        cx.simulate_mouse_move(past, MouseButton::Left, none);
+        let (selected, _) = now(cx);
+        assert_eq!(selected.start, from);
+        assert!(
+            from < selected.end && selected.end < LONG.len(),
+            "{selected:?}"
+        );
+        hold(cx);
+        assert_eq!(now(cx).0, from..LONG.len());
+        assert!(now(cx).1 > px(0.));
+        assert_eq!(input.read_with(cx, |i, _| i.drag_speed()), 0., "the end");
+        // Back past the other end, to the start.
+        let before = point(bounds.left() - px(40.), bounds.top());
+        cx.simulate_mouse_move(before, MouseButton::Left, none);
+        hold(cx);
+        assert_eq!(now(cx), (0..from, px(0.)));
+        // Let go out of the field: moving on selects nothing more.
+        cx.simulate_mouse_up(before, MouseButton::Left, none);
+        cx.simulate_mouse_move(bounds.center(), None, none);
+        assert_eq!(now(cx).0, 0..from);
+    }
+
+    #[test]
+    fn a_click_near_an_end_brings_in_the_text_past_it() {
+        let mut app = gpui::TestAppContext::single();
+        let (input, bounds, cx) = narrow(&mut app);
+        let none = gpui::Modifiers::none();
+        let scroll = |cx: &mut gpui::VisualTestContext| input.read_with(cx, |i, _| i.scroll_x);
+        cx.simulate_click(bounds.center(), none);
+        assert_eq!(scroll(cx), px(0.), "in the middle it holds still");
+        let edge = point(bounds.right() - px(2.), bounds.center().y);
+        cx.simulate_mouse_down(edge, MouseButton::Left, none);
+        // A click wavers.
+        cx.simulate_mouse_move(edge + point(px(1.), px(1.)), MouseButton::Left, none);
+        cx.simulate_mouse_up(edge, MouseButton::Left, none);
+        let shown = scroll(cx);
+        assert!(shown > px(10.), "{shown:?}");
+        // A second click there picks the word of the first one, not what moved under it.
+        let at = input.read_with(cx, |i, _| i.cursor_offset());
+        cx.simulate_event(MouseDownEvent {
+            position: edge,
+            modifiers: none,
+            button: MouseButton::Left,
+            click_count: 2,
+            first_mouse: false,
+        });
+        let picked = input.read_with(cx, |i, _| i.selected_range.clone());
+        assert_eq!(picked, word_range_at(LONG, at));
+        cx.simulate_mouse_up(edge, MouseButton::Left, none);
+        // And back at the start.
+        let start = point(bounds.left() + px(1.), bounds.center().y);
+        for _ in 0..40 {
+            cx.simulate_click(start, none);
+        }
+        assert_eq!(scroll(cx), px(0.));
     }
 
     /// A focused field blinks its cursor while its window is in front, and stops (no timer

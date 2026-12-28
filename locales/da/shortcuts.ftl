@@ -39,6 +39,7 @@ shortcuts-action-label = Tilføj en etiket
 shortcuts-action-note = Tilføj eller rediger en note
 shortcuts-action-trash = Flyt til papirkurv
 shortcuts-action-report-spam = Rapportér spam
+shortcuts-action-person = Vis historik med afsenderen
 shortcuts-action-find-from = Find mail fra afsenderen
 shortcuts-action-find-with = Find al mail med afsenderen
 shortcuts-action-find-subject = Find mail med samme emne

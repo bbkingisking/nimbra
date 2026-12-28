@@ -534,7 +534,7 @@ impl Nimbra {
         let label = |when: chrono::DateTime<chrono::Local>| {
             crate::when::local(when, crate::when::WEEKDAY_DAY_TIME)
         };
-        nimbra_core::snooze::menu_times(chrono::Local::now())
+        nimbra_core::snooze::menu_times(super::composer::now_local())
             .into_iter()
             .map(|(kind, when)| {
                 let (icon, name) = match kind {
@@ -578,10 +578,17 @@ impl Nimbra {
         }
         self.put_snoozes(&targets, choice.until_ms, choice.no_reply);
         self.watch_schedule(cx);
+        // As a sentence says it ("today at 7:29 PM"), not as the menu does.
+        let when = chrono::TimeZone::timestamp_millis_opt(&chrono::Local, choice.until_ms)
+            .single()
+            .map_or_else(
+                || choice.hint.clone(),
+                |until| crate::when::soon(until, super::composer::now_local()),
+            );
         let said = if choice.no_reply {
-            t!("actions-snoozed-reminder", when = &choice.hint).to_string()
+            t!("actions-snoozed-reminder", when = when).to_string()
         } else {
-            t!("actions-snoozed-until", when = &choice.hint).to_string()
+            t!("actions-snoozed-until", when = when).to_string()
         };
         if inbox_like(self.mailbox) || self.in_screener() {
             // Non-destructive snooze: only archive the primary copy so secondary accounts
@@ -960,7 +967,7 @@ impl Nimbra {
         let mut due = due_to_wake(
             &self.snoozed,
             &keeper,
-            chrono::Utc::now().timestamp_millis(),
+            super::composer::now_ms(),
             &self.waking,
             &self.wake_failures,
             std::time::Instant::now(),
@@ -2911,7 +2918,7 @@ pub(super) fn snooze_time(until_ms: i64) -> SharedString {
         return SharedString::default();
     };
     let when = when.with_timezone(&chrono::Local);
-    let soon = when - chrono::Local::now() < chrono::Duration::days(6);
+    let soon = when - super::composer::now_local() < chrono::Duration::days(6);
     crate::when::local(
         when,
         if soon {
@@ -2925,6 +2932,7 @@ pub(super) fn snooze_time(until_ms: i64) -> SharedString {
 
 /// A snoozed thread's chip: a clock (a bell for a reminder) and when it comes back, in amber.
 pub(super) fn snooze_chip(t: &Theme, name: &'static str, when: SharedString) -> Div {
+    let (fill, words) = t.snooze();
     div()
         .flex()
         .flex_none()
@@ -2933,9 +2941,9 @@ pub(super) fn snooze_chip(t: &Theme, name: &'static str, when: SharedString) -> 
         .px(dp(6.))
         .h(dp(18.))
         .rounded(dp(5.))
-        .bg(t.amber.opacity(0.14))
-        .child(icon(name, 11., t.amber))
-        .child(mono(when, t.amber))
+        .bg(fill)
+        .child(icon(name, 11., words))
+        .child(mono(when, words))
 }
 
 /// The snooze of the thread with this id in `account`, if one is kept here: its chip's icon
@@ -2964,7 +2972,7 @@ pub(super) fn snooze_day(until_ms: i64) -> SharedString {
         return SharedString::default();
     };
     let when = when.with_timezone(&chrono::Local);
-    let today = when.date_naive() == chrono::Local::now().date_naive();
+    let today = when.date_naive() == super::composer::now_local().date_naive();
     crate::when::local(
         when,
         if today {

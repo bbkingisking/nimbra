@@ -21,7 +21,7 @@ ai-source-local = Tässä { -device }
 
 settings-tab-ai = Tekoäly
 settings-ai-on = Kirjoitusapu
-settings-ai-on-detail = Tiivistelmiä, käännöksiä ja muokkauksia valitsemaltasi mallilta. Nimbralla ei ole omaa palvelinta: pyynnöt menevät vain sinne, minkä valitset alla.
+settings-ai-on-detail = Tiivistelmiä, käännöksiä ja muokkauksia valitsemaltasi mallilta. Nimbralla ei ole omaa palvelinta: pyynnöt menevät vain sinne, minkä valitset.
 settings-ai-missing-model = Valitse malli alta. Siihen asti Kirjoitusapu pysyy piilossa sähköpostissasi.
 settings-ai-missing-key = Lisää API-avaimesi alle. Siihen asti Kirjoitusapu pysyy piilossa sähköpostissasi.
 settings-ai-missing-program = Ohjelmaa ei ole asennettu sinne, mistä Nimbra sitä etsii. Asenna se ja kirjaudu sisään tai valitse toinen palveluntarjoaja. Siihen asti Kirjoitusapu pysyy piilossa sähköpostissasi.

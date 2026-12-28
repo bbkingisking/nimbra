@@ -19,7 +19,7 @@ ai-source-local = Pe acest { -device }
 
 settings-tab-ai = AI
 settings-ai-on = Ajutor la scriere
-settings-ai-on-detail = Rezumate, traduceri și modificări de la un model ales de dumneavoastră. Nimbra nu are un server propriu: cererile merg doar unde alegeți mai jos.
+settings-ai-on-detail = Rezumate, traduceri și modificări de la un model ales de dumneavoastră. Nimbra nu are un server propriu: cererile merg doar unde alegeți.
 settings-ai-missing-model = Alegeți un model mai jos. Până atunci, Ajutorul la scriere rămâne ascuns în e-mailurile dvs.
 settings-ai-missing-key = Adăugați cheia API mai jos. Până atunci, Ajutorul la scriere rămâne ascuns în e-mailurile dvs.
 settings-ai-missing-program = Programul nu este instalat unde îl caută Nimbra. Instalați-l și conectați-vă sau alegeți alt furnizor. Până atunci, Ajutorul la scriere rămâne ascuns în e-mailurile dvs.

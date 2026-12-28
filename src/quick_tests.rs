@@ -953,14 +953,17 @@ fn of_two_folders_shown_alike_the_one_by_that_whole_name_is_taken() {
 #[test]
 fn the_key_of_a_space_is_not_free_for_a_quick_action() {
     let mut app = gpui::TestAppContext::single();
-    let (_one, _, nimbra, cx, work, _) = spaces_tests::launched_in_spaces(&mut app);
+    let (_one, _, nimbra, cx, work, home) = spaces_tests::launched_in_spaces(&mut app);
     let key = spaces::space_keys()[0];
     let taken = |key: &str| {
         let now = crate::shortcuts::current();
         crate::shortcuts::taken_in_mail(&now, key, &crate::fixed_in_mail())
     };
     assert!(matches!(taken(key), crate::shortcuts::Taken::Fixed(_)));
-    nimbra.update(cx, |n, cx| n.delete_space(&work, cx));
+    nimbra.update(cx, |n, cx| {
+        n.delete_space(&work, cx);
+        n.delete_space(&home, cx);
+    });
     cx.run_until_parked();
     assert!(matches!(taken(key), crate::shortcuts::Taken::Free));
 }

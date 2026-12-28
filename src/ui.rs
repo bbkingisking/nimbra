@@ -1142,8 +1142,7 @@ pub fn tip(
     label: impl Into<SharedString>,
     key: impl Into<SharedString>,
 ) -> impl Fn(&mut gpui::Window, &mut gpui::App) -> gpui::AnyView + 'static {
-    let (label, key) = (label.into(), key.into());
-    move |window, cx| crate::tooltip::build(dark, label.clone(), key.clone(), window, cx)
+    crate::tooltip::label(dark, label.into(), key.into())
 }
 
 // ------------------------------------------------------------------ loading line
@@ -1478,12 +1477,10 @@ fn callout_as(
 /// ("saving the sign-in to the system keychain: …"). Text that already does, or a script
 /// without capitals, is left as it is.
 pub fn sentence(text: SharedString) -> SharedString {
-    let mut chars = text.chars();
-    match chars.next() {
-        Some(first) if first.is_lowercase() => {
-            first.to_uppercase().chain(chars).collect::<String>().into()
-        }
-        _ => text,
+    if text.starts_with(char::is_lowercase) {
+        crate::i18n::capitalized(&text).into()
+    } else {
+        text
     }
 }
 

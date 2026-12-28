@@ -19,7 +19,7 @@ ai-source-local = 在這部{ -device }上
 
 settings-tab-ai = AI
 settings-ai-on = 寫作輔助
-settings-ai-on-detail = 由你選擇的模型進行摘要、翻譯和編輯。Nimbra 沒有自己的伺服器：要求只會傳送到你在下方選擇的地方。
+settings-ai-on-detail = 由你選擇的模型進行摘要、翻譯和編輯。Nimbra 沒有自己的伺服器：要求只會傳送到你選擇的地方。
 settings-ai-missing-model = 請在下方選擇一個模型。在此之前，寫作輔助不會出現在你的郵件中。
 settings-ai-missing-key = 請在下方新增你的 API 金鑰。在此之前，寫作輔助不會出現在你的郵件中。
 settings-ai-missing-program = 程式沒有安裝在 Nimbra 尋找的位置。請安裝並登入，或選擇其他提供者。在此之前，寫作輔助不會出現在你的郵件中。

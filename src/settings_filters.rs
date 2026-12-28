@@ -915,9 +915,14 @@ impl SettingsWindow {
             t,
             &t!("settings-filter-attachment"),
             "",
-            self.edit_switch(t, "filter-attachment", attachment, cx, |e| {
-                e.attachment = !e.attachment
-            }),
+            self.edit_switch(
+                t,
+                "filter-attachment",
+                t!("settings-filter-attachment"),
+                attachment,
+                cx,
+                |e| e.attachment = !e.attachment,
+            ),
         ));
         out.push(group(t, Some(&t!("settings-filter-matches")), rows));
         let counted = match count {
@@ -948,22 +953,41 @@ impl SettingsWindow {
                 t,
                 &t!("settings-filter-archive"),
                 "",
-                self.edit_switch(t, "filter-archive", archive && !trash, cx, |e| {
-                    e.archive = !e.archive
-                }),
+                self.edit_switch(
+                    t,
+                    "filter-archive",
+                    t!("settings-filter-archive"),
+                    archive && !trash,
+                    cx,
+                    |e| e.archive = !e.archive,
+                ),
             ));
         }
         rows.push(row(
             t,
             &t!("settings-filter-read"),
             "",
-            self.edit_switch(t, "filter-read", read, cx, |e| e.read = !e.read),
+            self.edit_switch(
+                t,
+                "filter-read",
+                t!("settings-filter-read"),
+                read,
+                cx,
+                |e| e.read = !e.read,
+            ),
         ));
         rows.push(row(
             t,
             &t!("settings-filter-star"),
             "",
-            self.edit_switch(t, "filter-star", star, cx, |e| e.star = !e.star),
+            self.edit_switch(
+                t,
+                "filter-star",
+                t!("settings-filter-star"),
+                star,
+                cx,
+                |e| e.star = !e.star,
+            ),
         ));
         let place_label = if folders {
             t!("settings-filter-move")
@@ -987,6 +1011,7 @@ impl SettingsWindow {
                 },
                 above: pick.above.iter().filter_map(|a| at(*a)).collect(),
                 parent: pick.parent,
+                heading: false,
             });
         }
         // One picker per label picked, and one more to add another (a folder: one only),
@@ -1054,7 +1079,14 @@ impl SettingsWindow {
             t,
             &t!("settings-filter-trash"),
             "",
-            self.edit_switch(t, "filter-trash", trash, cx, |e| e.trash = !e.trash),
+            self.edit_switch(
+                t,
+                "filter-trash",
+                t!("settings-filter-trash"),
+                trash,
+                cx,
+                |e| e.trash = !e.trash,
+            ),
         ));
         out.push(group(t, Some(&t!("settings-filter-do")), rows));
 
@@ -1072,7 +1104,9 @@ impl SettingsWindow {
                 t,
                 &also_label,
                 "",
-                self.edit_switch(t, "filter-also", also, cx, |e| e.also = !e.also),
+                self.edit_switch(t, "filter-also", also_label.clone(), also, cx, |e| {
+                    e.also = !e.also
+                }),
             )],
         ));
         let save_label = if new {
@@ -1105,16 +1139,19 @@ impl SettingsWindow {
         out
     }
 
-    /// A switch on the filter's page, flipping part of what is being edited.
+    /// A switch on the filter's page, named as its row for a screen reader, flipping part of
+    /// what is being edited.
     fn edit_switch(
         &self,
         t: &Theme,
         id: &'static str,
+        name: SharedString,
         on: bool,
         cx: &mut Context<Self>,
         flip: fn(&mut Edit),
     ) -> Stateful<Div> {
         switch(t, id, on)
+            .aria_label(name)
             .stop(self.stops.get(id, cx).tab_stop(true).round(10.5), t)
             .on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(edit) = &mut this.filters.edit {
@@ -1212,7 +1249,10 @@ fn refusal(error: &str, long: bool) -> SharedString {
 /// What a filter does, in a line ("Skip the inbox, mark as read, label Deliveries"), and
 /// whether its label or folder is gone.
 pub(in crate::app) fn does_line(filter: &Filter, labels: &[mail::Label]) -> (String, bool) {
-    let name = |id: &str| labels.iter().find(|l| l.id == id).map(|l| l.name.clone());
+    let name = |id: &str| {
+        let label = labels.iter().find(|l| l.id == id)?;
+        Some(crate::keyboard::label_said(&label.name).into_owned())
+    };
     let mut parts: Vec<String> = Vec::new();
     let mut gone = false;
     if filter.trash {
@@ -1241,12 +1281,7 @@ pub(in crate::app) fn does_line(filter: &Filter, labels: &[mail::Label]) -> (Str
     }
     let line = parts.join(", ");
     // Its first word starts the line.
-    let mut chars = line.chars();
-    let line = chars
-        .next()
-        .map(|c| c.to_uppercase().chain(chars).collect())
-        .unwrap_or_default();
-    (line, gone)
+    (crate::i18n::capitalized(&line), gone)
 }
 
 #[cfg(test)]

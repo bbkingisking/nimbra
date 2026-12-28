@@ -49,6 +49,7 @@ app-view-trash = Lixeira
 app-view-search = Busca
 # A label whose name is not known yet.
 app-view-label = Marcador
+app-view-blocked = Bloqueados
 
 ## Search fields.
 
@@ -225,7 +226,7 @@ app-contacts-count = { $n ->
 ## Settings › Privacy, the hint under “Keep mail on this { -device } for”: how far the mail kept is filled in.
 
 # { $date } is a month and year ("March 2025").
-app-kept-through = Guardados até { $date }
+app-kept-through = Guardados desde { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
         [one] Contando e-mails: { $count } conversa até agora
@@ -263,13 +264,14 @@ app-loading-slow = O servidor de e-mail está demorando para responder: uma caix
 app-loading-rate-limited = O serviço de e-mail pediu ao Nimbra para ir mais devagar por um momento. Ele continua tentando sozinho; você não precisa fazer nada.
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = Sincronização pausada para { $account }: limite do serviço de e-mail atingido
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = Limite do serviço de e-mail atingido: { $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = Tentando de novo em { $time }
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = Tentando de novo…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = Sincronização pausada
 app-cooldown-body = { $account } atingiu o limite do seu serviço de e-mail. O Nimbra tenta de novo sozinho em { $time }.
 

@@ -49,6 +49,7 @@ app-view-trash = Coș de gunoi
 app-view-search = Căutare
 # A label whose name is not known yet.
 app-view-label = Etichetă
+app-view-blocked = Blocați
 
 ## Search fields.
 
@@ -231,7 +232,7 @@ app-contacts-count = { $n ->
 ## Settings › Privacy, the hint under “Keep mail on this { -device } for”: how far the mail kept is filled in.
 
 # { $date } is a month and year ("March 2025").
-app-kept-through = Păstrate până în { $date }
+app-kept-through = Păstrate din { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
         [one] Se numără e-mailurile: { $count } conversație până acum
@@ -272,13 +273,14 @@ app-loading-slow = Serverul de e-mail răspunde greu: o căsuță mare poate dur
 app-loading-rate-limited = Serviciul de e-mail a cerut o scurtă pauză. Nimbra reîncearcă singură; nu trebuie să faceți nimic.
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = Sincronizare întreruptă pentru { $account }: limita serviciului de e-mail a fost atinsă
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = Limita serviciului de e-mail a fost atinsă: { $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = Reîncercare în { $time }
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = Se reîncearcă…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = Sincronizare întreruptă
 app-cooldown-body = { $account } a atins limita serviciului său de e-mail. Nimbra reîncearcă singură în { $time }.
 

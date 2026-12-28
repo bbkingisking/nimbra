@@ -19,7 +19,7 @@ ai-source-local = Bu { -device } üzerinde
 
 settings-tab-ai = Yapay Zekâ
 settings-ai-on = Yazma yardımı
-settings-ai-on-detail = Seçtiğiniz bir modelden özetler, çeviriler ve düzenlemeler. Nimbra’nın kendi sunucusu yoktur: istekler yalnızca aşağıda seçtiğiniz yere gider.
+settings-ai-on-detail = Seçtiğiniz bir modelden özetler, çeviriler ve düzenlemeler. Nimbra’nın kendi sunucusu yoktur: istekler yalnızca seçtiğiniz yere gider.
 settings-ai-missing-model = Aşağıdan bir model seçin. O zamana kadar Yazma yardımı postalarınızda gizli kalır.
 settings-ai-missing-key = API anahtarınızı aşağıya ekleyin. O zamana kadar Yazma yardımı postalarınızda gizli kalır.
 settings-ai-missing-program = Program, Nimbra’nın baktığı yerde kurulu değil. Kurup oturum açın ya da başka bir sağlayıcı seçin. O zamana kadar Yazma yardımı postalarınızda gizli kalır.

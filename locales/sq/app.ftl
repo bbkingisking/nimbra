@@ -49,6 +49,7 @@ app-view-trash = Koshi
 app-view-search = Kërkim
 # A label whose name is not known yet.
 app-view-label = Etiketë
+app-view-blocked = Të bllokuarat
 
 ## Search fields.
 
@@ -225,7 +226,7 @@ app-contacts-count = { $n ->
 ## Settings › Privacy, the hint under “Keep mail on this { -device } for”: how far the mail kept is filled in.
 
 # { $date } is a month and year ("March 2025").
-app-kept-through = E ruajtur deri në { $date }
+app-kept-through = Posta më e vjetër: { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
         [one] Po numërohet posta: { $count } bisedë deri tani
@@ -266,13 +267,14 @@ app-loading-slow = Serveri i postës po vonon të përgjigjet: një kuti e madhe
 app-loading-rate-limited = Shërbimi i postës i kërkoi Nimbra-s të ngadalësojë për një çast. Vazhdon të provojë vetë; nuk ju duhet të bëni asgjë.
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = Sinkronizimi i { $account } u pezullua: u arrit kufiri i shërbimit të postës
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = U arrit kufiri i shërbimit të postës: { $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = Riprovim pas { $time }
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = Po riprovohet…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = Sinkronizimi u pezullua
 app-cooldown-body = { $account } arriti kufirin e shërbimit të vet të postës. Nimbra riprovon vetë pas { $time }.
 

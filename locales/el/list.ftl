@@ -158,7 +158,7 @@ list-row-invite-a11y = Πρόσκληση
 list-row-attachments-a11y = Συνημμένα
 list-row-note-a11y = Σημείωση: { $note }
 list-loading-a11y = Φόρτωση αλληλογραφίας
-list-loading-more-a11y = Φόρτωση περισσότερων συνομιλιών
+list-loading-more-a11y = Φόρτωση περισσότερων συζητήσεων
 
 list-duplicate-also-in = Επίσης σε { $accounts }
 

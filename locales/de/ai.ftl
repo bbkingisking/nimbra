@@ -19,7 +19,7 @@ ai-source-local = Auf diesem { -device }
 
 settings-tab-ai = KI
 settings-ai-on = Schreibhilfe
-settings-ai-on-detail = Zusammenfassungen, Übersetzungen und Überarbeitungen von einem Modell deiner Wahl. Nimbra hat keinen eigenen Server: Anfragen gehen nur dorthin, wo du es unten festlegst.
+settings-ai-on-detail = Zusammenfassungen, Übersetzungen und Überarbeitungen von einem Modell deiner Wahl. Nimbra hat keinen eigenen Server: Anfragen gehen nur dorthin, wo du es festlegst.
 settings-ai-missing-model = Wähle unten ein Modell. Bis dahin bleibt die Schreibhilfe in deinen E-Mails ausgeblendet.
 settings-ai-missing-key = Füge unten deinen API-Schlüssel hinzu. Bis dahin bleibt die Schreibhilfe in deinen E-Mails ausgeblendet.
 settings-ai-missing-program = Das Programm ist nicht dort installiert, wo Nimbra sucht. Installiere es und melde dich an, oder wähle einen anderen Anbieter. Bis dahin bleibt die Schreibhilfe in deinen E-Mails ausgeblendet.

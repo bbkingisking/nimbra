@@ -39,6 +39,7 @@ shortcuts-action-label = Shto një etiketë
 shortcuts-action-note = Shto ose ndrysho një shënim
 shortcuts-action-trash = Hidh në kosh
 shortcuts-action-report-spam = Raporto si spam
+shortcuts-action-person = Shfaq historikun me dërguesin
 shortcuts-action-find-from = Gjej postën nga dërguesi
 shortcuts-action-find-with = Gjej gjithë postën me dërguesin
 shortcuts-action-find-subject = Gjej postën me të njëjtin subjekt

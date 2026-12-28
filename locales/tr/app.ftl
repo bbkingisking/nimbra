@@ -49,6 +49,7 @@ app-view-trash = Çöp Kutusu
 app-view-search = Arama
 # A label whose name is not known yet.
 app-view-label = Etiket
+app-view-blocked = Engellenenler
 
 ## Search fields.
 
@@ -80,7 +81,7 @@ app-delete-forever-body = Sunucudan kalıcı olarak silinirler. Bu işlem geri a
 app-delete-forever = Kalıcı olarak sil
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = { $name } uygulamasına izin verilsin mi?
-app-allow-assistant-body = { $name }, Nimbra’nın asistan araçlarını kullanmak istiyor. Yalnızca Ayarlar › Asistanlar MCP bölümünde açtığınız hesaplara erişebilir ve bir şey gönderilmeden önce Nimbra size sorar. Okuduğu postalar o asistanın sağlayıcısına gider.
+app-allow-assistant-body = { $name }, Nimbra’nın asistan araçlarını kullanmak istiyor. Yalnızca Ayarlar › MCP asistanları bölümünde açtığınız hesaplara erişebilir ve bir şey gönderilmeden önce Nimbra size sorar. Okuduğu postalar o asistanın sağlayıcısına gider.
 app-allow-assistant = İzin ver
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = { $name } adına gönderilsin mi?
@@ -263,13 +264,14 @@ app-loading-slow = Posta sunucusunun yanıtı biraz zaman alıyor: büyük bir p
 app-loading-rate-limited = Posta hizmeti, Nimbra’dan bir süre yavaşlamasını istedi. Kendiliğinden denemeye devam eder; sizin bir şey yapmanız gerekmez.
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = { $account } için eşitleme duraklatıldı: posta hizmetinin sınırına ulaşıldı
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = Posta hizmetinin sınırına ulaşıldı: { $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = { $time } sonra yeniden denenecek
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = Yeniden deneniyor…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = Eşitleme duraklatıldı
 app-cooldown-body = { $account } posta hizmetinin sınırına ulaştı. Nimbra { $time } sonra kendiliğinden yeniden dener.
 

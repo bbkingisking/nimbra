@@ -19,7 +19,7 @@ ai-source-local = この{ -device }上
 
 settings-tab-ai = AI
 settings-ai-on = 文章作成サポート
-settings-ai-on-detail = 選んだモデルによる要約、翻訳、編集。Nimbraは独自のサーバーを持たず、リクエストは下で選んだ送信先にだけ送られます。
+settings-ai-on-detail = 選んだモデルによる要約、翻訳、編集。Nimbraは独自のサーバーを持たず、リクエストは選んだ送信先にだけ送られます。
 settings-ai-missing-model = 下でモデルを選んでください。それまでは、メールに文章作成サポートは表示されません。
 settings-ai-missing-key = 下で API キーを追加してください。それまでは、メールに文章作成サポートは表示されません。
 settings-ai-missing-program = Nimbra が探す場所にプログラムがインストールされていません。インストールしてサインインするか、別のプロバイダを選んでください。それまでは、メールに文章作成サポートは表示されません。

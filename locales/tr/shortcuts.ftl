@@ -39,6 +39,7 @@ shortcuts-action-label = Etiket ekle
 shortcuts-action-note = Not ekle veya düzenle
 shortcuts-action-trash = Çöp kutusuna taşı
 shortcuts-action-report-spam = Spam bildir
+shortcuts-action-person = Gönderenle geçmişi göster
 shortcuts-action-find-from = Gönderenin postalarını bul
 shortcuts-action-find-with = Gönderenle tüm postaları bul
 shortcuts-action-find-subject = Aynı konudaki postaları bul

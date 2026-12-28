@@ -39,6 +39,7 @@ shortcuts-action-label = ラベルを追加
 shortcuts-action-note = メモを追加・編集
 shortcuts-action-trash = ゴミ箱に入れる
 shortcuts-action-report-spam = 迷惑メールとして報告
+shortcuts-action-person = 送信者とのやり取りを表示
 shortcuts-action-find-from = 送信者からのメールを検索
 shortcuts-action-find-with = 送信者とのすべてのメールを検索
 shortcuts-action-find-subject = 同じ件名のメールを検索

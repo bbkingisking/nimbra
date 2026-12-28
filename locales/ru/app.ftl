@@ -49,6 +49,7 @@ app-view-trash = Корзина
 app-view-search = Поиск
 # A label whose name is not known yet.
 app-view-label = Ярлык
+app-view-blocked = Заблокированные
 
 ## Search fields.
 
@@ -285,13 +286,14 @@ app-loading-slow = Почтовый сервер долго отвечает: б
 app-loading-rate-limited = Почтовый сервис попросил Nimbra ненадолго притормозить. Попытки продолжаются сами, от вас ничего не требуется.
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = Синхронизация { $account } приостановлена: достигнут лимит почтового сервиса
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = Достигнут лимит почтового сервиса: { $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = Повтор через { $time }
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = Повторная попытка…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = Синхронизация приостановлена
 app-cooldown-body = { $account } достиг лимита своего почтового сервиса. Nimbra сама повторит попытку через { $time }.
 

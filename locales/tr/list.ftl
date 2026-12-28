@@ -83,7 +83,7 @@ list-empty-title = { $mailbox } boş
 list-empty-snoozed-line = Bir görüşmeyi sonraya bırakmak için üzerindeyken H tuşuna basın.
 new-senders-show-all = Tümünü göster ({ $n })
 list-empty-screener-title = Bekleyen yok
-list-empty-screener-line = Tanımadığın kişilerden gelen postalar burada yanıtını bekler.
+list-empty-screener-line = Tanımadığınız kişilerden gelen postalar burada yanıtınızı bekler.
 list-empty-scheduled-line = Daha sonra gönder ile gönderdiğiniz iletiler gidene kadar burada bekler.
 list-empty-reminders-line = Kimse yanıt vermediğinde haber almak için H tuşuna basıp “Yanıt gelmezse anımsat”ı seçin.
 list-empty-line = Görüşmeler burada görünecek.
@@ -158,7 +158,7 @@ list-row-invite-a11y = Davet
 list-row-attachments-a11y = Ekler
 list-row-note-a11y = Not: { $note }
 list-loading-a11y = Posta yükleniyor
-list-loading-more-a11y = Daha fazla konuşma yükleniyor
+list-loading-more-a11y = Daha fazla görüşme yükleniyor
 
 list-duplicate-also-in = Şurada da var: { $accounts }
 

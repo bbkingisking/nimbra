@@ -19,6 +19,8 @@ mod background_copy;
 mod blur;
 mod checking;
 mod codes;
+mod color_rules;
+mod color_rules_kept;
 mod composer_place;
 mod csd;
 mod data;
@@ -75,6 +77,7 @@ mod print;
 mod print_linux;
 #[cfg(not(target_os = "macos"))]
 mod program;
+mod question;
 mod quick_actions;
 mod quitting;
 mod quoted;
@@ -102,6 +105,8 @@ mod system_contacts;
 mod tally;
 #[cfg(target_os = "windows")]
 mod taskbar;
+#[cfg(test)]
+mod test_memory;
 mod theme;
 mod theme_json;
 mod toast;
@@ -200,6 +205,7 @@ static ICONS: &[(&str, &[u8])] = icons![
     "circle-pause",
     "loader-circle",
     "badge-check",
+    "shield-alert",
     "copy",
     "scissors",
     "clipboard-paste",
@@ -280,6 +286,7 @@ static ICONS: &[(&str, &[u8])] = icons![
     "cloud-off",
     "pulse",
     "eye",
+    "hat-glasses",
     "lock",
     "key",
     "external",
@@ -304,6 +311,24 @@ static ICONS: &[(&str, &[u8])] = icons![
     "key-left",
     "key-right",
 ];
+
+/// The fonts Nimbra brings with it.
+fn bundled_fonts() -> Vec<Cow<'static, [u8]>> {
+    vec![
+        Cow::Borrowed(include_bytes!("../assets/fonts/Geist-Regular.ttf").as_slice()),
+        Cow::Borrowed(include_bytes!("../assets/fonts/Geist-Medium.ttf").as_slice()),
+        Cow::Borrowed(include_bytes!("../assets/fonts/Geist-SemiBold.ttf").as_slice()),
+        // Italic and bold italic, for the text the app draws itself (the reader):
+        // without them it is upright.
+        Cow::Borrowed(include_bytes!("../assets/fonts/Geist-Italic.ttf").as_slice()),
+        Cow::Borrowed(include_bytes!("../assets/fonts/Geist-SemiBoldItalic.ttf").as_slice()),
+        Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-Regular.ttf").as_slice()),
+        Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-Medium.ttf").as_slice()),
+        // Only for Inbox zero's Classic headline and line of the day (`theme::serif`).
+        Cow::Borrowed(include_bytes!("../assets/fonts/InstrumentSerif-Regular.ttf").as_slice()),
+        Cow::Borrowed(include_bytes!("../assets/fonts/InstrumentSerif-Italic.ttf").as_slice()),
+    ]
+}
 
 struct Assets;
 
@@ -753,6 +778,7 @@ pub fn apply_shortcuts(cx: &mut App) {
     cx.bind_keys(app::compose_pill_bindings());
     cx.bind_keys(app::label_sheet_bindings());
     cx.bind_keys(app::space_sheet_bindings());
+    cx.bind_keys(app::rule_sheet_bindings());
     cx.bind_keys(app::account_link_bindings());
     cx.bind_keys(app::settings_key_bindings());
     // Tab into the open conversation and through it; before the table, as below.
@@ -893,26 +919,7 @@ fn main() {
         app_icon::restore();
         app::install_system_actions(cx);
         cx.text_system()
-            .add_fonts(vec![
-                Cow::Borrowed(include_bytes!("../assets/fonts/Geist-Regular.ttf").as_slice()),
-                Cow::Borrowed(include_bytes!("../assets/fonts/Geist-Medium.ttf").as_slice()),
-                Cow::Borrowed(include_bytes!("../assets/fonts/Geist-SemiBold.ttf").as_slice()),
-                // Italic and bold italic, for the text the app draws itself (the reader):
-                // without them it is upright.
-                Cow::Borrowed(include_bytes!("../assets/fonts/Geist-Italic.ttf").as_slice()),
-                Cow::Borrowed(
-                    include_bytes!("../assets/fonts/Geist-SemiBoldItalic.ttf").as_slice(),
-                ),
-                Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-Regular.ttf").as_slice()),
-                Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-Medium.ttf").as_slice()),
-                // Only for Inbox zero's Classic headline and line of the day (`theme::serif`).
-                Cow::Borrowed(
-                    include_bytes!("../assets/fonts/InstrumentSerif-Regular.ttf").as_slice(),
-                ),
-                Cow::Borrowed(
-                    include_bytes!("../assets/fonts/InstrumentSerif-Italic.ttf").as_slice(),
-                ),
-            ])
+            .add_fonts(bundled_fonts())
             .expect("bundled fonts should load");
 
         // Arrows and the like go to a web view that has the keyboard, not through GPUI.
@@ -947,6 +954,7 @@ fn main() {
         shortcuts::set_current(shortcuts::load());
         quick_actions::set_current(quick_actions::load());
         apply_shortcuts(cx);
+        question::init(cx);
 
         // The interface zoom and colours, before anything is sized or drawn: the size
         // picked, times the system's text size unless that is not followed.
@@ -1102,6 +1110,7 @@ mod tests {
         keymap.add_bindings(app::compose_pill_bindings());
         keymap.add_bindings(app::label_sheet_bindings());
         keymap.add_bindings(app::space_sheet_bindings());
+        keymap.add_bindings(app::rule_sheet_bindings());
         keymap.add_bindings(app::reader_key_bindings());
         keymap.add_bindings(shortcuts::bindings(&Default::default()));
         keymap.add_bindings(fixed_bindings());
@@ -1180,6 +1189,51 @@ mod tests {
             .map(String::from),
         );
         keys
+    }
+
+    /// The characters `font` has a glyph for, by the ranges of its character maps (format 4,
+    /// the one the bundled fonts have). A range is taken whole, so it can only say more than
+    /// the font has.
+    fn mapped(font: &[u8]) -> Vec<std::ops::RangeInclusive<u32>> {
+        let u16_at = |at: usize| u32::from(u16::from_be_bytes([font[at], font[at + 1]]));
+        let u32_at = |at: usize| ((u16_at(at) << 16) | u16_at(at + 2)) as usize;
+        let cmap = (0..u16_at(4) as usize)
+            .map(|n| 12 + n * 16)
+            .find(|&at| &font[at..at + 4] == b"cmap")
+            .map(|at| u32_at(at + 8))
+            .expect("a character map");
+        (0..u16_at(cmap + 2) as usize)
+            .flat_map(|n| {
+                let map = cmap + u32_at(cmap + 4 + n * 8 + 4);
+                assert_eq!(u16_at(map), 4, "the character map's format");
+                // The ranges' ends, two bytes more, then their starts.
+                let size = u16_at(map + 6) as usize;
+                (0..size / 2).map(move |n| {
+                    let end = map + 14 + n * 2;
+                    u16_at(end + size + 2)..=u16_at(end)
+                })
+            })
+            .collect()
+    }
+
+    /// Geist comes with six Greek letters only, and draws ω as Ω ("ΓνΩστοποιήσεις"). They are
+    /// taken out of the fonts' character maps, so the system's font draws the whole word. A
+    /// new version of the fonts brings them back.
+    #[test]
+    fn no_bundled_font_has_a_few_greek_letters() {
+        // The micro sign is no Greek letter: Geist keeps its own ("µs").
+        let geist = mapped(&super::bundled_fonts()[0]);
+        assert!(geist.iter().any(|r| r.contains(&0xb5)));
+        for (n, font) in super::bundled_fonts().iter().enumerate() {
+            let mapped = mapped(font);
+            assert!(mapped.iter().any(|r| r.contains(&u32::from('A'))), "{n}");
+            for letter in 0x370..=0x3ff {
+                assert!(
+                    !mapped.iter().any(|r| r.contains(&letter)),
+                    "font {n} maps {letter:#x}"
+                );
+            }
+        }
     }
 
     #[test]

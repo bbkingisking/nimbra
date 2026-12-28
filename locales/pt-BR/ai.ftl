@@ -19,7 +19,7 @@ ai-source-local = Neste { -device }
 
 settings-tab-ai = IA
 settings-ai-on = Ajuda na escrita
-settings-ai-on-detail = Resumos, traduções e edições de um modelo que você escolhe. O Nimbra não tem servidor próprio: as solicitações vão só para onde você escolher abaixo.
+settings-ai-on-detail = Resumos, traduções e edições de um modelo que você escolhe. O Nimbra não tem servidor próprio: as solicitações vão só para onde você escolher.
 settings-ai-missing-model = Escolha um modelo abaixo. Até lá, a Ajuda na escrita fica oculta nos seus e-mails.
 settings-ai-missing-key = Adicione sua chave de API abaixo. Até lá, a Ajuda na escrita fica oculta nos seus e-mails.
 settings-ai-missing-program = O programa não está instalado onde o Nimbra procura. Instale-o e entre, ou escolha outro provedor. Até lá, a Ajuda na escrita fica oculta nos seus e-mails.

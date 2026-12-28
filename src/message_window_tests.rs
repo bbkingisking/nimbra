@@ -375,6 +375,26 @@ fn a_message_from_a_file_outlives_the_account_shown_as_it_opened() {
     assert_eq!(open(cx), [true, false, false]);
 }
 
+/// A file is in no account: opened again with another account shown, its window comes forward.
+#[test]
+fn a_file_opened_again_from_another_account_keeps_its_window() {
+    let mut app = gpui::TestAppContext::single();
+    let servers = [
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    ];
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &servers);
+    let key = crate::eml_files::key_for_path(std::path::Path::new("/tmp/Fattura.eml"));
+    for account in &ids {
+        nimbra.update(cx, |n, cx| n.switch_account(account.clone(), cx));
+        cx.run_until_parked();
+        let mail = crate::eml_files::mail_of(POSTACERT.as_bytes(), &key).expect("an email");
+        nimbra.update(cx, |n, cx| n.open_mail_window(mail, cx));
+        cx.run_until_parked();
+    }
+    assert_eq!(nimbra.read_with(cx, |n, _| n.message_windows.len()), 1);
+}
+
 /// The certified message inside an Italian PEC envelope (`postacert.eml`): a signed
 /// invoice (`.xml.p7m`) and two small files. As core's own PEC test has it.
 const POSTACERT: &str = "Date: Mon, 21 Dec 2026 10:15:00 +0100\n\

@@ -57,6 +57,7 @@ app-view-trash = Koš
 app-view-search = Hledání
 # A label whose name is not known yet.
 app-view-label = Štítek
+app-view-blocked = Blokované
 
 ## Search fields.
 
@@ -253,7 +254,7 @@ app-contacts-count = { $n ->
 ## Settings › Privacy, the hint under “Keep mail on this { -device } for”: how far the mail kept is filled in.
 
 # { $date } is a month and year ("March 2025").
-app-kept-through = Uloženo až do: { $date }
+app-kept-through = Nejstarší pošta: { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
         [one] Počítání pošty: zatím { $count } konverzace
@@ -297,13 +298,14 @@ app-loading-slow = Poštovnímu serveru odpověď chvíli trvá: velká schránk
 app-loading-rate-limited = Poštovní služba požádala Nimbru, aby na chvíli zpomalila. Sama to zkouší dál; od tebe není nic potřeba.
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = Synchronizace účtu { $account } pozastavena: dosažen limit poštovní služby
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = Dosažen limit poštovní služby: { $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = Další pokus za { $time }
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = Zkouším znovu…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = Synchronizace pozastavena
 app-cooldown-body = Účet { $account } dosáhl limitu své poštovní služby. Nimbra to sama zkusí znovu za { $time }.
 

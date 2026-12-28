@@ -246,6 +246,17 @@ fn counted(
     }
 }
 
+/// Indexes the kept mail's files where they are not yet: the first time they are asked for.
+/// Blocking (disk).
+pub(super) fn settle(db: &MailStore) -> anyhow::Result<()> {
+    while !db.files_settled()? {
+        if db.settle_files(2000)? == 0 {
+            break;
+        }
+    }
+    Ok(())
+}
+
 /// The accounts' files as `filter` asks, from their stores: the first time, once the kept
 /// mail's files are indexed (`settle_files`). `once`: Combine duplicate emails
 /// (`merge_once`). With each listed conversation's row, without its messages' text (read
@@ -257,11 +268,7 @@ fn read(
     once: bool,
 ) -> (Found, Vec<Mail>) {
     let each = |account: &Option<String>, db: &MailStore| -> anyhow::Result<Found> {
-        while !db.files_settled()? {
-            if db.settle_files(2000)? == 0 {
-                break;
-            }
-        }
+        settle(db)?;
         let mut found = Found {
             files: Vec::new(),
             kinds: Vec::new(),
@@ -943,19 +950,36 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// In Files, the message of row `row` the file chosen came in comes open, and the
-    /// reader brings its card into view (`found_scroll`). False elsewhere.
-    pub(super) fn show_file(&mut self, row: usize) -> bool {
-        if !self.in_files() {
-            return false;
+    /// The file the reader is to show: the one chosen in Files, or in a person's card, which
+    /// opens its conversation in a search (`person_card.rs`).
+    fn sought_file(&self) -> Option<&mail::Attachment> {
+        match self.mailbox.base() {
+            View::Files => self.files.target.as_ref(),
+            // Another search since has nothing to do with it.
+            View::Search => self
+                .person_file
+                .as_ref()
+                .filter(|(query, _)| *query == self.query)
+                .map(|(_, file)| file),
+            _ => None,
         }
-        let Some(target) = self.files.target.clone() else {
-            return true;
+    }
+
+    /// The message of row `row` the file chosen (`sought_file`) came in comes open, and the
+    /// reader brings its card into view (`found_scroll`). False where none was, but in
+    /// Files.
+    pub(super) fn show_file(&mut self, row: usize) -> bool {
+        let in_files = self.in_files();
+        let Some(target) = self.sought_file().cloned() else {
+            return in_files;
         };
         let Some(mail) = self.mails.get(row) else {
-            return true;
+            return in_files;
         };
         let holds = |h: &crate::data::Header| h.attachments.iter().any(|a| is_file(a, &target));
+        if !in_files && !holds(&mail.header) && !mail.earlier.iter().any(|e| holds(&e.header)) {
+            return false;
+        }
         if holds(&mail.header) {
             self.found_scroll.set(true);
         } else if let Some(e) = mail.earlier.iter().position(|e| holds(&e.header)) {
@@ -965,9 +989,9 @@ impl Nimbra {
         true
     }
 
-    /// Whether the reader outlines this card: the file chosen in Files.
+    /// Whether the reader outlines this card: the file chosen (`sought_file`).
     pub(super) fn file_target(&self, att: &mail::Attachment) -> bool {
-        self.in_files() && self.files.target.as_ref().is_some_and(|t| is_file(t, att))
+        self.sought_file().is_some_and(|t| is_file(t, att))
     }
 
     /// J and K in Files: the next file, its conversation opened as a row's is.
@@ -1281,6 +1305,44 @@ impl Nimbra {
         self.files.most = FILES_PAGE;
         self.files.picked.clear();
         self.load_files(cx);
+    }
+
+    /// Files, listing all of `from`'s, who goes by `name`, of the accounts of `scope`: another
+    /// than the one shown is gone to.
+    pub(super) fn show_files_from(
+        &mut self,
+        from: FileFrom,
+        name: String,
+        scope: super::finder::Scope,
+        cx: &mut Context<Self>,
+    ) {
+        if let super::finder::Scope::Account(account) = &scope
+            && *account != self.account_id
+            && !self.show_space_of(account, cx)
+        {
+            self.switch_account(account.clone(), cx);
+        }
+        let every = matches!(scope, super::finder::Scope::All) && self.several_accounts();
+        let view = if every {
+            View::every(View::Files)
+        } else {
+            View::Files
+        };
+        self.files.filter = FileFilter {
+            from: Some(from),
+            ..Default::default()
+        };
+        self.files.from_name = name;
+        if let Some(find) = &self.files.find {
+            find.update(cx, |find, cx| find.set(String::new(), 0, cx));
+        }
+        if self.mailbox == view {
+            self.files.most = FILES_PAGE;
+            self.files.picked.clear();
+            self.load_files(cx);
+        } else {
+            self.select_mailbox(view, cx);
+        }
     }
 
     /// What the footer says the list covers: since when, from the Keep mail setting.

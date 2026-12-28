@@ -903,6 +903,7 @@ impl SettingsWindow {
                 own: pick.own.clone(),
                 above: pick.above.iter().filter_map(|a| at(*a)).collect(),
                 parent: pick.parent,
+                heading: false,
             });
         }
         let picked: Vec<String> = picks.iter().map(|p| names[p.item].clone()).collect();

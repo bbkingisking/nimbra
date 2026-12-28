@@ -19,7 +19,7 @@ ai-source-local = Sur votre { -device }
 
 settings-tab-ai = IA
 settings-ai-on = Aide à la rédaction
-settings-ai-on-detail = Résumés, traductions et retouches par un modèle de votre choix. Nimbra n’a aucun serveur à lui : les requêtes vont uniquement là où vous le choisissez ci-dessous.
+settings-ai-on-detail = Résumés, traductions et retouches par un modèle de votre choix. Nimbra n’a aucun serveur à lui : les requêtes vont uniquement là où vous le choisissez.
 settings-ai-missing-model = Choisissez un modèle ci-dessous. D’ici là, l’Aide à la rédaction reste masquée dans vos e-mails.
 settings-ai-missing-key = Ajoutez votre clé d’API ci-dessous. D’ici là, l’Aide à la rédaction reste masquée dans vos e-mails.
 settings-ai-missing-program = Le programme n’est pas installé là où Nimbra le cherche. Installez-le et connectez-vous, ou choisissez un autre fournisseur. D’ici là, l’Aide à la rédaction reste masquée dans vos e-mails.

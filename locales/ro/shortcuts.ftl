@@ -39,6 +39,7 @@ shortcuts-action-label = Adaugă o etichetă
 shortcuts-action-note = Adaugă sau editează o notă
 shortcuts-action-trash = Mută la coș
 shortcuts-action-report-spam = Raportează ca spam
+shortcuts-action-person = Afișează istoricul cu expeditorul
 shortcuts-action-find-from = Găsește e-mailurile de la expeditor
 shortcuts-action-find-with = Găsește toate e-mailurile cu expeditorul
 shortcuts-action-find-subject = Găsește e-mailurile cu același subiect

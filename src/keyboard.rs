@@ -1,6 +1,8 @@
 //! The mail window without a mouse: which pane has the keys, the sidebar's rows in the
 //! order the arrows walk them, picking threads with Shift, and the shortcuts sheet.
 
+use std::borrow::Cow;
+
 use crate::mail::View;
 
 /// Where Up, Down, Enter and Escape go.
@@ -75,7 +77,7 @@ pub struct Sidebar<'a> {
     /// those are listed under Shared (`shared_groups`), never among the labels. Empty
     /// under All inboxes, whose labels are every account's own.
     pub label_shared: Vec<Option<Shared>>,
-    /// Two Spaces or more: their switcher is a stop of its own, before Settings.
+    /// One Space or more: their switcher is a stop of its own, before Settings.
     pub spaces: bool,
     /// The account shown keeps tags (IMAP keywords): its Tags section shows with none yet,
     /// to make the first. Never under All inboxes.
@@ -232,13 +234,24 @@ impl<'a> Holders<'a> {
 /// Inbox row; one of Proton Mail Bridge's without Bridge's ("Work" for "Folders/Work"), as
 /// the sidebar has it under Folders or Labels. The name the server knows it by stays the
 /// whole one.
-pub fn shown_label<'a>(name: &'a str, holders: Holders) -> &'a str {
+pub fn shown_label<'a>(name: &'a str, holders: Holders) -> Cow<'a, str> {
     if let Some(rest) = holders.inbox.and(inside_inbox(name)) {
-        return rest;
+        return label_said(rest);
     }
-    match Proton::part(name) {
+    label_said(match Proton::part(name) {
         Some((_, rest)) if holders.proton => rest,
         _ => name,
+    })
+}
+
+/// A label's name in words: the one Nimbra keeps the blocked senders' mail under in the
+/// language shown, any other as its owner wrote it. Only for what is drawn or spoken: the
+/// server, and everything that compares names, knows it as `blocking::LABEL`.
+pub fn label_said(name: &str) -> Cow<'_, str> {
+    if name == crate::blocking::LABEL {
+        t!("app-view-blocked").to_string().into()
+    } else {
+        name.into()
     }
 }
 
@@ -325,6 +338,14 @@ impl Sidebar<'_> {
             "shared" => !self.demo && !self.shared_groups().is_empty(),
             _ => false,
         }
+    }
+
+    /// The sections with a title, in the order they are drawn.
+    pub fn titles(&self) -> Vec<&'static str> {
+        ["accounts", "split", "mailbox", "labels", "tags", "shared"]
+            .into_iter()
+            .filter(|section| self.titled(section))
+            .collect()
     }
 
     /// The section's mailboxes in their default order. Under All inboxes, every account's,

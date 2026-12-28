@@ -19,7 +19,7 @@ ai-source-local = Në këtë { -device }
 
 settings-tab-ai = IA
 settings-ai-on = Ndihmë në shkrim
-settings-ai-on-detail = Përmbledhje, përkthime dhe redaktime nga një model që zgjidhni vetë. Nimbra nuk ka server të vetin: kërkesat shkojnë vetëm aty ku zgjidhni më poshtë.
+settings-ai-on-detail = Përmbledhje, përkthime dhe redaktime nga një model që zgjidhni vetë. Nimbra nuk ka server të vetin: kërkesat shkojnë vetëm aty ku zgjidhni.
 settings-ai-missing-model = Zgjidhni një model më poshtë. Deri atëherë, Ndihma në shkrim mbetet e fshehur në postën tuaj.
 settings-ai-missing-key = Shtoni më poshtë çelësin tuaj API. Deri atëherë, Ndihma në shkrim mbetet e fshehur në postën tuaj.
 settings-ai-missing-program = Programi nuk është i instaluar aty ku e kërkon Nimbra. Instalojeni dhe hyni, ose zgjidhni një ofrues tjetër. Deri atëherë, Ndihma në shkrim mbetet e fshehur në postën tuaj.
