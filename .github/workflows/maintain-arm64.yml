@@ -123,6 +123,11 @@ jobs:
           # GPUI debug selectors used by UI assertions are intentionally absent in production.
           # Enable debug assertions for the test executable and its dependencies only.
           CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: 'true'
+          # The growing optimized test build twice lost its runner before tests ran.
+          # Keep the same tests and assertions, but avoid whole-program test linking.
+          CARGO_PROFILE_RELEASE_LTO: 'off'
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: '2'
           NIMBRA_FORK_UPDATES: '1'
           LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
       - name: Mail preservation, drafts, routing, account sync, color rules and sandbox decisions
@@ -136,6 +141,11 @@ jobs:
           # GPUI debug selectors used by UI assertions are intentionally absent in production.
           # Enable debug assertions for the test executable and its dependencies only.
           CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS: 'true'
+          # The growing optimized test build twice lost its runner before tests ran.
+          # Keep the same tests and assertions, but avoid whole-program test linking.
+          CARGO_PROFILE_RELEASE_LTO: 'off'
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: '2'
           NIMBRA_FORK_UPDATES: '1'
           LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
       # Build the actual production package after tests, without the test-only override.
