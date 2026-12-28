@@ -22,6 +22,7 @@ PY
 if [ "$previous" = linux-v0.1.85 ]; then test "$digest" = 039f2106be650441e9734aad4a8014207ee5f2fb731f8ecb8c6de7688909421b; fi
 if [ "$previous" = linux-v0.1.86 ]; then test "$digest" = 2ba5e9fca3038dd60fd092ee8731a3d06a7f71b0d69f13fb11534ec82b19ad3b; fi
 if [ "$previous" = linux-v0.1.87 ]; then test "$digest" = 5eeb43e6c1263c94dc053b3c7461867bb7c84da0769c9cc7a1bc2a1fedd41fa9; fi
+if [ "$previous" = linux-v0.1.88 ]; then test "$digest" = b0e38d9fa66abf2155431e87fe7d9c690c151de5201d6fe935e4487fcd6985f2; fi
 curl -fsSL --retry 2 "https://github.com/bbkingisking/nimbra/releases/download/$previous/$name" -o "$work/old.tar.gz"
 echo "$digest  $work/old.tar.gz" | sha256sum -c -
 mkdir "$work/old" "$work/staged"
