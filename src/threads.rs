@@ -35,6 +35,9 @@ impl Discarded {
     }
 }
 
+/// `Nimbra::undo_mark`.
+pub(super) type UndoMark = (usize, usize, usize);
+
 impl Nimbra {
     /// The thread left the undo history by itself (back with a newer message, or Gmail
     /// refused the change).
@@ -434,6 +437,10 @@ impl Nimbra {
     /// A key that acts on the thread under the cursor, while none is aimed at, lights the
     /// row it would act on (as J does) instead. Whether the key goes on.
     pub(super) fn aim(&mut self, cx: &mut Context<Self>) -> bool {
+        // Subscriptions is over the list: nothing under it is meant.
+        if self.subscriptions.is_open() {
+            return false;
+        }
         if !self.aimless() {
             return true;
         }
@@ -683,6 +690,64 @@ impl Nimbra {
             let kept_by = keeper.clone();
             self.change_snoozed_in(&keeper, move |list| put_owned(list, &kept_by, &theirs));
         }
+    }
+
+    /// An assistant snoozes threads of an account, or cancels their snooze: written down here
+    /// as the user's own are. The server (`mcp::show`) moves the mail itself.
+    pub(super) fn snooze_for_assistant(
+        &mut self,
+        asked: crate::mcp::show::SnoozeAsked,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::mcp::show::SnoozeChange;
+        if self.store.is_none() {
+            // It would leave the Inbox with nothing to bring it back.
+            let _ = asked.answer.send(Err(
+                "Nimbra can't keep a snooze right now: try again in a moment".into(),
+            ));
+            return;
+        }
+        let mut before = Vec::new();
+        let put = match asked.change {
+            SnoozeChange::Put(rows, until_ms) => {
+                before = rows
+                    .iter()
+                    .filter_map(|row| self.kept_snooze(&asked.account, row.id.as_deref()?))
+                    .collect();
+                rows.iter()
+                    .map(|row| Snooze::new(row, until_ms, false))
+                    .collect()
+            }
+            SnoozeChange::Back(snoozes) => snoozes,
+            SnoozeChange::Forget(ids) => {
+                let threads: Vec<(String, String)> = ids
+                    .into_iter()
+                    .map(|id| (asked.account.clone(), id))
+                    .collect();
+                self.forget_snoozes_of(&threads);
+                Vec::new()
+            }
+        };
+        if !put.is_empty() {
+            let keeper = self.keeper_of(&asked.account);
+            let kept_by = keeper.clone();
+            self.change_snoozed_in(&keeper, move |list| put_owned(list, &kept_by, &put));
+        }
+        self.watch_schedule(cx);
+        cx.notify();
+        let _ = asked.answer.send(Ok(before));
+    }
+
+    /// The snooze of this account's thread, in whichever list has it.
+    pub(super) fn kept_snooze(&self, account: &str, thread_id: &str) -> Option<Snooze> {
+        let away = self.snoozed_away.iter().map(|(k, (_, list))| (k, list));
+        std::iter::once((&self.account_id, &self.snoozed))
+            .chain(away)
+            .find_map(|(keeper, list)| {
+                let mut list = list.iter();
+                list.find(|s| is_snooze_of(s, keeper, account, thread_id))
+            })
+            .cloned()
     }
 
     /// Undo for threads snoozed where they stay listed (`undo_in_place`): the snooze is
@@ -1389,7 +1454,7 @@ impl Nimbra {
 
     /// Takes the message `message` out of the conversation `key` wherever it is loaded (the
     /// list shown and those kept for a return), or puts `back` in again; what was taken.
-    fn take_message(
+    pub(super) fn take_message(
         &mut self,
         key: &ThreadKey,
         message: &crate::data::Header,
@@ -1862,7 +1927,7 @@ impl Nimbra {
 
     /// Shift with Up or Down: picks from the open thread to one further along.
     pub(super) fn pick_more(&mut self, delta: isize, cx: &mut Context<Self>) {
-        if self.palette || self.pane == Pane::Sidebar {
+        if self.palette || self.pane == Pane::Sidebar || self.subscriptions.is_open() {
             return;
         }
         if self.in_files() {
@@ -2428,25 +2493,50 @@ impl Nimbra {
     pub(super) fn can_undo(&self) -> bool {
         // With the composer in this window, Z is a letter.
         let typing = self.compose.is_some() && self.compose_host.is_none();
-        !typing
-            && (self.held_back().is_some()
-                || self.replaced.is_some()
-                || self.assistant_send_held()
-                || self.undo_unscheduled.is_some()
-                || self.undo_answered.is_some()
-                || self.undo_in_place.is_some()
-                || self.undo_quick.is_some()
-                || self.undo_nested.is_some()
-                || self.undo_message.is_some()
-                || self.undo_discard.is_some()
-                || !self.undo_away.is_empty()
-                || !self.history.is_empty())
+        !typing && (self.own_to_undo() || self.assistant_held.is_some())
+    }
+
+    /// Something the user did in Nimbra can be undone (not what an assistant sends).
+    fn own_to_undo(&self) -> bool {
+        self.held_back().is_some()
+            || self.replaced.is_some()
+            || self.undo_unscheduled.is_some()
+            || self.undo_answered.is_some()
+            || self.undo_in_place.is_some()
+            || self.undo_quick.is_some()
+            || self.undo_nested.is_some()
+            || self.undo_message.is_some()
+            || self.undo_discard.is_some()
+            || !self.undo_away.is_empty()
+            || !self.history.is_empty()
+    }
+
+    /// Tells whether the user did something to undo since: each offers a pill, or is in one
+    /// of these lists.
+    pub(super) fn undo_mark(&self) -> UndoMark {
+        (self.undo_gen, self.history.len(), self.undo_away.len())
+    }
+
+    /// Whether Undo here is for the assistant's message that waits to go: nothing the user
+    /// did here is newer. The pill on screen decides: anything of theirs offered since is in
+    /// its place, while their older changes may be put away under it (another mailbox opened).
+    fn undo_is_assistants(&self) -> bool {
+        let Some(held) = &self.assistant_held else {
+            return false;
+        };
+        let pill = self.undo_window.is_some();
+        if pill && self.undo_sending == Some(held.serial) {
+            return true;
+        }
+        let own = self.own_to_undo();
+        let others_pill = pill && (own || self.undo_sending.is_some());
+        !others_pill && (!own || held.mark == self.undo_mark())
     }
 
     /// `Z`: brings back the last thread that was archived, moved or trashed.
     pub(super) fn undo(&mut self, cx: &mut Context<Self>) {
         // An assistant's message still waiting to go: it stays in Drafts.
-        if self.undo_assistant_send(cx) {
+        if self.undo_is_assistants() && self.undo_assistant_send(cx) {
             return;
         }
         // A schedule just cancelled is scheduled again.
@@ -2525,11 +2615,20 @@ impl Nimbra {
         self.forget_snoozes(&rows);
         // Sent back together too, a batch at a time (`gather`).
         let after = quick.as_ref().map(|q| q.over.clone()).unwrap_or_default();
+        // Off the list as the open label came off: the action's steps put all of it back.
+        let steps_only = |row: &usize| {
+            let quick = quick.as_ref().zip(self.undo_key(*row));
+            quick.is_some_and(|(quick, key)| quick.unlabelled(&key))
+        };
+        let unlabelled: Vec<usize> = rows.iter().copied().filter(steps_only).collect();
         let back = |this: &mut Self, cx: &mut Context<Self>| {
             let (done, over) = super::mailbox::over();
             let done = std::rc::Rc::new(done);
             for &index in &rows {
-                this.undo_one(index, &after, &done, cx);
+                match unlabelled.contains(&index) {
+                    true => this.done[index] = false,
+                    false => this.undo_one(index, &after, &done, cx),
+                }
             }
             if let Some(&index) = rows.last() {
                 this.selected = index;

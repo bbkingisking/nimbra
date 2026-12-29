@@ -340,5 +340,13 @@ reading-person-menu = Historial con { $name }
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = Mostrar todo
 reading-person-none = No hay más conversaciones
+reading-person-about = Sobre el remitente
+reading-person-count =
+    { $n ->
+        [one] { $n } conversación más
+       *[other] { $n } conversaciones más
+    }
+reading-person-count-over = Más de { $n } conversaciones más
+reading-person-show-in = Mostrar siempre en
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }

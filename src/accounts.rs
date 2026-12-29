@@ -401,6 +401,16 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// An account's inbox, in the Space it is in.
+    pub(super) fn open_inbox_of(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.show_space_of(id, cx);
+        if self.account_id != id {
+            self.switch_account(id.to_string(), cx);
+        }
+        // An account comes back on the mailbox it was left on: this is about its inbox.
+        self.select_mailbox_now(View::Inbox, cx);
+    }
+
     /// Shows another of the accounts signed in on this Mac. One connected in the background
     /// (`connect_others`) with its store open is handed over as it is, and comes back as it
     /// was left (`LeftView`), at once; another connects first.
@@ -409,6 +419,7 @@ impl Nimbra {
             self.switch_sample_account(id, cx);
             return;
         }
+        self.leave_subscriptions();
         self.leave_sidebar(cx);
         let reachable = self.config.is_some() || self.not_gmail(&id);
         if !reachable || id == self.account_id || !mail::is_account_id(&id) {
@@ -1240,7 +1251,7 @@ impl Nimbra {
         self.prefetching = false;
         self.loading_more = false;
         self.body_failed.clear();
-        self.body_gone.clear();
+        self.body_why.clear();
         self.mailbox = View::Inbox;
         self.mails.clear();
         self.done.clear();
@@ -2162,6 +2173,7 @@ impl Nimbra {
             return;
         }
         self.abandon_sends(&account);
+        self.forget_subscriptions(&account, cx);
         self.wipe_account(&account, cx);
         nimbra_core::accounts::remove(&mut self.settings, &account);
         crate::gmail_sorting::set(&account, false);
@@ -2384,6 +2396,7 @@ impl Nimbra {
             return;
         }
         self.abandon_sends(&account);
+        self.forget_subscriptions(&account, cx);
         self.wipe_account(&account, cx);
         self.settings.accounts.retain(|a| a.id != account);
         self.settings.muted_accounts.remove(&account);
@@ -2417,6 +2430,7 @@ impl Nimbra {
             self.tell(t!("accounts-signed-out-other"));
             return;
         }
+        self.leave_subscriptions();
         // No switch_account/reset_account follows the last removal. Invalidate
         // late browser and mailbox callbacks here too.
         self.account_gen += 1;

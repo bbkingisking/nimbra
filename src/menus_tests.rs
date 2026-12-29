@@ -1770,6 +1770,10 @@ fn view_source_sits_with_the_seldom_used_and_hides_when_unavailable() {
             | MessageAction::Block
             | MessageAction::Delete
     )));
+    // History with the sender sits just above Block.
+    let person = actions.iter().position(|a| *a == MessageAction::Person);
+    let block = actions.iter().position(|a| *a == MessageAction::Block);
+    assert_eq!(person.map(|p| p + 1), block);
 
     // Without a key, View source is hidden.
     nimbra.update(cx, |n, _| {
@@ -2174,4 +2178,112 @@ fn a_longer_undo_or_cancel_widens_the_pill_not_cuts_its_words() {
         let cancel = |label: &str| undo_width(&says, "Undo", Some(label), false, cx);
         assert!(cancel("Скасувати") > cancel("Cancel"));
     });
+}
+
+fn quick(name: &str) -> crate::quick_actions::QuickAction {
+    crate::quick_actions::QuickAction {
+        id: format!("quick-{name}"),
+        name: name.into(),
+        ..Default::default()
+    }
+}
+
+/// Another row's menu runs a quick action on that row alone: the open thread stays open, and
+/// the next one is not opened, so not read either.
+#[test]
+fn a_rows_menu_runs_a_quick_action_on_that_row_alone() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let file = crate::quick_actions::QuickAction {
+        star: Some(true),
+        then: crate::quick_actions::Then::Move("Work".into()),
+        ..quick("File")
+    };
+    crate::quick_actions::set_current(vec![quick("Nothing"), file]);
+    open_the_top(cx);
+    let menu = right_click(&nimbra, cx, 2);
+    choose_row(&nimbra, cx, menu, RowAction::Quick);
+    let list = shown(&nimbra, cx);
+    keys(list, cx, "down down enter");
+    assert_eq!(fake.labels_of("t3"), ["STARRED", "Label_9"]);
+    assert!(asked_of(&fake, "t1").is_empty());
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2*"]);
+    assert_eq!(nimbra.read_with(cx, |n, _| n.selected), 0);
+    cx.simulate_keystrokes("z");
+    cx.run_until_parked();
+    assert_eq!(fake.labels_of("t3"), ["INBOX"]);
+    crate::quick_actions::set_current(Vec::new());
+}
+
+/// With others picked, the open thread's own row, not one of them: it leaves, and the next
+/// one shown is not read, as nobody opened it.
+#[test]
+fn a_quick_action_from_a_row_not_picked_leaves_the_picked_ones_alone() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let done = crate::quick_actions::QuickAction {
+        then: crate::quick_actions::Then::Archive,
+        ..quick("Done")
+    };
+    crate::quick_actions::set_current(vec![done]);
+    open_the_top(cx);
+    nimbra.update(cx, |n, _| n.picked = [1, 2].into_iter().collect());
+    let menu = right_click(&nimbra, cx, 0);
+    choose_row(&nimbra, cx, menu, RowAction::Quick);
+    let list = shown(&nimbra, cx);
+    keys(list, cx, "down enter");
+    assert_eq!(asked_of(&fake, "t1"), ["Archive"]);
+    assert_eq!(rows(&nimbra, cx), ["t2*", "t3"]);
+    assert_eq!(nimbra.read_with(cx, |n, _| n.picked.len()), 2);
+    crate::quick_actions::set_current(Vec::new());
+}
+
+#[test]
+fn a_picked_rows_menu_runs_a_quick_action_on_every_picked_thread() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let star = crate::quick_actions::QuickAction {
+        star: Some(true),
+        ..quick("Star")
+    };
+    crate::quick_actions::set_current(vec![star]);
+    pick(&nimbra, cx, &[0, 2]);
+    let menu = right_click(&nimbra, cx, 2);
+    choose_row(&nimbra, cx, menu, RowAction::Quick);
+    let list = shown(&nimbra, cx);
+    keys(list, cx, "down enter");
+    assert_eq!(rows(&nimbra, cx), ["t1+", "t2*", "t3+"]);
+    crate::quick_actions::set_current(Vec::new());
+}
+
+/// Only once there is one, and not where they do nothing. Edit, the last of the list, opens
+/// Settings and changes no thread.
+#[test]
+fn a_rows_menu_offers_quick_actions_only_where_they_run() {
+    let fake = inbox();
+    fake.add(Fake::thread("gone", &["TRASH"], 500));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let offered = |cx: &mut VisualTestContext| {
+        right_click(&nimbra, cx, 0);
+        nimbra.read_with(cx, |n, _| n.row_actions.contains(&RowAction::Quick))
+    };
+    crate::quick_actions::set_current(Vec::new());
+    assert!(!offered(cx));
+    crate::quick_actions::set_current(vec![quick("Star")]);
+    assert!(offered(cx));
+    let menu = right_click(&nimbra, cx, 2);
+    choose_row(&nimbra, cx, menu, RowAction::Quick);
+    let list = shown(&nimbra, cx);
+    keys(list, cx, "down down enter");
+    assert!(nimbra.read_with(cx, |n, _| n.settings_window.is_some()));
+    assert!(asked_of(&fake, "t3").is_empty());
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Trash, cx));
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["gone"]);
+    assert!(!offered(cx));
+    crate::quick_actions::set_current(Vec::new());
 }

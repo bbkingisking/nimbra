@@ -3674,11 +3674,6 @@ fn label_room(sidebar: f32, count: Option<&str>, cx: &App) -> f32 {
     sidebar - 2. * 12. - 2. * 10. - 18. - 10. - count
 }
 
-/// The text, cut with "…" so that it fits `room` (13 pt, the sidebar's size).
-pub(super) fn fit(text: &str, room: f32, cx: &App) -> String {
-    fit_at(text, room, 13., cx)
-}
-
 /// `text` on one line in `room` points at `size`: whole when it fits, else cut at a
 /// character and ended with "…". The cut is found by halving, so a long preview is
 /// measured a few times rather than once per character.

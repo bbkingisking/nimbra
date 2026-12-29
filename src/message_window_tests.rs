@@ -742,3 +742,37 @@ fn a_quick_action_from_the_window_is_for_its_own_conversation() {
     }
     set_current(Vec::new());
 }
+
+/// A quick action's key in the window, for its own conversation; not while a reply is
+/// written there, where the key is a letter.
+#[test]
+fn a_quick_actions_key_works_in_the_window_but_not_in_a_reply() {
+    use crate::quick_actions::{QuickAction, set_current};
+    let mut app = gpui::TestAppContext::single();
+    let work = server_with("me@work.example", "w1");
+    let now = chrono::Utc::now().timestamp_millis();
+    work.add(Fake::thread("p1", &["INBOX"], now - 60_000));
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+    let window = open_in_window(&nimbra, cx);
+    let own = window.read_with(cx, |w, _| w.key().to_string()).unwrap();
+    let star = |on: bool| QuickAction {
+        id: "quick-1".into(),
+        name: "Star".into(),
+        key: Some("q g".into()),
+        star: Some(on),
+        ..Default::default()
+    };
+    let starred = |id: &str| work.labels_of(id).contains(&"STARRED".to_string());
+    set_current(vec![star(true)]);
+    cx.update(|_, cx| crate::apply_shortcuts(cx));
+    keys(window, cx, "q g");
+    assert!(starred(&own));
+    assert!(!starred(if own == "w1" { "p1" } else { "w1" }));
+    set_current(vec![star(false)]);
+    keys(window, cx, "r");
+    keys(window, cx, "q g");
+    assert!(nimbra.read_with(cx, |n, _| n.compose.is_some()));
+    assert!(starred(&own));
+    set_current(Vec::new());
+    cx.update(|_, cx| crate::apply_shortcuts(cx));
+}

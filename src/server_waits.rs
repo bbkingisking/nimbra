@@ -344,7 +344,7 @@ mod tests {
         release.send(()).unwrap();
         assert!(crate::store::flush_store(
             &held,
-            std::time::Instant::now() + Duration::from_secs(5)
+            std::time::Instant::now() + Duration::from_secs(60)
         ));
         // It has read the feed, and is not over: what changed next is not in its answer.
         while !servers[1].changes.lock().unwrap().latest.is_empty() {

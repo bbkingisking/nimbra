@@ -164,6 +164,7 @@ impl Nimbra {
     /// Before the first frame there are no panes, and the window is.
     pub(super) fn notify_reader(&self, cx: &mut Context<Self>) {
         match &self.panes {
+            _ if self.subscriptions_open() => cx.notify(),
             Some(panes) => panes.reader.update(cx, |_, cx| cx.notify()),
             None => cx.notify(),
         }

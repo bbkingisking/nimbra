@@ -236,6 +236,8 @@ impl Nimbra {
                 Some(SidebarRow::Account(id)) => self.open_account_menu_by_keys(id, window, cx),
                 _ => {}
             },
+            // The list is under the Subscriptions page.
+            Pane::List if self.subscriptions.is_open() => {}
             Pane::List => {
                 let index = self.selected;
                 if self.visible().contains(&index) {
@@ -351,6 +353,9 @@ impl Nimbra {
 
     /// The list's Unread filter on, or off again; on only with something unread, as its tab.
     pub(super) fn toggle_unread_only(&mut self, cx: &mut Context<Self>) {
+        if self.subscriptions.is_open() {
+            return;
+        }
         if self.unread_only {
             self.set_unread_only(false, cx);
         } else if self.unread_shown() > 0 {

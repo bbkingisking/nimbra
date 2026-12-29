@@ -658,3 +658,330 @@ fn its_parts_are_headings_and_what_it_says_in_their_place_is_a_status() {
     let none = A11yTree::of(cx).expect("Status", &t!("reading-person-none"));
     assert_eq!(none.live(), Some("Polite"));
 }
+
+/// Clicks the middle of what `selector` marks.
+fn click_on(cx: &mut VisualTestContext, selector: &'static str) {
+    redraw(cx);
+    let bounds = cx
+        .debug_bounds(selector)
+        .unwrap_or_else(|| panic!("no {selector}"));
+    cx.simulate_click(bounds.center(), gpui::Modifiers::none());
+}
+
+#[test]
+fn the_picture_and_the_line_under_the_name_open_the_card_as_the_name_does() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    // Besides the open one: `plan`, `mine`, `trio`, `old` and `forged`, which she was sent.
+    let count = t!("reading-person-count", n = 5);
+    // Counted while the mail was still coming: told by the next reading.
+    nimbra.update(cx, |n, cx| {
+        *n.person_counts.borrow_mut() = Default::default();
+        cx.notify();
+    });
+    until(&nimbra, cx, "they are counted", |n| {
+        n.person_counts
+            .borrow()
+            .known(ANA)
+            .is_some_and(|known| known == person_line::Count::Exactly(5))
+    });
+    redraw(cx);
+    let name = A11yTree::of(cx).expect("Button", &on_name("Ana Silva"));
+    assert_eq!(name.description(), Some(count.as_ref()));
+    for selector in ["message-face-0", "person-about-0"] {
+        nimbra.update(cx, |n, _| n.menu_dismissed = None);
+        click_on(cx, selector);
+        filled(&nimbra, cx);
+        redraw(cx);
+        assert!(
+            cx.debug_bounds("person-card-open").is_some(),
+            "its arrow up"
+        );
+        let (talks, _) = listed(&nimbra, cx);
+        assert_eq!(talks, ["Subject plan", "Subject mine", "Subject trio"]);
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("person-card-open").is_none(), "and down");
+    }
+}
+
+#[test]
+fn the_address_is_beside_the_name_only_when_it_has_to_be_checked() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    until(&nimbra, cx, "they are counted", |n| {
+        n.person_counts.borrow().known(ANA).is_some()
+    });
+    redraw(cx);
+    assert!(cx.debug_bounds("header-address").is_none());
+    nimbra.read_with(cx, |n, _| {
+        let known = Some(person_line::Count::Exactly(5));
+        let mail = n.mails[n.selected].clone();
+        let checks = |mail: &Mail, count| n.address_to_check(mail, 0, &mail.header, count);
+        assert!(!checks(&mail, known) && !checks(&mail, None));
+        assert!(checks(&mail, Some(person_line::Count::Exactly(0))), "new");
+        let mut failed = mail.clone();
+        failed.header.authenticity = mail::Authenticity::Fail;
+        assert!(checks(&failed, known), "failed its checks");
+        let mut named = mail.clone();
+        named.header.from.name = "security@bank.example".into();
+        assert!(checks(&named, known), "named as another address");
+        named.header.from.name = ANA.into();
+        assert!(!checks(&named, known), "its own is the name already");
+        let mut spam = mail.clone();
+        spam.labels.push("SPAM".into());
+        assert!(checks(&spam, known), "in Spam");
+        // The user's own answer is not what has to be checked.
+        let mut own = failed.clone();
+        own.header.own_copy = true;
+        assert!(!checks(&own, known));
+    });
+    // Someone new, held by Gatekeeper.
+    nimbra.update(cx, |n, cx| {
+        n.mailbox = View::Screener;
+        cx.notify();
+    });
+    redraw(cx);
+    assert!(cx.debug_bounds("header-address").is_some());
+}
+
+#[test]
+fn a_drag_over_the_name_and_address_copies_them() {
+    use gpui::{Modifiers, MouseButton, point};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    opened(&nimbra, cx, "Ana Silva");
+    let [x0, y0, x1, y1] = A11yTree::of(cx)
+        .expect("Heading", "Ana Silva")
+        .bounds()
+        .expect("its place");
+    let scale = f64::from(cx.update(|window, _| window.scale_factor()));
+    let at = |x: f64, y: f64| point(px((x / scale) as f32), px((y / scale) as f32));
+    let none = Modifiers::none();
+    // The name's line and the address's, centred together.
+    let (middle, line) = ((y0 + y1) / 2., 8. * scale);
+    cx.simulate_mouse_down(at(x0 + 1., middle - line), MouseButton::Left, none);
+    cx.simulate_mouse_move(at(x1 - 1., middle + line), MouseButton::Left, none);
+    cx.simulate_mouse_up(at(x1 - 1., middle + line), MouseButton::Left, none);
+    cx.simulate_keystrokes("ctrl-c");
+    cx.run_until_parked();
+    assert_eq!(
+        cx.read_from_clipboard()
+            .and_then(|item| item.text())
+            .as_deref(),
+        Some("Ana Silva\nana@example.com")
+    );
+    assert!(nimbra.read_with(cx, |n, _| n.menu_open()), "it stays open");
+}
+
+#[test]
+fn a_lines_copy_button_copies_all_of_it() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    opened(&nimbra, cx, "Ana Silva");
+    // The name's, then the address's.
+    let copies: Vec<_> = A11yTree::of(cx)
+        .with_role("Button")
+        .into_iter()
+        .filter(|b| b.label() == Some(&*t!("actions-menu-copy")))
+        .collect();
+    press(cx, copies.get(1).expect("the address's Copy"));
+    cx.run_until_parked();
+    assert_eq!(
+        cx.read_from_clipboard()
+            .and_then(|item| item.text())
+            .as_deref(),
+        Some(ANA)
+    );
+    assert!(nimbra.read_with(cx, |n, _| n.menu_open()), "it stays open");
+}
+
+#[test]
+fn a_colour_picked_on_the_card_colours_their_initials() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    opened(&nimbra, cx, "Ana Silva");
+    let short = nimbra.read_with(cx, |n, _| n.person_card.as_ref().expect("a card").height());
+    let face = A11yTree::of(cx).expect("Button", &t!("actions-menu-avatar-color"));
+    press(cx, &face);
+    redraw(cx);
+    let card = nimbra.read_with(cx, |n, _| n.person_card.clone().expect("still open"));
+    assert_eq!(
+        card.height(),
+        short,
+        "over the name: the card keeps its size"
+    );
+    A11yTree::of(cx).expect("RadioGroup", &t!("actions-menu-avatar-color"));
+    let (name, hex) = nimbra_core::label_colors::PALETTE[6];
+    let blue = A11yTree::of(cx).expect("RadioButton", &super::space_menu::color_name(name));
+    press(cx, &blue);
+    redraw(cx);
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.settings.avatar_color(ANA), Some(hex));
+        assert!(n.menu_open(), "it stays open for another");
+    });
+    assert_eq!(
+        crate::data::tone_of(ANA, "Ana Silva").stops(),
+        crate::data::picked_tone(ANA).expect("picked").stops()
+    );
+    // With the keys: their initials are last, and ← and → go through the colours.
+    let colors = |nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext| {
+        redraw(cx);
+        nimbra.read_with(cx, |n, cx| {
+            let (view, ..) = n.menu_inline.as_ref().expect("still open");
+            view.read(cx).colors.is_some()
+        })
+    };
+    cx.simulate_keystrokes("up enter");
+    assert!(!colors(&nimbra, cx), "closed again");
+    cx.simulate_keystrokes("enter right");
+    assert!(colors(&nimbra, cx));
+    let (_, next) = nimbra_core::label_colors::PALETTE[7];
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.settings.avatar_color(ANA), Some(next));
+    });
+}
+
+#[test]
+fn always_show_in_picks_where_their_mail_goes_and_stays_open() {
+    use nimbra_core::settings::CategoryStyle;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    nimbra.update(cx, |n, _| {
+        let id = n.account_id.clone();
+        n.settings
+            .inbox_categories
+            .insert(id, CategoryStyle::ImportantOther);
+    });
+    opened(&nimbra, cx, "Ana Silva");
+    let tree = A11yTree::of(cx);
+    tree.expect("RadioGroup", &t!("reading-person-show-in"));
+    let automatic = tree.expect("RadioButton", &t!("actions-menu-category-automatic"));
+    assert_eq!(automatic.selected(), Some(true), "none picked yet");
+    let other = nimbra.read_with(cx, |n, _| n.title(View::Other));
+    press(cx, &tree.expect("RadioButton", &other));
+    cx.run_until_parked();
+    redraw(cx);
+    assert!(nimbra.read_with(cx, |n, _| n.menu_open()), "it stays open");
+    let now = A11yTree::of(cx).expect("RadioButton", &other);
+    assert_eq!(now.selected(), Some(true));
+}
+
+#[test]
+fn a_card_with_too_little_room_lists_fewer_and_stays_under_the_name() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    cx.simulate_resize(gpui::size(px(1280.), px(560.)));
+    redraw(cx);
+    opened(&nimbra, cx, "Ana Silva");
+    let (name_bottom, top, h, card) = nimbra.read_with(cx, |n, cx| {
+        let key = (cx.windows()[0].window_id(), Menu::Person(0));
+        let bottom = n.menu_anchors.borrow().get(&key).map(|a| a.1);
+        let (_, (_, y, _, h), _) = n.menu_inline.as_ref().expect("drawn in the window");
+        (bottom, *y, *h, n.person_card.clone().expect("open"))
+    });
+    let name_bottom = name_bottom.expect("the name's place");
+    assert!(
+        top > name_bottom,
+        "under the name: {top} after {name_bottom}"
+    );
+    let end = cx.update(|window, _| crate::ui::from_screen(window.viewport_size().height));
+    assert!(top + h <= end - 8. + 0.5, "{top} + {h} in {end}");
+    assert!(card.presses().len() < 7, "fewer than all it found");
+}
+
+#[test]
+fn asked_for_from_settings_it_opens_under_the_name_in_the_main_window() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    let main = cx.update(|window, _| window.window_handle());
+    crate::MAIN_WINDOW.with(|m| m.set(Some(main)));
+    nimbra.update(cx, |n, cx| {
+        n.open_settings_on(Some(settings_window::Tab::Accounts), None, cx)
+    });
+    cx.run_until_parked();
+    let settings = nimbra
+        .read_with(cx, |n, _| n.settings_window)
+        .expect("Settings opens");
+    // As a change in Settings left it with the keyboard.
+    cx.update_window(settings.into(), |_, window, cx| {
+        nimbra.update(cx, |n, cx| n.open_person(0, window, cx))
+    })
+    .expect("Settings is open");
+    filled(&nimbra, cx);
+    let (host, top, name_bottom) = nimbra.read_with(cx, |n, _| {
+        let (_, (_, y, _, _), host) = n.menu_inline.as_ref().expect("drawn in a window");
+        let key = (main.window_id(), Menu::Person(0));
+        (*host, *y, n.menu_anchors.borrow().get(&key).map(|a| a.1))
+    });
+    crate::MAIN_WINDOW.with(|m| m.set(None));
+    assert_eq!(host, main, "in the window with the name");
+    assert!(
+        top > name_bottom.expect("the name's place"),
+        "under the name"
+    );
+}
+
+#[test]
+fn a_pick_on_a_line_cut_short_reaches_the_end_of_all_of_it() {
+    use super::person_card::in_whole;
+    let whole = "bounce-1234-abcdef@news.example.com";
+    let shown = "bounce-1234-ab…";
+    assert_eq!(in_whole(whole, whole, 9), 9);
+    assert_eq!(in_whole(whole, shown, 9), 9);
+    // On the "…", or past it.
+    assert_eq!(in_whole(whole, shown, 14), whole.len());
+    assert_eq!(in_whole(whole, shown, shown.len()), whole.len());
+    // Never inside a letter of several bytes.
+    let name = "Zoë Ångström";
+    assert_eq!(in_whole(name, "Zoë…", "Zoë…".len()), name.len());
+}
+
+#[test]
+fn the_keys_stay_on_what_they_were_on_when_the_card_lists_fewer() {
+    use super::person_card::Press;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    opened(&nimbra, cx, "Ana Silva");
+    let mut all = nimbra.read_with(cx, |n, _| n.person_card.clone().expect("a card"));
+    all.room = None;
+    let mut fewer = all.clone();
+    fewer.room = Some(all.least());
+    let at = |press| {
+        all.presses()
+            .iter()
+            .position(|p| *p == press)
+            .expect("listed")
+    };
+    let now = |press| fewer.press_now(&all, at(press)).map(|i| fewer.presses()[i]);
+    assert_eq!(now(Press::Talk(0)), Some(Press::Talk(0)));
+    assert_eq!(now(Press::Color), Some(Press::Color));
+    assert_eq!(now(Press::Talk(2)), None);
+    assert_eq!(now(Press::File(0)), None);
+}
+
+/// A card in a message's own window can be of another account than the open conversation's.
+#[test]
+fn always_show_in_offers_the_categories_of_the_accounts_own_inbox() {
+    use nimbra_core::settings::CategoryStyle;
+    let mut app = gpui::TestAppContext::single();
+    let other = Fake::new("me@work.example");
+    let (_one, ids, nimbra, cx) = launched_with_others(&mut app, &[other]);
+    nimbra.update(cx, |n, _| {
+        let open = n.account_id.clone();
+        let other = ids.iter().find(|id| **id != open).expect("another").clone();
+        let styles = &mut n.settings.inbox_categories;
+        styles.insert(open.clone(), CategoryStyle::ImportantOther);
+        styles.insert(other.clone(), CategoryStyle::Off);
+        let client = n.client_for(Some(&open)).expect("signed in");
+        let holds = |account: &str| {
+            let (choices, _) = n.category_choices(ANA, account, &client);
+            choices
+                .iter()
+                .flatten()
+                .any(|(_, view)| *view == View::Other)
+        };
+        assert!(holds(&open));
+        assert!(!holds(&other));
+    });
+}

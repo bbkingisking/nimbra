@@ -161,6 +161,9 @@ pub(super) struct Composer {
     /// a draft is deleted with its Delete or Discard buttons. A new message that was only
     /// saved in the background (typing paused) has not been decided on, and still asks.
     pub(super) keep_draft: bool,
+    /// Opened from an assistant's conversation: the user may be typing there still, so it
+    /// takes no key before they click or Tab into it.
+    pub(super) for_assistant: bool,
     /// The thread its row has in Drafts, to show its edits there at once when it is saved;
     /// `listed_new`: a row made up for it until Drafts is listed again (a new draft).
     pub(super) listed_as: Option<String>,
@@ -188,6 +191,8 @@ pub(super) struct Composer {
     pub(super) save_failed: bool,
     /// Sent, with its time to undo over: it goes once the save that is running ends.
     pub(super) going: bool,
+    /// How many times sending it was put off for the save of its draft (`finish_parked`).
+    pub(super) put_off: u32,
     /// That it waits for the network was said.
     pub(super) said_waiting: bool,
     /// The account it is written from, when not the one shown (a reply in All inboxes).
@@ -222,6 +227,9 @@ pub(super) struct Composer {
     pub(super) docked: bool,
     /// The message it answers: docked, it is written under it (`Nimbra::reply_place`).
     pub(super) answers_at: Option<reading::Answered>,
+    /// The draft it opened from a conversation, as the message shown there: written in its
+    /// place (`Nimbra::draft_written`).
+    pub(super) writes: Option<reading::Answered>,
     /// Written there, it is to be scrolled into view once drawn (`reveal_in`).
     pub(super) reveal: std::rc::Rc<std::cell::Cell<bool>>,
     /// Where the docked composer was last drawn, for the Send later menu to open by its
@@ -572,6 +580,15 @@ pub(super) fn once_more<T>(
         }
         answer => answer,
     }
+}
+
+/// How long a draft fetched ahead is opened as it is.
+const READY_FOR_MS: i64 = 60_000;
+
+/// Whether a draft fetched ahead at `at` is still opened as it is. The clock on the wall: a
+/// computer that slept did not hear of a change.
+fn ready_still(at: i64) -> bool {
+    (0..READY_FOR_MS).contains(&(now_ms() - at))
 }
 
 /// How many drafts saved this session are opened by their id (`saved_drafts`).
@@ -967,6 +984,11 @@ impl Composer {
         self.local
             && self.local_edits == self.edits
             && self.local_job.as_ref().is_some_and(|job| job.kept())
+    }
+
+    /// The conversation it was opened in, a draft written in its place there.
+    fn written_in(&self) -> Option<ThreadKey> {
+        self.dock_on.clone().filter(|_| self.writes.is_some())
     }
 
     /// What Close does with it: the one rule for whether closing keeps it in Drafts.
@@ -1516,6 +1538,7 @@ impl Nimbra {
             // Under it, or floating, as the last reply was left (the pop-out button).
             docked: !self.composer_place.reply_floats,
             answers_at: None,
+            writes: None,
             reveal: Default::default(),
             dock_rect: Default::default(),
             foot_width: Default::default(),
@@ -1525,6 +1548,7 @@ impl Nimbra {
             grab: None,
             draft_id: None,
             keep_draft: false,
+            for_assistant: false,
             listed_as: None,
             listed_new: false,
             saved_thread: None,
@@ -1535,6 +1559,7 @@ impl Nimbra {
             checked_at: 0,
             save_failed: false,
             going: false,
+            put_off: 0,
             said_waiting: false,
             // A new message is from the account shown; an answer from its message's
             // (preferring the copy's account directly addressed in To / delivered_to).
@@ -1648,22 +1673,56 @@ impl Nimbra {
         // Shown in the window it is written in (`desk.rs`), floating there.
         self.compose_host = self.desk_at;
         self.compose_detached = false;
-        // Docked: half the window at most, with the message it answers in view just above
-        // it (a message window brings its own, `MessageWindow::render`).
-        if self.compose_docked() {
-            let window = self.compose_window_height();
-            if let Some(composer) = &mut self.compose {
-                composer.size.1 = composer.size.1.min(window / 2.);
-            }
-            if self.compose_host.is_none() {
-                self.show_docked();
-            }
-        }
+        self.dock_opened();
         // Settings › Composing: in a window of its own from the start.
         if self.settings.compose_in_window {
             self.detach_compose(cx);
         }
         cx.notify();
+    }
+
+    /// Docked: half the window at most, with the message it answers in view just above it
+    /// (a message window brings its own, `MessageWindow::render`).
+    fn dock_opened(&mut self) {
+        if !self.compose_docked() {
+            return;
+        }
+        let window = self.compose_window_height();
+        if let Some(composer) = &mut self.compose {
+            composer.size.1 = composer.size.1.min(window / 2.);
+        }
+        if self.compose_host.is_none() {
+            self.show_docked();
+        }
+    }
+
+    /// The draft just opened from thread `thread` of `account` is written in its
+    /// conversation, in its own place, as a reply is, when that is the one open with other
+    /// messages in it. A draft on its own floats, as a new message does.
+    pub(super) fn dock_draft(&mut self, thread: &str, account: &str) {
+        // A reply kept on this computer may be listed under a row of its own.
+        let answers = self.compose.as_ref().and_then(|c| c.answers.as_ref());
+        let Some(mail) = self.mails.get(self.selected).filter(|m| {
+            let its = |id: &str| {
+                id == thread || answers.is_some_and(|(whose, on)| whose == account && on == id)
+            };
+            m.id.as_deref().is_some_and(its)
+                && self.account_of(m) == account
+                && !m.earlier.is_empty()
+        }) else {
+            return;
+        };
+        let Some(place) = self.draft_message(mail) else {
+            return;
+        };
+        let writes = reading::Answered::at(mail, place);
+        let on = self.thread_key(mail);
+        let Some(composer) = &mut self.compose else {
+            return;
+        };
+        composer.writes = Some(writes);
+        composer.dock_on = Some(on);
+        self.dock_opened();
     }
 
     /// The docked reply in the reading pane in view: the end of the conversation just above
@@ -2808,7 +2867,11 @@ impl Nimbra {
         self.notice = None;
         // Fetched ahead as its row was opened (`prefetch_draft`): the composer opens now.
         let key = (message_window::key_of(mail), account.clone());
-        if let Some(draft) = self.drafts_ready.remove(&key) {
+        // Left ready long ago, it may have changed elsewhere since, and be saved over there:
+        // asked for again.
+        if let Some((draft, at)) = self.drafts_ready.remove(&key)
+            && (ready_still(at) || (self.in_drafts() && self.no_network))
+        {
             self.draft_wanted = None;
             self.open_fetched_draft(draft, account, thread_id, in_window, cx);
             return;
@@ -3015,6 +3078,9 @@ impl Nimbra {
         if !self.edit_draft(draft, Some(account.clone()), cx) {
             return;
         }
+        if !in_window {
+            self.dock_draft(&thread, &account);
+        }
         if let Some(composer) = &mut self.compose {
             composer.listed_as = Some(thread);
         }
@@ -3022,6 +3088,102 @@ impl Nimbra {
         self.opening_scheduled_draft(&account, &draft_id);
         if in_window {
             self.detach_compose(cx);
+        }
+    }
+
+    /// Opens an assistant's draft from its conversation, in the main window: where it is
+    /// listed as its row there opens it, else as a new message. The keyboard stays out of it
+    /// (`Composer::for_assistant`). Whether it opened; never in place of a message being
+    /// written (`draft_room`).
+    pub(super) fn open_assistants_draft(
+        &mut self,
+        draft: mail::Draft,
+        account: String,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let id = draft.id.clone();
+        let thread = draft.thread_id.clone();
+        let listed = !thread.is_empty() && self.row_of(&thread, &account).is_some();
+        self.on_desk(None, cx, |this, cx| {
+            if listed {
+                this.open_fetched_draft(draft, account, thread, false, cx);
+            } else {
+                this.edit_draft(draft, Some(account), cx);
+            }
+        });
+        let opened = |c: &Composer| c.draft_id.as_deref() == Some(id.as_str());
+        let Some(serial) = self.composers().find(|c| opened(c)).map(|c| c.serial) else {
+            return false;
+        };
+        self.on_serial(serial, cx, |this, _| {
+            if let Some(composer) = &mut this.compose {
+                composer.for_assistant = true;
+                composer.focus_body = false;
+            }
+            this.pending_focus = Some(this.focus.clone());
+        });
+        true
+    }
+
+    /// Whether the main window has room to open a draft: nothing being written there, and no
+    /// question or sheet over it.
+    pub(super) fn draft_room(&self) -> bool {
+        !self.desk_busy(None) && !self.palette && !self.modal_open() && !self.compose_ask
+    }
+
+    /// A draft was saved: those fetched ahead may be older, the ones on their way too.
+    pub(super) fn drafts_saved_over(&mut self) {
+        self.drafts_ready.clear();
+        self.drafts_outdated.clone_from(&self.drafts_fetching);
+    }
+
+    /// Reads the conversation `on` again, open still, once the draft written in it is closed
+    /// and saved: what it shows of that draft is from before.
+    fn read_written(&mut self, on: ThreadKey, cx: &mut Context<Self>) {
+        let open = self.mails.get(self.selected);
+        if open.is_some_and(|m| self.thread_key(m) == on && !self.draft_saving(m)) {
+            self.load_body(on.0, on.1, cx);
+        }
+    }
+
+    /// Fetches ahead the draft in the open conversation, if it has one, in whichever mailbox
+    /// (`prefetch_draft`).
+    pub(super) fn prefetch_shown_draft(&mut self, cx: &mut Context<Self>) {
+        let has = self.mails.get(self.selected).is_some_and(|m| {
+            // One deleted to Trash leaves its label on the conversation.
+            let its = || !m.loaded || self.draft_message(m).is_some();
+            (self.in_drafts() || (crate::data::has_draft(m) && its()))
+                && !crate::eml_files::is_file_mail(m)
+                && !self.draft_saving(m)
+        });
+        if !has || self.is_demo() || self.in_scheduled() {
+            return;
+        }
+        // Each click in the conversation comes here: not asked for while it is ready, nor
+        // while it is being written.
+        let ready = self.mails.get(self.selected).is_some_and(|m| {
+            let key = (message_window::key_of(m), self.account_of(m).to_string());
+            let fresh = |(_, at): &(mail::Draft, i64)| ready_still(*at);
+            let written = self.composers().any(|c| {
+                c.listed_as == m.id && c.account.as_ref().unwrap_or(&self.account_id) == &key.1
+            });
+            self.drafts_ready.get(&key).is_some_and(fresh) || written
+        });
+        if self.in_drafts() || !ready {
+            self.prefetch_draft(self.selected, cx);
+        }
+    }
+
+    /// The draft in the conversation `key` is not the one fetched ahead any more (changed
+    /// elsewhere): that one is let go of, and the open conversation's fetched again.
+    pub(super) fn draft_changed_in(&mut self, key: &ThreadKey, cx: &mut Context<Self>) {
+        self.drafts_ready.remove(key);
+        if self
+            .mails
+            .get(self.selected)
+            .is_some_and(|m| self.thread_key(m) == *key)
+        {
+            self.prefetch_shown_draft(cx);
         }
     }
 
@@ -3068,6 +3230,17 @@ impl Nimbra {
                 .await;
             this.update(cx, |this, cx| {
                 this.drafts_fetching.remove(&key);
+                if this.drafts_outdated.remove(&key) && this.account_gen == generation {
+                    // Still wanted, or on screen: asked for again.
+                    let wanted = this.draft_wanted.as_ref().is_some_and(|(k, _)| *k == key);
+                    match this.row_of(&thread, &key.1) {
+                        Some(row) if wanted || row == this.selected => this.prefetch_draft(row, cx),
+                        _ if wanted => this.draft_wanted = None,
+                        _ => {}
+                    }
+                    cx.notify();
+                    return;
+                }
                 let wanted = this
                     .draft_wanted
                     .as_ref()
@@ -3089,7 +3262,7 @@ impl Nimbra {
                         });
                     }
                     (Ok(draft), _) => {
-                        this.drafts_ready.insert(key, draft);
+                        this.drafts_ready.insert(key, (draft, now_ms()));
                     }
                     (Err(error), wanted) => {
                         // Sent, discarded or trashed where the change feed did not say:
@@ -3314,6 +3487,13 @@ impl Nimbra {
             kept,
         } = draft;
         let shown = self.account_id.clone();
+        // Written in the conversation on screen, which stays around it.
+        let in_place = self
+            .composer_mut(serial)
+            .is_some_and(|c| c.writes.is_some())
+            && self.mails.get(self.selected).is_some_and(|m| {
+                m.id.as_deref() == Some(id.as_str()) && self.account_of(m) == account
+            });
         let first = out.to.split(',').next().unwrap_or_default().trim();
         let (name, address) = match first.split_once('<') {
             Some((name, rest)) => (
@@ -3447,8 +3627,10 @@ impl Nimbra {
                 mail.body = row.body.clone();
                 mail.html = row.html.clone();
                 mail.loaded = true;
-            } else {
-                // Gmail's row: its content is fetched again when it is opened.
+            } else if view != here || view.base() == View::Drafts || !in_place {
+                // Gmail's row: its content is fetched again when it is opened. But written in
+                // its conversation, which stays on screen around it, that is read again once
+                // the composer closes (`read_written`).
                 mail.loaded = false;
             }
             found = true;
@@ -3866,6 +4048,15 @@ impl Nimbra {
             .map(|(_, c)| c)
     }
 
+    /// The composer holds words its draft doesn't have yet: they are saved with the user's
+    /// next change, or when it closes.
+    pub(super) fn composer_unsaved(&mut self) {
+        if let Some(composer) = &mut self.compose {
+            composer.edits += 1;
+            composer.saved = false;
+        }
+    }
+
     /// Something in the composer changed: save the draft once typing pauses.
     pub(super) fn composer_changed(&mut self, cx: &mut Context<Self>) {
         let Some(composer) = &mut self.compose else {
@@ -4012,6 +4203,7 @@ impl Nimbra {
         (saved_in, saved_with): (String, Arc<mail::Client>),
         cx: &mut Context<Self>,
     ) {
+        self.late_save_ended(serial, &result, &saved_in, &saved_with, cx);
         let result = match result {
             // The message being written goes with the account signed out, as its closed ones
             // do, and is kept for its Drafts (`fail`).
@@ -4183,6 +4375,7 @@ impl Nimbra {
         };
         // Its row in Drafts opens again: on screen, it is read again as it is now.
         let row = composer.listed_as.clone();
+        let written = composer.written_in();
         // Saved: its made-up row in Drafts goes with the next listing, which has the real
         // one (it shows until then).
         let made_up = if ok && composer.listed_new {
@@ -4262,7 +4455,7 @@ impl Nimbra {
         }
         // Drafts fetched ahead may be older than what was just saved.
         if ok {
-            self.drafts_ready.clear();
+            self.drafts_saved_over();
         }
         if refresh {
             self.drafts_changed(&now_from, cx);
@@ -4277,6 +4470,12 @@ impl Nimbra {
                 .is_some_and(|m| m.id.as_deref() == Some(id.as_str()) && !self.draft_saving(m))
         {
             self.load_selected(cx);
+        } else if ok && self.compose.is_none() {
+            if let Some(on) = written {
+                self.read_written(on, cx);
+            }
+            // In its conversation, it opens again as fast.
+            self.prefetch_shown_draft(cx);
         }
         cx.notify();
     }
@@ -4387,6 +4586,7 @@ impl Nimbra {
         let local = composer.local && !composer.saving;
         composer.sending = false;
         (composer.going, composer.said_waiting) = (false, false);
+        composer.put_off = 0;
         if composer.rich {
             composer.focus_body = true;
             self.pending_focus = Some(self.editor_focus.clone());
@@ -4571,6 +4771,7 @@ impl Nimbra {
             // has what it had when it was opened. Brought up to date, and read again.
             OnClose::Update => {
                 let account = composer.account.clone();
+                let written = composer.written_in();
                 self.parked.push((Parked::Closing, composer));
                 self.show_in_drafts(serial, cx);
                 if let Some(pos) = self.parked.iter().position(|(_, c)| c.serial == serial) {
@@ -4579,6 +4780,8 @@ impl Nimbra {
                 }
                 if self.in_drafts() {
                     self.load_selected(cx);
+                } else if let Some(on) = written {
+                    self.read_written(on, cx);
                 }
                 let account = account.unwrap_or_else(|| self.account_id.clone());
                 self.drafts_changed(&account, cx);
@@ -5040,6 +5243,7 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// Finishes a parked composer after `delay` (`finish_parked`).
     pub(super) fn finish_parked_later(
         &mut self,
         serial: u64,
@@ -5064,18 +5268,44 @@ impl Nimbra {
         .detach();
     }
 
+    /// Whether a message can go while its draft is still being saved: only the first save of
+    /// a new one. Over a draft it has, a late save could put older text in what is sent
+    /// (Gmail sends the draft as it is then), or take away the draft being sent; a scheduled
+    /// one moved to another account would be put on the schedule again; one called back is
+    /// to be saved over that draft; and one kept on this computer is taken out from there.
+    fn can_go_unsaved(&self, composer: &Composer) -> bool {
+        composer.draft_id.is_none()
+            && composer.moved_time.is_none()
+            && !composer.local
+            && self
+                .sends
+                .iter()
+                .any(|job| job.composer == Some(composer.serial) && job.stage() != Stage::Writing)
+    }
+
     /// The undo delay of a sent or discarded message is over: send it, or delete its draft.
     pub(super) fn finish_parked(&mut self, serial: u64, cx: &mut Context<Self>) {
         let Some(pos) = self.parked.iter().position(|(_, c)| c.serial == serial) else {
             return; // undone
         };
         if self.parked[pos].1.saving {
-            // Wait for the draft save that is running, so nothing is left behind.
-            if self.parked[pos].0 == Parked::Sending {
+            // Wait for the draft save that is running, so nothing is left behind. A message
+            // being sent waits only so long: a save on a connection gone quiet can take
+            // minutes. Its draft is taken out once that save ends (`late_save_ended`), so
+            // only where nothing else hangs on it (`can_go_unsaved`).
+            let sending = self.parked[pos].0 == Parked::Sending;
+            if sending {
                 self.going_out_soon(pos, cx);
+                self.parked[pos].1.put_off += 1;
             }
-            self.finish_parked_later(serial, Duration::from_millis(400), cx);
-            return;
+            let goes = sending
+                && !self.no_network
+                && self.parked[pos].1.put_off > PUT_OFF_MOST
+                && self.can_go_unsaved(&self.parked[pos].1);
+            if !goes {
+                self.finish_parked_later(serial, PUT_OFF, cx);
+                return;
+            }
         }
         match self.parked[pos].0 {
             Parked::Sending => {
@@ -5101,6 +5331,13 @@ impl Nimbra {
                     composer.draft_id.clone(),
                     self.client_for(composer.account.as_deref()),
                 ) {
+                    // Out of the conversation it was opened in, before the server's answer.
+                    let out_of = composer.dock_on.clone().zip(composer.writes.as_ref());
+                    let taken = out_of.and_then(|(on, writes)| {
+                        let header = writes.header();
+                        let taken = self.take_message(&on, &header, None, cx)?;
+                        Some((on, header, taken))
+                    });
                     let working = self.writes.begin();
                     cx.spawn(async move |this, cx| {
                         let result = cx
@@ -5126,9 +5363,12 @@ impl Nimbra {
                                         "compose-not-deleted",
                                         error = error.to_string()
                                     ));
-                                    // Back in Drafts.
+                                    // Back in Drafts, and in its conversation.
                                     if let Some(id) = &listed {
                                         this.show_draft_row(account.clone(), id, true, cx);
+                                    }
+                                    if let Some((on, header, taken)) = taken {
+                                        this.take_message(&on, &header, Some(taken), cx);
                                     }
                                 }
                                 Ok(()) => {
@@ -9044,6 +9284,11 @@ impl std::fmt::Display for SentElsewhere {
 }
 
 impl std::error::Error for SentElsewhere {}
+
+/// How long sending a message is put off at a time while its draft is being saved, and how
+/// many times: about three seconds, more than a save takes on a connection that answers.
+const PUT_OFF: Duration = Duration::from_millis(400);
+const PUT_OFF_MOST: u32 = 8;
 
 /// Saves over `draft_id`. Should that draft be gone (sent or discarded elsewhere), it fails
 /// with [`SentElsewhere`] when a message in its thread was sent since `in_drafts_at`, and

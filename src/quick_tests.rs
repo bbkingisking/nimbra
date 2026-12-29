@@ -1484,6 +1484,253 @@ fn on_gmail_a_label_is_put_on_and_a_move_undone() {
     assert_eq!(there(&fake, "filed"), ["STARRED", "github"]);
 }
 
+/// Work off, and out of the inbox.
+fn out_of_work() -> QuickAction {
+    QuickAction {
+        remove_tags: vec!["Work".into()],
+        then: Then::Archive,
+        ..action("Out of Work")
+    }
+}
+
+/// An account with Work open, holding "in", which is in the inbox as well, then "filed" and
+/// "last", which are not.
+fn work_open(
+    app: &mut gpui::TestAppContext,
+) -> (
+    Arc<Fake>,
+    super::app_tests::OneApp,
+    Entity<Nimbra>,
+    &mut gpui::VisualTestContext,
+) {
+    let fake = Fake::new("me@gmail.example");
+    let now = chrono::Utc::now().timestamp_millis();
+    let labels = [("work", "Work"), ("bills", "Bills")];
+    let labels = labels.map(|(id, name)| mail::Label::new(id, name));
+    fake.labels.lock().unwrap().extend(labels);
+    fake.add(Fake::thread("in", &["INBOX", "UNREAD", "work"], now));
+    fake.add(Fake::thread("filed", &["work"], now - 60_000));
+    fake.add(Fake::thread("last", &["work"], now - 120_000));
+    let (one, nimbra, cx) = super::app_tests::signed_in(app, fake.clone());
+    let work = nimbra.read_with(cx, |n, _| n.labels.iter().position(|l| l.id == "work"));
+    show(&nimbra, View::Label(work.expect("Work")), cx);
+    (fake, one, nimbra, cx)
+}
+
+/// What the list shows, by id.
+fn listed(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
+    nimbra.read_with(cx, |n, _| {
+        let rows = n.visible().into_iter();
+        rows.filter_map(|row| n.mails[row].id.clone()).collect()
+    })
+}
+
+/// Without the open label it leaves the list at once, as out of the inbox. Undo puts in the
+/// inbox only what was there.
+#[test]
+fn without_the_open_label_it_leaves_the_list_and_undo_brings_it_back() {
+    let mut app = gpui::TestAppContext::single();
+    let (fake, _one, nimbra, cx) = work_open(&mut app);
+    let counts = |cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |n, _| {
+            ["INBOX", "work"].map(|label| n.counts.get(label).map(|(unread, _)| *unread))
+        })
+    };
+    let before = counts(cx);
+    assert!(before.iter().all(Option::is_some), "{before:?}");
+
+    run(&nimbra, &["in"], &out_of_work(), cx);
+    assert_eq!(there(&fake, "in"), ["UNREAD"]);
+    assert_eq!(listed(&nimbra, cx), ["filed", "last"]);
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.mails[n.selected].id.as_deref(), Some("filed"));
+    });
+    run(&nimbra, &["filed"], &out_of_work(), cx);
+    assert!(there(&fake, "filed").is_empty());
+    assert_eq!(listed(&nimbra, cx), ["last"]);
+
+    // Each Undo takes back one of them, the last first, also once the list was read anew.
+    fake.changes.lock().unwrap().threads = vec!["in".into(), "filed".into()];
+    nimbra.update(cx, |n, cx| n.refresh(cx));
+    cx.run_until_parked();
+    assert_eq!(listed(&nimbra, cx), ["last"]);
+    undo(&nimbra, cx);
+    assert_eq!(there(&fake, "filed"), ["work"]);
+    assert_eq!(listed(&nimbra, cx), ["filed", "last"]);
+    undo(&nimbra, cx);
+    assert_eq!(there(&fake, "in"), ["INBOX", "UNREAD", "work"]);
+    assert_eq!(listed(&nimbra, cx), ["in", "filed", "last"]);
+    for id in ["in", "filed"] {
+        assert_eq!(here(&nimbra, id, cx).0, there(&fake, id));
+    }
+    let asked = |change: &str| {
+        let asked = fake.asked().into_iter().filter(|(_, what)| what == change);
+        asked.map(|(id, _)| id).collect::<Vec<_>>()
+    };
+    assert_eq!(asked("Archive"), ["in"]);
+    assert_eq!(asked("Unarchive"), ["in"]);
+    assert_eq!(counts(cx), before);
+    nimbra.read_with(cx, |n, _| assert!(!n.can_undo()));
+}
+
+/// Undo of the label alone leaves a move made before it as it is.
+#[test]
+fn undo_of_the_open_label_leaves_an_earlier_move_alone() {
+    let mut app = gpui::TestAppContext::single();
+    let (fake, _one, nimbra, cx) = work_open(&mut app);
+    let work = nimbra.read_with(cx, |n, _| n.mailbox);
+    show(&nimbra, View::Inbox, cx);
+    let to_bills = QuickAction {
+        then: Then::Move("Bills".into()),
+        ..action("To Bills")
+    };
+    run(&nimbra, &["in"], &to_bills, cx);
+    assert_eq!(there(&fake, "in"), ["UNREAD", "bills", "work"]);
+    show(&nimbra, work, cx);
+    let off = QuickAction {
+        then: Then::Stay,
+        ..out_of_work()
+    };
+    run(&nimbra, &["in"], &off, cx);
+    assert_eq!(there(&fake, "in"), ["UNREAD", "bills"]);
+    undo(&nimbra, cx);
+    assert_eq!(there(&fake, "in"), ["UNREAD", "bills", "work"]);
+    assert_eq!(listed(&nimbra, cx), ["in", "filed", "last"]);
+}
+
+/// It is no longer in the open label wherever else it goes: only one that keeps it stays.
+#[test]
+fn only_what_keeps_the_open_label_stays_listed() {
+    let mut app = gpui::TestAppContext::single();
+    let (fake, _one, nimbra, cx) = work_open(&mut app);
+    let all = ["in", "filed", "last"];
+    let off = QuickAction {
+        then: Then::Stay,
+        ..out_of_work()
+    };
+    run(&nimbra, &["in", "filed"], &off, cx);
+    assert_eq!(there(&fake, "in"), ["INBOX", "UNREAD"]);
+    assert_eq!(listed(&nimbra, cx), ["last"]);
+    undo(&nimbra, cx);
+    assert_eq!(there(&fake, "in"), ["INBOX", "UNREAD", "work"]);
+    assert_eq!(there(&fake, "filed"), ["work"]);
+    assert_eq!(listed(&nimbra, cx), all);
+
+    let to_bills = QuickAction {
+        remind: Some(Remind::TomorrowMorning),
+        then: Then::Move("Bills".into()),
+        ..out_of_work()
+    };
+    run(&nimbra, &["in", "filed"], &to_bills, cx);
+    assert_eq!(there(&fake, "in"), ["UNREAD", "bills"]);
+    assert_eq!(listed(&nimbra, cx), ["last"]);
+    undo(&nimbra, cx);
+    assert_eq!(there(&fake, "in"), ["INBOX", "UNREAD", "work"]);
+    assert_eq!(there(&fake, "filed"), ["work"]);
+    assert!(snoozed(&nimbra, cx).is_empty());
+    assert_eq!(listed(&nimbra, cx), all);
+
+    let keeps = QuickAction {
+        remove_tags: Vec::new(),
+        add_tags: vec!["Bills".into()],
+        ..out_of_work()
+    };
+    run(&nimbra, &["in"], &keeps, cx);
+    assert_eq!(there(&fake, "in"), ["UNREAD", "bills", "work"]);
+    assert_eq!(listed(&nimbra, cx), all);
+}
+
+/// Refused or cancelled, it is listed again with its label, and Undo is for the others.
+#[test]
+fn refused_or_cancelled_it_is_back_under_the_open_label() {
+    let mut app = gpui::TestAppContext::single();
+    let (fake, _one, nimbra, cx) = work_open(&mut app);
+    let before = ["INBOX", "UNREAD", "work"];
+    let starred = QuickAction {
+        star: Some(true),
+        ..out_of_work()
+    };
+    run_and_cancel(&nimbra, &["in", "filed"], &starred, cx);
+    assert_eq!(listed(&nimbra, cx), ["in", "filed", "last"]);
+    assert_eq!(here(&nimbra, "in", cx).0, before);
+    assert_eq!(there(&fake, "in"), before);
+
+    // Its label comes off, then leaving the inbox is refused.
+    crate::quick_actions::set_current(vec![out_of_work()]);
+    nimbra.update(cx, |n, cx| {
+        n.picked = ["in", "filed"].map(|id| row(n, id)).into();
+        n.selected = row(n, "in");
+        n.run_quick_action("quick-1", cx);
+    });
+    while there(&fake, "in").contains(&"work".to_string()) {
+        assert!(cx.executor().tick(), "the label comes off");
+    }
+    fake.refused_threads.lock().unwrap().push("in".into());
+    while listed(&nimbra, cx) == ["last"] {
+        assert!(cx.executor().tick(), "the archive is refused");
+    }
+    fake.refused_threads.lock().unwrap().clear();
+    cx.run_until_parked();
+    assert_eq!(listed(&nimbra, cx), ["in", "last"]);
+    assert_eq!(here(&nimbra, "in", cx).0, before);
+    assert_eq!(there(&fake, "in"), before);
+    undo(&nimbra, cx);
+    assert_eq!(listed(&nimbra, cx), ["in", "filed", "last"]);
+    assert_eq!(there(&fake, "filed"), ["work"]);
+    assert_eq!(there(&fake, "in"), before);
+
+    // The server does not know it any more, so it refuses the label.
+    fake.threads.lock().unwrap().retain(|t| t.id != "filed");
+    run(&nimbra, &["in", "filed"], &out_of_work(), cx);
+    assert_eq!(listed(&nimbra, cx), ["filed", "last"]);
+    assert_eq!(here(&nimbra, "filed", cx).0, ["work"]);
+    // Done on its own after that, it is not the action's to undo.
+    let now = chrono::Utc::now().timestamp_millis();
+    fake.add(Fake::thread("filed", &["work"], now - 60_000));
+    nimbra.update(cx, |n, cx| {
+        n.selected = row(n, "filed");
+        n.remove_selected(mail::Change::Archive, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(listed(&nimbra, cx), ["last"]);
+    undo(&nimbra, cx);
+    assert_eq!(listed(&nimbra, cx), ["filed", "last"]);
+    assert_eq!(there(&fake, "in"), ["UNREAD"]);
+    undo(&nimbra, cx);
+    assert_eq!(listed(&nimbra, cx), ["in", "filed", "last"]);
+    assert_eq!(there(&fake, "in"), before);
+}
+
+/// The same tag open for every account.
+#[test]
+fn it_leaves_the_tag_open_for_every_account() {
+    let mut app = gpui::TestAppContext::single();
+    let servers = servers();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    both_listed(&nimbra, &ids, cx);
+    let todo = nimbra.read_with(cx, |n, _| {
+        let mut every = n.every_labels.iter();
+        every.position(|l| l.ids.iter().any(|(_, id)| id == "todo"))
+    });
+    show(&nimbra, View::every(View::Label(todo.expect("Todo"))), cx);
+    let off = QuickAction {
+        remove_tags: vec!["Todo".into()],
+        ..out_of_work()
+    };
+    run(&nimbra, &["w2", "h2"], &off, cx);
+    for (fake, id) in servers.iter().zip(["w2", "h2"]) {
+        assert_eq!(there(fake, id), ["UNREAD"]);
+        assert!(!here(&nimbra, id, cx).1, "{id} is off the list");
+    }
+    undo(&nimbra, cx);
+    for (fake, id) in servers.iter().zip(["w2", "h2"]) {
+        assert_eq!(there(fake, id), ["INBOX", "UNREAD", "todo"]);
+        let (labels, listed) = here(&nimbra, id, cx);
+        assert!(listed, "{id} is back in the list");
+        assert_eq!(labels, there(fake, id));
+    }
+}
+
 /// An imported backup's quick actions are there at once, with their keys.
 #[test]
 fn an_imported_backup_brings_its_quick_actions() {

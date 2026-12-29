@@ -439,7 +439,7 @@ fn task(action: &Action, job: &Job, in_their_voice: bool) -> String {
     }
 }
 
-fn block(out: &mut String, tag: &str, name: &str, text: &str) {
+pub(super) fn block(out: &mut String, tag: &str, name: &str, text: &str) {
     out.push_str(&format!("<<<NIMBRA-{tag} {name}>>>\n"));
     out.push_str(text.trim());
     out.push_str(&format!("\n<<<END NIMBRA-{tag} {name}>>>\n\n"));
@@ -451,12 +451,12 @@ fn quoted_instruction(text: &str) -> String {
     format!("\"{text}\"")
 }
 
-fn one_line(text: &str) -> String {
+pub(super) fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// 16 random hex characters: a tag no email can have been written to know.
-fn tag() -> String {
+pub(super) fn tag() -> String {
     let mut bytes = [0u8; 8];
     if getrandom::fill(&mut bytes).is_err() {
         // Still unguessable enough to frame; the rules hold without it too.

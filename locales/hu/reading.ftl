@@ -340,5 +340,12 @@ reading-person-menu = Előzmények: { $name }
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = Összes megjelenítése
 reading-person-none = Nincs más beszélgetés
+reading-person-about = A feladóról
+reading-person-count =
+    { $n ->
+       *[other] { $n } további beszélgetés
+    }
+reading-person-count-over = Több mint { $n } további beszélgetés
+reading-person-show-in = Mindig itt jelenjen meg
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }

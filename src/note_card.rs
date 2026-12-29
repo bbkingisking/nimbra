@@ -97,12 +97,6 @@ impl Nimbra {
             .flex()
             .items_start()
             .gap(dp(CARD_GAP))
-            .px(dp(CARD_PAD))
-            .py(dp(10.))
-            .rounded(dp(12.))
-            .bg(bg)
-            .border_1()
-            .border_color(edge)
             .text_color(t.text);
         let glyph = || icon("sticky-note", CARD_ICON, t.text2).flex_none();
         let stops = self.stops_now.borrow().clone();
@@ -169,7 +163,13 @@ impl Nimbra {
                     window.dispatch_action(Box::new(StopPrev), cx);
                 });
             return Some(
-                card.role(gpui::Role::Group)
+                card.px(dp(CARD_PAD))
+                    .py(dp(10.))
+                    .rounded(dp(12.))
+                    .bg(bg)
+                    .border_1()
+                    .border_color(edge)
+                    .role(gpui::Role::Group)
                     .aria_label(if had {
                         t!("notes-edit")
                     } else {
@@ -594,6 +594,7 @@ mod tests {
                 );
             }
         }
-        assert!(narrowest < 200., "tried narrow enough: {narrowest}");
+        // The reader at its narrowest: a sliding pane lays it out as wide as it ends up.
+        assert!(narrowest < 240., "tried narrow enough: {narrowest}");
     }
 }

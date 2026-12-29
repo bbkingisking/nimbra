@@ -360,5 +360,14 @@ reading-person-menu = История переписки: { $name }
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = Показать все
 reading-person-none = Других цепочек нет
+reading-person-about = Об отправителе
+reading-person-count =
+    { $n ->
+        [one] { $n } другая цепочка
+        [few] { $n } другие цепочки
+       *[other] { $n } других цепочек
+    }
+reading-person-count-over = Более { $n } других цепочек
+reading-person-show-in = Всегда показывать в
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }

@@ -296,6 +296,7 @@ impl Nimbra {
         if view.is_every() {
             self.leave_unconnected(cx);
         }
+        self.leave_subscriptions();
         self.leave_sidebar(cx);
         self.show_list(true, cx);
         // Chosen now: where the window was last time no longer matters, nor a thread asked
@@ -1865,6 +1866,7 @@ impl Nimbra {
             // Leave a message being written alone; just bring the app forward.
             return;
         }
+        self.leave_subscriptions();
         let (account, thread) = match id
             .strip_prefix("acct:")
             .and_then(|rest| rest.split_once(':'))
@@ -2356,8 +2358,9 @@ impl Nimbra {
                 let asked = from.clone();
                 let check = {
                     let client = client.clone();
+                    let noted = account.clone();
                     within(cx.background_executor(), move || {
-                        match from {
+                        let looked = match from {
                             // First look: just remember where the feed is now.
                             None => client.profile().map(|(_, at)| (at, None, false)),
                             Some(from) => match client.history(&from) {
@@ -2367,7 +2370,9 @@ impl Nimbra {
                                 }
                                 Err(error) => Err(error),
                             },
-                        }
+                        };
+                        crate::notes::follow(&*client, &noted);
+                        looked
                     })
                     .await
                 };
@@ -2701,6 +2706,7 @@ impl Nimbra {
                     Err(error) => return Err(error),
                 },
             };
+            crate::notes::follow(&*client, &account);
             // Its labels as its store last kept them, when not listed this
             // session (`read_labels`).
             let labels = labels.filter(|l| !l.is_empty()).unwrap_or_else(|| {
@@ -2960,6 +2966,7 @@ impl Nimbra {
         let stamp = self.tally.stamp();
         let store = self.store.clone();
         let stop = self.checks.stop_for(check);
+        let noted = self.account_id.clone();
         // A search finds conversations by their notes too, or with has:note only those.
         let notes = (view == View::Search)
             .then(|| crate::notes::Asks::of(&self.query))
@@ -2993,6 +3000,7 @@ impl Nimbra {
                         count,
                     )
                 })?;
+                crate::notes::follow(&*client, &noted);
                 if let Some((account, asks)) = &notes
                     && matches!(asks, crate::notes::Asks::Also(_))
                 {
@@ -4107,6 +4115,7 @@ impl Nimbra {
         self.reader_idle = false;
         self.images_on_open(cx);
         self.kept_unread = None;
+        self.note_opened();
         // One left before its content came is read now.
         if let Some((id, account)) = self.read_on_load.take()
             && let Some(row) = self.row_of(&id, &account)
@@ -4165,9 +4174,7 @@ impl Nimbra {
         if self.draft_saving(mail) {
             return;
         }
-        if self.mailbox.base() == View::Drafts && !self.is_demo() {
-            self.prefetch_draft(self.selected, cx);
-        }
+        self.prefetch_shown_draft(cx);
         let Some(thread) = self.mails.get(self.selected).map(|m| self.thread_key(m)) else {
             return;
         };
@@ -4194,6 +4201,12 @@ impl Nimbra {
             return;
         };
         let account = self.account_of(mail).to_string();
+        // Asked again, it would come as large, and each listing asks.
+        let key = (id, account);
+        if matches!(self.body_why.get(&key), Some(BodyFailure::TooLarge)) {
+            return;
+        }
+        let (id, account) = key;
         self.load_body(id, account, cx);
     }
 
@@ -4349,7 +4362,7 @@ impl Nimbra {
         };
         let generation = self.account_gen;
         self.body_failed.remove(&key);
-        self.body_gone.remove(&key);
+        self.body_why.remove(&key);
         let opened = key.clone();
         cx.notify();
         // Kept on this Mac and unchanged since: opened from there, at once and offline too;
@@ -4435,7 +4448,7 @@ impl Nimbra {
                         // A draft just saved may not be in its folder yet.
                         if none && messages.is_empty() && !draft {
                             this.body_failed.insert(key.clone());
-                            this.body_gone.insert(key.clone());
+                            this.body_why.insert(key.clone(), BodyFailure::Gone);
                             this.answer_waiting(&key, cx);
                             cx.notify();
                             return;
@@ -4447,7 +4460,11 @@ impl Nimbra {
                             let before = (row == this.selected)
                                 .then(|| this.standing_in_key())
                                 .flatten();
+                            let draft_was = shown_draft(&this.mails[row]);
                             this.mails[row].fill(messages);
+                            if draft_was.is_some() && draft_was != shown_draft(&this.mails[row]) {
+                                this.draft_changed_in(&key, cx);
+                            }
                             this.stood_in_now(before);
                             this.open_found(row);
                             this.keep_loaded(&account, &this.mails[row]);
@@ -4475,12 +4492,20 @@ impl Nimbra {
                             this.recheck_kept(&account, checker, id.clone(), cx);
                         }
                         this.body_failed.insert(key.clone());
-                        // Said in the message's place, where trying again is no use.
-                        if mail::is_gone(&error) {
-                            this.body_gone.insert(key.clone());
-                            cx.notify();
-                        } else {
+                        // The account's or the connection's is said for the whole mailbox;
+                        // this conversation's own, in the message's place: the mailbox did
+                        // load.
+                        if error.is::<mail::Offline>()
+                            || error.is::<mail::SignedOut>()
+                            || this.limited(&account, &error)
+                        {
                             this.fail(error, cx);
+                        } else {
+                            if !mail::is_gone(&error) {
+                                eprintln!("nimbra: a conversation did not load: {error:#}");
+                            }
+                            this.body_why.insert(key.clone(), BodyFailure::of(&error));
+                            cx.notify();
                         }
                         this.answer_waiting(&key, cx);
                     }
@@ -5661,9 +5686,21 @@ enum Opened {
     Fetched(Vec<mail::Message>),
 }
 
+/// The draft among `mail`'s messages, once they are read: the provider's id of its message,
+/// which a save changes.
+fn shown_draft(mail: &Mail) -> Option<String> {
+    std::iter::once(&mail.header)
+        .chain(mail.earlier.iter().map(|e| &e.header))
+        .find(|header| header.draft && header.bin.is_none() && !header.key.is_empty())
+        .map(|header| header.key.clone())
+}
+
 /// A listed row with its messages, from the mail kept on this Mac (`db`): only when they are
 /// there and still the ones it lists (`data::merge`). Blocking (disk).
-fn read_kept(db: Option<&nimbra_core::mailstore::MailStore>, listed: &Row) -> Option<Box<Row>> {
+pub(super) fn read_kept(
+    db: Option<&nimbra_core::mailstore::MailStore>,
+    listed: &Row,
+) -> Option<Box<Row>> {
     let mut kept = db?.thread_listed(listed).ok()??;
     kept.account = listed.account.clone();
     listing::merge(&[kept], vec![listed.clone()])
@@ -5921,6 +5958,29 @@ fn same_conversation(mail: &Mail, id: &str) -> bool {
     mail.id
         .as_deref()
         .is_some_and(|own| mail::thread_of_row(own) == mail::thread_of_row(id))
+}
+
+/// Why a conversation's content did not load, where its messages would be.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum BodyFailure {
+    /// The server has it no more: nothing to try again.
+    Gone,
+    /// More than Nimbra reads (`mail::TooLarge`): it would be again.
+    TooLarge,
+    /// Anything else, in words.
+    Said(SharedString),
+}
+
+impl BodyFailure {
+    fn of(error: &anyhow::Error) -> Self {
+        if mail::is_gone(error) {
+            BodyFailure::Gone
+        } else if error.is::<mail::TooLarge>() {
+            BodyFailure::TooLarge
+        } else {
+            BodyFailure::Said(crate::app::error_text(error).into())
+        }
+    }
 }
 
 /// What a row opens to: a conversation's messages, or for a message listed on its own

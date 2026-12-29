@@ -1,5 +1,5 @@
 //! Writing help in the reader: a summary of the open conversation, or its newest message in
-//! the app's language, on a card under the subject where the Brief sits (`reading.rs`), in
+//! the app's language, on a card over the latest message's text (`reading.rs`), in
 //! the main window or in a message window of its own (`message_window.rs`), whichever asked.
 //! The request runs on the AI's own thread (`crate::ai`); its text comes back here as it
 //! streams. A card is the thread's while its newest message stays the same: another
@@ -9,6 +9,7 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use super::reader_keys::AsStop as _;
 use super::*;
 use crate::ai::{
     self, StopOnDrop, Update,
@@ -76,7 +77,53 @@ impl Nimbra {
         from: Option<gpui::AnyWindowHandle>,
         cx: &mut Context<Self>,
     ) {
+        // The sample mail has a summary of its own, with no writing help set up.
+        if self.is_demo() && !ai_settings::load().ready() {
+            self.brief_shown = !self.brief_shown;
+            cx.notify();
+            return;
+        }
         self.toggle_ai_card(CardKind::Summary, host_of(from), cx);
+    }
+
+    /// Whether `mail`'s latest message offers Summarize beside its answers.
+    pub(super) fn summarizes(&self, mail: &Mail) -> bool {
+        if ai_settings::load().ready() {
+            return mail.loaded && !mail.header.draft && !crate::eml_files::is_file_mail(mail);
+        }
+        self.is_demo() && !mail.brief.is_empty()
+    }
+
+    /// Summarize, in the header of the conversation's latest message at `place`: its summary
+    /// over that message's text, or closes the one there, as ⌘J does.
+    pub(super) fn summary_button(
+        &self,
+        t: &Theme,
+        mail: &Mail,
+        place: &selection::Place,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let shown = self
+            .ai_card_in(mail, place, None)
+            .is_some_and(|card| matches!(card.kind, CardKind::Summary))
+            || (self.brief_shown && self.is_demo());
+        icon_button(t, "sparkles")
+            .id("message-summary")
+            .reader_stop(self.key_stop("message-summary", cx), 8., t.violet)
+            .press(t)
+            .role(gpui::Role::Button)
+            .labelled_tip(
+                t.dark,
+                t!("ai-menu-summarize"),
+                crate::shortcuts::label("ai-summarize"),
+            )
+            .aria_expanded(shown)
+            .when(shown, |d| d.bg(t.selected))
+            .on_click(cx.listener(|this, _, window, cx| {
+                // Not a click on the header row, which folds the message.
+                cx.stop_propagation();
+                this.summarize_from_reader(window, cx)
+            }))
     }
 
     /// The newest message in the language last translated into, or the app's.
@@ -175,6 +222,10 @@ impl Nimbra {
         host: Option<gpui::AnyWindowHandle>,
         cx: &mut Context<Self>,
     ) {
+        // The conversation is under the Subscriptions page (not one in its own window).
+        if host.is_none() && self.subscriptions.is_open() {
+            return;
+        }
         let Some(mail) = self.mails.get(self.selected) else {
             return;
         };
@@ -395,16 +446,6 @@ impl Nimbra {
         self.ai_cards.iter().position(|c| {
             c.host == host && c.thread == thread && c.newest == at && c.message == message
         })
-    }
-
-    /// Whether a card about the whole conversation shows for `m` in `host` (where the
-    /// Brief would be).
-    pub(super) fn ai_thread_card_shows(
-        &self,
-        m: &Mail,
-        host: Option<gpui::AnyWindowHandle>,
-    ) -> bool {
-        self.ai_card_at(m, host, None).is_some()
     }
 
     /// The card for `m` in `host`, when there is one for the whole conversation there (one
@@ -644,7 +685,7 @@ impl Nimbra {
             }
         };
         Some(
-            reading::brief_frame(
+            reading::help_frame(
                 t,
                 div().flex().flex_col().gap(dp(12.)).child(head).child(body),
             )
@@ -781,12 +822,12 @@ thread_local! {
 
 /// A paragraph of an answer, as the card shows it.
 #[derive(Debug, Default, PartialEq)]
-struct Paragraph {
-    text: String,
+pub(super) struct Paragraph {
+    pub(super) text: String,
     /// The parts of `text` in bold.
-    bold: Vec<std::ops::Range<usize>>,
+    pub(super) bold: Vec<std::ops::Range<usize>>,
     /// A point of a list.
-    point: bool,
+    pub(super) point: bool,
 }
 
 /// The answer's paragraphs. A summary's lines are each their own, with its points and its
@@ -810,7 +851,7 @@ fn paragraphs_of(kind: &CardKind, text: &str) -> Vec<Paragraph> {
         .collect()
 }
 
-fn summary_line(line: &str) -> Paragraph {
+pub(super) fn summary_line(line: &str) -> Paragraph {
     let point = ["- ", "* ", "• "]
         .iter()
         .find_map(|mark| line.strip_prefix(mark));

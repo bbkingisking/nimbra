@@ -1927,15 +1927,25 @@ impl Nimbra {
     /// Runs a search: the results list, opening `open` in it if given. `open` is shown at
     /// once, and stays in the list even if Gmail's results do not include it.
     pub(super) fn search_for(&mut self, query: &str, open: Option<Mail>, cx: &mut Context<Self>) {
-        let open_mail = open;
-        let open = open_mail.as_ref().and_then(|m| m.id.clone());
-        // Opened afresh for this search (`open_found`), even if it was open before it.
-        self.opened = None;
         let recent = &mut self.settings.recent_searches;
         recent.retain(|q| !q.eq_ignore_ascii_case(query));
         recent.insert(0, query.to_string());
         recent.truncate(6);
         self.save_settings(cx);
+        self.search_unkept(query, open, cx);
+    }
+
+    /// `search_for`, without keeping it among the recent searches.
+    pub(super) fn search_unkept(
+        &mut self,
+        query: &str,
+        open: Option<Mail>,
+        cx: &mut Context<Self>,
+    ) {
+        let open_mail = open;
+        let open = open_mail.as_ref().and_then(|m| m.id.clone());
+        // Opened afresh for this search (`open_found`), even if it was open before it.
+        self.opened = None;
         self.close_finder(cx);
         let text = query.to_string();
         self.search
@@ -2786,6 +2796,7 @@ impl Nimbra {
             self.clear_search(cx);
             return;
         }
+        self.leave_subscriptions();
         let query = as_read(&typed);
         if matches!(self.status, Status::SignedOut | Status::SigningIn) || self.in_empty_space() {
             return;

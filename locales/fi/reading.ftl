@@ -340,5 +340,13 @@ reading-person-menu = Historia: { $name }
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = Näytä kaikki
 reading-person-none = Ei muita keskusteluja
+reading-person-about = Tietoa lähettäjästä
+reading-person-count =
+    { $n ->
+        [one] { $n } muu keskustelu
+       *[other] { $n } muuta keskustelua
+    }
+reading-person-count-over = Yli { $n } muuta keskustelua
+reading-person-show-in = Näytä aina kohteessa
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }

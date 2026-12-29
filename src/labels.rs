@@ -725,6 +725,10 @@ impl Nimbra {
         if let Some(rows) = &self.targets_for {
             return rows.clone();
         }
+        // Subscriptions is over the list: nothing under it is meant.
+        if self.subscriptions.is_open() {
+            return Vec::new();
+        }
         let visible = self.visible();
         if self.picked.is_empty() {
             visible

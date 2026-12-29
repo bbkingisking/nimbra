@@ -900,6 +900,10 @@ mod tests {
         ] {
             assert_eq!(install_of(Path::new(path)), None, "{path}");
         }
+        // The fork deliberately leaves RPM updates to the system.
+        if FORK_BUILD {
+            assert_eq!(install_of(Path::new(INSTALLED)), None);
+        }
         // Where its tarball is unpacked, in a folder this process can write to.
         let folder = std::env::temp_dir().join(format!("nimbra-test-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();

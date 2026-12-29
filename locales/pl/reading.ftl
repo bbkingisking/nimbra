@@ -360,5 +360,15 @@ reading-person-menu = Historia: { $name }
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = Pokaż wszystkie
 reading-person-none = Brak innych wątków
+reading-person-about = O nadawcy
+reading-person-count =
+    { $n ->
+        [one] { $n } inny wątek
+        [few] { $n } inne wątki
+        [many] { $n } innych wątków
+       *[other] { $n } innego wątku
+    }
+reading-person-count-over = Ponad { $n } innych wątków
+reading-person-show-in = Zawsze pokazuj w
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }

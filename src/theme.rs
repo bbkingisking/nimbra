@@ -315,25 +315,25 @@ fn palette(colors: Colors, dark: bool) -> Palette {
             0x3c3836,
             0xebdbb2,
         ),
-        // Rosé Pine and Rosé Pine Dawn, with Love, on plum and blush: their own backgrounds
-        // are close to Tokyo Night's.
+        // Rosé Pine and Rosé Pine Dawn, with Rose; Dawn's Rose and Love are darker, to read on
+        // its light sidebar and to tell them apart.
         (Colors::RosePine, true) => p(
-            0x271c2b,
-            0x1e1621,
-            0x322437,
-            [0xe0def4, 0xc8bdd3, 0xa797b0, 0xa797b0],
-            ([0xeb6f92, 0xea9a97, 0xf6c177, 0x95b1ac, 0xc4a7e7], 0xea9a97),
+            0x1f1d2e,
+            0x191724,
+            0x26233a,
+            [0xe0def4, 0xc3c0da, 0xa5a1bd, 0xa5a1bd],
+            ([0xebbcba, 0xeb6f92, 0xf6c177, 0x9ccfd8, 0xc4a7e7], 0xeb6f92),
             0x000000,
-            0x19121c,
+            0x14121e,
         ),
         (Colors::RosePine, false) => p(
-            0xf5e6e8,
-            0xfcf3f2,
-            0xfffafa,
-            [0x464261, 0x5e5270, 0x6a5f74, 0x6b5f75],
-            ([0xb4637a, 0xd7827e, 0xea9d34, 0x6d8f89, 0x907aa9], 0xb83f39),
+            0xf2e9e1,
+            0xfaf4ed,
+            0xfffaf3,
+            [0x464261, 0x575279, 0x656079, 0x666179],
+            ([0xbd726f, 0xa5466a, 0xea9d34, 0x56949f, 0x907aa9], 0xb83f39),
             0x464261,
-            0xecd8dc,
+            0xe6dbd1,
         ),
     }
 }
@@ -991,7 +991,7 @@ fn button_for(colors: Colors, brand: (u32, u32)) -> (u32, u32) {
         Colors::Catppuccin => (0x8839ef, 0x1e66f5),
         Colors::TokyoNight => (0x3d59a1, 0x1b71e7),
         Colors::Gruvbox => (0xaf3a03, 0xc1540d),
-        Colors::RosePine => (0xaf5972, 0x82699e),
+        Colors::RosePine => (0xa66461, 0xa66461),
     }
 }
 
@@ -1019,7 +1019,7 @@ fn preset_primary(colors: Colors) -> (u32, u32) {
         Colors::Catppuccin => (0x8839ef, 0x1e66f5),
         Colors::TokyoNight => (0x3d59a1, 0x7aa2f7),
         Colors::Gruvbox => (0xd65d0e, 0xfe8019),
-        Colors::RosePine => (0xeb6f92, 0xc4a7e7),
+        Colors::RosePine => (0xd7827e, 0xebbcba),
     }
 }
 
@@ -1606,6 +1606,22 @@ impl Theme {
         }
     }
 
+    /// `ink`, one of this theme's colours for a menu's icons, as `now` has it. One that is
+    /// not the theme's (a label's own) stays.
+    pub fn same_in(&self, now: &Self, ink: Hsla) -> Hsla {
+        let inks = |t: &Self| {
+            let words = [t.text, t.text2, t.text3, t.faint, t.violet, t.rose, t.error];
+            words
+                .into_iter()
+                .chain(t.label_icons().tints)
+                .chain(t.tints)
+        };
+        inks(self)
+            .zip(inks(now))
+            .find_map(|(was, now)| (was == ink).then_some(now))
+            .unwrap_or(ink)
+    }
+
     /// A label chip's colour.
     pub fn accent(&self, a: Accent) -> Hsla {
         match a {
@@ -1734,6 +1750,23 @@ pub fn serif_italic() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_open_menus_icons_change_with_the_theme() {
+        let of = |dark| Theme::of_colors(Colors::Nimbra, dark);
+        for (was, now) in [(of(false), of(true)), (of(true), of(false))] {
+            assert_ne!(was.text2, now.text2);
+            assert_eq!(was.same_in(&now, was.text), now.text);
+            assert_eq!(was.same_in(&now, was.text2), now.text2);
+            assert_eq!(was.same_in(&now, was.text3), now.text3);
+            for (was_tint, now_tint) in was.tints.into_iter().zip(now.tints) {
+                assert_eq!(was.same_in(&now, was_tint), now_tint);
+            }
+            // A label's own colour is no theme's.
+            let own = hex_color("#123456").unwrap();
+            assert_eq!(was.same_in(&now, own), own);
+        }
+    }
 
     #[test]
     fn a_label_is_in_the_colour_it_was_given_else_its_places_tint() {

@@ -3,7 +3,7 @@
 //! a shield in place of the sender's picture; for a quiet one a line under the subject. The
 //! checks read the latest message against what the account's mail says of its senders.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use nimbra_core::listing::Header;
@@ -22,6 +22,17 @@ const MOST_VERDICTS: usize = 2_000;
 /// How long after launch the history of senders is learnt (`start_learning`), so the
 /// accounts are open and launching is left alone.
 const LEARN_AFTER: Duration = Duration::from_secs(90);
+
+/// How often the inbox's kept conversations are looked over for any not checked yet
+/// (`check_inboxes`): new mail, and mail the fill has kept since.
+const INBOX_EVERY: Duration = Duration::from_secs(120);
+
+/// The most inbox conversations of an account looked over, newest first.
+const MOST_INBOX: usize = 50_000;
+
+/// The most conversations of an account read and checked in one round: about a second of
+/// work, so a large inbox is checked over some minutes, newest first, rather than at once.
+const MOST_A_ROUND: usize = 1_000;
 
 /// A while after launch: teaches each account's history of senders from the mail already kept
 /// on this computer (genuine senders, and who the user wrote to), once for each account, as
@@ -68,15 +79,192 @@ pub(super) fn start_learning(cx: &mut Context<Nimbra>) {
             })
             .ok();
         }
+        // With what was learnt: checked by less, a genuine sender could look like a stranger.
+        loop {
+            if check_inboxes(&this, cx).await.is_err() {
+                return;
+            }
+            cx.background_executor().timer(INBOX_EVERY).await;
+        }
     })
     .detach();
 }
 
+/// Checks each account's inbox conversations kept with their messages that aren't checked
+/// yet, as the reader would (`kept_found`), so the list shows the shield on a warned one
+/// before it is opened. On this computer's kept mail alone, never the network; a
+/// conversation whose messages aren't kept yet waits for a later round. Err once the window
+/// is gone.
+pub(super) async fn check_inboxes(
+    this: &gpui::WeakEntity<Nimbra>,
+    cx: &mut gpui::AsyncApp,
+) -> Result<(), ()> {
+    let (jobs, generation) = this
+        .update(cx, |this, _| {
+            let cache = this.scam.borrow();
+            let jobs = this
+                .settings
+                .accounts
+                .iter()
+                .filter_map(|a| {
+                    let db = this.db_of(&a.id)?;
+                    let client = this.client_for(Some(&a.id))?;
+                    let prefix = format!("{}/", a.id);
+                    let checked: HashSet<String> = cache
+                        .checked
+                        .iter()
+                        .filter(|key| key.starts_with(&prefix))
+                        .cloned()
+                        .collect();
+                    Some((a.id.clone(), db, client, this.own_addresses(&a.id), checked))
+                })
+                .collect::<Vec<_>>();
+            (jobs, cache.generation)
+        })
+        .map_err(|_| ())?;
+    if jobs.is_empty() {
+        return Ok(());
+    }
+    let found = cx
+        .background_spawn(async move {
+            let mut out = Vec::new();
+            for (account, db, client, own, checked) in jobs {
+                let senders = client.senders();
+                let own = |header: &Header| own_message(header, &own);
+                let mut cursor: Option<String> = None;
+                let (mut taken, mut read) = (0, 0);
+                loop {
+                    let Ok(page) = db.page(View::Inbox, None, cursor.as_deref(), 500) else {
+                        break;
+                    };
+                    taken += page.rows.len();
+                    for row in &page.rows {
+                        let key = inbox_key(&account, row);
+                        if checked.contains(&key) {
+                            continue;
+                        }
+                        let Some(kept) = db.thread_listed(row).ok().flatten() else {
+                            continue;
+                        };
+                        if !kept.loaded {
+                            continue;
+                        }
+                        out.push((key, kept_found(&kept, own, &senders)));
+                        read += 1;
+                        if read >= MOST_A_ROUND {
+                            break;
+                        }
+                    }
+                    if read >= MOST_A_ROUND {
+                        break;
+                    }
+                    cursor = page.cursor;
+                    if cursor.is_none()
+                        || page.at_edge
+                        || page.rows.is_empty()
+                        || taken >= MOST_INBOX
+                    {
+                        break;
+                    }
+                }
+            }
+            out
+        })
+        .await;
+    if found.is_empty() {
+        return Ok(());
+    }
+    // The messages of a few thousand conversations were read.
+    crate::memory::settle();
+    this.update(cx, |this, cx| {
+        let mut cache = this.scam.borrow_mut();
+        // Worked out before the senders changed (one trusted, or learnt): not used.
+        if cache.generation != generation {
+            return;
+        }
+        let warned = found.iter().any(|(_, f)| f.is_some());
+        for (key, found) in found {
+            if let Some(found) = found {
+                cache.inbox.insert(key.clone(), found);
+            }
+            cache.checked.insert(key);
+        }
+        drop(cache);
+        if warned {
+            cx.notify();
+        }
+    })
+    .map_err(|_| ())
+}
+
+/// The key a conversation of the inbox is checked under: a new message changes it.
+fn inbox_key(account: &str, row: &crate::data::Row) -> String {
+    let id = row.id.as_deref().unwrap_or_default();
+    format!("{account}/{id}/{}", row.message_count)
+}
+
+/// Whether the account wrote a message, by its addresses `own`: as `Nimbra::scam_own`.
+fn own_message(header: &Header, own: &[String]) -> bool {
+    let from = header.from.address.trim();
+    header.own_copy
+        || header.draft
+        || (header.authenticity != mail::Authenticity::Fail
+            && !from.is_empty()
+            && own.iter().any(|o| o.trim().eq_ignore_ascii_case(from)))
+}
+
+/// What the checks find in a conversation read with its messages: its latest message the
+/// user didn't write (a reply of theirs must not hide a warning about what it answers), with
+/// its text and its HTML, against `senders`. `own` says which messages the user wrote.
+fn kept_found(
+    row: &crate::data::Row,
+    own: impl Fn(&Header) -> bool,
+    senders: &scam::Senders,
+) -> Option<Found> {
+    let (header, blocks, html) = std::iter::once((&row.header, &row.body[..], row.html.as_deref()))
+        .chain(
+            row.earlier
+                .iter()
+                .map(|e| (&e.header, &e.blocks[..], e.html.as_deref())),
+        )
+        .find(|(header, ..)| !own(header))?;
+    let mine = std::iter::once(&row.header)
+        .chain(row.earlier.iter().map(|e| &e.header))
+        .filter(|h| own(h));
+    let input = scam::Input {
+        answered: scam::answered(&header.from.address, mine),
+        subject: &row.subject,
+        html,
+        ..scam::Input::of_header(header, blocks)
+    };
+    found(&input, senders)
+}
+
 /// What the checks found, by message, and each account's senders as last asked for.
-#[derive(Default)]
 pub(super) struct Cache {
     senders: HashMap<String, (Instant, std::rc::Rc<scam::Senders>)>,
     verdicts: HashMap<String, Option<Found>>,
+    /// What `check_inboxes` found in the inbox's kept conversations, by `inbox_key`: only
+    /// those warned about.
+    inbox: HashMap<String, Found>,
+    /// The inbox conversations it checked, by `inbox_key`.
+    checked: HashSet<String>,
+    /// Which cache this is: one made anew (`Cache::default`) when the senders changed, so a
+    /// round of `check_inboxes` worked out with the old ones is not used.
+    generation: u64,
+}
+
+impl Default for Cache {
+    fn default() -> Self {
+        static MADE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        Cache {
+            senders: HashMap::new(),
+            verdicts: HashMap::new(),
+            inbox: HashMap::new(),
+            checked: HashSet::new(),
+            generation: MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+        }
+    }
 }
 
 /// What the checks found in a conversation.
@@ -89,7 +277,7 @@ struct Found {
 }
 
 /// The reason a sign gives, in the reader's words.
-fn reason(sign: &Sign) -> SharedString {
+pub(super) fn reason(sign: &Sign) -> SharedString {
     match sign {
         Sign::LookAlike { domain, like } => t!("scam-look-alike", domain = domain, like = like),
         Sign::NameInDomain { domain, like } => {
@@ -145,6 +333,14 @@ fn reason(sign: &Sign) -> SharedString {
         Sign::MailboxNotice => t!("scam-mailbox-notice"),
         Sign::GreetsByAddress => t!("scam-greets-by-address"),
         Sign::OnlyPicture => t!("scam-only-picture"),
+    }
+}
+
+/// A strong warning's heading: about the company it names, when it names one.
+pub(super) fn title(verdict: &Verdict) -> SharedString {
+    match company(verdict) {
+        Some(site) => t!("scam-title-company", company = site),
+        None => t!("scam-title"),
     }
 }
 
@@ -315,6 +511,15 @@ impl Nimbra {
             .find(|(header, ..)| !self.scam_own(account, header))
     }
 
+    /// The place in a conversation (0 the latest, k + 1 is `earlier[k]`) of the message a
+    /// warning is about: the one `scam_message` reads.
+    pub(super) fn scam_place(&self, m: &Mail) -> Option<usize> {
+        let account = self.account_of(m);
+        std::iter::once(&m.header)
+            .chain(m.earlier.iter().map(|e| &e.header))
+            .position(|header| !self.scam_own(account, header))
+    }
+
     /// What the checks find in a conversation (`scam_message`), worked out once for it. For
     /// a row whose messages aren't read yet, from what the list knows of its sender. None
     /// for the account's own mail, Drafts and sample data.
@@ -353,6 +558,15 @@ impl Nimbra {
                 m.earlier.len()
             )
         };
+        // Not read yet, but checked with its kept messages in the background
+        // (`check_inboxes`): that says more than its row.
+        if row_only {
+            let cache = self.scam.borrow();
+            let inbox = inbox_key(&account, m);
+            if cache.checked.contains(&inbox) {
+                return cache.inbox.get(&inbox).cloned();
+            }
+        }
         if let Some(found) = self.scam.borrow().verdicts.get(&key) {
             return found.clone();
         }
@@ -376,19 +590,7 @@ impl Nimbra {
                 found(&input, &senders)
             }
         } else {
-            self.scam_message(&account, m)
-                .and_then(|(header, blocks, html)| {
-                    let mine = std::iter::once(&m.header)
-                        .chain(m.earlier.iter().map(|e| &e.header))
-                        .filter(|h| self.scam_own(&account, h));
-                    let input = scam::Input {
-                        answered: scam::answered(&header.from.address, mine),
-                        subject: &m.subject,
-                        html,
-                        ..scam::Input::of_header(header, blocks)
-                    };
-                    found(&input, &senders)
-                })
+            kept_found(m, |h| self.scam_own(&account, h), &senders)
         };
         let verdicts = &mut self.scam.borrow_mut().verdicts;
         // More than are drawn again soon: a long scroll never piles them up.
@@ -498,24 +700,22 @@ impl Nimbra {
         if verdict.level == Level::Quiet {
             let line: SharedString = format!("{} {}", t!("scam-careful"), reasons.join(" ")).into();
             return Some(
-                div().child(
+                super::reading::notice(t, Some(t.amber)).child(
                     div()
                         .id("scam-line")
+                        .flex_1()
+                        .min_w(dp(0.))
                         .role(gpui::Role::Label)
                         .aria_value(line.clone())
                         .flex()
                         .items_start()
-                        .gap(dp(6.))
-                        .text_color(t.amber)
-                        .child(icon("shield-alert", 14., t.amber).mt(dp(2.)))
+                        .gap(dp(12.))
+                        .child(icon("shield-alert", 18., t.amber).mt(dp(1.)))
                         .child(div().flex_1().min_w(dp(0.)).child(line)),
                 ),
             );
         }
-        let title = match company(&verdict) {
-            Some(site) => t!("scam-title-company", company = site),
-            None => t!("scam-title"),
-        };
+        let title = title(&verdict);
         let account = self.account_of(m).to_string();
         let sender = self
             .scam_message(&account, m)
@@ -528,16 +728,8 @@ impl Nimbra {
         let spam = ((sender, authenticity), m.clone());
         let can_spam = self.scam_can_spam(m);
         Some(
-            div()
-                .flex()
+            super::reading::notice(t, Some(t.rose))
                 .items_start()
-                .gap(dp(12.))
-                .px(dp(16.))
-                .py(dp(14.))
-                .rounded(dp(12.))
-                .bg(t.rose.opacity(0.10))
-                .border_1()
-                .border_color(t.rose.opacity(0.4))
                 .child(icon("shield-alert", 18., t.rose).mt(dp(1.)))
                 .child(
                     div()

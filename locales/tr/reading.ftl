@@ -340,5 +340,12 @@ reading-person-menu = { $name } ile geçmiş
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = Tümünü göster
 reading-person-none = Başka görüşme yok
+reading-person-about = Gönderen hakkında
+reading-person-count =
+    { $n ->
+       *[other] { $n } görüşme daha
+    }
+reading-person-count-over = { $n } taneden fazla görüşme daha
+reading-person-show-in = Her zaman şurada göster
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }

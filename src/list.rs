@@ -309,6 +309,10 @@ impl Nimbra {
     /// of it loads page after page, each picked as it comes (`keep_selecting_all`), up to
     /// `SELECT_ALL_MOST`.
     pub(super) fn select_all(&mut self, cx: &mut Context<Self>) {
+        // The list is under the Subscriptions page.
+        if self.subscriptions.is_open() {
+            return;
+        }
         let visible = self.visible();
         if visible.len() >= 2 {
             self.picked = visible.into_iter().take(SELECT_ALL_MOST).collect();
@@ -736,7 +740,7 @@ impl Nimbra {
     /// same way the sidebar does. Once it has finished closing it is not drawn at all.
     pub(super) fn list_slot(&self, pane: &Entity<super::panes::PaneView>) -> Option<AnyElement> {
         const SLIDE: Duration = Duration::from_millis((PANEL_SLIDE_SECONDS * 1000.) as u64);
-        let moving = self.list_toggled.is_some_and(|at| at.elapsed() < SLIDE);
+        let moving = self.list_moving();
         if !self.list_open && !moving {
             return None;
         }
@@ -775,6 +779,22 @@ impl Nimbra {
         )
     }
 
+    fn list_moving(&self) -> bool {
+        self.list_toggled
+            .is_some_and(|at| at.elapsed().as_secs_f32() < PANEL_SLIDE_SECONDS)
+    }
+
+    /// The width the list keeps while it slides away to make room for the Ask panel.
+    fn list_leaving(&self) -> Option<f32> {
+        let leaving = !self.list_open && self.list_moving();
+        self.ask.list_from.filter(|_| leaving)
+    }
+
+    /// Rows as wide as the window's: no split, and not still sliding away from beside.
+    fn list_wide(&self) -> bool {
+        self.no_split() && self.list_leaving().is_none()
+    }
+
     /// No split: picked in Settings › Appearance, or the window is too narrow for the list
     /// beside the reading pane (`Narrow`).
     pub(super) fn no_split(&self) -> bool {
@@ -786,6 +806,7 @@ impl Nimbra {
         self.list_open = true;
         self.list_toggled = None;
         self.focus_restore = None;
+        self.ask.list_from = None;
     }
 
     /// Fits the panes to `window`'s width each time it crosses one of `Narrow`'s steps. The
@@ -794,7 +815,12 @@ impl Nimbra {
     pub(super) fn fit_panes(&mut self, window: &Window, cx: &mut Context<Self>) {
         let width = from_screen(window.bounds().size.width);
         let mut narrow = Narrow::at(width, 0.);
+        // With the panel beside the mail, the sidebar goes before the email is squeezed.
+        let (side, ask) = (self.side_w(), self.ask_room());
+        narrow.no_sidebar |= ask > 0. && width - side - ask < READER_MIN - 0.5;
         let was = self.narrow;
+        // The list as last drawn, before the sidebar or the panel moves it.
+        let list_from = self.list_beside(0.);
         self.narrow.no_sidebar = narrow.no_sidebar;
         if narrow.no_sidebar != was.no_sidebar {
             let away = narrow.no_sidebar && self.sidebar_open && !self.sidebar_for_keys;
@@ -817,10 +843,33 @@ impl Nimbra {
         // The split, with the sidebar as it now is: docked (or on its way in), it takes its
         // room from the panes.
         let docked = if self.sidebar_open { self.side_w() } else { 0. };
-        narrow = Narrow::at(width, docked);
+        narrow.no_split = Narrow::at(width, docked).no_split;
+        // The panel takes its room from the split too.
+        let for_ask = ask > 0. && !narrow.no_split && width - docked - ask < LIST_MIN + READER_MIN;
+        narrow.no_split |= for_ask;
+        let reading = !self.reader_waits();
         self.narrow = narrow;
         if narrow.no_split != was.no_split && !self.look.no_split {
+            let before = (self.list_open, self.focus_restore);
             self.reset_list();
+            if for_ask {
+                // The conversation stays in view: it is what the panel is asked about.
+                self.list_open = !reading;
+                self.ask.list_was = Some(before);
+            } else if let Some((open, restore)) = self.ask.list_was.take_if(|_| !narrow.no_split) {
+                // As it was before the panel, hidden or in full view.
+                self.list_open = open;
+                // Not full view any more with the sidebar shown since.
+                self.focus_restore = restore.filter(|_| !self.sidebar_open);
+            }
+            // It slides with the panel that has just been opened or closed.
+            if self.list_open != before.0
+                && let Some(at) = self.ask.sliding()
+            {
+                self.ask.list_from = for_ask.then_some(list_from);
+                self.list_toggled = Some(at);
+                self.list_gen += 1;
+            }
         }
     }
 
@@ -846,6 +895,10 @@ impl Nimbra {
             self.list_open = open;
             self.list_toggled = None;
             self.focus_restore = None;
+            if open {
+                // Wanted now, whatever it was before the Ask panel.
+                self.ask.list_was = None;
+            }
             cx.notify();
         }
     }
@@ -859,10 +912,16 @@ impl Nimbra {
     /// back (down to `LIST_MIN`) so the pane keeps `READER_MIN`. The dragged width is kept,
     /// and comes back when the window is wider again.
     pub(super) fn list_shown(&self) -> f32 {
+        self.list_leaving()
+            .unwrap_or_else(|| self.list_beside(self.ask_room()))
+    }
+
+    /// `list_shown`, with the panel taking `ask` of the window.
+    fn list_beside(&self, ask: f32) -> f32 {
         let window = self.frame.map_or(f32::MAX, |f| from_screen(f.size.width));
         let side = if self.sidebar_open { self.side_w() } else { 0. };
         self.list_width
-            .min(window - side - READER_MIN)
+            .min(window - side - ask - READER_MIN)
             .max(LIST_MIN)
     }
 
@@ -872,6 +931,7 @@ impl Nimbra {
             self.frame
                 .map_or(self.list_width, |f| from_screen(f.size.width))
                 - self.sidebar_width(0.)
+                - self.ask_room()
         } else {
             self.list_shown()
         }
@@ -1146,7 +1206,7 @@ impl Nimbra {
         // keeps first. Counted at the default size, 7.4pt a character, as the extras are.
         let chip = |label: &SharedString| label.chars().count() + 6;
         let attached = Attached::of(m);
-        let clip_w = if attached.any() && (text.one_line || self.no_split()) {
+        let clip_w = if attached.any() && (text.one_line || self.list_wide()) {
             pill_chars(attached, text.char_w()) as f32 * text.char_w()
         } else {
             0.
@@ -1241,7 +1301,7 @@ impl Nimbra {
         let extras = (extras as f32 * 7.4 / text.char_w()).ceil() as usize;
         // On one line, and across the window (no split), the paperclip (and an invitation's
         // calendar) is before the time, where it is seen at a glance and always has its room.
-        let by_time = text.one_line || self.no_split();
+        let by_time = text.one_line || self.list_wide();
         let attached = Attached::of(m);
         let clip = attached.any() && by_time;
         let extras = extras
@@ -2063,11 +2123,12 @@ impl Nimbra {
             .w(dp(self.list_w()))
             .h_full()
             .bg(t.surface)
-            .border_r_1()
             .border_color(t.border)
             // Drag the right edge to resize the list; double-click it to hide the list.
+            // The line is the reading pane's: across the window, the edge or the Ask panel
+            // is beside it, which has its own.
             .when(!self.list_fills(), |d| {
-                d.child(
+                d.border_r_1().child(
                     div()
                         .id("list-resize")
                         .absolute()
@@ -2267,6 +2328,7 @@ impl Nimbra {
             // header's line (`LoadingLine`).
             .child(self.checking_line.view(t, "checking-mail"))
             .children(self.search_heading(t, cx))
+            .children(self.manage_subscriptions(t, cx))
             .map(|d| {
                 if files {
                     d.children(self.files_find_row(t, cx))
@@ -2725,7 +2787,7 @@ impl Nimbra {
     /// A thread row's text: the mail text size is the emails' alone, the list keeps its
     /// size (the interface zoom makes it bigger).
     pub(super) fn row_text(&self) -> RowText {
-        self.row_text_at(self.no_split())
+        self.row_text_at(self.list_wide())
     }
 
     /// As `row_text`, across the window (`wide`, no split) or beside the reading pane.
@@ -3008,6 +3070,7 @@ impl Nimbra {
                 title_text(&title, 28., t.text),
                 empty_line(line, t.text2),
             ))
+            .children(self.manage_subscriptions(t, cx))
             .into_any_element()
     }
 
@@ -3189,6 +3252,7 @@ impl Nimbra {
         let size = {
             let room = self.frame.map_or(0., |f| from_screen(f.size.width))
                 - self.sidebar_width(0.)
+                - self.ask_room()
                 - 2. * EMPTY_SIDE;
             let wide = text_width(&headline, MOST, crate::theme::serif(), cx);
             if room > 0. && wide > room {

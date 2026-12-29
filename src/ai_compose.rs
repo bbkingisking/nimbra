@@ -519,7 +519,10 @@ impl Nimbra {
             .iter()
             .find(|m| m.loaded && &self.thread_key(m) == key)
         {
-            return Some(Thread::from_row(mail));
+            let thread = Thread::to_answer(mail);
+            if !thread.messages.is_empty() {
+                return Some(thread);
+            }
         }
         let quoted = composer.quoted.as_ref()?;
         Some(Thread {
@@ -1154,7 +1157,7 @@ fn card_source(source: &str, voice: usize) -> SharedString {
     format!("{source} · {}", t!("ai-card-voice", count = voice)).into()
 }
 
-/// The reader card's frame (`reading::brief_frame`), sized for the composer.
+/// The composer's writing help frame.
 fn review_frame(t: &Theme, inner: Div) -> Div {
     div()
         .p(dp(1.))

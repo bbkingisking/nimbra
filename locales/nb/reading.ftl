@@ -340,5 +340,13 @@ reading-person-menu = Historikk med { $name }
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = Vis alle
 reading-person-none = Ingen andre samtaler
+reading-person-about = Om avsenderen
+reading-person-count =
+    { $n ->
+        [one] { $n } annen samtale
+       *[other] { $n } andre samtaler
+    }
+reading-person-count-over = Mer enn { $n } andre samtaler
+reading-person-show-in = Vis alltid i
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }

@@ -22,7 +22,7 @@ and the patches. For scripts requiring a git checkout, clone the same tag
 or initialize a local Git repository from that archive.
 
 - The script scripts/nimbra-core-patch.sh records the exact core source
-  revision (currently [e638ab0c72dd97c3bd23f3c8fb4925c88e3026c8](https://github.com/nimbra-mail/core/archive/e638ab0c72dd97c3bd23f3c8fb4925c88e3026c8.tar.gz)); fetch it at https://github.com/nimbra-mail/core and apply
+  revision (currently [c39af2bb8017a305965567a85cd6b16207851679](https://github.com/nimbra-mail/core/archive/c39af2bb8017a305965567a85cd6b16207851679.tar.gz)); fetch it at https://github.com/nimbra-mail/core and apply
   patches/nimbra-core-no-keyring.patch. The script does both steps.
   Cargo.lock identifies the precise source revision of imap-proto as well.
 - scripts/gpui-patch.sh records the exact GPUI and AccessKit (accesskit_unix

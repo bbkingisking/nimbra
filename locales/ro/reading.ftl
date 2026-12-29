@@ -350,5 +350,14 @@ reading-person-menu = Istoric cu { $name }
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = Afișează tot
 reading-person-none = Nicio altă conversație
+reading-person-about = Despre expeditor
+reading-person-count =
+    { $n ->
+        [one] { $n } altă conversație
+        [few] { $n } alte conversații
+       *[other] { $n } de alte conversații
+    }
+reading-person-count-over = Peste { $n } de alte conversații
+reading-person-show-in = Afișează mereu în
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }
