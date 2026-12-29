@@ -23,6 +23,7 @@ if [ "$previous" = linux-v0.1.85 ]; then test "$digest" = 039f2106be650441e9734a
 if [ "$previous" = linux-v0.1.86 ]; then test "$digest" = 2ba5e9fca3038dd60fd092ee8731a3d06a7f71b0d69f13fb11534ec82b19ad3b; fi
 if [ "$previous" = linux-v0.1.87 ]; then test "$digest" = 5eeb43e6c1263c94dc053b3c7461867bb7c84da0769c9cc7a1bc2a1fedd41fa9; fi
 if [ "$previous" = linux-v0.1.88 ]; then test "$digest" = b0e38d9fa66abf2155431e87fe7d9c690c151de5201d6fe935e4487fcd6985f2; fi
+if [ "$previous" = linux-v0.1.89 ]; then test "$digest" = ccbbd1d3b2c85b5e6548558b68193ebfe2a9d6c29af935770b704094e9ff2a3c; fi
 curl -fsSL --retry 2 "https://github.com/bbkingisking/nimbra/releases/download/$previous/$name" -o "$work/old.tar.gz"
 echo "$digest  $work/old.tar.gz" | sha256sum -c -
 mkdir "$work/old" "$work/staged"
@@ -46,6 +47,7 @@ s=open(sys.argv[1]).read()
 open(sys.argv[2],"w").write(m)
 PY
 new_bin=$(sha256sum "$work/staged/bin/nimbra" | cut -d' ' -f1)
+new_helper=$(sha256sum "$work/staged/bin/nimbra-mcp" | cut -d' ' -f1)
 new_glue=$(sha256sum "$work/staged/lib/nimbra/libnimbra_wpe.so" | cut -d' ' -f1)
 (sleep 0.01) & exited=$!; wait "$exited"
 sh "$work/swap.sh" "$exited" "$work/staged" "$PREFIX/bin/nimbra" 0
@@ -68,4 +70,6 @@ grep -Fx "Exec=$PREFIX/bin/nimbra %u" "$launcher"
 grep -Fx "Exec=$PREFIX/bin/nimbra mailto:" "$launcher"
 test "$(grep -c '^Exec=' "$launcher")" = 2
 test "$(sha256sum "$PREFIX/bin/nimbra" | cut -d' ' -f1)" = "$new_bin"
-echo "Same-prefix installer refresh writes both exact launcher Exec targets; no live dock test"
+test "$(sha256sum "$PREFIX/bin/nimbra-mcp" | cut -d' ' -f1)" = "$new_helper"
+"$PREFIX/bin/nimbra-mcp" --version | grep -E '^nimbra-mcp [0-9]+\.[0-9]+\.[0-9]+ \(protocol [0-9]+\)$'
+echo "Same-prefix installer refresh writes both exact launcher Exec targets and installs the matching helper; no live dock test"

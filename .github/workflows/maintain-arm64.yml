@@ -137,7 +137,7 @@ jobs:
           # Also check the new upstream app-teardown regression.
           # Run the complete draft group twice; both must pass.
           # Match the last two named tests by function name rather than file/module name.
-          for filter in local_drafts_tests::an_expired_sign_in_leaves_one_copy_of_an_open_draft_kept_here app_tests::an_app_closes_with_its_test app_tests::a_saved_imap_account_does_not_open_in_sample_mode mail_safety_tests:: no_network_tests:: local_drafts_tests:: local_drafts_tests:: webview::wpe::sandbox::tests:: tray::tests:: screener_tests:: files_view_tests:: quick_tests:: templates_tests:: app_tests::only_the_fill_of_the_account_that_is_busy_waits app_tests::the_fills_start_though_the_first_check_fails color_rules_tests:: mailbox::filed_mail_tests::a_muted_label_silences_its_mail_in_the_inbox_and_filed_but_keeps_its_rows mailbox::filed_mail_tests::a_reply_in_the_inbox_to_mail_in_a_muted_folder_still_notifies a_folders_menu_mutes_its_notifications_and_unmutes_them a_scam_in_spam_already_is_not_offered_to_go_there; do
+          for filter in local_drafts_tests::an_expired_sign_in_leaves_one_copy_of_an_open_draft_kept_here app_tests::an_app_closes_with_its_test app_tests::a_saved_imap_account_does_not_open_in_sample_mode mail_safety_tests:: no_network_tests:: local_drafts_tests:: local_drafts_tests:: webview::wpe::sandbox::tests:: tray::tests:: screener_tests:: files_view_tests:: quick_tests:: templates_tests:: app_tests::only_the_fill_of_the_account_that_is_busy_waits app_tests::the_fills_start_though_the_first_check_fails color_rules_tests:: mailbox::filed_mail_tests::a_muted_label_silences_its_mail_in_the_inbox_and_filed_but_keeps_its_rows mailbox::filed_mail_tests::a_reply_in_the_inbox_to_mail_in_a_muted_folder_still_notifies a_folders_menu_mutes_its_notifications_and_unmutes_them a_scam_in_spam_already_is_not_offered_to_go_there copies_a_system_keeps_are_not_replaced a_copy_that_downloads_its_updates_does_not_name_the_package_source a_draft_save_that_never_answers_does_not_hold_up_sending a_late_draft_of_a_message_that_waits_is_used_up_when_it_goes a_message_cancelled_while_its_draft_is_being_saved_leaves_that_one_draft old_emails_are_archived_only_once_the_list_says_yes a_provider_picked_since_is_asked_about_before_anything_goes_to_it a_draft_is_edited_from_the_conversation_without_losing_a_change what_the_user_presses_in_a_view_waits_for_their_yes_in_nimbra the_views_tools_are_for_apps_with_views_and_each_needs_its_level a_conversation_too_large_is_said_in_its_place_and_not_asked_for_again scam_inbox_tests::; do
             cargo test --locked --release --bin nimbra "$filter" -- --test-threads=1 | tee /tmp/nimbra-mail-test.log
             grep -Eq 'test result: ok\. [1-9][0-9]* passed; 0 failed' /tmp/nimbra-mail-test.log
           done
@@ -164,6 +164,8 @@ jobs:
           set -euo pipefail
           test "$(uname -m)" = aarch64
           LC_ALL=C readelf -h target/release/nimbra | grep -Eq 'Machine:[[:space:]]+AArch64'
+          LC_ALL=C readelf -h target/release/nimbra-mcp | grep -Eq 'Machine:[[:space:]]+AArch64'
+          target/release/nimbra-mcp --version | grep -E '^nimbra-mcp [0-9]+\.[0-9]+\.[0-9]+ \(protocol [0-9]+\)$'
           LC_ALL=C readelf -h target/release/libnimbra_wpe.so | grep -Eq 'Machine:[[:space:]]+AArch64'
           NIMBRA_BINARY=target/release/nimbra scripts/bundle-linux.sh
           set -- dist/nimbra-*.aarch64.rpm
@@ -222,6 +224,8 @@ jobs:
             dbus-daemon procps-ng mesa-vulkan-drivers dejavu-sans-fonts python3 util-linux shadow-utils
           test "$(rpm -q --qf '%{ARCH}' nimbra)" = aarch64
           test -x /usr/bin/nimbra
+          test -x /usr/bin/nimbra-mcp
+          /usr/bin/nimbra-mcp --version | grep -E '^nimbra-mcp [0-9]+\.[0-9]+\.[0-9]+ \(protocol [0-9]+\)$'
           ldd /usr/bin/nimbra > /tmp/nimbra-ldd
           cat /tmp/nimbra-ldd
           if grep -Fq 'not found' /tmp/nimbra-ldd; then exit 1; fi
