@@ -1584,6 +1584,17 @@ impl Theme {
         readable_at(fill, &[fill], false, TEXT_CONTRAST)
     }
 
+    /// A button that removes or replaces something: its fill, and its words on it at
+    /// `TEXT_CONTRAST`. In light, white on the rose, darkened just enough; in dark, where
+    /// the rose is pale, words of its own hue (`on_swipe`).
+    pub fn removing(&self) -> (Hsla, Hsla) {
+        if self.dark {
+            return (self.rose, self.on_swipe(self.rose));
+        }
+        let white = gpui::white();
+        (readable_text_on(self.rose, white, false), white)
+    }
+
     /// Links in what is being written: the accent, or with a grey one (Mono, a custom set
     /// made from it), a plain link blue, so a link reads as one.
     pub fn link(&self) -> Hsla {
@@ -1959,6 +1970,13 @@ mod tests {
                         NON_TEXT_CONTRAST,
                     );
                 }
+                // The button that removes something.
+                let (fill, words) = t.removing();
+                check(
+                    format!("{theme} removing button"),
+                    contrast(words, fill),
+                    TEXT_CONTRAST,
+                );
                 // A swipe's word and icon on each accent it can be filled with.
                 for (action, fill) in [
                     ("Done", t.mint),

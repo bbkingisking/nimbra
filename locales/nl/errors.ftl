@@ -6,6 +6,7 @@ errors-signed-out = Je inlog is verlopen
 errors-rate-limited = Gmail is nu even druk (te veel verzoeken). Probeer het over een minuut opnieuw.
 errors-busy = De mailserver is even druk. Probeer het zo opnieuw.
 errors-other-mailbox = E-mail kan nog niet worden verplaatst tussen een gedeelde mailbox en een andere mailbox.
+errors-all-mail-hidden = Gmail kan geen e-mail uit een mailbox halen zolang Alle berichten verborgen is in IMAP. Zet in de Gmail-instellingen onder Labels Weergeven in IMAP aan voor Alle berichten.
 # A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
 # or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
 errors-shared-mailbox-unavailable = Microsoft liet je { $address } niet openen. Controleer of je er volledige toegang toe hebt en of IMAP ervoor aanstaat (je beheerder kan beide controleren). Een nieuwe machtiging kan tot een uur nodig hebben voordat ze werkt.

@@ -6,6 +6,7 @@ errors-signed-out = 你的登录已过期
 errors-rate-limited = Gmail 目前繁忙（请求过多）。请过一分钟再试。
 errors-busy = 邮件服务器繁忙。请稍后再试。
 errors-other-mailbox = 暂时还不能在共享邮箱和其他邮箱之间移动邮件。
+errors-all-mail-hidden = 在 IMAP 中隐藏“所有邮件”时，Gmail 无法将邮件移出邮箱。请在 Gmail 设置的“标签”中，为“所有邮件”开启“在 IMAP 中显示”。
 # A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
 # or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
 errors-shared-mailbox-unavailable = Microsoft 不允许你打开 { $address }。请检查你是否拥有它的完全访问权限，以及是否为它开启了 IMAP（你的管理员可以检查这两项）。新权限最多可能需要一小时才会生效。

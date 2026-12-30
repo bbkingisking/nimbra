@@ -6,6 +6,7 @@ errors-signed-out = Dit login er udløbet
 errors-rate-limited = Gmail har travlt lige nu (for mange forespørgsler). Prøv igen om et minut.
 errors-busy = Mailserveren har travlt. Prøv igen om lidt.
 errors-other-mailbox = Mail kan endnu ikke flyttes mellem en delt postkasse og en anden postkasse.
+errors-all-mail-hidden = Gmail kan ikke tage mail ud af en postkasse, mens Alle mails er skjult i IMAP. Slå Vis i IMAP til for Alle mails under Etiketter i Gmails indstillinger.
 # A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
 # or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
 errors-shared-mailbox-unavailable = Microsoft lod dig ikke åbne { $address }. Tjek, at du har fuld adgang til den, og at IMAP er slået til for den (din administrator kan tjekke begge dele). En ny tilladelse kan tage op til en time om at virke.

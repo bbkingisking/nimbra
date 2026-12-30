@@ -245,7 +245,8 @@ A call adds at most 10 files, and a draft's files come to at most 25 MB. The sen
 lists every file before anything goes out.
 
 Search takes `from: to: cc: bcc: subject: is:unread is:read is:starred has:attachment
-newer_than: older_than:` and words everywhere; `label:`, `in:`, `before:`, `after:` and `OR`
+newer_than: older_than: list: deliveredto: larger: smaller:`, `+word`, words, and `( )` or
+`{ }` around several everywhere; `label:`, `in:`, `before:`, `after:` and `OR`
 on Gmail, and `label:` also finds a tag on IMAP accounts that keep tags.
 
 ## How it works

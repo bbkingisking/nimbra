@@ -960,7 +960,8 @@ const INSTRUCTIONS: &str = "Nimbra is the user's email app. These tools read the
 accounts the user allowed in Nimbra › Settings › Assistants MCP (list_accounts says which, and \
 what each allows). Accounts are named by their email address. Search uses Gmail's operators \
 on every account: from: to: cc: bcc: subject: is:unread is:read is:starred has:attachment \
-newer_than: older_than: and plain words; label:, in:, before:, after: and OR work on Gmail \
+newer_than: older_than: list: deliveredto: larger: smaller: (10M) +word and plain words, ( ) \
+to group words and { } for any of them (subject:(a b), {from:a from:b}); label:, in:, before:, after: and OR work on Gmail \
 accounts, and label: also finds a tag (kind tag in list_mailboxes) on other accounts. A link to an email (nimbra://message/…) opens it in Nimbra: threads and \
 messages carry theirs (link), and read_link reads one the user pastes. When the user means \
 the email they have open (\"this email\", \"these\"), get_open says which it is. The user's own \

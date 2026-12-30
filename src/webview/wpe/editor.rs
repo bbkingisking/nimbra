@@ -637,7 +637,7 @@ impl Shared {
                 self.editing("Paste");
             }
             EmailMenuItem::SelectAll => self.editing("SelectAll"),
-            EmailMenuItem::OpenLink(_) | EmailMenuItem::CopyLink(_) => {}
+            EmailMenuItem::OpenLink(_) | EmailMenuItem::CopyLink(_) | EmailMenuItem::Image(..) => {}
         }
     }
 }
@@ -770,7 +770,7 @@ pub(super) fn handle(
         Event::Guesses(_, words) => {
             editor.guesses.replace(words);
         }
-        Event::Menu(_, _, flags) => {
+        Event::Menu(_, _, _, flags) => {
             let menu = editor.menu(flags);
             super::MENU.with(|handler| {
                 if let Some(handler) = handler.borrow().as_ref() {

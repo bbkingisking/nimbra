@@ -33,6 +33,11 @@ pub enum Event {
         account: Option<String>,
         window: gpui::AnyWindowHandle,
     },
+    /// An item of a picture's menu, picked in an email's web view (`image_menu`).
+    MailImage {
+        image: crate::app::image_menu::MailImage,
+        act: crate::app::image_menu::ImageAct,
+    },
     /// An answer to a notification. No account: the one shown (older notifications).
     Notification {
         account: Option<String>,
@@ -192,6 +197,15 @@ pub fn web_link_from_mail(
         window,
     });
     true
+}
+
+/// Hands what was picked in the menu of a picture in an email's web view to the app
+/// (`Event::MailImage`).
+pub fn image_from_mail(
+    image: crate::app::image_menu::MailImage,
+    act: crate::app::image_menu::ImageAct,
+) {
+    post(Event::MailImage { image, act });
 }
 
 pub struct Listener(mpsc::UnboundedReceiver<Event>);

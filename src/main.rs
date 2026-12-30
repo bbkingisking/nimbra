@@ -18,7 +18,6 @@ mod autohide;
 mod background_copy;
 mod blur;
 mod checking;
-mod codes;
 mod color_rules;
 mod color_rules_kept;
 mod composer_place;
@@ -67,6 +66,9 @@ mod notify;
 #[cfg(target_os = "linux")]
 mod omarchy;
 mod one_instance;
+// macOS's low limit on open files; what it is raised to is tested on Linux too.
+#[cfg(any(target_os = "macos", all(test, target_os = "linux")))]
+mod open_files;
 mod paste_media;
 mod pending;
 mod picker;
@@ -204,6 +206,7 @@ static ICONS: &[(&str, &[u8])] = icons![
     "done",
     "circle-check",
     "circle-pause",
+    "ring",
     "loader-circle",
     "badge-check",
     "shield-alert",
@@ -901,6 +904,9 @@ fn main() {
     if software_gl {
         eprintln!("nimbra: virtio GPU: software OpenGL (LIBGL_ALWAYS_SOFTWARE=1)");
     }
+    // Room for many accounts' stores and connections.
+    #[cfg(target_os = "macos")]
+    open_files::raise_limit();
     // The engine's folders, before it opens anything.
     folders::install();
     // The programs a portable copy's last update set aside, now that they have ended.

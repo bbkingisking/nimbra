@@ -6,6 +6,7 @@ errors-signed-out = Kirjautumisesi on vanhentunut
 errors-rate-limited = Gmail on juuri nyt kiireinen (liian monta pyyntöä). Yritä uudelleen hetken päästä.
 errors-busy = Sähköpostipalvelin on kiireinen. Yritä hetken päästä uudelleen.
 errors-other-mailbox = Viestejä ei voi vielä siirtää yhteisen postilaatikon ja toisen postilaatikon välillä.
+errors-all-mail-hidden = Gmail ei voi siirtää viestejä pois postilaatikosta, kun Kaikki viestit on piilotettu IMAPista. Ota Gmailin asetuksissa Tunnisteet-kohdassa käyttöön Näytä IMAPissa Kaikille viesteille.
 # A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
 # or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
 errors-shared-mailbox-unavailable = Microsoft ei antanut sinun avata osoitetta { $address }. Tarkista, että sinulla on siihen täydet käyttöoikeudet ja että IMAP on sille käytössä (järjestelmänvalvojasi voi tarkistaa molemmat). Uusi käyttöoikeus voi alkaa toimia vasta tunnin kuluttua.

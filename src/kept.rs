@@ -2755,6 +2755,7 @@ mod tests {
             sender_address: String::new(),
             brand_domain: None,
             authenticity: mail::Authenticity::Unknown,
+            proof: mail::Proof::Unread,
             subject: String::new(),
             snippet: String::new(),
             timestamp_ms,

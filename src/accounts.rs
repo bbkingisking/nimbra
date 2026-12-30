@@ -411,6 +411,20 @@ impl Nimbra {
         self.select_mailbox_now(View::Inbox, cx);
     }
 
+    /// An account's row in the sidebar, clicked or opened by the keys: its Inbox when it is
+    /// the account shown, else the account as it was left. One left under every account's
+    /// mailboxes (All inboxes) opens on its Inbox: its row asks for its own mail.
+    pub(super) fn show_account(&mut self, id: String, cx: &mut Context<Self>) {
+        if id == self.account_id {
+            self.select_mailbox(View::Inbox, cx);
+            return;
+        }
+        self.switch_account(id.clone(), cx);
+        if self.account_id == id && self.mailbox.is_every() {
+            self.select_mailbox_now(View::Inbox, cx);
+        }
+    }
+
     /// Shows another of the accounts signed in on this Mac. One connected in the background
     /// (`connect_others`) with its store open is handed over as it is, and comes back as it
     /// was left (`LeftView`), at once; another connects first.

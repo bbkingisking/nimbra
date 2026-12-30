@@ -4155,7 +4155,7 @@ impl Nimbra {
     pub(super) fn load_selected(&mut self, cx: &mut Context<Self>) {
         self.pictures.new_view(std::time::Instant::now());
         // Edit draft waits on one row: another row opened, it waits no more.
-        if let Some(((thread, account), _)) = &self.draft_wanted
+        if let Some(((thread, account), ..)) = &self.draft_wanted
             && self.mails.get(self.selected).is_none_or(|m| {
                 message_window::key_of(m) != *thread || self.account_of(m) != account
             })
@@ -8016,6 +8016,7 @@ pub(super) fn rows_print(record: &str, rows: &[listing::Row]) -> RowsPrint {
             sender_address,
             brand_domain,
             authenticity,
+            proof,
             has_attachments,
             has_invite,
             subject,
@@ -8051,6 +8052,7 @@ pub(super) fn rows_print(record: &str, rows: &[listing::Row]) -> RowsPrint {
         (id, message, latest_message_id, subject).hash(&mut hasher);
         (snippet, sender, sender_address, brand_domain).hash(&mut hasher);
         (authenticity, timestamp_ms, unread, starred).hash(&mut hasher);
+        hash_saved(&mut hasher, proof);
         (newest_ms, received_ms, arrived_ms).hash(&mut hasher);
         (labels, message_labels, thread, message_count).hash(&mut hasher);
         (has_attachments, has_invite, participants).hash(&mut hasher);

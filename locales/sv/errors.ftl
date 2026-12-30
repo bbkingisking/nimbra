@@ -6,6 +6,7 @@ errors-signed-out = Din inloggning har gått ut
 errors-rate-limited = Gmail är upptaget just nu (för många förfrågningar). Försök igen om en minut.
 errors-busy = E-postservern är upptagen. Försök igen om en stund.
 errors-other-mailbox = E-post kan inte flyttas mellan en gemensam brevlåda och en annan brevlåda ännu.
+errors-all-mail-hidden = Gmail kan inte ta ut e-post ur en brevlåda medan Alla mejl är dolt i IMAP. Slå på Visa i IMAP för Alla mejl under Etiketter i Gmails inställningar.
 # A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
 # or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
 errors-shared-mailbox-unavailable = Microsoft lät dig inte öppna { $address }. Kontrollera att du har fullständig åtkomst till den och att IMAP är på för den (din administratör kan kontrollera båda). En ny behörighet kan ta upp till en timme innan den fungerar.

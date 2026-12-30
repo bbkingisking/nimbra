@@ -89,6 +89,9 @@ impl Narrow {
 /// takes too long to be what was meant.
 pub(super) const SELECT_ALL_MOST: usize = 2000;
 
+/// How many rows are listed at most to find the first unread one (`seeking_unread`).
+const SEEK_ROWS: usize = 2000;
+
 impl Nimbra {
     /// Whether nothing on screen means Inbox Zero, rather than nothing in this mailbox.
     pub(super) fn is_zero(&self) -> bool {
@@ -543,10 +546,14 @@ impl Nimbra {
                                     )
                                 },
                             )
-                            .child(
-                                action("bulk-read", "mail", t!("list-read-or-unread"))
-                                    .on_click(cx.listener(|this, _, _, cx| this.toggle_unread(cx))),
-                            )
+                            .when(!drafts, |d| {
+                                d.child(
+                                    action("bulk-read", "mail", t!("list-read-or-unread"))
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| this.toggle_unread(cx)),
+                                        ),
+                                )
+                            })
                             .child(
                                 action("bulk-star", "star", t!("list-star"))
                                     .on_click(cx.listener(|this, _, _, cx| this.toggle_star(cx))),
@@ -589,7 +596,7 @@ impl Nimbra {
                                     }),
                                 ))
                             })
-                            .when(self.mailbox.base() != View::Spam && !self.is_demo(), |d| {
+                            .when(self.reports_spam(), |d| {
                                 d.child(action("bulk-spam", "ban", t!("list-spam")).on_click(
                                     cx.listener(|this, _, _, cx| {
                                         this.remove_selected(mail::Change::Spam, cx)
@@ -597,8 +604,16 @@ impl Nimbra {
                                 ))
                             })
                             .child(
-                                action("bulk-trash", "trash", t!("list-trash"))
-                                    .on_click(cx.listener(|this, _, _, cx| this.trash(cx))),
+                                action(
+                                    "bulk-trash",
+                                    "trash",
+                                    if drafts {
+                                        t!("compose-discard")
+                                    } else {
+                                        t!("list-trash")
+                                    },
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| this.trash(cx))),
                             ),
                     ),
             )
@@ -638,7 +653,9 @@ impl Nimbra {
                 self.pull_coast = Some(std::time::Instant::now());
                 self.pull_gen += 1;
                 self.pull_done = false;
-                if shown >= PULL_TRIGGER && !self.fetching() {
+                // One the system took away is undone, whatever its length.
+                let lifted = event.touch_phase == gpui::TouchPhase::Ended;
+                if lifted && shown >= PULL_TRIGGER && !self.fetching() {
                     // Settle at the resting height and stay there while mail is fetched.
                     self.pull_anim = Some((shown, PULL_REST, std::time::Instant::now()));
                     self.pull_hold = true;
@@ -674,6 +691,38 @@ impl Nimbra {
             self.list_scroll.set_offset(gpui::point(px(0.), px(0.)));
             cx.notify();
         }
+    }
+
+    /// While the list is pulled: hears the fingers lift anywhere in the window. The list may
+    /// be gone from under them by then (another mailbox opened, something drawn over it), and
+    /// the strip stayed open at "Release to refresh". A new gesture closes a pull whose end
+    /// never came.
+    pub(super) fn pull_release(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity();
+        gpui::canvas(
+            |_, _, _| {},
+            move |_, _, window, _| {
+                window.on_mouse_event(move |event: &gpui::ScrollEvent, phase, _, cx| {
+                    if phase != gpui::DispatchPhase::Capture
+                        || event.touch_phase == gpui::TouchPhase::Moved
+                    {
+                        return;
+                    }
+                    entity.update(cx, |this, cx| {
+                        if this.pull <= 0. {
+                            return;
+                        }
+                        let mut end = event.clone();
+                        if end.touch_phase == gpui::TouchPhase::Started {
+                            end.touch_phase = gpui::TouchPhase::Cancelled;
+                        }
+                        this.pull_list(&end, cx);
+                    });
+                });
+            },
+        )
+        .absolute()
+        .size_0()
     }
 
     /// The strip at the top of the list while pulling, refreshing or settling.
@@ -1236,7 +1285,7 @@ impl Nimbra {
         // the pointer, past the time's room: the labels stop short of them, so "+N" is never
         // under them where it could not be pointed at.
         let under_actions = if quick && !text.one_line {
-            let buttons = self.settings.row_buttons.len() as f32;
+            let buttons = self.row_button_kinds().len() as f32;
             (buttons * 26. + QUICK_FADE - 13. * 7.4).max(0.)
         } else {
             0.
@@ -1961,13 +2010,28 @@ impl Nimbra {
             )
     }
 
+    /// Unread picked with none of the unread listed yet, as the mailbox's count says there
+    /// are: they are further down, so its pages are loaded until one comes. It ends when
+    /// there are no more pages, one fails, or `SEEK_ROWS` are listed (a count can be behind):
+    /// then back to All (`leave_empty_unread`).
+    pub(super) fn seeking_unread(&self) -> bool {
+        self.unread_only
+            && !self.is_demo()
+            && self.status == Status::Ready
+            && self.more().is_some()
+            && self.mails.len() < SEEK_ROWS
+            && !self.any_visible()
+            && self.unread_shown() > 0
+    }
+
     /// Unread picked with nothing unread left (read here, elsewhere, or none in the
     /// mailbox opened): back to All, where the read mail is, once the mailbox is listed.
     /// Not while the open thread, just read, is still listed (`shows`): the last unread one
     /// opened stays where it is until it is left. In a mailbox just shown none is open
     /// (`aimless`).
     /// `listed_empty`: the Unread list has no row at all, which has no switch of its own
-    /// to leave by, so it goes whatever the count says. Drawing can't switch it, so it is
+    /// to leave by, so it goes whatever the count says, unless more is being loaded to find
+    /// them (`seeking_unread`). Drawing can't switch it, so it is
     /// switched right after.
     fn leave_empty_unread(&self, listed_empty: bool, cx: &mut Context<Self>) {
         if !self.unread_only || (!listed_empty && (self.status != Status::Ready || self.fetching()))
@@ -1977,7 +2041,7 @@ impl Nimbra {
         let this = cx.entity().downgrade();
         cx.defer(move |cx| {
             this.update(cx, |this, cx| {
-                let none = listed_empty
+                let none = (listed_empty && !this.seeking_unread())
                     || (this.unread_shown() == 0
                         && !this.fetching()
                         && (this.aimless() || this.visible().is_empty()));
@@ -2039,6 +2103,13 @@ impl Nimbra {
         let pill_w = queue_pill
             .as_ref()
             .map(|pill| super::queue::pill_width(&pill.label(), cx));
+        // Drafts has no filters (nothing in it is unread): its name is in their place.
+        let drafts = self.in_drafts();
+        let name = self.inbox_name();
+        let name_w = 9. + 16. + 6. + word(&name) + 9.;
+        if drafts {
+            (switch_w, switch_icons) = (name_w, FILTER_ICON_W);
+        }
         let fit = HeaderFit::new(
             self.list_w() - 1. - LIST_LEFT - LIST_RIGHT,
             (switch_w, switch_icons),
@@ -2189,7 +2260,18 @@ impl Nimbra {
                         crate::csd::title_menu(event, window)
                     })
                     .when(files, |d| d.child(self.files_header(t, cx)))
-                    .when(!files, |d| {
+                    .when(drafts && !files, |d| {
+                        let width = if labels { name_w } else { FILTER_ICON_W };
+                        d.child(
+                            segment("draft", &name, None, true, false, width)
+                                .id("list-name")
+                                .role(gpui::Role::Heading)
+                                .aria_level(1)
+                                .aria_label(name.clone())
+                                .when(!labels, |d| d.tooltip(tip(t.dark, name.clone(), ""))),
+                        )
+                    })
+                    .when(!drafts && !files, |d| {
                         d.child(
                             div()
                                 .id("list-filters")
@@ -2992,8 +3074,9 @@ impl Nimbra {
         // Not empty at all: filtered, or the rest could not be had.
         let filtered = self.unread_only && !self.all_cleared();
         if filtered {
-            // Nothing unread listed under Unread: back to All (`leave_empty_unread`), even
-            // if the count still says otherwise (a thread not listed yet, a count behind).
+            // Nothing unread listed under Unread, nor looked for further down
+            // (`seeking_unread`): back to All (`leave_empty_unread`), even if the count
+            // still says otherwise (a count behind).
             self.leave_empty_unread(true, cx);
             return div().into_any_element();
         }
@@ -4677,7 +4760,7 @@ impl Nimbra {
     /// move in, and nothing over the window (a menu, search, the palette, a sheet) claims
     /// the focus a screen reader announces instead (`panes_claim_a11y_focus`). Its row then
     /// claims it (`aria_active_descendant`): only one may, in a frame.
-    fn list_has_keys(&self) -> bool {
+    pub(super) fn list_has_keys(&self) -> bool {
         self.pane == Pane::List && self.panes_claim_a11y_focus()
     }
 
@@ -4791,10 +4874,22 @@ impl Nimbra {
         crate::a11y::spoken_join(&parts).into()
     }
 
+    /// The buttons rows have where they are, of those Settings › Appearance chose. In Drafts
+    /// a row is a message being written: it is discarded, and starred if that was chosen.
+    /// Done, Snooze, Remind, Read and Spam are for mail received.
+    fn row_button_kinds(&self) -> Vec<RowButton> {
+        let mut kinds = self.settings.row_buttons.clone();
+        if self.in_drafts() && !kinds.is_empty() {
+            kinds.retain(|b| *b == RowButton::Star);
+            kinds.push(RowButton::Trash);
+        }
+        kinds
+    }
+
     /// The buttons the row of `mail` (at `i`) shows under the pointer, as Settings ›
     /// Appearance chose them, each with its icon, tooltip and key: only those that apply
     /// to it where it is.
-    fn row_buttons(
+    pub(super) fn row_buttons(
         &self,
         i: usize,
         mail: &Mail,
@@ -4818,10 +4913,9 @@ impl Nimbra {
         }
         let base = self.mailbox.base();
         let key = crate::shortcuts::label;
-        self.settings
-            .row_buttons
-            .iter()
-            .filter_map(|&button| {
+        self.row_button_kinds()
+            .into_iter()
+            .filter_map(|button| {
                 let (icon, label, key) = match button {
                     RowButton::Done => {
                         if !self.can_mark_done(i) {
@@ -4862,7 +4956,7 @@ impl Nimbra {
                     RowButton::Trash if base == View::Trash => {
                         ("trash", t!("actions-menu-delete-forever"), key("trash"))
                     }
-                    RowButton::Trash if self.mailbox.base() == View::Drafts => {
+                    RowButton::Trash if self.in_drafts() => {
                         ("trash", t!("reading-discard-draft"), key("trash"))
                     }
                     RowButton::Trash => ("trash", t!("actions-menu-move-to-trash"), key("trash")),

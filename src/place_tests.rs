@@ -329,3 +329,82 @@ fn the_row_lit_for_space_comes_into_view_once_as_it_lights() {
     unread_only(&nimbra, cx, "t180");
     assert!(on_screen(&nimbra, cx, "t180") > view_h);
 }
+
+/// Unread picked while the count says there are some and none is listed yet.
+fn seeking(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> bool {
+    nimbra.read_with(cx, |nimbra, _| nimbra.seeking_unread())
+}
+
+#[test]
+fn unread_mail_further_down_is_loaded_when_unread_is_picked() {
+    let fake = inbox_of("me@example.com", "t", 400);
+    for thread in fake.threads.lock().unwrap().iter_mut() {
+        if thread.id == "t300" {
+            // Unread in its message's labels too, which its listed row goes by.
+            *thread = Fake::thread("t300", &["INBOX", "UNREAD"], thread.timestamp_ms);
+        }
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    nimbra.update(cx, |nimbra, cx| {
+        assert!(nimbra.mails.len() < 300, "{} listed", nimbra.mails.len());
+        assert_eq!(nimbra.unread_shown(), 1);
+        nimbra.set_unread_only(true, cx);
+        // The list stays, with its filters and rows on their way.
+        assert!(nimbra.seeking_unread());
+        assert!(!nimbra.list_slots(&nimbra.visible()).is_empty());
+    });
+    cx.run_until_parked();
+    for _ in 0..40 {
+        if !seeking(&nimbra, cx) {
+            break;
+        }
+        nimbra.update(cx, |nimbra, cx| nimbra.load_more(cx));
+        cx.run_until_parked();
+    }
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.unread_only));
+    let listed = nimbra.read_with(cx, |nimbra, _| {
+        let ids = nimbra.visible().into_iter();
+        ids.map(|i| nimbra.mails[i].id.clone().unwrap_or_default())
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(listed, ["t300"]);
+}
+
+#[test]
+fn looking_for_unread_mail_ends_back_in_all() {
+    let fake = inbox_of("me@example.com", "t", 200);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    let pick = |cx: &mut gpui::VisualTestContext| {
+        nimbra.update(cx, |nimbra, cx| {
+            // A count that is behind: nothing is unread.
+            nimbra.counts.insert("INBOX".into(), (3, 200));
+            nimbra.set_unread_only(true, cx);
+            assert!(nimbra.seeking_unread());
+        });
+    };
+    let in_all = |cx: &mut gpui::VisualTestContext| {
+        cx.run_until_parked();
+        assert!(!nimbra.read_with(cx, |nimbra, _| nimbra.unread_only));
+    };
+    // A page that does not load: not asked for again and again behind a loading screen.
+    pick(cx);
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.more_failed.insert(nimbra.mailbox);
+        assert!(!nimbra.seeking_unread() && !nimbra.holding_unlisted());
+        cx.notify();
+    });
+    in_all(cx);
+    // No more pages.
+    nimbra.update(cx, |nimbra, _| nimbra.more_failed.clear());
+    pick(cx);
+    for _ in 0..40 {
+        if !seeking(&nimbra, cx) {
+            break;
+        }
+        nimbra.update(cx, |nimbra, cx| nimbra.load_more(cx));
+        cx.run_until_parked();
+    }
+    in_all(cx);
+}

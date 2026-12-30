@@ -6,6 +6,7 @@ errors-signed-out = 로그인이 만료되었습니다
 errors-rate-limited = 지금은 Gmail이 혼잡합니다(요청이 너무 많음). 잠시 후 다시 시도하십시오.
 errors-busy = 메일 서버가 혼잡합니다. 잠시 후 다시 시도하십시오.
 errors-other-mailbox = 아직 공유 메일함과 다른 메일함 사이에서는 메일을 옮길 수 없습니다.
+errors-all-mail-hidden = 전체보관함이 IMAP에서 숨겨져 있는 동안에는 Gmail이 메일함에서 메일을 뺄 수 없습니다. Gmail 설정의 라벨에서 전체보관함의 IMAP에 표시를 켜세요.
 # A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
 # or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
 errors-shared-mailbox-unavailable = Microsoft에서 { $address }을(를) 열도록 허용하지 않았습니다. 이 메일함에 대한 모든 권한이 있는지, IMAP이 켜져 있는지 확인하십시오(관리자가 둘 다 확인할 수 있습니다). 새 권한이 적용되기까지 최대 1시간이 걸릴 수 있습니다.

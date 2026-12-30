@@ -6,6 +6,7 @@ errors-signed-out = Twoje logowanie wygasło
 errors-rate-limited = Gmail jest teraz zajęty (zbyt wiele żądań). Spróbuj ponownie za minutę.
 errors-busy = Serwer poczty jest teraz zajęty. Spróbuj ponownie za chwilę.
 errors-other-mailbox = Nie można jeszcze przenosić poczty między udostępnioną skrzynką a inną skrzynką.
+errors-all-mail-hidden = Gmail nie może wyjąć poczty ze skrzynki, dopóki Wszystkie jest ukryte w IMAP. W ustawieniach Gmaila, w sekcji Etykiety, włącz Pokaż w IMAP dla Wszystkich.
 # A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
 # or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
 errors-shared-mailbox-unavailable = Microsoft nie pozwolił otworzyć { $address }. Sprawdź, czy masz do niej pełny dostęp i czy jest dla niej włączony IMAP (administrator może sprawdzić jedno i drugie). Nowe uprawnienie może zacząć działać dopiero po godzinie.

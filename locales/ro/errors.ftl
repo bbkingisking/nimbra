@@ -6,6 +6,7 @@ errors-signed-out = Autentificarea a expirat
 errors-rate-limited = Gmail e ocupat acum (prea multe cereri). Încercați din nou peste un minut.
 errors-busy = Serverul de e-mail este ocupat. Încercați din nou peste câteva momente.
 errors-other-mailbox = Mesajele nu pot fi mutate încă între o cutie poștală partajată și o altă cutie poștală.
+errors-all-mail-hidden = Gmail nu poate scoate mesaje dintr-o cutie poștală cât timp Toate mesajele este ascuns din IMAP. În setările Gmail, la Etichete, activați Afișați în IMAP pentru Toate mesajele.
 # A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
 # or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
 errors-shared-mailbox-unavailable = Microsoft nu v-a lăsat să deschideți { $address }. Verificați că aveți Acces deplin la ea și că IMAP este activat pentru ea (administratorul poate verifica ambele). O permisiune nouă poate avea nevoie de până la o oră ca să funcționeze.

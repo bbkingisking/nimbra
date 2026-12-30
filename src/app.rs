@@ -16,7 +16,7 @@ use crate::checking::{Asked, Checks, within, within_unless};
 use crate::data::{Mail, inbox};
 use crate::gmail;
 use crate::input::{InputEvent, TextInput};
-use crate::keyboard::{self, LabelRow, Pane, Row as SidebarRow};
+use crate::keyboard::{self, LabelRow, Listed, Pane, Row as SidebarRow};
 use crate::leaving::{self, End, Leaving, SavedAs, Steps, Underway};
 use crate::mail::{self, View};
 use crate::rich::{self, Block, Kind};
@@ -84,6 +84,8 @@ mod local_drafts;
 #[path = "outgoing.rs"]
 mod outgoing;
 
+#[path = "attachments_out.rs"]
+mod attachments_out;
 #[path = "files_view.rs"]
 mod files_view;
 #[path = "new_senders.rs"]
@@ -100,6 +102,8 @@ mod send_window_tests;
 use outgoing::Unreached;
 use scheduled_view::{SCHEDULED_LABEL, scheduled_row};
 
+#[path = "field_menu.rs"]
+pub(crate) mod field_menu;
 #[path = "menus.rs"]
 mod menus;
 use menus::*;
@@ -146,6 +150,8 @@ mod diagnostics;
 #[path = "drag_labels.rs"]
 mod drag_labels;
 // Right-click menus and dragging in the sidebar, from the keyboard.
+#[path = "image_menu.rs"]
+pub(crate) mod image_menu;
 #[path = "keyboard_menus.rs"]
 pub(crate) mod keyboard_menus;
 // Conversations dragged from the list onto the sidebar.
@@ -327,6 +333,9 @@ mod desk;
 // Writing help in the reader: the summary and translation card (`crate::ai`).
 #[path = "ai_compose.rs"]
 mod ai_compose;
+// Writing help's Fix grammar, in the message itself.
+#[path = "proofread.rs"]
+mod proofread;
 // The composer's templates: saved messages to start from.
 #[path = "ai_ui.rs"]
 mod ai_ui;
@@ -838,6 +847,8 @@ pub(crate) fn error_text(error: &anyhow::Error) -> String {
         t!("errors-busy")
     } else if own::<mail::OtherMailbox>(error).is_some() {
         t!("errors-other-mailbox")
+    } else if own::<mail::AllMailHidden>(error).is_some() {
+        t!("errors-all-mail-hidden")
     } else if let Some(unavailable) = own::<nimbra_core::delegated::Unavailable>(error) {
         t!(
             "errors-shared-mailbox-unavailable",
@@ -1393,8 +1404,9 @@ pub struct Nimbra {
     /// it, and is not used.
     drafts_outdated: std::collections::HashSet<ThreadKey>,
     /// Edit draft was pressed while its draft was still on its way: opened when it is here
-    /// (`true`: in a window of its own).
-    draft_wanted: Option<(ThreadKey, bool)>,
+    /// (`true`: in a window of its own), in place of the message being written in the main
+    /// window as it was pressed, by its serial.
+    draft_wanted: Option<(ThreadKey, bool, Option<u64>)>,
     /// Closed composers whose new drafts show in Drafts as made-up rows (`show_in_drafts`)
     /// until Drafts is listed again, by row id: Edit draft on such a row brings its
     /// composer back, as Gmail does not know the row's id.
@@ -1422,6 +1434,10 @@ pub struct Nimbra {
     /// now: their draft ids, which stay the same across saves, so their rows are opened by
     /// id (`prefetch_draft`) rather than looked for in Drafts by a thread just changed.
     saved_drafts: HashMap<ThreadKey, String>,
+    /// The draft ids of the drafts read or saved here this session, by the message each is
+    /// (its key or Message-ID) and the account: with several in a conversation, the one
+    /// pressed is opened, not whichever its thread is answered with (`prefetch_draft`).
+    known_drafts: HashMap<(String, String), String>,
     /// Rows a change here took out of the lists kept for a return (`reflect`), for Undo
     /// to put back, by (thread id, account).
     pruned: crate::pending::Pruned,
@@ -1506,6 +1522,8 @@ pub struct Nimbra {
     /// Where the editor was last placed in its window (its top left), for a menu opened
     /// from inside it.
     editor_origin: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
+    /// And its size there, for a drop to tell whether it is on the message.
+    editor_size: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
     /// What each item of the open signature menu does, in order.
     signature_choices: Vec<SignatureChoice>,
     /// What each item of the Templates menu does, as it opened (`templates.rs`).
@@ -1686,6 +1704,11 @@ pub struct Nimbra {
     /// Where each attachment saved this session went (by message and attachment id), so Show
     /// in Folder shows that file again rather than saving another copy.
     attachment_files: HashMap<(String, String), std::path::PathBuf>,
+    /// Attachments downloaded for a drag this session, from the moment it started
+    /// (`attachments_out::drags_out`), by message and attachment id.
+    drag_downloads: HashMap<(String, String), std::sync::Arc<attachments_out::Download>>,
+    /// The attachments being dragged, for a drop past the window's edge (`render` hears it).
+    dragging_files: Option<attachments_out::DraggedFile>,
     /// The events of each calendar invitation read this session (`invite.rs`), by message
     /// and attachment id: `None` while it is fetched, or when it could not be.
     invites: HashMap<(String, String), Option<Vec<crate::invite::Event>>>,
@@ -2239,6 +2262,8 @@ pub struct Nimbra {
     brief_shown: bool,
     /// The reader a right-click opened the Copy menu in, and its window.
     copy_from: Option<(selection::Place, gpui::AnyWindowHandle)>,
+    /// The picture whose menu is open in the reader (`open_image_menu`).
+    image_menu: Option<image_menu::MailImage>,
     /// What a right-click in an email offers (`open_email_menu`), while its menu is open.
     #[cfg(target_os = "linux")]
     email_menu: Option<crate::webview::wpe::EmailMenu>,
@@ -2847,6 +2872,8 @@ impl Nimbra {
             attachment_saved: HashMap::new(),
             unsubscribing: HashMap::new(),
             attachment_files: HashMap::new(),
+            drag_downloads: HashMap::new(),
+            dragging_files: None,
             invites: HashMap::new(),
             save_to: crate::saving::load(),
             notice_window: None,
@@ -3036,6 +3063,7 @@ impl Nimbra {
             modal_return: None,
             editor_window: None,
             editor_origin: Default::default(),
+            editor_size: Default::default(),
             signature_choices: Vec::new(),
             template_choices: Vec::new(),
             from_choices: Vec::new(),
@@ -3076,6 +3104,7 @@ impl Nimbra {
             sent_drafts: HashSet::new(),
             discarding: HashSet::new(),
             saved_drafts: HashMap::new(),
+            known_drafts: HashMap::new(),
             pruned: HashMap::new(),
             fold_heights: Default::default(),
             text_cuts: Default::default(),
@@ -3180,6 +3209,7 @@ impl Nimbra {
             // NIMBRA_SCREEN=summary: the sample's summary open (screenshots).
             brief_shown: screen == "summary",
             copy_from: None,
+            image_menu: None,
             #[cfg(target_os = "linux")]
             email_menu: None,
             from_anchor: Default::default(),
@@ -3366,14 +3396,51 @@ impl Nimbra {
         }
         this.show_sample_subscriptions(&screen, cx);
         // NIMBRA_SCREEN=reply: a reply docked under the open conversation (screenshots).
-        if screen == "reply" {
+        // reply-ai: with writing help writing it.
+        if screen == "reply" || screen == "reply-ai" {
+            let written = screen == "reply-ai";
             // Once the conversation is open, as a click on Reply would find it.
             cx.spawn(async move |this, cx| {
                 cx.background_executor()
                     .timer(std::time::Duration::from_millis(800))
                     .await;
-                this.update(cx, |this, cx| this.open_compose(ComposeKind::Reply, cx))
-                    .ok();
+                this.update(cx, |this, cx| {
+                    this.open_compose(ComposeKind::Reply, cx);
+                    if written {
+                        let intent = String::new();
+                        this.start_review(crate::ai::actions::Action::Reply { intent }, cx);
+                    }
+                })
+                .ok();
+            })
+            .detach();
+        }
+        // NIMBRA_SCREEN=reply-fix: a reply with mistakes in it, being proofread.
+        if screen == "reply-fix" {
+            cx.spawn(async move |this, cx| {
+                let clock = cx.background_executor().clone();
+                let wait = |ms| clock.timer(std::time::Duration::from_millis(ms));
+                wait(800).await;
+                this.update(cx, |this, cx| {
+                    this.open_compose(ComposeKind::Reply, cx);
+                    if let Some(composer) = this.compose.as_mut() {
+                        composer.load = Some(
+                            "<div>Hi Mira,</div><div><br></div><div>The launch on \
+                             <b>Desember 9</b> work for me, and I has checked the \
+                             <a href=\"https://example.com/deck\">pricing teirs</a>.</div>\
+                             <div>I send you a date for the embargo <i>before friday</i>.</div>"
+                                .into(),
+                        );
+                    }
+                    cx.notify();
+                })
+                .ok();
+                // Once the editor shows it.
+                wait(1500).await;
+                this.update(cx, |this, cx| {
+                    this.start_review(crate::ai::actions::Action::FixGrammar, cx);
+                })
+                .ok();
             })
             .detach();
         }
@@ -5191,7 +5258,7 @@ impl Nimbra {
     }
 
     /// Whether any thread is listed, without collecting them.
-    fn any_visible(&self) -> bool {
+    pub(super) fn any_visible(&self) -> bool {
         let query = self.demo_query();
         (0..self.mails.len()).any(|i| self.shows(i, &query))
     }
@@ -6337,6 +6404,36 @@ impl Render for Nimbra {
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(self.theme().surface))
             .child(main)
+            // Attachments let go where nothing in the window took them: maybe over a draft's
+            // own window (`drop_dragged_files`).
+            .on_drop(
+                cx.listener(|this, dragged: &attachments_out::DraggedFile, window, cx| {
+                    this.dragging_files = None;
+                    this.drop_dragged_files(dragged, window, cx)
+                }),
+            )
+            // Dragged past the window's edge, its card goes rather than stay at the edge.
+            .on_drag_move(
+                |e: &gpui::DragMoveEvent<attachments_out::DraggedFile>, window, cx| {
+                    if e.drag(cx)
+                        .left_window(e.event.position, window.viewport_size())
+                    {
+                        window.refresh();
+                    }
+                },
+            )
+            // Let go past the window's edge, still Nimbra's drag (over a draft's window):
+            // no element of the window hears that drop.
+            .on_mouse_up_out(
+                gpui::MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    if let Some(dragged) = this.dragging_files.take()
+                        && cx.has_active_drag()
+                    {
+                        this.drop_dragged_files(&dragged, window, cx)
+                    }
+                }),
+            )
             .child(crate::glide::layer(window))
             // Its own frame where the desktop draws none (`csd`).
             .children(crate::csd::frame(
@@ -6644,10 +6741,12 @@ impl Nimbra {
         // kept ahead: a page that lands within that reach asks for the next one. A check
         // running meanwhile does not hold it up (`load_more` drops a page it outdated).
         // Not under a folded Everything else: its rows are not shown.
+        let seeking = self.seeking_unread();
         if self.more().is_some()
             && !self.loading_more
-            && !(self.in_sections() && self.folded_away(list::Section::Rest))
-            && (!self.list_laid_out()
+            && (seeking || !(self.in_sections() && self.folded_away(list::Section::Rest)))
+            && (seeking
+                || !self.list_laid_out()
                 || self.near_list_end()
                 || self.next_page_coming()
                 || self.selecting_all.is_some())
@@ -6659,7 +6758,11 @@ impl Nimbra {
                 this.update(cx, |this, cx| {
                     // Select all picks each page as it lands, and asks for the next.
                     let selecting = this.keep_selecting_all(cx);
-                    if selecting || this.near_list_end() || this.next_page_coming() {
+                    if selecting
+                        || this.near_list_end()
+                        || this.next_page_coming()
+                        || this.seeking_unread()
+                    {
                         this.load_more(cx);
                     }
                 })
@@ -6769,8 +6872,9 @@ impl Nimbra {
         if self.peek.moving() || self.sidebar_sliding() {
             window.request_animation_frame();
         }
-        // Files says itself what it has none of, under its filters.
-        let empty = !self.any_visible() && !self.in_files();
+        // Files says itself what it has none of, under its filters. Looking for the unread
+        // further down, the list shows, with its filters and the rows still to come.
+        let empty = !self.any_visible() && !self.in_files() && !self.seeking_unread();
         // An inbox known to be empty, checked again: the sky, waiting.
         // Also while it opens to what was empty last time.
         let zero_waiting = empty && self.zero_while_loading();
@@ -6940,6 +7044,7 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &MarkDone, _, cx| {
                 if !this.act_on_subscriptions(subscriptions::Act::Keep, cx)
                     && !this.palette
+                    && !this.in_drafts()
                     && this.aim(cx)
                 {
                     this.mark_done(cx)
@@ -6984,7 +7089,7 @@ impl Nimbra {
                 }
             }))
             .on_action(cx.listener(|this, _: &MarkUnread, _, cx| {
-                if this.aim(cx) {
+                if !this.in_drafts() && this.aim(cx) {
                     this.toggle_unread(cx)
                 }
             }))
@@ -7058,7 +7163,11 @@ impl Nimbra {
                 }
             }))
             .on_action(cx.listener(|this, _: &OpenSnooze, window, cx| {
-                if !this.palette && !this.visible().is_empty() && !this.modal_open() && this.aim(cx)
+                if !this.palette
+                    && !this.in_drafts()
+                    && !this.visible().is_empty()
+                    && !this.modal_open()
+                    && this.aim(cx)
                 {
                     this.leave_sidebar(cx);
                     this.open_snooze(None, window, cx);
@@ -7115,14 +7224,16 @@ impl Nimbra {
                 d.on_action(cx.listener(|this, _: &MenuMarkDone, _, cx| this.mark_done(cx)))
             })
             .when(enabled.targets, |d| {
-                d.on_action(cx.listener(|this, _: &MenuMarkUnread, _, cx| this.toggle_unread(cx)))
-                    .on_action(cx.listener(|this, _: &MenuStar, _, cx| this.toggle_star(cx)))
+                d.on_action(cx.listener(|this, _: &MenuStar, _, cx| this.toggle_star(cx)))
                     .on_action(cx.listener(|this, _: &MenuTrash, _, cx| this.trash(cx)))
-                    .on_action(cx.listener(|this, _: &MenuSnooze, window, cx| {
-                        this.open_snooze(None, window, cx)
-                    }))
                     .on_action(cx.listener(|this, _: &MenuMoveTo, _, cx| {
                         this.open_palette(palette::PaletteMode::Move, cx)
+                    }))
+            })
+            .when(enabled.received, |d| {
+                d.on_action(cx.listener(|this, _: &MenuMarkUnread, _, cx| this.toggle_unread(cx)))
+                    .on_action(cx.listener(|this, _: &MenuSnooze, window, cx| {
+                        this.open_snooze(None, window, cx)
                     }))
             })
             .when(enabled.spam, |d| {
@@ -7442,9 +7553,8 @@ impl Nimbra {
                         // Its own rows too: near its top or bottom edge, it scrolls.
                         .on_drag_move::<sidebar::DraggedView>(cx.listener(
                             |this, event: &gpui::DragMoveEvent<sidebar::DraggedView>, _, cx| {
-                                let view = event.drag(cx).view;
-                                this.dragged_label =
-                                    matches!(view.base(), View::Label(_)).then_some(view);
+                                this.dragged_label = (event.drag(cx).row.view())
+                                    .filter(|view| matches!(view.base(), View::Label(_)));
                                 this.drag_over_sidebar(event, true, cx);
                             },
                         ))
@@ -7484,6 +7594,7 @@ impl Nimbra {
                 .when(self.sidebar_grab.is_some(), |d| {
                     d.child(self.sidebar_drag(cx))
                 })
+                .when(self.pull > 0., |d| d.child(self.pull_release(cx)))
                 // Deferred: painted after the panes, which would cover its right half.
                 .child(gpui::deferred(
                     div()

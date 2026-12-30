@@ -349,14 +349,16 @@ impl Nimbra {
     /// The open mailbox shows nothing, but more of it is out there that could not be
     /// fetched just now: it keeps loading (the skeleton) while it is asked again. A list
     /// with threads in it is not held: All inboxes with an account's next page still to
-    /// come, as a large inbox always has, would keep its loading line on for minutes.
+    /// come, as a large inbox always has, would keep its loading line on for minutes. Nor
+    /// is one whose mail Unread hides: that goes back to All (`leave_empty_unread`).
     pub(super) fn holding_unlisted(&self) -> bool {
         !self.is_demo()
             && self.unlisted_tries < UNLISTED_TRIES
             && self.mailbox.base() != View::Search
             && (self.inboxes_unlisted()
                 || (self.next_pages.contains_key(&self.mailbox)
-                    && self.more_failed.contains(&self.mailbox)))
+                    && self.more_failed.contains(&self.mailbox)
+                    && (!self.unread_only || self.all_cleared())))
             // Last: it goes through the whole list.
             && !self.any_visible()
     }

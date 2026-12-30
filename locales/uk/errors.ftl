@@ -6,6 +6,7 @@ errors-signed-out = Термін дії входу минув
 errors-rate-limited = Gmail зараз зайнятий (забагато запитів). Спробуйте ще раз за хвилину.
 errors-busy = Поштовий сервер зараз зайнятий. Спробуйте ще раз трохи згодом.
 errors-other-mailbox = Поки що не можна переміщувати листи між спільною поштовою скринькою та іншою скринькою.
+errors-all-mail-hidden = Gmail не може прибрати листи зі скриньки, поки «Уся пошта» прихована від IMAP. У налаштуваннях Gmail, у розділі «Мітки», увімкніть «Показувати в IMAP» для «Уся пошта».
 # A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
 # or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
 errors-shared-mailbox-unavailable = Microsoft не дав відкрити { $address }. Перевірте, що у вас є повний доступ до неї і що для неї ввімкнено IMAP (адміністратор може перевірити і те, і те). Новий дозвіл може запрацювати лише за годину.

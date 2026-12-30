@@ -142,8 +142,10 @@ pub(super) struct MenuState {
     pub answer: bool,
     /// Mark Done, in a mailbox where Done means something.
     pub done: bool,
-    /// The open or picked threads: read or unread, star, trash, snooze.
+    /// The open or picked threads: star, trash, move.
     pub targets: bool,
+    /// Those outside Drafts: read or unread, snooze.
+    pub received: bool,
     /// Report Spam: the targets, where it reports them (in Spam the key says Not spam).
     pub spam: bool,
     pub undo: bool,
@@ -231,6 +233,7 @@ impl Nimbra {
             answer: open && !self.palette,
             done: targets && self.done_change().is_some(),
             targets,
+            received: targets && !self.in_drafts(),
             spam: targets && self.spam_change() == Some(mail::Change::Spam),
             undo: !modal && self.can_undo(),
             original: open
@@ -597,6 +600,7 @@ impl Nimbra {
                 account,
                 window,
             } => self.open_web_link(link, account, window, cx),
+            Event::MailImage { image, act } => self.image_picked(image, act, cx),
             Event::Mailto {
                 link,
                 account,
@@ -640,6 +644,11 @@ impl Nimbra {
             Event::Appearance => self.apply_theme(cx),
             // Settings says when macOS has turned these off.
             Event::BadgeSetting => {
+                // The Dock may have ignored the same count before authorization.
+                #[cfg(target_os = "macos")]
+                {
+                    self.badge = None;
+                }
                 self.update_badge();
                 cx.notify();
             }

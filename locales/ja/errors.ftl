@@ -6,6 +6,7 @@ errors-signed-out = サインインの有効期限が切れました
 errors-rate-limited = Gmailが混み合っています（リクエストが多すぎます）。1分後にもう一度お試しください。
 errors-busy = メールサーバーが混み合っています。しばらくしてからもう一度お試しください。
 errors-other-mailbox = 共有メールボックスと他のメールボックスの間では、まだメールを移動できません。
+errors-all-mail-hidden = 「すべてのメール」が IMAP で非表示のあいだ、Gmail はメールボックスからメールを外せません。Gmail の設定の［ラベル］で、「すべてのメール」の［IMAP で表示する］をオンにしてください。
 # A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
 # or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
 errors-shared-mailbox-unavailable = Microsoft は { $address } を開くことを許可しませんでした。そのメールボックスへのフル アクセス権があり、IMAP が有効になっていることを確認してください (どちらも管理者が確認できます)。新しいアクセス許可が機能するまで最大 1 時間かかることがあります。

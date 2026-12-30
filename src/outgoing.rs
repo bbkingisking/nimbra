@@ -890,7 +890,9 @@ impl Nimbra {
                         return Some(Err(mail::Offline.into()));
                     }
                     let mut taken = Some(taken);
+                    let began = std::time::Instant::now();
                     sender.send_with_copy(move || {
+                        note_slow("handing a message to the server", began);
                         if let Some(taken) = taken.take() {
                             let _ = taken.send(());
                         }
@@ -2220,6 +2222,15 @@ pub(super) struct ItsReply {
     pub(super) kept: Vec<mail::Attachment>,
 }
 
+/// Says in the log how long a request someone may be waiting on took, when that was long.
+pub(super) fn note_slow(what: &str, began: std::time::Instant) {
+    const SLOW: Duration = Duration::from_secs(5);
+    let took = began.elapsed();
+    if took >= SLOW {
+        eprintln!("nimbra: {what} took {} s", took.as_secs());
+    }
+}
+
 /// The save of a draft still running when its message was sent (`Nimbra::late_saves`).
 pub(super) struct LateSave {
     job: Arc<Job>,
@@ -2346,6 +2357,8 @@ pub(super) fn as_message(e: Earlier) -> mail::Message {
         enforced: h.enforced,
         proof: h.proof,
         on_list: h.on_list,
+        list: None,
+        size: None,
         own_copy: h.own_copy,
         unread: e.expanded,
         bin: h.bin,

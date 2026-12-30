@@ -2252,7 +2252,8 @@ impl Nimbra {
     }
 
     /// What Report spam (`!`) does in the open mailbox: Spam, or Not spam in Spam itself.
-    /// Nothing in Trash, in Scheduled (drafts), or in the demo, which has no server.
+    /// Nothing in Trash, in Drafts and Scheduled (your own), or in the demo, which has no
+    /// server.
     pub(super) fn spam_change(&self) -> Option<mail::Change> {
         if self.is_demo() || self.in_scheduled() {
             return None;
@@ -2262,6 +2263,11 @@ impl Nimbra {
             View::Trash | View::Drafts => None,
             _ => Some(mail::Change::Spam),
         }
+    }
+
+    /// Whether the menus and buttons offer Report spam in the open mailbox.
+    pub(super) fn reports_spam(&self) -> bool {
+        self.spam_change() == Some(mail::Change::Spam)
     }
 
     /// Reports the open (or picked) threads as spam, or, in Spam, moves them back to the
@@ -2358,6 +2364,15 @@ impl Nimbra {
         // Out of Blocked, its sender is unblocked too (`leave_label`): the pill says so.
         let unblocks = change == mail::Change::Unarchive && self.blocked_to_leave(index).is_some();
         let drafts = self.mailbox.base() == View::Drafts;
+        // The draft being written: discarded as from its composer, which closes, rather than
+        // staying open on a draft that is gone. Undo brings both back.
+        if drafts
+            && change == mail::Change::Trash
+            && self.mails.get(index).is_some_and(|m| self.composes_row(m))
+        {
+            self.discard_compose(cx);
+            return;
+        }
         // Out of the inbox into a label (`move_selected`): said as the move it is.
         let moving = match &self.jobs.naming {
             Some(super::queue::Kind::Move { name, .. }) => Some(name.clone()),

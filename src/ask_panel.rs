@@ -949,7 +949,7 @@ fn describe(search: &str) -> String {
     };
     let term = |term: &Term| {
         let words = match &term.what {
-            What::Text(word) => t!("ask-with-word", word = word.as_str()),
+            What::Text(word) | What::Word(word) => t!("ask-with-word", word = word.as_str()),
             What::From(who) => t!("ask-with-from", who = who.as_str()),
             What::To(who) => t!("ask-with-to", who = who.as_str()),
             What::With(who) => t!("ask-with-person", who = who.as_str()),
@@ -1021,7 +1021,7 @@ fn wider(search: &str) -> Vec<(&'static str, String)> {
         ),
         (
             "ask-wider-words",
-            without(|what| matches!(what, What::Text(_) | What::Subject(_))),
+            without(|what| matches!(what, What::Text(_) | What::Word(_) | What::Subject(_))),
         ),
     ]
     .into_iter()

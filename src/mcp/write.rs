@@ -1221,6 +1221,10 @@ impl Tools {
             .await?;
             // The user said yes to sending it, and may still undo that.
             let queued = Shown::has(&linked.id, &id) == Some(true);
+            // It left while it was being read: forgotten before it is let go (`settled`).
+            if !queued && self.current_id(&linked, &input.draft_id).is_none() {
+                return Ok(Json(GONE));
+            }
             let Some(draft) = draft else {
                 return Ok(Json(DraftNow {
                     state: if queued { "queued" } else { "gone" },

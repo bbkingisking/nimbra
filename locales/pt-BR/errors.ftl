@@ -6,6 +6,7 @@ errors-signed-out = Seu login expirou
 errors-rate-limited = O Gmail está ocupado agora (solicitações demais). Tente de novo daqui a um minuto.
 errors-busy = O servidor de e-mail está ocupado. Tente de novo daqui a pouco.
 errors-other-mailbox = Ainda não é possível mover e-mails entre uma caixa de correio compartilhada e outra caixa de correio.
+errors-all-mail-hidden = O Gmail não consegue tirar e-mails de uma caixa enquanto Todos os e-mails estiver oculto no IMAP. Nas configurações do Gmail, em Marcadores, ative Mostrar no IMAP para Todos os e-mails.
 # A Microsoft 365 shared mailbox Microsoft did not let the user open: no Full Access to it,
 # or IMAP off for it (Microsoft gives the same answer for both). { $address } is its address.
 errors-shared-mailbox-unavailable = A Microsoft não deixou você abrir { $address }. Verifique se você tem Acesso Total a ela e se o IMAP está ativado para ela (seu administrador pode verificar as duas coisas). Uma nova permissão pode levar até uma hora para funcionar.

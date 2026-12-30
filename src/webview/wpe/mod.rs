@@ -141,8 +141,8 @@ enum Event {
     Cursor(u64, String),
     /// A clicked link to open (already checked: `navigation`).
     Open(u64, String),
-    /// A right-click in the page: the link under it, and the glue's flags.
-    Menu(u64, Option<String>, i32),
+    /// A right-click in the page: the link and the picture under it, and the glue's flags.
+    Menu(u64, Option<String>, Option<String>, i32),
     /// Text the page copied, and before it its HTML, when it has one.
     Copied(String),
     CopiedHtml(String),
@@ -275,9 +275,9 @@ fn handle(batch: Vec<Event>, cx: &mut gpui::App) {
                     super::follow_link(&link, account, view.window);
                 }
             }
-            Event::Menu(id, link, flags) => {
+            Event::Menu(id, link, image, flags) => {
                 if let Some(view) = shared(id) {
-                    let menu = view.menu(link, flags);
+                    let menu = view.menu(link, image, flags);
                     MENU.with(|handler| {
                         if let Some(handler) = handler.borrow().as_ref() {
                             handler(menu, cx);
@@ -514,10 +514,10 @@ extern "C" fn on_decide(
     }
 }
 
-extern "C" fn on_menu(ctx: *mut c_void, link: *const c_char, flags: c_int) {
+extern "C" fn on_menu(ctx: *mut c_void, link: *const c_char, image: *const c_char, flags: c_int) {
     // SAFETY: the glue's ctx.
     if let Some(sink) = unsafe { sink(ctx) } {
-        tell(Event::Menu(sink.id, text(link), flags));
+        tell(Event::Menu(sink.id, text(link), text(image), flags));
     }
 }
 
