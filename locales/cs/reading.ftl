@@ -85,6 +85,13 @@ reading-save-ask = Uložit…
 reading-saved-to = Uloženo do: { $folder }
 reading-save-to = Uložit do: { $folder }
 reading-save-all = Uložit vše
+reading-save-picked = Uložit { $n }
+reading-files-dragged = { $n ->
+    [one] 1 soubor
+    [few] { $n } soubory
+    [many] { $n } souboru
+   *[other] { $n } souborů
+}
 reading-save-all-to = Uložit vše do složky { $folder }
 reading-drag-not-ready = { $name } se ještě stahuje. Za chvíli ho přetáhněte znovu.
 # An attachment's kind when its name has no extension.

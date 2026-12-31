@@ -80,6 +80,13 @@ reading-save-ask = Зберегти…
 reading-saved-to = Збережено в «{ $folder }»
 reading-save-to = Зберегти в «{ $folder }»
 reading-save-all = Зберегти всі
+reading-save-picked = Зберегти { $n }
+reading-files-dragged = { $n ->
+    [one] { $n } файл
+    [few] { $n } файли
+    [many] { $n } файлів
+   *[other] { $n } файлу
+}
 reading-save-all-to = Зберегти всі в «{ $folder }»
 reading-drag-not-ready = { $name } ще завантажується. Перетягніть його знову за мить.
 # An attachment's kind when its name has no extension.

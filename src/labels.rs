@@ -51,8 +51,10 @@ impl Nimbra {
             View::Label(index) => self.labels.get(index).map(|l| l.id.clone()),
             _ => None,
         };
+        let grouped = self.grouped_labels();
         change(&mut self.labels);
         nimbra_core::listing::sort_labels(&mut self.labels);
+        self.forget_moved_groups(grouped);
         // A list being fetched now may be from before this change (`refresh_labels`).
         self.labels_asked = None;
         // Label mailboxes in memory are kept by position, which may have moved.
@@ -2297,6 +2299,7 @@ impl Nimbra {
                     match aside {
                         Some(_) if shown => self.load_selected(cx),
                         Some(_) => {}
+                        None if self.acts_on_group() => self.group_removed(&rows, cx),
                         None => {
                             self.picked.clear();
                             self.after_removed(cx);
@@ -3066,7 +3069,7 @@ impl Nimbra {
     ) -> super::mailbox::Over {
         self.menu = None;
         let aside = self.aside();
-        if aside.is_none() && self.picked.len() >= 2 {
+        if aside.is_none() && self.acts_on_many() {
             return self.label_picked(label_id, say, cx);
         }
         let index = aside.unwrap_or(self.selected);

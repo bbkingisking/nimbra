@@ -80,6 +80,10 @@ reading-save-ask = 저장…
 reading-saved-to = { $folder }에 저장됨
 reading-save-to = { $folder }에 저장
 reading-save-all = 모두 저장
+reading-save-picked = { $n }개 저장
+reading-files-dragged = { $n ->
+   *[other] 파일 { $n }개
+}
 reading-save-all-to = { $folder }에 모두 저장
 reading-drag-not-ready = { $name }을(를) 아직 다운로드하는 중입니다. 잠시 후 다시 끌어 놓으세요.
 # An attachment's kind when its name has no extension.

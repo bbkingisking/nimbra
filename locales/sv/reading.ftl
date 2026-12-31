@@ -80,6 +80,11 @@ reading-save-ask = Spara…
 reading-saved-to = Sparad i { $folder }
 reading-save-to = Spara i { $folder }
 reading-save-all = Spara alla
+reading-save-picked = Spara { $n }
+reading-files-dragged = { $n ->
+    [one] 1 fil
+   *[other] { $n } filer
+}
 reading-save-all-to = Spara alla i { $folder }
 reading-drag-not-ready = { $name } laddas fortfarande ned. Dra ut den igen om en stund.
 # An attachment's kind when its name has no extension.

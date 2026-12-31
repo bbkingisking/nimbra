@@ -80,6 +80,11 @@ reading-save-ask = Lagre…
 reading-saved-to = Lagret i { $folder }
 reading-save-to = Lagre i { $folder }
 reading-save-all = Lagre alle
+reading-save-picked = Lagre { $n }
+reading-files-dragged = { $n ->
+    [one] 1 fil
+   *[other] { $n } filer
+}
 reading-save-all-to = Lagre alle i { $folder }
 reading-drag-not-ready = { $name } lastes fortsatt ned. Dra den ut igjen om litt.
 # An attachment's kind when its name has no extension.

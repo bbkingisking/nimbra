@@ -345,6 +345,8 @@ settings-newest-first = Newest message first
 settings-newest-first-detail = Conversations open with the latest message at the top.
 settings-conversations = Group messages into conversations
 settings-conversations-detail = Replies sit together in one row. Off, the list shows each email on its own.
+settings-group-by-sender = Group mail by sender
+settings-group-by-sender-detail = Conversations with one person or service share one row.
 settings-deduplicate-mail = Combine duplicate emails
 settings-deduplicate-mail-detail = When the same email reaches several of your accounts, All inboxes shows it as one row and you’re alerted once. What you do to it applies to every copy.
 settings-pictures = Profile Pictures
@@ -402,8 +404,16 @@ settings-mark-read-after =
        *[other] After { $n } seconds
     }
 settings-mark-read-manually = Manually
+settings-keep-read = Keep mail you read under Unread
+settings-keep-read-detail = A conversation you open under Unread stays in the list until you leave it and come back.
 settings-space-next-unread = Space opens the next unread
 settings-space-next-unread-detail = At the end of a message, Space moves on to the next unread conversation.
+# Where in the message list a message lands: top, middle or bottom.
+settings-landing = Scroll the next message to
+settings-landing-detail = When ↓ or J goes to one that is not fully in view.
+settings-landing-top = Top
+settings-landing-middle = Middle
+settings-landing-bottom = Bottom
 settings-attachments = Show attachments
 settings-attachments-below = Below message
 settings-attachments-above = Above message
@@ -928,6 +938,12 @@ settings-assistants-did-send = { $name } asked to send a draft
 settings-assistants-did-filters = { $name } listed filters
 settings-assistants-did-add-filter = { $name } asked to add a filter
 settings-assistants-did-delete-filter = { $name } asked to delete a filter
+settings-assistants-did-smart = { $name } listed smart mailboxes
+settings-assistants-did-add-smart = { $name } asked to add a smart mailbox
+settings-assistants-did-change-smart = { $name } asked to change a smart mailbox
+settings-assistants-did-delete-smart = { $name } asked to delete a smart mailbox
+settings-assistants-did-settings = { $name } looked at your settings
+settings-assistants-did-change-setting = { $name } asked to change a setting
 settings-assistants-no-activity = Nothing yet.
 settings-assistants-was-refused = Refused
 settings-assistants-failed = Failed
@@ -937,7 +953,7 @@ settings-assistants-fact-provider = Mail an assistant reads is handled under tha
 settings-assistants-fact-send-title = You approve every message
 settings-assistants-fact-send = Nothing is sent without your yes in Nimbra, and you can still undo it for a few seconds after.
 settings-assistants-fact-never-title = Some things stay off limits
-settings-assistants-fact-never = Assistants can never delete mail for good, change settings, or see your sign-ins. They can add or delete a filter only with your yes.
+settings-assistants-fact-asks = Assistants can never delete mail for good, see your sign-ins, or change what they may do. Filters, smart mailboxes and a few settings change only with your yes.
 settings-assistants-fact-injection-title = Mail can carry instructions
 settings-assistants-fact-injection = An email can try to give an assistant instructions. Give each account only the level it needs.
 

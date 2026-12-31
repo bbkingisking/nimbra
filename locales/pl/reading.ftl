@@ -80,6 +80,13 @@ reading-save-ask = Zapisz…
 reading-saved-to = Zapisano w: { $folder }
 reading-save-to = Zapisz w: { $folder }
 reading-save-all = Zapisz wszystkie
+reading-save-picked = Zapisz { $n }
+reading-files-dragged = { $n ->
+    [one] 1 plik
+    [few] { $n } pliki
+    [many] { $n } plików
+   *[other] { $n } pliku
+}
 reading-save-all-to = Zapisz wszystkie w folderze { $folder }
 reading-drag-not-ready = { $name } wciąż się pobiera. Przeciągnij go ponownie za chwilę.
 # An attachment's kind when its name has no extension.

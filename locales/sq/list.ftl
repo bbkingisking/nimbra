@@ -61,6 +61,8 @@ list-new-message = Mesazh i ri
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
+list-empty-unread-title = Asgjë e palexuar te { $mailbox }
+list-empty-unread-line = Ato që keni lexuar janë ende këtu.
 list-empty-search-title = Asnjë rezultat
 # { $query } is what was searched for.
 list-empty-search-line = Asgjë nuk përputhet me “{ $query }”.
@@ -130,7 +132,7 @@ list-section-rest = GJITHÇKA TJETËR
 
 ## Dragging threads
 
-list-drag-other-account = Ato biseda i përkasin një llogarie tjetër.
+list-drag-other-account = Ato biseda i përkasin një llogarie tjetër, dhe kjo nuk mund t’i pranojë.
 list-drag-already-in-inbox = Është tashmë në kutinë hyrëse.
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = Unë
@@ -154,6 +156,22 @@ list-row-messages-a11y =
         [one] { $n } mesazh
        *[other] { $n } mesazhe
     }
+list-row-group-a11y = Grup
+list-group-count-more-a11y = { $n } ose më shumë
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Kthehu te kutia hyrëse
+list-group-done-title =
+    { $n ->
+        [one] Të shënohet { $n } bisedë si e kryer?
+       *[other] Të shënohen { $n } biseda si të kryera?
+    }
+list-group-trash-title =
+    { $n ->
+        [one] Të zhvendoset { $n } bisedë në kosh?
+       *[other] Të zhvendosen { $n } biseda në kosh?
+    }
+list-group-ask-starred = Me yll: { $n }.
+list-group-ask-older = Bisedat më të vjetra me këtë dërgues mbeten.
 list-row-invite-a11y = Ftesë
 list-row-attachments-a11y = Bashkëngjitje
 list-row-note-a11y = Shënim: { $note }

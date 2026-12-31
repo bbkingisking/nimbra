@@ -117,7 +117,12 @@ impl MessageWindow {
         // A note being written here goes on in the main window's reader (`note_card.rs`).
         cx.on_release(|this, cx| {
             let place = this.place();
-            this.owner.update(cx, |n, cx| n.leave_note_in(&place, cx));
+            let mail = this.mail(cx);
+            this.owner.update(cx, |n, cx| {
+                n.leave_note_in(&place, cx);
+                let thread = n.thread_key(&mail);
+                n.leave_picks_in(&thread);
+            });
         })
         .detach();
         MessageWindow {
@@ -250,6 +255,13 @@ impl MessageWindow {
             crate::eml_files::account_of(&self.key)
         } else {
             Some(&self.account)
+        }
+    }
+
+    pub(super) fn toggle_original(&mut self, cx: &mut Context<Self>) {
+        if self.mail(cx).has_html() {
+            self.original = !self.original;
+            cx.notify();
         }
     }
 
@@ -741,8 +753,11 @@ impl Render for MessageWindow {
             // the pictures put off meanwhile.
             window.request_animation_frame();
         }
-        self.mail_views
-            .take_snapshots(moving || self.scrolled.scrolling(), window.scale_factor());
+        self.mail_views.take_snapshots(
+            moving || self.scrolled.scrolling(),
+            window.scale_factor(),
+            cx,
+        );
         // Its content, when the app does not have it (dropped since, or never fetched):
         // asked for here, as the main window only fetches the thread selected in it.
         let failed = self.fetch_if_missing(&m, cx);
@@ -926,7 +941,11 @@ impl Render for MessageWindow {
                     .child(menus::anchor_for(&anchors, Menu::MoveTo))
                     .press(&t)
                     .role(gpui::Role::Button)
-                    .labelled_tip(t.dark, t!("reading-move-to"), "")
+                    .labelled_tip(
+                        t.dark,
+                        t!("reading-move-to"),
+                        crate::shortcuts::label("move-to"),
+                    )
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.on_thread(window, cx, |n, window, cx| {
                             n.toggle_menu(Menu::MoveTo, window, cx)
@@ -1173,6 +1192,7 @@ impl Render for MessageWindow {
             .role(gpui::Role::Group)
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(t.surface))
+            .children(crate::ui::title_band())
             .relative()
             .flex()
             .flex_col()
@@ -1189,6 +1209,7 @@ impl Render for MessageWindow {
                 "Mail"
             })
             .track_focus(&self.focus)
+            .on_action(cx.listener(|this, _: &ToggleOriginal, _, cx| this.toggle_original(cx)))
             // Tab into the conversation and through it, as in the main window
             // (`reader_keys`); Esc on a stop gives the keys back to the window.
             .on_action(
@@ -1228,12 +1249,14 @@ impl Render for MessageWindow {
             .on_action(cx.listener(|this, _: &Dismiss, window, cx| {
                 let (here, place) = (window.window_handle(), this.place());
                 let stops = this.stops.clone();
+                let mail = this.mail(cx);
                 this.owner.update(cx, |n, cx| {
+                    let thread = n.thread_key(&mail);
                     if n.raw_source_in(here) {
                         n.close_raw_source(cx);
                     } else if n.note_has_keys(&place, &stops, window, cx) {
                         n.close_note(&place, cx);
-                    } else {
+                    } else if !n.clear_picked_attachments(&thread, cx) {
                         // The notice over this window (`menus::notices`).
                         n.dismiss_window_notice(here, cx);
                     }

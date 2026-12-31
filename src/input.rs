@@ -1127,7 +1127,9 @@ impl TextInput {
             let text = if self.multiline {
                 text.replace("\r\n", "\n")
             } else {
-                text.replace("\n", " ")
+                // A line break around it was only copied along: as a space at the end of
+                // a password, it would have the server refuse it.
+                text.trim_matches(['\r', '\n']).replace("\n", " ")
             };
             self.replace_text_in_range(None, &text, window, cx);
         }
@@ -2588,6 +2590,26 @@ mod tests {
         for left in ["你", ""] {
             cx.simulate_keystrokes("secondary-z");
             assert_eq!(content(&input, cx), left);
+        }
+    }
+
+    /// A line break copied along with a password must not become a space at its end: the
+    /// server would refuse it. Spaces that were copied stay, and so do breaks in between,
+    /// as spaces.
+    #[gpui::test]
+    fn a_line_break_around_a_pasted_line_is_left_out(cx: &mut gpui::TestAppContext) {
+        let (input, cx) = focused(cx, false);
+        input.update(cx, |input, _| input.set_secret(true));
+        for (copied, pasted) in [
+            ("p&(!w\n", "p&(!w"),
+            ("p&(!w\r\n", "p&(!w"),
+            ("\np&(!w\n\n", "p&(!w"),
+            (" p&(!w \n", " p&(!w "),
+            ("one\ntwo\n", "one two"),
+        ] {
+            cx.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(copied.into())));
+            cx.simulate_keystrokes("secondary-a secondary-v");
+            assert_eq!(content(&input, cx), pasted, "{copied:?}");
         }
     }
 

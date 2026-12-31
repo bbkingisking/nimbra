@@ -1049,6 +1049,12 @@ impl Composer {
         }
     }
 
+    /// Whether the message itself has words. The signature and the quoted message don't
+    /// count, nor does a picture alone: writing help has nothing to change there yet.
+    pub(super) fn written(&self, cx: &App) -> bool {
+        !self.typed(cx).trim().is_empty()
+    }
+
     /// The whole message text: the edited lines, the signature after the usual "-- "
     /// line, then the quoted earlier message.
     pub(super) fn body(&self, cx: &App) -> String {
@@ -1960,6 +1966,7 @@ impl Nimbra {
                 .take()
                 .unwrap_or_else(|| composer.html.clone());
             let html = crate::paste_media::ingest_data_images(&raw, &mut composer.inline_images);
+            composer.ai.reviewing = false;
             editor.allow_images(true);
             editor.clear_images();
             for (id, img) in &composer.inline_images {
@@ -2721,6 +2728,10 @@ impl Nimbra {
 
     /// The composer into a window of its own, or back from one (⌘⇧F, the editor's too).
     pub(super) fn toggle_compose_window(&mut self, cx: &mut Context<Self>) {
+        // The editor is made again there, without what takes a change back.
+        if self.review_first() {
+            return;
+        }
         if self.compose_detached {
             self.attach_compose(cx);
         } else {
@@ -3484,7 +3495,7 @@ impl Nimbra {
         if !changed {
             return;
         }
-        let visible = self.visible();
+        let visible = self.own_rows();
         if super::threads::settle_after_done(
             &self.done,
             &mut self.picked,
@@ -4541,10 +4552,19 @@ impl Nimbra {
             // Back on screen with what went wrong. Closing it asks again (Save or Discard),
             // even for a draft kept before: saving the same way would only fail again.
             (Some(Parked::Closing), _) if !ok => {
+                let mut why = None;
                 if let Some(composer) = self.composer_mut(serial) {
                     composer.keep_draft = false;
+                    why = composer.error.clone();
                 }
-                self.unpark(serial, cx)
+                // No room for it while another message is open there.
+                if self.compose.is_some() {
+                    let why = why.unwrap_or_default();
+                    self.say_needs_attention(serial, &why, cx);
+                    self.keep_refused(serial, why, cx);
+                } else {
+                    self.unpark(serial, cx)
+                }
             }
             (Some(Parked::Closing), _) if again => self.save_composer(serial, elsewhere, cx),
             (Some(Parked::Closing), _) => {
@@ -4715,6 +4735,19 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// Says what went wrong with the message of the parked composer `serial`.
+    fn say_needs_attention(&mut self, serial: u64, why: &str, cx: &mut Context<Self>) {
+        let Some((_, composer)) = self.parked.iter().find(|(_, c)| c.serial == serial) else {
+            return;
+        };
+        let subject = composer.subject.read(cx).text();
+        self.say_failure(t!(
+            "compose-needs-attention",
+            subject = short(&subject, 40),
+            error = why.to_string()
+        ));
+    }
+
     /// Brings a parked composer back on screen (when nothing else is open there).
     pub(super) fn unpark(&mut self, serial: u64, cx: &mut Context<Self>) {
         let Some(pos) = self.parked.iter().position(|(_, c)| c.serial == serial) else {
@@ -4742,13 +4775,11 @@ impl Nimbra {
             self.show_draft_row(account, &id, true, cx);
         }
         if self.compose.is_some() {
-            let (_, composer) = self.parked.remove(pos);
-            let subject = composer.subject.read(cx).text();
-            self.say_failure(t!(
-                "compose-needs-attention",
-                subject = short(&subject, 40),
-                error = composer.error.clone().unwrap_or_default()
-            ));
+            // Never let go of here: it is kept with the drafts on this computer.
+            let why = self.parked[pos].1.error.clone().unwrap_or_default();
+            self.say_needs_attention(serial, &why, cx);
+            self.parked[pos].0 = Parked::Closing;
+            self.keep_refused(serial, why, cx);
             return;
         }
         let (_, mut composer) = self.parked.remove(pos);
@@ -5241,7 +5272,7 @@ impl Nimbra {
     /// Puts the message being written here away for another one about to open in its place,
     /// as Close does: saved to Drafts, an empty one dropped. One with something in it comes
     /// back with Undo while the pill shows (`undo_replaced`).
-    fn replace_compose(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn replace_compose(&mut self, cx: &mut Context<Self>) {
         let Some(composer) = &self.compose else {
             return;
         };
@@ -5419,6 +5450,7 @@ impl Nimbra {
         }
         self.parked.push((Parked::Discarded, composer));
         self.offer_undo(t!("compose-draft-discarded"), cx);
+        self.undo_discarded = Some(serial);
         self.finish_parked_later(serial, UNDO_DELAY, cx);
         cx.notify();
     }
@@ -7545,14 +7577,15 @@ impl Nimbra {
                         .on_a11y_action(gpui::AccessibleAction::Click, {
                             let this = cx.weak_entity();
                             move |_, _, cx| {
-                                this.update(cx, |this, cx| this.detach_compose(cx)).ok();
+                                this.update(cx, |this, cx| this.toggle_compose_window(cx))
+                                    .ok();
                             }
                         })
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
                                 cx.stop_propagation();
-                                this.detach_compose(cx)
+                                this.toggle_compose_window(cx)
                             }),
                         ),
                 )
@@ -9133,7 +9166,15 @@ impl Nimbra {
                                     d.aria_keyshortcuts(crate::shortcuts::shown(&key))
                                 })
                                 .press_soft()
-                                .tooltip(tip(t.dark, t!("compose-send-later-tip"), ""))
+                                // Where the button has no room for its key.
+                                .tooltip(tip(
+                                    t.dark,
+                                    t!("compose-send-later-tip"),
+                                    later_key
+                                        .clone()
+                                        .filter(|_| !(foot_words && foot_keys))
+                                        .unwrap_or_default(),
+                                ))
                                 .on_click(cx.listener(
                                     |this, _, window, cx| this.open_send_later_menu(window, cx),
                                 )),
@@ -9150,6 +9191,10 @@ impl Nimbra {
                                 .accessibility_id("compose-send")
                                 .a11y_button(t!("compose-send"))
                                 .aria_keyshortcuts(crate::shortcuts::shown("⌘↵"))
+                                .when(!foot_keys, |d| {
+                                    let key = crate::shortcuts::label("send");
+                                    d.tooltip(tip(t.dark, t!("compose-send"), key))
+                                })
                                 .press_soft()
                                 // Greyed while it is sending.
                                 .aria_disabled(composer.sending)
@@ -9430,6 +9475,7 @@ impl Render for ComposeWindow {
         let root = div()
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(t.raised))
+            .children(crate::ui::title_band())
             .relative()
             .size_full()
             // The pop-up's colour, so it looks the same in a window of its own.

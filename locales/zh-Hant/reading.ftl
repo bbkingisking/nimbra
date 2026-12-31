@@ -80,6 +80,10 @@ reading-save-ask = 儲存…
 reading-saved-to = 已儲存至「{ $folder }」
 reading-save-to = 儲存至「{ $folder }」
 reading-save-all = 全部儲存
+reading-save-picked = 儲存 { $n } 個
+reading-files-dragged = { $n ->
+   *[other] { $n } 個檔案
+}
 reading-save-all-to = 全部儲存至「{ $folder }」
 reading-drag-not-ready = { $name } 仍在下載。請稍後再拖曳出來。
 # An attachment's kind when its name has no extension.

@@ -1872,7 +1872,10 @@ fn saved_accounts() -> Vec<String> {
         .collect()
 }
 
-fn notice(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Option<SharedString> {
+pub(super) fn notice(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+) -> Option<SharedString> {
     nimbra.read_with(cx, |nimbra, _| nimbra.notice.clone())
 }
 
@@ -2690,7 +2693,10 @@ fn pick(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, ids: &[&str])
 }
 
 /// The action queue's pill, as it would show.
-fn queue_pill(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Option<queue::Pill> {
+pub(super) fn queue_pill(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+) -> Option<queue::Pill> {
     nimbra.read_with(cx, |nimbra, _| nimbra.queue_pill())
 }
 
@@ -4956,6 +4962,106 @@ fn space_with_no_split_opens_the_lit_first_unread_in_the_lists_place() {
 }
 
 #[test]
+fn back_does_not_go_to_the_row_lit_in_an_idle_pane() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    // Nothing open; a row clicked; the pane idle again.
+    let row = nimbra.update(cx, |n, cx| {
+        let row = n.visible()[3];
+        n.click_row(row, gpui::Modifiers::none(), 1, cx);
+        row
+    });
+    cx.simulate_keystrokes("escape");
+    nimbra.read_with(cx, |n, _| {
+        assert!(!n.can_go_back(), "nowhere to go back to")
+    });
+    cx.dispatch_action(Back);
+    cx.dispatch_action(Forward);
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.reader_waits(), "nothing opened");
+        assert_eq!(n.selected, row);
+    });
+}
+
+/// Back from an idle pane opens the conversation before; forward from there has nowhere to
+/// go, as the row that was lit was never open.
+#[test]
+fn forward_does_not_go_to_the_row_lit_in_an_idle_pane() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    cx.simulate_keystrokes("j");
+    cx.simulate_keystrokes("j");
+    let shown = nimbra.update(cx, |n, _| {
+        assert!(n.can_go_back());
+        n.reader_idle = true;
+        n.selected
+    });
+    cx.dispatch_action(Back);
+    nimbra.read_with(cx, |n, _| {
+        assert_ne!(n.selected, shown);
+        assert!(!n.can_go_forward(), "the lit row was not open");
+    });
+}
+
+#[test]
+fn the_mouses_back_and_forward_buttons_go_back_and_forward() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    let press = |cx: &mut gpui::VisualTestContext, back: bool| {
+        let direction = if back {
+            gpui::NavigationDirection::Back
+        } else {
+            gpui::NavigationDirection::Forward
+        };
+        let (at, button) = (
+            gpui::point(px(600.), px(300.)),
+            MouseButton::Navigate(direction),
+        );
+        cx.simulate_mouse_down(at, button, gpui::Modifiers::none());
+        cx.simulate_mouse_up(at, button, gpui::Modifiers::none());
+    };
+    // Nothing open and nowhere to go: nothing opens, so nothing is read.
+    press(cx, true);
+    press(cx, false);
+    assert!(
+        nimbra.read_with(cx, |n, _| n.reader_waits()),
+        "nothing opened"
+    );
+    // Beside the list: as ⌘[ and ⌘].
+    cx.simulate_keystrokes("j");
+    let first = nimbra.read_with(cx, |n, _| n.selected);
+    cx.simulate_keystrokes("j");
+    let next = nimbra.read_with(cx, |n, _| n.selected);
+    press(cx, true);
+    assert_eq!(nimbra.read_with(cx, |n, _| n.selected), first);
+    press(cx, false);
+    assert_eq!(nimbra.read_with(cx, |n, _| n.selected), next);
+    // No split: from the open conversation to the list, and forward into it again.
+    nimbra.update(cx, |n, cx| {
+        n.look.no_split = true;
+        n.show_list(false, cx);
+    });
+    cx.run_until_parked();
+    press(cx, true);
+    assert!(
+        nimbra.read_with(cx, |n, _| n.list_fills()),
+        "back to the list"
+    );
+    press(cx, false);
+    nimbra.read_with(cx, |n, _| {
+        assert!(!n.list_fills(), "the conversation again");
+        assert_eq!(n.selected, next);
+    });
+    // On the list, Back goes nowhere, and Forward only into what Back left.
+    press(cx, true);
+    press(cx, true);
+    nimbra.read_with(cx, |n, _| assert!(n.list_fills() && n.selected == next));
+    nimbra.update(cx, |n, cx| n.show_list(true, cx));
+    press(cx, false);
+    assert!(nimbra.read_with(cx, |n, _| n.list_fills()));
+}
+
+#[test]
 fn space_with_nothing_open_and_nothing_unread_does_nothing() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = open(&mut app);
@@ -6589,11 +6695,20 @@ impl mail::Provider for DedupFake {
             && let Some(last) = messages.last_mut()
         {
             last.message_id = msg_id.clone();
+            last.unread = summary.unread;
         }
         Ok(messages)
     }
     fn download(&self, message_id: &str, attachment_id: &str) -> anyhow::Result<Vec<u8>> {
         self.0.download(message_id, attachment_id)
+    }
+    fn import_message(
+        &self,
+        raw: &[u8],
+        label: &str,
+        state: &mail::Carried,
+    ) -> anyhow::Result<String> {
+        self.0.import_message(raw, label, state)
     }
     fn change(&self, id: &str, change: mail::Change) -> anyhow::Result<()> {
         self.0.change(id, change)

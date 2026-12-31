@@ -2287,3 +2287,225 @@ fn a_rows_menu_offers_quick_actions_only_where_they_run() {
     assert!(!offered(cx));
     crate::quick_actions::set_current(Vec::new());
 }
+
+/// Two threads in Newsletters, listed, on an account whose inbox Nimbra sorts.
+fn newsletters(
+    app: &mut gpui::TestAppContext,
+) -> (
+    crate::app::app_tests::OneApp,
+    Arc<Fake>,
+    Entity<Nimbra>,
+    &mut VisualTestContext,
+) {
+    let fake = Fake::new("me@example.com");
+    fake.add(Fake::thread("t1", &["INBOX", "CATEGORY_PROMOTIONS"], 3_000));
+    fake.add(Fake::thread("t2", &["INBOX", "CATEGORY_PROMOTIONS"], 2_000));
+    let (one, nimbra, cx) = signed_in(app, fake.clone());
+    as_gmail_imap(&nimbra, cx);
+    nimbra.update(cx, |n, cx| {
+        let style = nimbra_core::settings::CategoryStyle::Categories;
+        n.settings
+            .inbox_categories
+            .insert(n.account_id.clone(), style);
+        n.select_mailbox(View::Promotions, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2"]);
+    open_the_top(cx);
+    (one, fake, nimbra, cx)
+}
+
+/// t1's sender is put in Notifications, where the server then has it.
+fn to_notifications(fake: &Fake, nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) {
+    for thread in fake.threads.lock().unwrap().iter_mut() {
+        if thread.id == "t1" {
+            thread.labels = vec!["INBOX".into(), "CATEGORY_FORUMS".into()];
+            thread.message_labels = vec![thread.labels.clone()];
+        }
+    }
+    fake.changes.lock().unwrap().threads = vec!["t1".into()];
+    nimbra.update(cx, |n, cx| {
+        n.selected = n
+            .mails
+            .iter()
+            .position(|m| m.id.as_deref() == Some("t1"))
+            .unwrap();
+        n.choose_category(0, Some(nimbra_core::sorting::Category::Forums), cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(fake.chosen.lock().unwrap().len(), 1);
+}
+
+/// Put back by Undo, and its sender put in Notifications before the list was read again.
+#[test]
+fn a_thread_just_put_back_by_undo_goes_where_its_sender_is_put() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = newsletters(&mut app);
+    cx.simulate_keystrokes("e");
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["t2"]);
+    nimbra.update(cx, |n, cx| n.undo(cx));
+    to_notifications(&fake, &nimbra, cx);
+    assert_eq!(rows(&nimbra, cx), ["t2"]);
+}
+
+/// Just arrived, and its sender put in Notifications.
+#[test]
+fn a_thread_that_just_arrived_goes_where_its_sender_is_put() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = newsletters(&mut app);
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        let mail = n.mails[0].clone();
+        n.arrived(&account, vec![mail], cx)
+    });
+    to_notifications(&fake, &nimbra, cx);
+    assert_eq!(rows(&nimbra, cx), ["t2"]);
+}
+
+/// The inbox of `inbox` on an account whose inbox Nimbra sorts into categories.
+fn sorted_inbox(
+    app: &mut gpui::TestAppContext,
+    gmail: bool,
+) -> (
+    crate::app::app_tests::OneApp,
+    Arc<Fake>,
+    Entity<Nimbra>,
+    &mut VisualTestContext,
+) {
+    let fake = inbox();
+    let (one, nimbra, cx) = signed_in(app, fake.clone());
+    if !gmail {
+        as_gmail_imap(&nimbra, cx);
+    }
+    nimbra.update(cx, |n, _| {
+        let id = n.account_id.clone();
+        if gmail {
+            crate::gmail_sorting::set(&id, true);
+        }
+        let style = nimbra_core::settings::CategoryStyle::Categories;
+        n.settings.inbox_categories.insert(id, style);
+    });
+    (one, fake, nimbra, cx)
+}
+
+/// Always show in, from the menu of the list's row `row`, then `down` items down.
+fn always_show_in(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, row: usize, down: usize) {
+    let menu = right_click(nimbra, cx, row);
+    choose_row(nimbra, cx, menu, RowAction::Category);
+    assert!(nimbra.read_with(cx, |n, _| n.sub_menu() == Some(Menu::RowCategory)));
+    nimbra.update(cx, |n, cx| n.menu_choice(Menu::RowCategory, down, cx));
+    cx.run_until_parked();
+    assert!(!menu_open(nimbra, cx));
+}
+
+fn chosen(fake: &Fake) -> Vec<(String, Option<nimbra_core::sorting::Category>)> {
+    fake.chosen.lock().unwrap().clone()
+}
+
+#[test]
+fn a_rows_menu_puts_its_sender_in_a_category_and_undo_puts_them_back() {
+    use nimbra_core::sorting::Category;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = sorted_inbox(&mut app, false);
+    let to = |category| ("t3@example.com".to_string(), category);
+    // Automatic, People, Notifications.
+    always_show_in(&nimbra, cx, 2, 2);
+    let mut asked = vec![to(Some(Category::Forums))];
+    assert_eq!(chosen(&fake), asked);
+    let said = nimbra.read_with(cx, |n, _| n.undo_said.clone());
+    assert_eq!(
+        said.as_deref(),
+        Some("Sender t3 will always show in Notifications")
+    );
+    // The same again: nothing to do, nor to say.
+    always_show_in(&nimbra, cx, 2, 2);
+    assert_eq!(chosen(&fake), asked);
+    // Newsletters, then Undo: where they went before, not Automatic.
+    always_show_in(&nimbra, cx, 2, 3);
+    asked.push(to(Some(Category::Promotions)));
+    undo(&nimbra, cx);
+    asked.push(to(Some(Category::Forums)));
+    assert_eq!(chosen(&fake), asked);
+    assert!(!nimbra.read_with(cx, |n, _| n.can_undo()), "once");
+    always_show_in(&nimbra, cx, 2, 0);
+    asked.push(to(None));
+    assert_eq!(chosen(&fake), asked);
+    // Something else done since is what Undo takes back.
+    nimbra.update(cx, |n, cx| {
+        n.row_action(0, RowAction::Done, cx);
+    });
+    cx.run_until_parked();
+    undo(&nimbra, cx);
+    assert_eq!(chosen(&fake), asked);
+    assert_eq!(asked_of(&fake, "t1"), ["Archive", "Unarchive"]);
+}
+
+#[test]
+fn the_more_menu_puts_the_open_conversations_sender_in_a_category() {
+    use nimbra_core::sorting::Category;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = sorted_inbox(&mut app, false);
+    open_the_top(cx);
+    toolbar(&nimbra, cx, Menu::More);
+    choose(&nimbra, cx, Menu::More, |n| {
+        n.more_actions
+            .iter()
+            .position(|a| *a == MoreAction::Category)
+    });
+    assert!(menu_open(&nimbra, cx), "the categories, under the same ⋯");
+    // Automatic, People, Notifications.
+    nimbra.update(cx, |n, cx| n.menu_choice(Menu::RowCategory, 2, cx));
+    cx.run_until_parked();
+    let mut asked = vec![("t1@example.com".to_string(), Some(Category::Forums))];
+    assert_eq!(chosen(&fake), asked);
+    undo(&nimbra, cx);
+    asked.push(("t1@example.com".to_string(), None));
+    assert_eq!(chosen(&fake), asked);
+    // Categories off: not offered.
+    nimbra.update(cx, |n, _| {
+        n.settings.inbox_categories.clear();
+        assert!(
+            !n.more_menu()
+                .iter()
+                .any(|(a, ..)| *a == MoreAction::Category)
+        );
+    });
+}
+
+#[test]
+fn a_category_picked_on_gmail_offers_no_undo() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = sorted_inbox(&mut app, true);
+    always_show_in(&nimbra, cx, 2, 3);
+    assert_eq!(chosen(&fake).len(), 1);
+    assert!(!nimbra.read_with(cx, |n, _| n.can_undo()));
+}
+
+#[test]
+fn a_rows_menu_offers_categories_only_for_one_sender_on_a_sorted_inbox() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = sorted_inbox(&mut app, false);
+    let offered = |cx: &mut VisualTestContext| {
+        let menu = right_click(&nimbra, cx, 2);
+        let offered = nimbra.read_with(cx, |n, _| n.row_actions.contains(&RowAction::Category));
+        keys(menu, cx, "escape");
+        offered
+    };
+    assert!(offered(cx));
+    pick(&nimbra, cx, &[0, 2]);
+    assert!(!offered(cx), "several picked");
+    pick(&nimbra, cx, &[]);
+    // From the user's own address.
+    let me = nimbra.read_with(cx, |n, _| n.settings.accounts[0].email.clone());
+    let was = nimbra.update(cx, |n, _| {
+        let row = &mut n.mails[2].row;
+        std::mem::replace(&mut row.header.from.address, me)
+    });
+    assert!(!offered(cx), "the user's own");
+    nimbra.update(cx, |n, _| {
+        n.mails[2].row.header.from.address = was;
+        n.settings.inbox_categories.clear();
+    });
+    assert!(!offered(cx), "categories off");
+}

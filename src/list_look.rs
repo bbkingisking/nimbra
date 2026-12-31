@@ -35,6 +35,22 @@ impl Separation {
     pub const ALL: [Separation; 3] = [Separation::None, Separation::Lines, Separation::Stripes];
 }
 
+/// Where a row past the bottom of the list lands when the keys step to it: at the bottom, the
+/// list moving by a row at each step, or at its middle or top, so what comes next shows too
+/// and the list is still for the rows after it (`list::reveal_scroll`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Landing {
+    Top,
+    Middle,
+    #[default]
+    Bottom,
+}
+
+impl Landing {
+    pub const ALL: [Landing; 3] = [Landing::Top, Landing::Middle, Landing::Bottom];
+}
+
 /// What Inbox zero shows over its horizon: the sun or the moon where the clock puts it, or
 /// the Classic "Inbox zero." headline in the serif, with the line of the day in its italic.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -73,6 +89,8 @@ pub struct ListLook {
     pub account_colors: bool,
     /// Unread mail bolder, read mail quieter and the unread dot larger.
     pub unread_stand_out: bool,
+    /// Under Unread, a conversation read there stays listed until the list is come back to.
+    pub keep_read: bool,
     /// With the subject on its own line, the start of the email on two lines under it, in
     /// the height one took (`RowText::with_two_line_preview`).
     pub two_line_preview: bool,
@@ -86,6 +104,11 @@ pub struct ListLook {
     /// (`dedup::deduplicate`), and what is done to it is done to each copy. Off unless
     /// turned on.
     pub deduplicate_mail: bool,
+    /// The conversations with one person or service share a row (`grouped_list`). Off
+    /// unless turned on.
+    pub group_by_sender: bool,
+    /// Where a row stepped to past the bottom lands.
+    pub landing: Landing,
 }
 
 fn path() -> Option<std::path::PathBuf> {
@@ -131,6 +154,9 @@ mod tests {
         assert_eq!(kept.separation, Separation::None);
         let kept: ListLook = serde_json::from_str(r#"{"separation":"stripes"}"#).unwrap();
         assert_eq!(kept.separation, Separation::Stripes);
+        assert_eq!(none.landing, Landing::Bottom);
+        let kept: ListLook = serde_json::from_str(r#"{"landing":"middle"}"#).unwrap();
+        assert_eq!(kept.landing, Landing::Middle);
         // The calm list stays the default; each emphasis is its own choice.
         assert!(!none.two_line_preview && !none.account_colors);
         let kept: ListLook = serde_json::from_str(r#"{"two_line_preview":true}"#).unwrap();

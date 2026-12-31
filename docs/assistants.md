@@ -29,14 +29,14 @@ Each level includes the ones before it.
 | ------ | ----------------------------------------------------------------------------- |
 | Off    | Nothing. It doesn't see the account at all.                                   |
 | Read   | List mailboxes and threads, search, read threads and their attachments, and see which email you have open. |
-| Triage | Also archive, trash, star and mark threads or single messages read or unread, and add or remove the account's labels. |
+| Triage | Also archive, trash, star and mark threads or single messages read or unread, report threads as spam or not spam, and add or remove the account's labels. |
 | Drafts | Also write drafts, and change or delete the drafts it wrote, until you schedule them. |
 | Send   | Also ask you to send a draft it wrote (see [Sending](#sending)).              |
 
 A tool that no account's level allows isn't offered to assistants at all. Assistants can
-never delete mail for good, make, rename or delete labels, change settings, or see your
-sign-ins. Making or deleting a filter asks you first: Nimbra shows you the filter, and only
-your yes does it.
+never delete mail for good, make, rename or delete labels, see your sign-ins, or change
+what they may do. Filters, smart mailboxes and [a few settings](#setting-nimbra-up) change
+only after Nimbra shows you the change and you say yes.
 
 ## Connecting an assistant
 
@@ -74,6 +74,22 @@ Return you were typing elsewhere never sends. After a yes it counts down your un
 (**Settings › Composing**), and **Undo send** there, or `Z` in Nimbra, keeps the message in
 Drafts. On Windows and Linux Nimbra comes forward and asks in its main window.
 
+## Setting Nimbra up
+
+Ask for it in words: "make a smart mailbox with everything sent to news@example.com", or "use
+the dark theme and mark mail read by hand". Nimbra shows you each change, and only your yes
+makes it. If you don't answer within five minutes, nothing changes.
+
+The settings an assistant can ask to change are how mail looks and reads: the theme, darkened
+emails, the text size, conversations, the order of their messages, the subject on its own
+line, when mail is marked read, where attachments show, what Space does, quoting in replies,
+marking done after an answer, and writing in a window of its own. The rest are yours alone,
+such as accounts, signatures, remote pictures, the undo delay and what assistants may do.
+
+Smart mailboxes and settings belong to no account: reading them needs an account at Read, and
+changing them one at Triage. A smart mailbox that names an account assistants can't see is
+left out of what they are told.
+
 ## The tools
 
 Accounts are named by their email address.
@@ -93,13 +109,17 @@ Accounts are named by their email address.
 | `search_notes`     | Read   | Your private notes on conversations, by words or all of them.   |
 | `list_filters`     | Read   | The account's filters (Settings › Filters): each a search and what it does to new mail. |
 | `show_mail`        | Read   | Shows emails in the conversation, grouped as your request needs ([Emails in the conversation](#emails-in-the-conversation)). |
-| `change_threads`   | Triage | Archive, unarchive, trash, untrash, star, unstar, read, unread. |
+| `change_threads`   | Triage | Archive, unarchive, trash, untrash, spam, not spam, star, unstar, read, unread. |
 | `change_messages`  | Triage | Trash, untrash, star, unstar, read or unread single messages of a thread. |
 | `label_threads`    | Triage | Adds one of the account's labels to threads, or removes it ([Labels](#labels)). |
 | `snooze_threads`   | Triage | Snoozes threads until a time, or one of Nimbra's own (`tomorrow_morning`…), or cancels their snooze and puts them back in the inbox. |
 | `set_note`         | Triage | Writes your private note on a conversation, or removes it.      |
 | `create_filter`    | Triage | Makes a filter for new mail from now on: archive, mark read, star, add a label, move to a folder, or trash. Asks you first. |
 | `delete_filter`    | Triage | Deletes one of the account's filters. Asks you first.           |
+| `list_smart_mailboxes` | Read | Your smart mailboxes and their conditions.                     |
+| `create_smart_mailbox`, `update_smart_mailbox`, `delete_smart_mailbox` | Triage | Makes, changes or deletes a smart mailbox. Asks you first. |
+| `list_settings`    | Read   | The settings `change_setting` can change, and their values ([Setting Nimbra up](#setting-nimbra-up)). |
+| `change_setting`   | Triage | Changes one of them. Asks you first.                            |
 | `set_sender_category` | Triage | Puts a sender's mail in an inbox category from now on, or back to automatic. On a Gmail account, only with **Sort on Gmail too** turned on. |
 | `create_draft`     | Drafts | A new message, reply, reply-all or forward, as the composer makes it, with files ([Files](#files)). |
 | `read_draft`       | Drafts | A draft it wrote, as it is now: you may have changed it since. Says when it is scheduled or gone. |

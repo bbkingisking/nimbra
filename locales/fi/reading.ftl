@@ -80,6 +80,11 @@ reading-save-ask = Tallenna…
 reading-saved-to = Tallennettu kansioon { $folder }
 reading-save-to = Tallenna kansioon { $folder }
 reading-save-all = Tallenna kaikki
+reading-save-picked = Tallenna { $n }
+reading-files-dragged = { $n ->
+    [one] 1 tiedosto
+   *[other] { $n } tiedostoa
+}
 reading-save-all-to = Tallenna kaikki kansioon { $folder }
 reading-drag-not-ready = { $name } latautuu vielä. Vedä se ulos uudelleen hetken päästä.
 # An attachment's kind when its name has no extension.

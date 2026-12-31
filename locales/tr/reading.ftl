@@ -80,6 +80,11 @@ reading-save-ask = Kaydet…
 reading-saved-to = { $folder } klasörüne kaydedildi
 reading-save-to = { $folder } klasörüne kaydet
 reading-save-all = Tümünü kaydet
+reading-save-picked = { $n } dosyayı kaydet
+reading-files-dragged = { $n ->
+    [one] 1 dosya
+   *[other] { $n } dosya
+}
 reading-save-all-to = Tümünü { $folder } klasörüne kaydet
 reading-drag-not-ready = { $name } hâlâ indiriliyor. Birazdan yeniden sürükleyin.
 # An attachment's kind when its name has no extension.

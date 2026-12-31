@@ -85,6 +85,13 @@ reading-save-ask = Save…
 reading-saved-to = Saved to { $folder }
 reading-save-to = Save to { $folder }
 reading-save-all = Save all
+# In Save all's place while some of a message's attachments are picked; { $n } is how many.
+reading-save-picked = Save { $n }
+# On the card under the pointer while several attachments are dragged.
+reading-files-dragged = { $n ->
+    [one] 1 file
+   *[other] { $n } files
+}
 reading-save-all-to = Save all to { $folder }
 reading-drag-not-ready = { $name } is still downloading. Drag it out again in a moment.
 # An attachment's kind when its name has no extension.

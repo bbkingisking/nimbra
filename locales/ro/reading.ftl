@@ -80,6 +80,12 @@ reading-save-ask = Salvează…
 reading-saved-to = Salvat în { $folder }
 reading-save-to = Salvează în { $folder }
 reading-save-all = Salvează tot
+reading-save-picked = Salvează { $n }
+reading-files-dragged = { $n ->
+    [one] 1 fișier
+    [few] { $n } fișiere
+   *[other] { $n } de fișiere
+}
 reading-save-all-to = Salvează tot în { $folder }
 reading-drag-not-ready = { $name } încă se descarcă. Trage-l din nou peste câteva momente.
 # An attachment's kind when its name has no extension.

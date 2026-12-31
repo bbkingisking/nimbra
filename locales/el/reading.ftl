@@ -80,6 +80,11 @@ reading-save-ask = Αποθήκευση…
 reading-saved-to = Αποθηκεύτηκε σε: { $folder }
 reading-save-to = Αποθήκευση σε: { $folder }
 reading-save-all = Αποθήκευση όλων
+reading-save-picked = Αποθήκευση { $n }
+reading-files-dragged = { $n ->
+    [one] 1 αρχείο
+   *[other] { $n } αρχεία
+}
 reading-save-all-to = Αποθήκευση όλων στο { $folder }
 reading-drag-not-ready = Το { $name } κατεβαίνει ακόμα. Σύρετέ το ξανά σε λίγο.
 # An attachment's kind when its name has no extension.

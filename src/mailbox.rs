@@ -166,8 +166,8 @@ impl Nimbra {
             .mails
             .iter()
             .zip(&self.done)
-            .filter(|(_, done)| !**done)
-            .flat_map(|(mail, _)| mail.raw_copies())
+            .filter(|(mail, done)| !**done && !mail.beyond)
+            .flat_map(|(mail, _)| mail.loaded_copies())
             .collect();
         for account in accounts {
             let empty = !raw_all.iter().any(|mail| self.account_of(mail) == account);
@@ -208,7 +208,15 @@ impl Nimbra {
 
     /// The list as it is kept for the mailbox: without the threads cleared from it.
     pub(super) fn listed(&self) -> Vec<Mail> {
-        self.listed_rows().cloned().collect()
+        self.listed_rows()
+            .flat_map(|mail| {
+                // A copy there for a group alone is not part of the list yet.
+                match mail.duplicates.is_empty() {
+                    true => vec![mail.clone()],
+                    false => mail.loaded_copies(),
+                }
+            })
+            .collect()
     }
 
     /// `listed`, without copying the rows.
@@ -216,8 +224,13 @@ impl Nimbra {
         self.mails
             .iter()
             .zip(&self.done)
-            .filter(|(_, done)| !**done)
+            .filter(|(mail, done)| !**done && !mail.beyond)
             .map(|(mail, _)| mail)
+    }
+
+    /// How many threads the list has loaded, those cleared from it too.
+    pub(super) fn loaded_count(&self) -> usize {
+        self.mails.iter().filter(|mail| !mail.beyond).count()
     }
 
     /// `listed` as the cache keeps it: without the messages' text and HTML of threads the
@@ -226,7 +239,7 @@ impl Nimbra {
     /// would otherwise download again on the way back.
     pub(super) fn listed_light(&self) -> Vec<Mail> {
         let keep: HashSet<usize> = self
-            .visible()
+            .own_rows()
             .into_iter()
             .take(PREFETCH_AHEAD)
             .chain([self.selected])
@@ -237,13 +250,19 @@ impl Nimbra {
         let cutoff = kept::window_of(&self.settings, &self.account_id)
             .cutoff_ms(chrono::Utc::now().timestamp_millis());
         // Each account's copy on its own, as the changes made to one find it.
-        crate::data::flatten_mails(light(&self.mails, &self.done, &keep, |mail| {
-            listed_there && in_store(mail, cutoff)
-        }))
+        let mut listed =
+            crate::data::flatten_mails(light(&self.mails, &self.done, &keep, |mail| {
+                listed_there && in_store(mail, cutoff)
+            }));
+        listed.retain(|copy| !copy.beyond);
+        listed
     }
 
-    /// Saves the current listing (minus threads cleared from it) for a later return.
+    /// Saves the current listing (minus threads cleared from it) for a later return, as the
+    /// mailbox is left: a group open in it closes.
     pub(super) fn remember_mailbox(&mut self) {
+        self.leave_group();
+        self.forget_found_mail(&HashSet::new());
         if self.is_demo() || self.status != Status::Ready {
             return;
         }
@@ -299,6 +318,11 @@ impl Nimbra {
         self.leave_subscriptions();
         self.leave_sidebar(cx);
         self.show_list(true, cx);
+        // The mailbox itself, also when a group is open in it.
+        if self.open_group.is_some() {
+            self.close_group(cx);
+            self.group_cursor = None;
+        }
         // Chosen now: where the window was last time no longer matters, nor a thread asked
         // for before (a notification's sets it again after switching).
         self.restore_place = None;
@@ -306,6 +330,8 @@ impl Nimbra {
         self.list_cursor = false;
         // Nothing is open in a mailbox just shown: the reader waits to be asked.
         self.reader_idle = true;
+        // Unread, if it is on, is come back to, the mailbox picked again too.
+        self.let_go_read();
         // Its row lit for Space comes into view.
         self.space_revealed.set(false);
         // A mailbox clicked before, whose list is still being read, is not wanted now.
@@ -321,7 +347,7 @@ impl Nimbra {
         if self.is_demo() {
             self.enter_mailbox(view);
             // The sample data only has an inbox; Done shows what was cleared from it.
-            self.selected = self.visible().first().copied().unwrap_or(0);
+            self.select_first();
             cx.notify();
             return;
         }
@@ -406,6 +432,11 @@ impl Nimbra {
         self.cache.clear();
         // How other accounts were left is of the other kind too.
         self.left_views.clear();
+        // So is the groups' mail (`ReadFor`), and the group open.
+        self.open_group = None;
+        self.group_cursor = None;
+        self.found_mail.clear();
+        self.whole_groups.clear();
         self.next_pages.clear();
         self.forget_checked();
         self.more_failed.clear();
@@ -470,7 +501,11 @@ impl Nimbra {
         self.keep_undo_away();
         self.page_failures = 0;
         self.picked.clear();
+        self.group_cursor = None;
+        self.let_go_read();
         self.mailbox = view;
+        // What was done since the groups' mail was read is not in it.
+        self.groups_due = true;
         // What is listed from here is this mailbox's, in the Space shown.
         self.space_rows_stale = false;
         self.back.clear();
@@ -520,6 +555,7 @@ impl Nimbra {
             self.duplicate_unread_overlap = overlap;
         }
         self.mails = mails;
+        self.list_whole_groups();
         self.done = vec![false; self.mails.len()];
         self.forget_undo();
         self.undo_in_place = None;
@@ -831,6 +867,7 @@ impl Nimbra {
     /// last checks no longer stand, so each is checked again when it is next shown.
     pub(super) fn forget_every(&mut self) {
         self.cache.retain(|view, _| !view.is_every());
+        self.group_mail.retain(|view, _| !view.is_every());
         for record in every_records(self.every_labels.len()) {
             self.checked.remove(&record);
         }
@@ -918,7 +955,7 @@ impl Nimbra {
         let count = !due;
         let count_after = due.then(|| count_ids.clone());
         // From this Mac, a list has no token for its next page.
-        let (find_page, listed) = (!self.paged.contains(&view), self.mails.len());
+        let (find_page, listed) = (!self.paged.contains(&view), self.loaded_count());
         cx.notify();
         let generation = self.account_gen;
         let stamp = self.tally.stamp();
@@ -994,7 +1031,8 @@ impl Nimbra {
                             cx.notify();
                             return;
                         }
-                        let mut list: Vec<Mail> = this.mails.clone();
+                        let listed = this.mails.iter().filter(|mail| !mail.beyond);
+                        let mut list: Vec<Mail> = listed.cloned().collect();
                         listing::apply_updates(&mut list, updates, view, label_id.as_deref());
                         // New mail from a blocked sender is screened (and moved away) by
                         // the notification check, which may run after this: never listed.
@@ -1100,7 +1138,7 @@ impl Nimbra {
         let mut accounts = Vec::new();
         let mut sources = Vec::new();
         // The top few only, not the next few that are missing: each check would fetch more.
-        for i in self.visible().into_iter().take(PREFETCH_AHEAD) {
+        for i in self.own_rows().into_iter().take(PREFETCH_AHEAD) {
             if i == self.selected {
                 continue; // the one on show is loaded by itself
             }
@@ -1809,7 +1847,7 @@ impl Nimbra {
             .mails
             .iter()
             .zip(&self.done)
-            .filter(|(_, done)| !**done)
+            .filter(|(mail, done)| !**done && !mail.beyond)
             .filter(|(mail, _)| !mail.id.as_deref().is_some_and(super::composer::made_up))
             .take(listing::KEEP_THREADS)
             .map(|(mail, _)| super::outgoing::kept_row(&mail.row))
@@ -2106,7 +2144,7 @@ impl Nimbra {
                 }
             }
             if self.done.get(self.selected) == Some(&true) {
-                self.selected = self.visible().first().copied().unwrap_or(0);
+                self.select_first();
                 self.load_selected(cx);
             }
         }
@@ -3155,12 +3193,14 @@ impl Nimbra {
             }
             _ => None,
         };
+        let grouped = self.grouped_labels();
         // The Space shown's accounts' (`spaces.rs`).
         self.every_labels = listing::labels_by_name(
             self.settings
                 .space_accounts()
                 .map(|account| (account.id.as_str(), self.labels_of(&account.id))),
         );
+        self.forget_moved_groups(grouped);
         if let Some(name) = open {
             match self
                 .every_labels
@@ -3241,8 +3281,8 @@ impl Nimbra {
                     .mails
                     .iter()
                     .zip(&self.done)
-                    .filter(|(_, done)| !**done)
-                    .flat_map(|(mail, _)| std::iter::once(mail).chain(mail.duplicates.iter()))
+                    .filter(|(mail, done)| !**done && !mail.beyond)
+                    .flat_map(|(mail, _)| mail.loaded_copies())
                     .filter(|mail| self.account_of(mail) == id)
                     .count();
                 let db = self.db_of(&id);
@@ -4113,6 +4153,7 @@ impl Nimbra {
     /// then; see `load_selected`.
     pub(super) fn open_selected(&mut self, cx: &mut Context<Self>) {
         self.reader_idle = false;
+        self.group_cursor = None;
         self.images_on_open(cx);
         self.kept_unread = None;
         self.note_opened();
@@ -4287,7 +4328,7 @@ impl Nimbra {
     /// as the list holds none of their messages: moving to one shows it at once. The open one
     /// too when it has a draft, which `load_body` asks the server for first.
     fn read_beside(&self, cx: &mut Context<Self>) {
-        let visible = self.visible();
+        let visible = self.shown_rows();
         let Some(at) = visible.iter().position(|row| *row == self.selected) else {
             return;
         };
@@ -5390,7 +5431,11 @@ impl Nimbra {
         self.pause_fills(asked.iter().map(|(id, ..)| id.clone()).collect());
         cx.notify();
         let generation = self.account_gen;
-        let count = if from_top { self.mails.len() + 30 } else { 30 };
+        let count = if from_top {
+            self.loaded_count() + 30
+        } else {
+            30
+        };
         let query = self.query.clone();
         let started = pages.clone();
         let messages = self.messages_in(view);
@@ -5453,7 +5498,9 @@ impl Nimbra {
                 let known: HashSet<ThreadKey> = this
                     .mails
                     .iter()
-                    .flat_map(|mail| mail.all_copy_keys(&this.account_id))
+                    .filter(|mail| !mail.beyond)
+                    .flat_map(Mail::loaded_copies)
+                    .map(|mail| this.thread_key(&mail))
                     .collect();
                 let first_error = kept::more_of_every(&mut list, &known, &mut pages, results);
                 if from_top && list.len() == before && !pages.is_empty() {
@@ -5470,6 +5517,26 @@ impl Nimbra {
             .ok();
         })
         .detach();
+    }
+
+    /// The ids of the threads the list has loaded, which a page does not list twice.
+    pub(super) fn loaded_ids(&self) -> HashSet<String> {
+        let loaded = self.mails.iter().filter(|mail| !mail.beyond);
+        loaded.filter_map(|mail| mail.id.clone()).collect()
+    }
+
+    /// The next page's rows at the end of the list. With rows further down there for a
+    /// group (`Mail::beyond`), the page goes in before them.
+    pub(super) fn append_page(&mut self, fresh: Vec<Mail>, cx: &mut Context<Self>) {
+        if self.mails.iter().any(|mail| mail.beyond) {
+            let mut list = self.listed();
+            list.extend(fresh);
+            self.put_on_screen(list, false, cx);
+            return;
+        }
+        self.done.extend(std::iter::repeat_n(false, fresh.len()));
+        self.mails.extend(fresh);
+        self.cache.insert(self.mailbox, self.listed_light());
     }
 
     /// Waits a moment with the next page: changes are still on their way.
@@ -5507,6 +5574,10 @@ impl Nimbra {
     }
 
     pub(super) fn load_more(&mut self, cx: &mut Context<Self>) {
+        if self.open_group.is_some() {
+            self.load_older(cx);
+            return;
+        }
         if self.loading_more || self.more().is_none() {
             return;
         }
@@ -5531,7 +5602,7 @@ impl Nimbra {
         // With threads cleared from the list, what follows moved up, and a page token from
         // before could start past it: ask from the top, once the clearing is through, for
         // as many as are listed and a page. Rows already read cost nothing.
-        let from_top = self.shifted.contains(&self.mailbox) && self.mails.len() + 30 <= 500;
+        let from_top = self.shifted.contains(&self.mailbox) && self.loaded_count() + 30 <= 500;
         if from_top && self.writes.any() {
             self.ask_again_soon(cx);
             return;
@@ -5540,7 +5611,11 @@ impl Nimbra {
             self.load_more_of_all(from_top, cx);
             return;
         }
-        let count = if from_top { self.mails.len() + 30 } else { 30 };
+        let count = if from_top {
+            self.loaded_count() + 30
+        } else {
+            30
+        };
         let (Some(client), Some(page)) = (self.connection.clone(), self.more().cloned()) else {
             return;
         };
@@ -5600,8 +5675,7 @@ impl Nimbra {
                             Some(page) => this.next_pages.insert(view, page),
                             None => this.next_pages.remove(&view),
                         };
-                        let known: HashSet<String> =
-                            this.mails.iter().filter_map(|m| m.id.clone()).collect();
+                        let known = this.loaded_ids();
                         let fresh: Vec<Mail> = threads
                             .into_iter()
                             .filter(|s| !known.contains(&s.id))
@@ -5617,9 +5691,7 @@ impl Nimbra {
                             list.sort_by_key(|mail| std::cmp::Reverse(mail.timestamp_ms));
                             this.install(list, cx);
                         } else {
-                            this.done.extend(std::iter::repeat_n(false, fresh.len()));
-                            this.mails.extend(fresh);
-                            this.cache.insert(this.mailbox, this.listed_light());
+                            this.append_page(fresh, cx);
                             this.persist(cx);
                         }
                     }
@@ -6707,7 +6779,7 @@ pub(super) fn loaded(rows: Vec<crate::data::Row>) -> Vec<Mail> {
     rows.into_iter().map(Mail::from).collect()
 }
 
-/// `mails` minus those `done`, the messages' text and HTML dropped (`without_text`) from
+/// `mails` minus those `done` or `beyond` what is loaded, the messages' text and HTML dropped (`without_text`) from
 /// those `held` says the store has, but for the rows in `keep` (`Nimbra::listed_light`).
 fn light(
     mails: &[Mail],
@@ -6719,7 +6791,7 @@ fn light(
         .iter()
         .enumerate()
         .zip(done)
-        .filter(|(_, done)| !**done)
+        .filter(|((_, mail), done)| !**done && !mail.beyond)
         .map(|((i, mail), _)| {
             let mut mail = mail.clone();
             if mail.loaded && !keep.contains(&i) && held(&mail) {

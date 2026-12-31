@@ -80,6 +80,11 @@ reading-save-ask = Gem…
 reading-saved-to = Gemt i { $folder }
 reading-save-to = Gem i { $folder }
 reading-save-all = Gem alle
+reading-save-picked = Gem { $n }
+reading-files-dragged = { $n ->
+    [one] 1 fil
+   *[other] { $n } filer
+}
 reading-save-all-to = Gem alle i { $folder }
 reading-drag-not-ready = { $name } hentes stadig. Træk den ud igen om lidt.
 # An attachment's kind when its name has no extension.

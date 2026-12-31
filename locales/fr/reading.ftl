@@ -80,6 +80,11 @@ reading-save-ask = Enregistrer…
 reading-saved-to = Enregistré dans { $folder }
 reading-save-to = Enregistrer dans { $folder }
 reading-save-all = Tout enregistrer
+reading-save-picked = Enregistrer { $n }
+reading-files-dragged = { $n ->
+    [one] 1 fichier
+   *[other] { $n } fichiers
+}
 reading-save-all-to = Tout enregistrer dans { $folder }
 reading-drag-not-ready = { $name } est encore en cours de téléchargement. Faites-le glisser à nouveau dans un instant.
 # An attachment's kind when its name has no extension.

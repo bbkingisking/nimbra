@@ -80,6 +80,11 @@ reading-save-ask = Ruaj…
 reading-saved-to = U ruajt te { $folder }
 reading-save-to = Ruaj te { $folder }
 reading-save-all = Ruaji të gjitha
+reading-save-picked = Ruaj { $n }
+reading-files-dragged = { $n ->
+    [one] 1 skedar
+   *[other] { $n } skedarë
+}
 reading-save-all-to = Ruaji të gjitha te { $folder }
 reading-drag-not-ready = { $name } po shkarkohet ende. Tërhiqeni sërish pas pak.
 # An attachment's kind when its name has no extension.

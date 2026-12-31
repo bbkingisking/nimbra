@@ -9,7 +9,7 @@ use super::settings_keys::{
     MoveUp, OptionNext, OptionPrev, PageNext, PagePrev, ShowPage, Stops,
 };
 use super::*;
-use crate::list_look::{Density, ListLook, Separation, ZeroLook};
+use crate::list_look::{Density, Landing, ListLook, Separation, ZeroLook};
 use crate::settings::{
     BadgeCount, CategoryStyle, MarkRead, NotificationAction, NotifyAbout, TextSize, ThemeChoice,
 };
@@ -109,6 +109,7 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-accounts-picture", Tab::Accounts),
     ("settings-remove", Tab::Accounts),
     ("settings-smime", Tab::Accounts),
+    ("settings-grouped", Tab::Appearance),
     ("settings-openpgp", Tab::Accounts),
     ("settings-appearance", Tab::Appearance),
     ("settings-reading", Tab::Reading),
@@ -1901,6 +1902,7 @@ impl Render for SettingsWindow {
         let root = div()
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(t.surface))
+            .children(crate::ui::title_band())
             .key_context("Settings")
             .child(crate::ui::clicks_end_keyboard_focus())
             .on_action(
@@ -5199,6 +5201,28 @@ impl SettingsWindow {
                     }))
             },
         );
+        let grouping = look.group_by_sender;
+        let group_by_sender_row = self.setting_row(
+            t,
+            setting!(
+                Appearance,
+                "group-by-sender",
+                "settings-group-by-sender",
+                "settings-group-by-sender-detail",
+                keywords = ["group", "sender", "bundle"]
+            ),
+            |id| {
+                switch(t, id, grouping)
+                    .stop(self.stops.get(id, cx).round(10.5), t)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.owner.update(cx, |n, cx| {
+                            let mut next = n.look;
+                            next.group_by_sender = !grouping;
+                            n.set_look(next, cx);
+                        });
+                    }))
+            },
+        );
         // The system's text size (Windows' Text size, GNOME's Large Text) times Interface
         // size, or Interface size alone (`display_prefs.rs`). A Mac has no text size to read.
         let display = crate::display_prefs::current();
@@ -5456,7 +5480,7 @@ impl SettingsWindow {
                     .chain(preview_row)
                     .chain([unread_row])
                     .chain(account_colors_row)
-                    .chain([order_row, conversations_row])
+                    .chain([order_row, conversations_row, group_by_sender_row])
                     .collect(),
             ),
             group(
@@ -5835,8 +5859,11 @@ impl SettingsWindow {
                             .bg(crate::theme::c(hexes[i], 1.)),
                     )
                     .child(
+                        // A long name ends in "…"; picked, it is whole over the field below.
                         div()
-                            .whitespace_nowrap()
+                            .flex_1()
+                            .min_w(dp(0.))
+                            .truncate()
                             .text_color(if on { t.text } else { t.text2 })
                             .child(name.clone()),
                     )
@@ -6473,7 +6500,9 @@ impl SettingsWindow {
             available = |n| n.settings.on_accounts().count() > 1,
         );
         let combined = n.look.deduplicate_mail;
+        let landing = n.look.landing;
         let duplicates_shown = duplicates.is_available(n);
+        let keep_read = n.look.keep_read;
         let mark_label = setting!(
             Reading,
             "mark",
@@ -6504,6 +6533,19 @@ impl SettingsWindow {
                 |n, i| n.settings.mark_read = [MarkRead::Open, MarkRead::Delay, MarkRead::Never][i],
             ),
         );
+        let keep_read_row = self.look_toggle(
+            t,
+            setting!(
+                Reading,
+                "keep-read",
+                "settings-keep-read",
+                "settings-keep-read-detail",
+                keywords = ["unread", "filter", "disappear"]
+            ),
+            keep_read,
+            cx,
+            |look| look.keep_read = !look.keep_read,
+        );
         // Where a message's attachments show: under its text, or between its sender and
         // its text.
         let files_label = setting!(
@@ -6531,6 +6573,38 @@ impl SettingsWindow {
                 |n, i| n.settings.attachments_above = i == 1,
             ),
         );
+        let landing_label = setting!(
+            Reading,
+            "landing",
+            "settings-landing",
+            "settings-landing-detail",
+            keywords = ["arrow", "scroll", "next", "center"]
+        );
+        let landing_options = [
+            t!("settings-landing-top"),
+            t!("settings-landing-middle"),
+            t!("settings-landing-bottom"),
+        ];
+        let landing_options: Vec<&str> = landing_options.iter().map(|o| o.as_ref()).collect();
+        let landing_row = row(
+            t,
+            &landing_label.label(),
+            &landing_label.detail(),
+            self.choice_with(
+                t,
+                landing_label.id,
+                &landing_label.label(),
+                &landing_options,
+                Landing::ALL.iter().position(|l| *l == landing).unwrap_or(0),
+                cx,
+                |this, i, cx| {
+                    this.owner.update(cx, |n, cx| {
+                        let landing = Landing::ALL[i];
+                        n.set_look(ListLook { landing, ..n.look }, cx);
+                    });
+                },
+            ),
+        );
         let duplicates_row = duplicates_shown.then(|| {
             self.setting_row(t, duplicates, |id| {
                 switch(t, id, combined)
@@ -6543,6 +6617,7 @@ impl SettingsWindow {
         });
         let mut rows = vec![
             mark_row,
+            keep_read_row,
             self.toggle(
                 t,
                 setting!(
@@ -6555,6 +6630,7 @@ impl SettingsWindow {
                 cx,
                 |n| n.settings.space_next_unread = !n.settings.space_next_unread,
             ),
+            landing_row,
             self.toggle(
                 t,
                 setting!(

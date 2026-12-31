@@ -80,6 +80,10 @@ reading-save-ask = 保存…
 reading-saved-to = { $folder }に保存しました
 reading-save-to = { $folder }に保存
 reading-save-all = すべて保存
+reading-save-picked = { $n }個を保存
+reading-files-dragged = { $n ->
+   *[other] { $n }個のファイル
+}
 reading-save-all-to = すべてを「{ $folder }」に保存
 reading-drag-not-ready = { $name } はまだダウンロード中です。少ししてからもう一度ドラッグしてください。
 # An attachment's kind when its name has no extension.

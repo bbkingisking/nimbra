@@ -15,6 +15,10 @@ pub(super) struct Draft {
     pub(super) name: Entity<TextInput>,
     /// Why the key typed can't be one.
     pub(super) refused: Option<SharedString>,
+    /// The folder attachments are saved to is not there now (`look_for_save_folder`).
+    save_gone: bool,
+    /// The system's folder window did not open, and why.
+    save_note: Option<SharedString>,
     _name_events: gpui::Subscription,
 }
 
@@ -354,8 +358,11 @@ impl SettingsWindow {
             new,
             name,
             refused: None,
+            save_gone: false,
+            save_note: None,
             _name_events: events,
         });
+        self.look_for_save_folder(cx);
         cx.notify();
     }
 
@@ -495,6 +502,7 @@ impl SettingsWindow {
             self.quick_tags(t, false, &action, &choices, cx),
         ];
         steps.push(self.quick_copy(t, &action, &choices, cx));
+        steps.push(self.quick_save(t, draft, cx));
         steps.push(self.quick_remind(t, &action, cx));
         steps.extend(self.quick_then(t, &action, &choices, cx));
         let ready = self.quick_ready(cx).is_some();
@@ -820,6 +828,102 @@ impl SettingsWindow {
             .children(chips)
             .child(picker);
         row(t, &title, &detail, control)
+    }
+
+    /// The folder attachments are saved to, picked in the system's folder window.
+    fn quick_save(&self, t: &Theme, draft: &Draft, cx: &mut Context<Self>) -> AnyElement {
+        let title = t!("quick-step-save");
+        let folder = draft.action.save_to.as_deref();
+        let choose = match folder {
+            Some(folder) => crate::saving::folder_name(std::path::Path::new(folder)),
+            None => t!("quick-choose-folder").to_string(),
+        };
+        let choose = short(&choose, 24);
+        let off = t!("quick-save-off");
+        let detail = match (&draft.save_note, folder) {
+            (Some(why), _) => why.to_string(),
+            (None, Some(folder)) if draft.save_gone => {
+                t!("quick-save-gone", folder = folder).to_string()
+            }
+            (None, Some(folder)) => folder.to_string(),
+            (None, None) => t!("quick-save-detail").to_string(),
+        };
+        let choice = self.choice_with(
+            t,
+            "quick-save-to",
+            &title,
+            &[off.as_ref(), choose.as_ref()],
+            usize::from(folder.is_some()),
+            cx,
+            |this, i, cx| this.pick_quick_save(i == 1, cx),
+        );
+        row(t, &title, &detail, choice)
+    }
+
+    /// Save attachments off, or `on`, to a folder picked now (cancelling keeps what was
+    /// there).
+    fn pick_quick_save(&mut self, on: bool, cx: &mut Context<Self>) {
+        let Some(draft) = &mut self.quick else {
+            return;
+        };
+        draft.save_note = None;
+        if !on {
+            draft.save_gone = false;
+            return self.change_quick(cx, |action| action.save_to = None);
+        }
+        let of = draft.action.id.clone();
+        let picked = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some(t!("settings-save-choose")),
+        });
+        cx.spawn(async move |this, cx| {
+            let answer = crate::picker::answer(picked.await);
+            this.update(cx, |this, cx| {
+                // Another page is open by now, or none.
+                let Some(draft) = this.quick.as_mut().filter(|d| d.action.id == of) else {
+                    return;
+                };
+                match answer {
+                    Ok(folders) => {
+                        let folder = folders.and_then(|mut folders| folders.pop());
+                        if let Some(folder) = folder.as_deref().and_then(|f| f.to_str()) {
+                            draft.action.save_to = Some(folder.to_string());
+                            draft.save_gone = false;
+                        }
+                    }
+                    Err(why) => draft.save_note = Some(why),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Whether the page's folder for attachments is there: it may be another computer's
+    /// (a backup), or a share that is off. Asked off the main thread, as that can take long.
+    fn look_for_save_folder(&mut self, cx: &mut Context<Self>) {
+        let Some(folder) = self.quick.as_ref().and_then(|d| d.action.save_to.clone()) else {
+            return;
+        };
+        cx.spawn(async move |this, cx| {
+            let looked = std::path::PathBuf::from(&folder);
+            let there = (cx.background_executor())
+                .spawn(async move { looked.is_absolute() && looked.is_dir() })
+                .await;
+            this.update(cx, |this, cx| {
+                if let Some(draft) = &mut this.quick
+                    && draft.action.save_to.as_ref() == Some(&folder)
+                {
+                    draft.save_gone = !there;
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// When it comes back, as the snooze menu has it.

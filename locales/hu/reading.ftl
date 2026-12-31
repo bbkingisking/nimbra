@@ -80,6 +80,11 @@ reading-save-ask = Mentés…
 reading-saved-to = Mentve ide: { $folder }
 reading-save-to = Mentés ide: { $folder }
 reading-save-all = Összes mentése
+reading-save-picked = { $n } mentése
+reading-files-dragged = { $n ->
+    [one] 1 fájl
+   *[other] { $n } fájl
+}
 reading-save-all-to = Összes mentése ide: { $folder }
 reading-drag-not-ready = A(z) { $name } még töltődik. Egy pillanat múlva húzd ki újra.
 # An attachment's kind when its name has no extension.
