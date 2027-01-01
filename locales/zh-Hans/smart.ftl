@@ -29,6 +29,37 @@ smart-include-trash = 包括“废纸篓”中的邮件
 smart-include-sent = 包括“已发送”中的邮件
 smart-save = 存储
 
+## Settings › Smart mailboxes
+
+settings-tab-smart = 智能邮箱
+settings-smart-what = 列出符合其条件的邮件，无论邮件在哪里。不会移动任何邮件。
+settings-smart-none = 没有智能邮箱
+settings-smart-how = 要创建智能邮箱，请选择“新建智能邮箱”，或按边栏中的 +。
+# The conditions of a smart mailbox under its name, when it has several: "From contains dana · Subject begins with [build]".
+settings-smart-any = 符合任一：{ $conditions }
+settings-smart-all = 符合所有：{ $conditions }
+settings-smart-delete-detail = 其中列出的邮件会留在原处。
+
+## Settings › Smart mailboxes: bringing over Apple Mail's
+
+smart-import = 从 Apple Mail 导入
+smart-import-what = 导入你在这台 Mac 的“邮件”中拥有的智能邮箱。
+smart-import-choose = 导入…
+# The button of the window a file is chosen in.
+smart-import-prompt = 导入
+smart-imported = { $n ->
+   *[other] 已从 Apple Mail 导入 { $n } 个智能邮箱。
+}
+smart-import-none = Apple Mail 中没有此处尚未包含的智能邮箱。
+# After either of the above. $names: some mailboxes' names, one after the other.
+smart-import-left-out = 因包含 Nimbra 没有的条件而略过：{ $names }。
+smart-import-unreadable = 该文件不包含 Apple Mail 的智能邮箱。请选取 SyncedSmartMailboxes.plist。
+# While the window a file is chosen in is open.
+smart-import-which = 请选取 ~/Library/Mail/V10/MailData 中的 SyncedSmartMailboxes.plist。Library 文件夹是隐藏的：按 ⇧⌘G 并输入路径。
+# After what an import did, when it read iCloud's copy; the button next to it is smart-import-file.
+smart-import-copy = 这是 iCloud 保留的副本，可能稍有滞后。若要改用“邮件”自己的文件，请选取该文件。
+smart-import-file = 选取文件…
+
 ## What a condition looks at
 
 smart-field-message = 整封邮件

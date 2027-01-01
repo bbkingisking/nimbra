@@ -8,8 +8,13 @@ reading-delete = 删除
 reading-mark-done = 标记为完成
 reading-snooze = 延后
 reading-star = 加星标
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = 已读
+reading-word-unread = 未读
+reading-word-move = 移动
 reading-remove-star = 移除星标
 reading-add-label = 添加标签
+reading-add-tag = 添加标记
 reading-move-to = 移到
 reading-move-to-trash = 移到废纸篓
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = 编辑草稿
 reading-edit-draft-tip = 在编辑器中打开此草稿
 reading-previous-thread = 上一个对话
 reading-next-thread = 下一个对话
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = 在此对话中查找
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } / { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } / { $total }+
+reading-find-none = 无匹配项
+reading-find-previous = 上一个匹配项
+reading-find-next = 下一个匹配项
+reading-find-close = 关闭
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = 显示折叠文本中的匹配项
 
 ## A message's header
 
@@ -101,6 +119,7 @@ reading-saved-to-downloads = “{ $folder }”不存在，因此已存储到“�
 ## The thread
 
 reading-remove-label = 移除标签
+reading-remove-tag = 移除标记
 reading-in-trash-own-server = 在废纸篓中。你的邮件服务器可能会在一段时间后将其删除。
 reading-in-trash-gmail = 在废纸篓中。Gmail 会在 30 天后将其永久删除。
 reading-restore = 恢复

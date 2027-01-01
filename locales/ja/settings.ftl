@@ -288,6 +288,7 @@ settings-inbox-default = デフォルト
 settings-inbox-starred-first = スター付きを先頭に
 settings-reading-pane = 閲覧ウインドウ
 settings-pane-right = リストの右
+settings-pane-below = リストの下
 settings-pane-no-split = 分割しない
 settings-density = 表示密度
 settings-density-default = デフォルト
@@ -310,6 +311,19 @@ settings-inbox-zero = インボックスゼロ
 settings-inbox-zero-daylight = 太陽と月
 settings-inbox-zero-classic = クラシック
 settings-row-buttons = 会話のボタン（最大4つ）
+settings-worded-buttons = ツールバーのボタンに文字を表示
+settings-worded-buttons-detail = 余裕があるときに表示します。返信、全員に返信、転送も並びます。
+settings-column-titles = 列の見出し
+settings-column-titles-detail = リストの上に差出人、件名、受信日時を表示します。
+settings-checkboxes = チェックボックスを常に表示
+settings-checkboxes-detail = ポインタを合わせたときだけでなく、常に差出人の画像の代わりに表示します。
+settings-mailbox-names = メールボックスの名前
+settings-mailbox-names-detail = 送信済み、完了、迷惑メール、ゴミ箱の呼び方です。サーバー上では何も変わりません。
+# The mark on an email to come back to: a star, or a flag as in Apple Mail and Outlook.
+settings-mark = スターまたはフラグ
+settings-mark-detail = 後で見返すために印を付けたメールの表示方法です。ほかのメールアプリではどちらも同じ印です。
+settings-mark-star = スター
+settings-mark-flag = フラグ
 settings-row-button-done = 完了にする
 settings-row-button-snooze = スヌーズ
 settings-row-button-remind = 返信がなければリマインド
@@ -323,6 +337,21 @@ settings-conversations = メッセージを会話にまとめる
 settings-conversations-detail = 返信を1行にまとめて表示します。オフにすると、メールを1通ずつ表示します。
 settings-group-by-sender = 送信者ごとにメールをまとめる
 settings-group-by-sender-detail = 同じ相手や同じサービスとの会話を1行にまとめます。
+# Settings › Appearance: layouts to start from. { $preset } is one's name: Nimbra, Gmail,
+# Apple Mail or Outlook.
+settings-presets = プリセット
+settings-presets-detail = 出発点になるレイアウトです。閲覧ウインドウ、リスト、ツールバー、メールボックスの名前に加え、会話、メッセージの順序、新規メッセージを開く場所を設定します。あとから個別に変更できます。
+settings-presets-changed =
+    { $n ->
+       *[other] { $preset }から{ $n }個の設定を変更済み
+    }
+# The dialog before a preset replaces settings changed by hand.
+settings-presets-title = { $preset }のプリセットを使用しますか？
+settings-presets-confirm = { $preset }を使用
+settings-presets-asks =
+    { $n ->
+       *[other] 変更した{ $n }個のレイアウト設定が置き換えられます。
+    }
 settings-deduplicate-mail = 重複したメールをまとめる
 settings-deduplicate-mail-detail = 同じメールが複数のアカウントに届いたとき、「すべての受信ボックス」では1行で表示し、通知は1回だけ届きます。そのメールへの操作は、すべてのコピーに適用されます。
 settings-pictures = プロフィール画像
@@ -392,6 +421,9 @@ settings-landing-bottom = 下
 settings-attachments = 添付ファイルの表示位置
 settings-attachments-below = メッセージの下
 settings-attachments-above = メッセージの上
+settings-file-pictures = 添付ファイルのサムネールを表示
+settings-file-pictures-detail = 画像が対象です。添付ファイルが合計5 MBまでのメッセージを開くとダウンロードされます。迷惑メールでは表示されません。
+settings-file-pictures-detail-pdf = 画像とPDFが対象です。添付ファイルが合計5 MBまでのメッセージを開くとダウンロードされます。迷惑メールでは表示されません。
 settings-original = オリジナルのフォーマットで表示
 settings-original-detail = ⇧Vを押すと、1件のメッセージだけ切り替えられます。
 settings-images = リモート画像を読み込む
@@ -745,6 +777,9 @@ settings-account-edit = アカウントを編集
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = 名前
 settings-account-nickname-detail = サイドバーでアドレスの代わりに表示されます。送信されることはありません。
+settings-account-picture = 画像
+settings-account-site-icon = サイトのアイコンを使用
+settings-account-site-icon-detail = { $site }のアイコンをこのアカウントの画像にします。サイトにはお使いのIPアドレスが伝わりますが、メールアドレスが伝わることはありません。
 settings-account-color = カラー
 settings-account-color-detail = このアカウントの表示中、サイドバーの選択をこの色で示します。外観の「アカウントの色」がオンのときは、このアカウントのメールにもこの色が付きます。
 settings-account-avatar-color = アバターの色
@@ -880,6 +915,7 @@ settings-assistants-did-change-smart = { $name }がスマートメールボッ�
 settings-assistants-did-delete-smart = { $name }がスマートメールボックスの削除を依頼しました
 settings-assistants-did-settings = { $name }が設定を確認しました
 settings-assistants-did-change-setting = { $name }が設定の変更を依頼しました
+settings-assistants-did-change-settings = { $name }があなたの設定の変更を依頼しました
 settings-assistants-no-activity = まだありません。
 settings-assistants-was-refused = 拒否
 settings-assistants-failed = 失敗
@@ -1065,8 +1101,8 @@ settings-quick-actions-detail = 既読にする、ラベルを付ける、移動
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = テンプレートを作るには、メッセージを書いて「テンプレート」メニューから「テンプレートとして保存」を選びます。更新するには、新しい内容を同じ名前で保存します。
-settings-templates-rename = 名前を変更
+settings-templates-new = 新規テンプレート
+settings-templates-edit = テンプレートを編集
 settings-templates-delete = テンプレートを削除
 settings-templates-deleted = 「{ $name }」を削除しました
 settings-templates-undo = 取り消す

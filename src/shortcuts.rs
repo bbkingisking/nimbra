@@ -26,14 +26,15 @@ use crate::app::keyboard_menus::{
 use crate::app::{
     AddLabel, AddNote, AiAsk, AiCompose, AiSummarize, AiTranslateMessage, AiTranslateTo,
     AttachFiles, Back, ColorMail, Compose, Confirm, CopySenderAddress, FindFromSender,
-    FindSameSubject, FindWithSender, First, FocusSearch, FocusSidebar, Forward, ForwardMessage,
-    GoAllMail, GoDrafts, GoInbox, GoScheduled, GoSent, GoSnoozed, GoStarred, HideApp, HideWindow,
-    Last, MarkDone, MarkUnread, Minimize, MoveTo, Next, NextSpace, OpenInWindow, OpenSettings,
-    OpenSnooze, PageDown, PageUp, PickDown, PickThread, PickUp, Prev, PrevSpace, Print,
-    PrintMessage, Reload, Reply, ReplyAll, ReportSpam, SaveDraft, SearchAnywhere, SelectAllThreads,
-    SendLaterMenu, SendMail, SendScheduledNow, ShowPerson, ShowSubscriptions, ToggleCcBcc,
-    ToggleFullCompose, ToggleList, ToggleOriginal, TogglePalette, ToggleReaderImages,
-    ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme, Trash, Undo,
+    FindInMessage, FindNext, FindPrev, FindSameSubject, FindWithSender, First, FocusSearch,
+    FocusSidebar, Forward, ForwardMessage, GoAllMail, GoDrafts, GoInbox, GoScheduled, GoSent,
+    GoSnoozed, GoStarred, HideApp, HideWindow, Last, MarkDone, MarkUnread, Minimize, MoveTo, Next,
+    NextSpace, OpenInWindow, OpenSettings, OpenSnooze, PageDown, PageUp, PickDown, PickThread,
+    PickUp, Prev, PrevSpace, Print, PrintMessage, Reload, Reply, ReplyAll, ReplyWith, ReportSpam,
+    SaveDraft, SearchAnywhere, SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow,
+    ShowPerson, ShowSubscriptions, ToggleCcBcc, ToggleFullCompose, ToggleList, ToggleOriginal,
+    TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme,
+    Trash, Undo,
 };
 
 /// The operating system key bindings are read and written for: GPUI spells the platform
@@ -165,6 +166,28 @@ pub static TABLE: &[Shortcut] = {
             &["shift-v"],
             M,
             boxed::<ToggleOriginal>,
+        ),
+        // Not ⌘F, which looks in all the mail, but in Apple Mail's keys.
+        s(
+            "find-in-message",
+            Reading,
+            &["alt-cmd-f", "ctrl-alt-f"],
+            Some("Mail"),
+            boxed::<FindInMessage>,
+        ),
+        s(
+            "find-next",
+            Reading,
+            &["cmd-g", "ctrl-g"],
+            Some("Mail"),
+            boxed::<FindNext>,
+        ),
+        s(
+            "find-prev",
+            Reading,
+            &["cmd-shift-g", "ctrl-shift-g"],
+            Some("Mail"),
+            boxed::<FindPrev>,
         ),
         s(
             "ai-summarize",
@@ -331,6 +354,7 @@ pub static TABLE: &[Shortcut] = {
         s("compose", Writing, &["c", "cmd-n"], None, boxed::<Compose>),
         s("reply", Writing, &["r"], M, boxed::<Reply>),
         s("reply-all", Writing, &["a"], M, boxed::<ReplyAll>),
+        s("reply-with", Writing, &["t"], M, boxed::<ReplyWith>),
         s(
             "forward-message",
             Writing,
@@ -619,6 +643,18 @@ pub fn in_table(key: &str) -> bool {
 
 pub fn keys(id: &str) -> Vec<String> {
     find(id).map_or_else(Vec::new, |s| keys_in(&current(), s))
+}
+
+/// Every action whose keys can be changed, with those it has now.
+pub fn all_keys() -> Overrides {
+    let current = current();
+    let keys = |s: &Shortcut| (s.id.to_string(), keys_in(&current, s));
+    TABLE.iter().map(keys).collect()
+}
+
+/// `keys` for `shortcut` as shown where room is short: Nimbra's own for `None`.
+pub fn shown_keys(shortcut: &Shortcut, keys: Option<Vec<String>>) -> String {
+    compact(&keys.unwrap_or_else(|| defaults_of(shortcut))).join(" ")
 }
 
 /// A binding of `key` to `action` in `context`, or `None` when GPUI cannot take the key.
@@ -1072,6 +1108,33 @@ pub fn replace(overrides: &Overrides, id: &str, key: &str) -> Overrides {
     set_keys(overrides, id, &[key.to_string()])
 }
 
+/// `overrides` with `keys` for `id` (none given: Nimbra's own), as an assistant asks: held to
+/// what Settings takes, and taken from the other actions as it does. `Err` says why not.
+pub fn asked(
+    overrides: &Overrides,
+    id: &str,
+    keys: Option<&[String]>,
+    fixed: &[(String, SharedString)],
+) -> Result<Overrides, String> {
+    let shortcut = find(id).ok_or_else(|| format!("no action {id} to give keys to"))?;
+    let Some(keys) = keys else {
+        return Ok(set_keys(overrides, id, &defaults_of(shortcut)));
+    };
+    let mut clean = Vec::new();
+    for key in keys {
+        let key = normalize(key)
+            .filter(|key| fits(shortcut, key))
+            .ok_or_else(|| format!("{id} can't have the key {key}"))?;
+        if let Taken::Fixed(name) = taken(overrides, id, &key, fixed) {
+            return Err(format!("{key} is always {name}: give {id} another key"));
+        }
+        if !clean.contains(&key) {
+            clean.push(key);
+        }
+    }
+    Ok(set_keys(overrides, id, &clean))
+}
+
 /// Gives `id` exactly `keys`, taking each from the other actions.
 fn set_keys(overrides: &Overrides, id: &str, keys: &[String]) -> Overrides {
     let mut next = overrides.clone();
@@ -1269,6 +1332,8 @@ static APPLE_MAIL: &[(&str, &[&str])] = &[
     ("send", &["cmd-shift-d", "cmd-enter", "ctrl-enter"]),
     ("toggle-sidebar", &["ctrl-cmd-s", "cmd-b", "ctrl-b"]),
     ("report-spam", &["!", "shift-1", "cmd-shift-j"]),
+    ("focus-search", &["/", "alt-cmd-f"]),
+    ("find-in-message", &["cmd-f", "ctrl-f"]),
 ];
 
 /// Outlook for Mac's.
@@ -1543,6 +1608,7 @@ mod tests {
         ("c", M, "Compose"),
         ("r", M, "Reply"),
         ("a", M, "ReplyAll"),
+        ("t", M, "ReplyWith"),
         ("f", M, "ForwardMessage"),
         ("j", M, "Next"),
         ("down", M, "Next"),
@@ -1592,6 +1658,13 @@ mod tests {
         ("shift-up", M, "PickUp"),
         ("shift-k", M, "PickUp"),
         ("o", M, "OpenInWindow"),
+        // Finding words in the open conversation, new with its bar.
+        ("alt-cmd-f", Some("Mail"), "FindInMessage"),
+        ("ctrl-alt-f", Some("Mail"), "FindInMessage"),
+        ("cmd-g", Some("Mail"), "FindNext"),
+        ("ctrl-g", Some("Mail"), "FindNext"),
+        ("cmd-shift-g", Some("Mail"), "FindPrev"),
+        ("ctrl-shift-g", Some("Mail"), "FindPrev"),
         ("space", M, "PageDown"),
         ("shift-space", M, "PageUp"),
         ("?", M, "ToggleShortcuts"),

@@ -2,7 +2,7 @@
 name = "nimbra"
 # `src/bin/nimbra-mcp.rs` is the assistants' helper; `cargo run` runs the app.
 default-run = "nimbra"
-version = "0.1.93"
+version = "0.1.94"
 edition = "2024"
 # GPUI 0.3 follows the latest stable Rust.
 rust-version = "1.100"
@@ -94,7 +94,9 @@ block2 = "0.6.2"
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSWorkspace"] }
 objc2-contacts = { version = "0.3.2", default-features = false, features = ["std", "block2", "CNContact", "CNContactFetchRequest", "CNContactFormatter", "CNContactStore", "CNFetchRequest", "CNLabeledValue"] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSArray", "NSBundle", "NSData", "NSError", "NSNotification", "NSObject", "NSOperation", "NSString", "NSThread", "NSURL", "NSValue"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSArray", "NSBundle", "NSData", "NSDictionary", "NSEnumerator", "NSError", "NSGeometry", "NSNotification", "NSObject", "NSOperation", "NSPropertyList", "NSString", "NSThread", "NSURL", "NSValue", "objc2-core-foundation"] }
+# What an attached PDF looks like (`file_pictures.rs`).
+objc2-quick-look-thumbnailing = { version = "0.3.2", default-features = false, features = ["std", "bitflags", "block2", "objc2-core-foundation", "QLThumbnailGenerationRequest", "QLThumbnailGenerator"] }
 # The assistants' server checks that whoever connects is Nimbra's own helper, by its code
 # signature (`mcp/peer.rs`), at the versions already built for the keychain.
 security-framework = "3.7"
@@ -253,4 +255,4 @@ cosmic-text = { path = "third_party/gpui/cosmic-text" }
 # than 32 levels deep refused, from nimbra-core (its vendor/imap-proto/NIMBRA.md). Keep its
 # reviewed upstream imap-proto revision (which may differ from the core tag). Drop it once the imap crate uses an imap-proto that
 # does all four.
-imap-proto = { git = "https://github.com/nimbra-mail/core", rev = "c44fe275214cecd1341e41c7c0858ba6d1af5095" }
+imap-proto = { git = "https://github.com/nimbra-mail/core", rev = "db1426be62c70e8821fd49c2b883b1a3bd413d07" }

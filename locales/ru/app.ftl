@@ -46,6 +46,12 @@ app-view-archive = Архив
 app-view-important = Важные
 app-view-spam = Спам
 app-view-trash = Корзина
+# Settings › Appearance › Mailbox names: what Apple Mail (junk) and Outlook (the others) call
+# Spam, Sent and Trash. Use the words those apps have in your language.
+app-view-junk = Нежелательные
+app-view-junk-email = Нежелательная почта
+app-view-sent-items = Отправленные
+app-view-deleted-items = Удаленные
 app-view-search = Поиск
 # A label whose name is not known yet.
 app-view-label = Ярлык
@@ -142,6 +148,26 @@ app-assistant-setting-now = Сейчас
 app-assistant-setting-then = Станет
 app-assistant-setting-on = Включено
 app-assistant-setting-off = Выключено
+app-assistant-suggest-title = Разрешить ассистенту { $name } предлагать изменения в этом черновике?
+app-assistant-suggest-body = Ассистент { $name } хочет предложить изменения в письме «{ $subject }» в аккаунте { $account }. Принять или отклонить их можно прямо в письме. Пока вы не закроете Nimbra, он может читать то, что вы пишете в этом черновике, и предлагать новые изменения.
+app-assistant-settings-title = { $n ->
+        [1] Разрешить ассистенту { $name } изменить настройку?
+        [one] Разрешить ассистенту { $name } изменить { $n } настройку?
+        [few] Разрешить ассистенту { $name } изменить { $n } настройки?
+       *[other] Разрешить ассистенту { $name } изменить { $n } настроек?
+    }
+app-assistant-settings-body = { $n ->
+        [1] Ассистент { $name } хочет изменить эту настройку. Вернуть её можно в разделе «Настройки».
+       *[other] Ассистент { $name } хочет изменить эти настройки, все сразу. Вернуть их можно в разделе «Настройки».
+    }
+# A setting's value now, then the one an assistant would give it: "Off → On".
+app-assistant-settings-change = { $from } → { $to }
+# In place of a value: there is none, such as an action with no keys.
+app-assistant-settings-none = Ничего
+# A keyboard shortcut an assistant would change. $action is what it does ("Archive").
+app-assistant-settings-shortcut = Сочетание клавиш: { $action }
+app-assistant-settings-hide-sidebar = Скрыть боковую панель
+app-assistant-settings-hidden-mailboxes = Скрытые ящики
 app-full-access-title = Ещё одно разрешение
 app-full-access-body = Для удаления навсегда нужен полный доступ к почте Google, который Nimbra не запрашивает, пока он не понадобится. Google откроется в браузере, чтобы вы его разрешили; ничего не удаляется, пока вы этого не сделаете.
 app-full-access-continue = Продолжить в браузере

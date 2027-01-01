@@ -46,6 +46,12 @@ app-view-archive = Αρχείο
 app-view-important = Σημαντικά
 app-view-spam = Ανεπιθύμητα
 app-view-trash = Κάδος
+# Settings › Appearance › Mailbox names: what Apple Mail (junk) and Outlook (the others) call
+# Spam, Sent and Trash. Use the words those apps have in your language.
+app-view-junk = Ανεπιθύμητη αλληλογραφία
+app-view-junk-email = Ανεπιθύμητη αλληλογραφία
+app-view-sent-items = Απεσταλμένα
+app-view-deleted-items = Διαγραμμένα
 app-view-search = Αναζήτηση
 # A label whose name is not known yet.
 app-view-label = Ετικέτα
@@ -133,6 +139,24 @@ app-assistant-setting-now = Τώρα
 app-assistant-setting-then = Αλλάζει σε
 app-assistant-setting-on = Ενεργό
 app-assistant-setting-off = Ανενεργό
+app-assistant-suggest-title = Να επιτραπεί στο { $name } να προτείνει αλλαγές σε αυτό το πρόχειρο;
+app-assistant-suggest-body = Το { $name } θέλει να προτείνει αλλαγές στο «{ $subject }» στον λογαριασμό { $account }. Τις αποδέχεστε ή τις απορρίπτετε μέσα στο μήνυμα. Μέχρι να κλείσετε το Nimbra, μπορεί να διαβάζει ό,τι γράφετε σε αυτό το πρόχειρο και να προτείνει ξανά.
+app-assistant-settings-title = { $n ->
+        [1] Να επιτραπεί στο { $name } να αλλάξει μια ρύθμιση;
+       *[other] Να επιτραπεί στο { $name } να αλλάξει { $n } ρυθμίσεις;
+    }
+app-assistant-settings-body = { $n ->
+        [1] Το { $name } θέλει να αλλάξει αυτή τη ρύθμιση. Μπορείτε να την επαναφέρετε στις Ρυθμίσεις.
+       *[other] Το { $name } θέλει να αλλάξει αυτές τις ρυθμίσεις, όλες μαζί. Μπορείτε να τις επαναφέρετε στις Ρυθμίσεις.
+    }
+# A setting's value now, then the one an assistant would give it: "Off → On".
+app-assistant-settings-change = { $from } → { $to }
+# In place of a value: there is none, such as an action with no keys.
+app-assistant-settings-none = Τίποτα
+# A keyboard shortcut an assistant would change. $action is what it does ("Archive").
+app-assistant-settings-shortcut = Συντόμευση: { $action }
+app-assistant-settings-hide-sidebar = Απόκρυψη πλαϊνής στήλης
+app-assistant-settings-hidden-mailboxes = Κρυμμένα γραμματοκιβώτια
 app-full-access-title = Μία ακόμη άδεια
 app-full-access-body = Η οριστική διαγραφή χρειάζεται πλήρη πρόσβαση στην αλληλογραφία Google, την οποία το Nimbra δεν ζητά μέχρι να χρειαστεί. Η Google ανοίγει στο πρόγραμμα περιήγησης για να την επιτρέψετε· τίποτα δεν διαγράφεται μέχρι να το κάνετε.
 app-full-access-continue = Συνέχεια στο πρόγραμμα περιήγησης

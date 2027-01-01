@@ -8,8 +8,13 @@ reading-delete = Excluir
 reading-mark-done = Concluir
 reading-snooze = Adiar
 reading-star = Marcar com estrela
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Lida
+reading-word-unread = Não lida
+reading-word-move = Mover
 reading-remove-star = Remover estrela
 reading-add-label = Adicionar marcador
+reading-add-tag = Adicionar etiqueta
 reading-move-to = Mover para
 reading-move-to-trash = Mover para a Lixeira
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Editar rascunho
 reading-edit-draft-tip = Abrir este rascunho no editor
 reading-previous-thread = Conversa anterior
 reading-next-thread = Próxima conversa
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Buscar nesta conversa
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } de { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } de { $total }+
+reading-find-none = Nenhuma correspondência
+reading-find-previous = Correspondência anterior
+reading-find-next = Próxima correspondência
+reading-find-close = Fechar
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Mostrar correspondências no texto recolhido
 
 ## A message's header
 
@@ -102,6 +120,7 @@ reading-saved-to-downloads = { $folder } não existe, então foi salvo em Downlo
 ## The thread
 
 reading-remove-label = Remover marcador
+reading-remove-tag = Remover etiqueta
 reading-in-trash-own-server = Na Lixeira. Seu servidor de e-mail pode excluí-la depois de um tempo.
 reading-in-trash-gmail = Na Lixeira. O Gmail a exclui para sempre após 30 dias.
 reading-restore = Restaurar

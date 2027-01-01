@@ -4,7 +4,7 @@
 use super::finder::{found_preview, lit};
 use super::group_row::GroupLook;
 use super::*;
-use crate::list_look::{Density, Landing, Separation, ZeroLook};
+use crate::list_look::{Density, Landing, MailboxNames, Separation, ZeroLook};
 use crate::when::Age;
 use nimbra_core::settings::RowButton;
 use std::rc::Rc;
@@ -59,6 +59,13 @@ pub(super) const LIST_MAX: f32 = 720.;
 /// The least the reading pane keeps beside the list in a narrow window: room for its
 /// toolbar's icons once they drop their words.
 pub(super) const READER_MIN: f32 = 420.;
+
+/// The least the list keeps over the reading pane, and the pane under it: the bar of each,
+/// and some of what is in it.
+const LIST_MIN_H: f32 = 160.;
+const READER_MIN_H: f32 = 260.;
+/// The list's part of the window over the reading pane, until it is dragged.
+const LIST_PART: f32 = 0.4;
 
 /// What a window too narrow for every pane goes without (design points). Tiling window
 /// managers on Linux size a window below `ui::MIN_WINDOW`, which macOS and Windows never do,
@@ -257,8 +264,11 @@ impl Nimbra {
             };
         let drafts = self.mailbox.base() == View::Drafts;
         let quick = if self.quick_button() { 32. } else { 0. };
-        let narrow =
-            width < super::reading::worded_bulk(extra, drafts, &self.done_word(), cx) + quick;
+        let needs = super::reading::worded_bulk(extra, drafts, &self.done_word(), cx) + quick;
+        let narrow = width < needs;
+        let worded = self.look.worded_buttons
+            && !drafts
+            && width >= needs + super::reading::worded_last(!self.targets_in_folders(), cx);
         let words = |label: String, color: Hsla| {
             div()
                 .flex_none()
@@ -303,7 +313,7 @@ impl Nimbra {
                 )
             })
             .child(div().flex_1())
-            .map(|d| self.last_actions(d, t, starred, cx))
+            .map(|d| self.last_actions(d, t, starred, worded, cx))
             // The picked conversations' toolbar, for a screen reader, named by how many.
             .id("list-bulk-bar")
             .role(gpui::Role::Toolbar)
@@ -566,15 +576,25 @@ impl Nimbra {
                                 )
                             })
                             .child(
-                                action("bulk-star", "star", t!("list-star"), "toggle-star")
-                                    .on_click(cx.listener(|this, _, _, cx| this.toggle_star(cx))),
+                                action(
+                                    "bulk-star",
+                                    crate::flags::icon("star"),
+                                    t!("list-star"),
+                                    "toggle-star",
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| this.toggle_star(cx))),
                             ),
                     )
                     .child(
                         row_of_actions()
                             .when(!self.targets_in_folders(), |d| {
+                                let words = if self.targets_keep_tags() {
+                                    menus::add_label_words(true)
+                                } else {
+                                    t!("list-label")
+                                };
                                 d.child(
-                                    action("bulk-label", "tag", t!("list-label"), "label")
+                                    action("bulk-label", "tag", words, "label")
                                         .relative()
                                         .child(menus::anchor_for(&self.menu_anchors, Menu::Labels))
                                         .on_click(cx.listener(|this, _, window, cx| {
@@ -813,6 +833,16 @@ impl Nimbra {
             return None;
         }
         let list = super::panes::embed(pane);
+        if self.below() {
+            return Some(
+                div()
+                    .flex_none()
+                    .w_full()
+                    .h(dp(self.list_h()))
+                    .child(list)
+                    .into_any_element(),
+            );
+        }
         if self.list_fills() {
             return Some(
                 div()
@@ -847,9 +877,13 @@ impl Nimbra {
         )
     }
 
+    /// Over the reading pane it does not slide: the emails, which are native views, would
+    /// trail behind the pane's edge.
     fn list_moving(&self) -> bool {
-        self.list_toggled
-            .is_some_and(|at| at.elapsed().as_secs_f32() < PANEL_SLIDE_SECONDS)
+        !self.below()
+            && self
+                .list_toggled
+                .is_some_and(|at| at.elapsed().as_secs_f32() < PANEL_SLIDE_SECONDS)
     }
 
     /// The width the list keeps while it slides away to make room for the Ask panel.
@@ -860,13 +894,82 @@ impl Nimbra {
 
     /// Rows as wide as the window's: no split, and not still sliding away from beside.
     fn list_wide(&self) -> bool {
-        self.no_split() && self.list_leaving().is_none()
+        self.below() || (self.no_split() && self.list_leaving().is_none())
     }
 
     /// No split: picked in Settings › Appearance, or the window is too narrow for the list
     /// beside the reading pane (`Narrow`).
     pub(super) fn no_split(&self) -> bool {
         self.look.no_split || self.narrow.no_split
+    }
+
+    /// The reading pane under the list (Settings › Appearance), where the window is tall
+    /// enough for both.
+    pub(super) fn below(&self) -> bool {
+        self.look.below && !self.no_split()
+    }
+
+    /// The list's height over the reading pane: as dragged, but both keep their least.
+    pub(super) fn list_h(&self) -> f32 {
+        let window = self
+            .frame
+            .map_or(crate::ui::MIN_WINDOW.1, |f| from_screen(f.size.height));
+        self.look
+            .list_height
+            .unwrap_or(window * LIST_PART)
+            .min(window - READER_MIN_H)
+            .max(LIST_MIN_H)
+    }
+
+    /// Where the reading pane starts once any slide ends, from the window's left and top.
+    pub(super) fn reader_at(&self) -> (f32, f32) {
+        let top = if self.below() && self.list_open {
+            self.list_h()
+        } else {
+            0.
+        };
+        (self.pane_layout().1, top)
+    }
+
+    /// The line between the list and the reading pane under it: drag it to size them,
+    /// double-click it for the first height. Drawn after both panes, so it hears a press
+    /// before the row or the toolbar under it and keeps it from them. It hides neither from
+    /// the pointer, whose moves the window's own listeners follow.
+    pub(super) fn list_height_handle(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .id("list-resize")
+            .absolute()
+            .left_0()
+            .right_0()
+            .top(dp(self.list_h() - 4.))
+            .h(dp(7.))
+            .cursor(gpui::CursorStyle::ResizeUpDown)
+            .hover(|s| s.bg(gpui::white().opacity(0.06)))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    // With Swipe with the mouse on, the row under it heard the press first.
+                    this.swiping.forget_press();
+                    // Twice: back to its first height.
+                    if event.click_count == 2 {
+                        this.list_grab = None;
+                        this.drag_list_height(None);
+                        this.set_look(this.look, cx);
+                    } else {
+                        this.list_grab = Some((from_screen(event.position.y), this.list_h()));
+                    }
+                }),
+            )
+    }
+
+    /// Dragged to `height` over the reading pane; None for its first height.
+    pub(super) fn drag_list_height(&mut self, height: Option<f32>) {
+        self.look.list_height = height;
+        if height.is_some() {
+            // No further than it shows, so dragging back moves it at once.
+            self.look.list_height = Some(self.list_h());
+        }
     }
 
     /// The list shown, at once, as when switching between beside and no split.
@@ -911,9 +1014,16 @@ impl Nimbra {
         // The split, with the sidebar as it now is: docked (or on its way in), it takes its
         // room from the panes.
         let docked = if self.sidebar_open { self.side_w() } else { 0. };
-        narrow.no_split = Narrow::at(width, docked).no_split;
+        narrow.no_split = if self.look.below {
+            from_screen(window.bounds().size.height) < LIST_MIN_H + READER_MIN_H
+        } else {
+            Narrow::at(width, docked).no_split
+        };
         // The panel takes its room from the split too.
-        let for_ask = ask > 0. && !narrow.no_split && width - docked - ask < LIST_MIN + READER_MIN;
+        let for_ask = ask > 0.
+            && !self.look.below
+            && !narrow.no_split
+            && width - docked - ask < LIST_MIN + READER_MIN;
         narrow.no_split |= for_ask;
         let reading = !self.reader_waits();
         self.narrow = narrow;
@@ -996,7 +1106,7 @@ impl Nimbra {
 
     /// The list's width: as dragged beside the reading pane, else what the sidebar leaves.
     pub(super) fn list_w(&self) -> f32 {
-        if self.list_fills() {
+        if self.list_fills() || self.below() {
             self.frame
                 .map_or(self.list_width, |f| from_screen(f.size.width))
                 - self.sidebar_width(0.)
@@ -1036,7 +1146,8 @@ impl Nimbra {
     }
 
     /// A row's picture (its two people's, stacked: `row_faces`), which turns into its
-    /// checkbox under the pointer, and on every row while any is picked. A click on it
+    /// checkbox under the pointer, and on every row while any is picked, or always
+    /// (Settings › Appearance). A click on it
     /// picks the row (or not) without opening it.
     fn pick_box(
         &self,
@@ -1048,7 +1159,7 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let m = &self.mails[i];
-        let picking = !self.picked.is_empty();
+        let picking = self.look.checkboxes || !self.picked.is_empty();
         let side = (size * 0.64).round();
         let mark = div()
             .flex()
@@ -1261,7 +1372,13 @@ impl Nimbra {
         let search = self.mailbox.base() == View::Search;
         let roomy = width - 120. >= 36. * 7.4;
         let place = search
-            .then(|| mailbox_of(&m.labels, m.tag.is_some() || self.first_label(m).is_some()))
+            .then(|| {
+                mailbox_of(
+                    &m.labels,
+                    m.tag.is_some() || self.first_label(m).is_some(),
+                    self.look.names,
+                )
+            })
             .flatten()
             .filter(|_| roomy);
         // One of its messages was never sent. Drafts among a search's mailboxes says it
@@ -1783,7 +1900,9 @@ impl Nimbra {
                             })
                             // Filled, like the reader's star. Centred as is: its middle sits
                             // level with the name's letters.
-                            .when(m.starred, |d| d.child(icon("star-fill", 13., t.amber)))
+                            .when(m.starred, |d| {
+                                d.child(icon(crate::flags::icon("star-fill"), 13., t.amber))
+                            })
                             // Half a point up: measured, its box and letters sat a third of a
                             // point below the name's middle, and its lowercase looked lower.
                             // Every account's results: whose each is.
@@ -2197,7 +2316,9 @@ impl Nimbra {
             // Drag the right edge to resize the list; double-click it to hide the list.
             // The line is the reading pane's: across the window, the edge or the Ask panel
             // is beside it, which has its own.
-            .when(!self.list_fills(), |d| {
+            // Over it, the line between the two is `list_height_handle`.
+            .when(self.below(), |d| d.border_b_1())
+            .when(!self.list_fills() && !self.below(), |d| {
                 d.border_r_1().child(
                     div()
                         .id("list-resize")
@@ -2246,10 +2367,10 @@ impl Nimbra {
                     .border_b_1()
                     .border_color(t.border)
                     .pl(dp(LIST_LEFT))
-                    // At the window's right edge with no reader, clear of the close button
+                    // At the window's right edge with no reader beside it, clear of the close button
                     // where the app draws the window's frame (`csd`).
                     .pr(dp(LIST_RIGHT
-                        + if self.list_fills() {
+                        + if self.list_fills() || self.below() {
                             crate::csd::reserve()
                         } else {
                             0.
@@ -2399,6 +2520,10 @@ impl Nimbra {
             .children(self.search_heading(t, cx))
             .children(self.manage_subscriptions(t, cx))
             .children(self.group_heading(t, shown.len(), cx))
+            .children(
+                self.column_titles(t)
+                    .filter(|_| !files && !self.unread_empty()),
+            )
             .map(|d| {
                 if files {
                     d.children(self.files_find_row(t, cx))
@@ -2867,6 +2992,9 @@ impl Nimbra {
         // Each note under its row (`note_card.rs`).
         let note_h = super::note_card::noted_h(&self.row_text()) - SLOT_GAP;
         crate::notes::read(|notes| {
+            if notes.is_empty() {
+                return None;
+            }
             let mut with = Vec::with_capacity(slots.len());
             for &slot in &slots {
                 with.push(slot);
@@ -2878,8 +3006,9 @@ impl Nimbra {
                     }
                 }
             }
-            with
+            Some(with)
         })
+        .flatten()
         .unwrap_or(slots)
     }
 
@@ -3039,6 +3168,40 @@ impl Nimbra {
                 crate::shortcuts::label("compose"),
             )
             .on_click(cx.listener(|this, _, _, cx| this.open_compose(ComposeKind::New, cx)))
+    }
+
+    /// Over rows of one line, what each column is (Settings › Appearance), in line with
+    /// them: who, the subject, and when.
+    fn column_titles(&self, t: &Theme) -> Option<Stateful<Div>> {
+        let text = self.row_text();
+        if !self.look.column_titles || !text.one_line {
+            return None;
+        }
+        let who = match self.mailbox.base() {
+            View::Sent | View::Drafts | View::Scheduled => t!("compose-to"),
+            _ => t!("smart-field-from"),
+        };
+        let title = |words: SharedString| div().flex_none().child(words);
+        Some(
+            div()
+                .id("column-titles")
+                .debug_selector(|| "column-titles".into())
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(dp(8.))
+                .h(dp(28.))
+                .pl(dp(LIST_LEFT + 2. * ROW_PAD + text.avatar))
+                .pr(dp(LIST_RIGHT + ROW_PAD))
+                .border_b_1()
+                .border_color(t.border)
+                .text_size(dp(12.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(t.text3)
+                .child(title(who).w(dp(sender_column(self.list_w()))))
+                .child(title(t!("smart-field-subject")).flex_1())
+                .child(title(t!("list-column-received"))),
+        )
     }
 
     /// A search's own line above its results: what was searched for (the search field in
@@ -3888,28 +4051,34 @@ pub(super) fn row_tag(
 /// labels every account gives a thread (an IMAP account's folders are given Gmail's): where
 /// it really is first (Scheduled to send from here, Trash, Spam), then Inbox, Drafts, Sent,
 /// and otherwise Done, unless it is `filed` under a label or folder of its own, which
-/// says where it is better. A thread with no labels at all is not guessed at.
-pub(super) fn mailbox_of(labels: &[String], filed: bool) -> Option<(&'static str, SharedString)> {
+/// says where it is better. A thread with no labels at all is not guessed at. `names`: the
+/// app they are called as in (Settings › Appearance).
+pub(super) fn mailbox_of(
+    labels: &[String],
+    filed: bool,
+    names: MailboxNames,
+) -> Option<(&'static str, SharedString)> {
     if labels.is_empty() {
         return None;
     }
     let has = |label: &str| labels.iter().any(|l| l == label);
+    let called = |view: View, own: SharedString| names.called(view).unwrap_or(own);
     Some(if has(SCHEDULED_LABEL) {
         ("clock-arrow-up", t!("list-mailbox-scheduled"))
     } else if has("TRASH") {
-        ("trash", t!("list-mailbox-trash"))
+        ("trash", called(View::Trash, t!("list-mailbox-trash")))
     } else if has("SPAM") {
-        ("ban", t!("list-mailbox-spam"))
+        ("ban", called(View::Spam, t!("list-mailbox-spam")))
     } else if has("INBOX") {
         ("inbox", t!("list-mailbox-inbox"))
     } else if has("DRAFT") {
         ("draft", t!("list-mailbox-drafts"))
     } else if has("SENT") {
-        ("send", t!("list-mailbox-sent"))
+        ("send", called(View::Sent, t!("list-mailbox-sent")))
     } else if filed {
         return None;
     } else {
-        ("done", t!("list-mailbox-done"))
+        ("done", called(View::Done, t!("list-mailbox-done")))
     })
 }
 
@@ -5084,10 +5253,16 @@ impl Nimbra {
                         t!("actions-menu-mark-unread"),
                         key("mark-unread"),
                     ),
-                    RowButton::Star if mail.starred => {
-                        ("star-minus", t!("actions-menu-unstar"), key("toggle-star"))
-                    }
-                    RowButton::Star => ("star", t!("actions-menu-star"), key("toggle-star")),
+                    RowButton::Star if mail.starred => (
+                        crate::flags::icon("star-minus"),
+                        t!("actions-menu-unstar"),
+                        key("toggle-star"),
+                    ),
+                    RowButton::Star => (
+                        crate::flags::icon("star"),
+                        t!("actions-menu-star"),
+                        key("toggle-star"),
+                    ),
                     RowButton::Trash if base == View::Trash => {
                         ("trash", t!("actions-menu-delete-forever"), key("trash"))
                     }
@@ -5245,6 +5420,7 @@ mod tests {
             mailbox_of(
                 &labels.iter().map(|l| l.to_string()).collect::<Vec<_>>(),
                 filed,
+                MailboxNames::Nimbra,
             )
             .map(|(_, name)| name.to_string())
         };

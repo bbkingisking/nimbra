@@ -8,8 +8,13 @@ reading-delete = Видалити
 reading-mark-done = Позначити як готове
 reading-snooze = Відкласти
 reading-star = Позначити зірочкою
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Прочитано
+reading-word-unread = Непрочитано
+reading-word-move = Перемістити
 reading-remove-star = Зняти зірочку
 reading-add-label = Додати мітку
+reading-add-tag = Додати тег
 reading-move-to = Перемістити
 reading-move-to-trash = Перемістити в кошик
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Редагувати чернетку
 reading-edit-draft-tip = Відкрити цю чернетку в редакторі
 reading-previous-thread = Попередня розмова
 reading-next-thread = Наступна розмова
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Знайти в цій розмові
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } з { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } з { $total }+
+reading-find-none = Немає збігів
+reading-find-previous = Попередній збіг
+reading-find-next = Наступний збіг
+reading-find-close = Закрити
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Показати збіги у згорнутому тексті
 
 ## A message's header
 
@@ -104,6 +122,7 @@ reading-saved-to-downloads = Папки «{ $folder }» немає, тому ф�
 ## The thread
 
 reading-remove-label = Вилучити мітку
+reading-remove-tag = Вилучити тег
 reading-in-trash-own-server = У кошику. Ваш поштовий сервер може видалити його через деякий час.
 reading-in-trash-gmail = У кошику. Gmail остаточно видаляє його через 30 днів.
 reading-restore = Відновити

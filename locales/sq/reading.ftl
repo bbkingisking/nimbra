@@ -8,8 +8,13 @@ reading-delete = Fshi
 reading-mark-done = Shëno si të kryer
 reading-snooze = Shtyj
 reading-star = Shëno me yll
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = E lexuar
+reading-word-unread = E palexuar
+reading-word-move = Zhvendos
 reading-remove-star = Hiq yllin
 reading-add-label = Shto një etiketë
+reading-add-tag = Shto një shenjë
 reading-move-to = Zhvendos te
 reading-move-to-trash = Zhvendos në kosh
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Redakto skicën
 reading-edit-draft-tip = Hape këtë skicë në redaktues
 reading-previous-thread = Biseda e mëparshme
 reading-next-thread = Biseda e radhës
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Gjej në këtë bisedë
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } nga { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } nga { $total }+
+reading-find-none = Asnjë përputhje
+reading-find-previous = Përputhja e mëparshme
+reading-find-next = Përputhja e radhës
+reading-find-close = Mbyll
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Shfaq përputhjet në tekstin e palosur
 
 ## A message's header
 
@@ -105,6 +123,7 @@ reading-saved-to-downloads = { $folder } nuk ekziston, ndaj u ruajt te { $os ->
 ## The thread
 
 reading-remove-label = Hiq etiketën
+reading-remove-tag = Hiq shenjën
 reading-in-trash-own-server = Në kosh. Serveri juaj i postës mund ta fshijë pas një kohe.
 reading-in-trash-gmail = Në kosh. Gmail e fshin përgjithmonë pas 30 ditësh.
 reading-restore = Rikthe

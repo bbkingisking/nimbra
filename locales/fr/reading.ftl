@@ -8,8 +8,13 @@ reading-delete = Supprimer
 reading-mark-done = Marquer comme terminé
 reading-snooze = Reporter
 reading-star = Suivre
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Lu
+reading-word-unread = Non lu
+reading-word-move = Déplacer
 reading-remove-star = Ne plus suivre
 reading-add-label = Ajouter un libellé
+reading-add-tag = Ajouter une étiquette
 reading-move-to = Déplacer vers
 reading-move-to-trash = Placer dans la corbeille
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Modifier le brouillon
 reading-edit-draft-tip = Ouvrir ce brouillon dans l’éditeur
 reading-previous-thread = Conversation précédente
 reading-next-thread = Conversation suivante
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Rechercher dans cette conversation
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } sur { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } sur { $total }+
+reading-find-none = Aucun résultat
+reading-find-previous = Résultat précédent
+reading-find-next = Résultat suivant
+reading-find-close = Fermer
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Afficher les résultats dans le texte replié
 
 ## A message's header
 
@@ -102,6 +120,7 @@ reading-saved-to-downloads = { $folder } est introuvable, le fichier a donc ét�
 ## The thread
 
 reading-remove-label = Retirer le libellé
+reading-remove-tag = Retirer l’étiquette
 reading-in-trash-own-server = Dans la corbeille. Votre serveur de messagerie peut le supprimer au bout d’un moment.
 reading-in-trash-gmail = Dans la corbeille. Gmail le supprime définitivement après 30 jours.
 reading-restore = Restaurer

@@ -46,6 +46,12 @@ app-view-archive = アーカイブ
 app-view-important = 重要
 app-view-spam = 迷惑メール
 app-view-trash = ゴミ箱
+# Settings › Appearance › Mailbox names: what Apple Mail (junk) and Outlook (the others) call
+# Spam, Sent and Trash. Use the words those apps have in your language.
+app-view-junk = 迷惑メール
+app-view-junk-email = 迷惑メール
+app-view-sent-items = 送信済みアイテム
+app-view-deleted-items = 削除済みアイテム
 app-view-search = 検索
 # A label whose name is not known yet.
 app-view-label = ラベル
@@ -135,6 +141,24 @@ app-assistant-setting-now = 現在
 app-assistant-setting-then = 変更後
 app-assistant-setting-on = オン
 app-assistant-setting-off = オフ
+app-assistant-suggest-title = { $name }によるこの下書きへの変更の提案を許可しますか？
+app-assistant-suggest-body = { $name }が{ $account }の「{ $subject }」への変更を提案しようとしています。変更はメッセージの中で承認または却下できます。Nimbraを終了するまで、{ $name }はこの下書きに入力した内容を読み、再び提案できます。
+app-assistant-settings-title = { $n ->
+        [1] { $name }による設定の変更を許可しますか？
+       *[other] { $name }による { $n } 件の設定の変更を許可しますか？
+    }
+app-assistant-settings-body = { $n ->
+        [1] { $name }がこの設定を変更しようとしています。「設定」で元に戻せます。
+       *[other] { $name }がこれらの設定をまとめて変更しようとしています。「設定」で元に戻せます。
+    }
+# A setting's value now, then the one an assistant would give it: "Off → On".
+app-assistant-settings-change = { $from } → { $to }
+# In place of a value: there is none, such as an action with no keys.
+app-assistant-settings-none = なし
+# A keyboard shortcut an assistant would change. $action is what it does ("Archive").
+app-assistant-settings-shortcut = ショートカット：{ $action }
+app-assistant-settings-hide-sidebar = サイドバーを非表示
+app-assistant-settings-hidden-mailboxes = 非表示のメールボックス
 app-full-access-title = もう1つ許可が必要です
 app-full-access-body = 完全に削除するには、Googleのメールへのフルアクセスが必要です。Nimbraは必要になるまでこの許可を求めません。許可するためにブラウザでGoogleが開きます。許可するまで何も削除されません。
 app-full-access-continue = ブラウザで続ける

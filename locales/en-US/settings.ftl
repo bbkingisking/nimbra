@@ -311,6 +311,7 @@ settings-inbox-default = Default
 settings-inbox-starred-first = Starred first
 settings-reading-pane = Reading Pane
 settings-pane-right = Right of list
+settings-pane-below = Below list
 settings-pane-no-split = No split
 settings-density = Density
 settings-density-default = Default
@@ -334,6 +335,19 @@ settings-inbox-zero-daylight = Sun and moon
 settings-inbox-zero-classic = Classic
 # Settings › Appearance: which buttons a conversation's row in the list shows under the pointer.
 settings-row-buttons = Buttons on a conversation, up to four
+settings-worded-buttons = Words on the toolbar’s buttons
+settings-worded-buttons-detail = Where there is room, with Reply, Reply all and Forward among them.
+settings-column-titles = Column titles
+settings-column-titles-detail = From, Subject and Received over the list.
+settings-checkboxes = Always show checkboxes
+settings-checkboxes-detail = In the place of senders’ pictures, not only under the pointer.
+settings-mailbox-names = Mailbox names
+settings-mailbox-names-detail = What Sent, Done, Spam and Trash are called. Nothing changes on the server.
+# The mark on an email to come back to: a star, or a flag as in Apple Mail and Outlook.
+settings-mark = Star or flag
+settings-mark-detail = How an email you mark to come back to is shown. Both are the same mark in other mail apps.
+settings-mark-star = Star
+settings-mark-flag = Flag
 settings-row-button-done = Mark done
 settings-row-button-snooze = Snooze
 settings-row-button-remind = Remind me if no reply
@@ -347,6 +361,23 @@ settings-conversations = Group messages into conversations
 settings-conversations-detail = Replies sit together in one row. Off, the list shows each email on its own.
 settings-group-by-sender = Group mail by sender
 settings-group-by-sender-detail = Conversations with one person or service share one row.
+# Settings › Appearance: layouts to start from. { $preset } is one's name: Nimbra, Gmail,
+# Apple Mail or Outlook.
+settings-presets = Presets
+settings-presets-detail = A layout to start from. Sets the reading pane, the list, the toolbar and the mailbox names, and also conversations, the order of messages and where a new message opens. You can change each one after.
+settings-presets-changed =
+    { $n ->
+        [one] One setting changed from { $preset }
+       *[other] { $n } settings changed from { $preset }
+    }
+# The dialog before a preset replaces settings changed by hand.
+settings-presets-title = Use the { $preset } preset?
+settings-presets-confirm = Use { $preset }
+settings-presets-asks =
+    { $n ->
+        [one] It replaces the one layout setting you changed.
+       *[other] It replaces the { $n } layout settings you changed.
+    }
 settings-deduplicate-mail = Combine duplicate emails
 settings-deduplicate-mail-detail = When the same email reaches several of your accounts, All inboxes shows it as one row and you’re alerted once. What you do to it applies to every copy.
 settings-pictures = Profile Pictures
@@ -417,6 +448,9 @@ settings-landing-bottom = Bottom
 settings-attachments = Show attachments
 settings-attachments-below = Below message
 settings-attachments-above = Above message
+settings-file-pictures = Show thumbnails of attachments
+settings-file-pictures-detail = Images, downloaded when you open a message with up to 5 MB of attachments. Never in Spam.
+settings-file-pictures-detail-pdf = Images and PDFs, downloaded when you open a message with up to 5 MB of attachments. Never in Spam.
 settings-original = Show original formatting
 settings-original-detail = Press ⇧V to switch one message.
 settings-images = Load remote images
@@ -805,6 +839,11 @@ settings-account-edit = Edit account
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Name
 settings-account-nickname-detail = Shown in the sidebar instead of the address. Never sent.
+settings-account-picture = Picture
+# A button on an account's page: takes the icon of the company's website as the account's picture.
+settings-account-site-icon = Use site icon
+# { $site } is the company's website, as example.com.
+settings-account-site-icon-detail = Takes the icon of { $site } as this account’s picture. The site sees your IP address, never your email address.
 settings-account-color = Color
 settings-account-color-detail = Tints what is selected in the sidebar while this account is shown. Also marks its emails when Account colors is on, in Appearance.
 settings-account-avatar-color = Avatar color
@@ -944,6 +983,7 @@ settings-assistants-did-change-smart = { $name } asked to change a smart mailbox
 settings-assistants-did-delete-smart = { $name } asked to delete a smart mailbox
 settings-assistants-did-settings = { $name } looked at your settings
 settings-assistants-did-change-setting = { $name } asked to change a setting
+settings-assistants-did-change-settings = { $name } asked to change your settings
 settings-assistants-no-activity = Nothing yet.
 settings-assistants-was-refused = Refused
 settings-assistants-failed = Failed
@@ -1144,8 +1184,8 @@ settings-filter-does-trash = move to Trash
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = To create a template, write a message and choose Save as template from the Templates menu. To update one, save your new version under the same name.
-settings-templates-rename = Rename
+settings-templates-new = New template
+settings-templates-edit = Edit template
 settings-templates-delete = Delete template
 settings-templates-deleted = “{ $name }” deleted
 settings-templates-undo = Undo

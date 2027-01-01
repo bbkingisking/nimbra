@@ -863,7 +863,7 @@ impl Nimbra {
             || self.new_label.is_some()
             || self.space_sheet_here()
             || self.rule_sheet_here()
-            || self.smart_sheet.is_some()
+            || self.smart_sheet_here()
             || self.space_menu.is_some()
             || self.home_menu.is_some()
             || self.account_sheet_over_main()
@@ -2246,7 +2246,7 @@ impl Nimbra {
                             .map(|n| n.to_string()),
                     )
                 }
-                View::Starred => ("star", None),
+                View::Starred => (crate::flags::icon("star"), None),
                 View::Important => ("pulse", None),
                 View::Snoozed => ("clock", fake("3")),
                 View::Reminders => ("bell", fake("2")),

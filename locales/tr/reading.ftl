@@ -8,8 +8,13 @@ reading-delete = Sil
 reading-mark-done = Bitti olarak işaretle
 reading-snooze = Ertele
 reading-star = Yıldızla
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Okundu
+reading-word-unread = Okunmadı
+reading-word-move = Taşı
 reading-remove-star = Yıldızı kaldır
 reading-add-label = Etiket ekle
+reading-add-tag = İşaret ekle
 reading-move-to = Taşı
 reading-move-to-trash = Çöp kutusuna taşı
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Taslağı düzenle
 reading-edit-draft-tip = Bu taslağı düzenleyicide aç
 reading-previous-thread = Önceki görüşme
 reading-next-thread = Sonraki görüşme
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Bu görüşmede bul
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } / { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } / { $total }+
+reading-find-none = Eşleşme yok
+reading-find-previous = Önceki eşleşme
+reading-find-next = Sonraki eşleşme
+reading-find-close = Kapat
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Daraltılmış metindeki eşleşmeleri göster
 
 ## A message's header
 
@@ -102,6 +120,7 @@ reading-saved-to-downloads = { $folder } klasörü bulunamadığı için İndiri
 ## The thread
 
 reading-remove-label = Etiketi kaldır
+reading-remove-tag = İşareti kaldır
 reading-in-trash-own-server = Çöp Kutusu’nda. Posta sunucunuz bir süre sonra silebilir.
 reading-in-trash-gmail = Çöp Kutusu’nda. Gmail 30 gün sonra kalıcı olarak siler.
 reading-restore = Geri yükle

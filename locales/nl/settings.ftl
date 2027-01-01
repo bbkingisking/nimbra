@@ -305,6 +305,7 @@ settings-inbox-default = Standaard
 settings-inbox-starred-first = Met ster eerst
 settings-reading-pane = Leesvenster
 settings-pane-right = Rechts van lijst
+settings-pane-below = Onder lijst
 settings-pane-no-split = Niet gesplitst
 settings-density = Dichtheid
 settings-density-default = Standaard
@@ -327,6 +328,19 @@ settings-inbox-zero = Inbox zero
 settings-inbox-zero-daylight = Zon en maan
 settings-inbox-zero-classic = Klassiek
 settings-row-buttons = Knoppen bij een gesprek, maximaal vier
+settings-worded-buttons = Tekst op de knoppen van de knoppenbalk
+settings-worded-buttons-detail = Waar ruimte is, met ook Beantwoord, Beantwoord allen en Stuur door.
+settings-column-titles = Kolomtitels
+settings-column-titles-detail = Afzender, Onderwerp en Ontvangen boven de lijst.
+settings-checkboxes = Selectievakjes altijd tonen
+settings-checkboxes-detail = In plaats van de foto’s van afzenders, niet alleen onder de aanwijzer.
+settings-mailbox-names = Namen van mailboxen
+settings-mailbox-names-detail = Hoe Verstuurd, Klaar, Spam en Prullenmand heten. Op de server verandert niets.
+# The mark on an email to come back to: a star, or a flag as in Apple Mail and Outlook.
+settings-mark = Ster of vlag
+settings-mark-detail = Hoe een e-mail die je markeert om op terug te komen eruitziet. In andere mailapps zijn het dezelfde markering.
+settings-mark-star = Ster
+settings-mark-flag = Vlag
 settings-row-button-done = Markeren als klaar
 settings-row-button-snooze = Uitstellen
 settings-row-button-remind = Herinner me als er geen antwoord komt
@@ -340,6 +354,23 @@ settings-conversations = Berichten groeperen in gesprekken
 settings-conversations-detail = Antwoorden staan samen op één rij. Uit, toont de lijst elke e-mail apart.
 settings-group-by-sender = E-mail groeperen op afzender
 settings-group-by-sender-detail = Gesprekken met één persoon of dienst delen één rij.
+# Settings › Appearance: layouts to start from. { $preset } is one's name: Nimbra, Gmail,
+# Apple Mail or Outlook.
+settings-presets = Voorinstellingen
+settings-presets-detail = Een indeling om mee te beginnen. Bepaalt het leesvenster, de lijst, de knoppenbalk en de namen van mailboxen, en ook gesprekken, de volgorde van berichten en waar een nieuw bericht opent. Daarna kun je alles apart wijzigen.
+settings-presets-changed =
+    { $n ->
+        [one] Eén instelling gewijzigd ten opzichte van { $preset }
+       *[other] { $n } instellingen gewijzigd ten opzichte van { $preset }
+    }
+# The dialog before a preset replaces settings changed by hand.
+settings-presets-title = Voorinstelling { $preset } gebruiken?
+settings-presets-confirm = Gebruik { $preset }
+settings-presets-asks =
+    { $n ->
+        [one] Dit vervangt de ene indelingsinstelling die je hebt gewijzigd.
+       *[other] Dit vervangt de { $n } indelingsinstellingen die je hebt gewijzigd.
+    }
 settings-deduplicate-mail = Dubbele e-mails samenvoegen
 settings-deduplicate-mail-detail = Als dezelfde e-mail in meerdere van je accounts aankomt, toont Alle inboxen die als één rij en krijg je maar één melding. Wat je ermee doet, geldt voor elke kopie.
 settings-pictures = Profielfoto’s
@@ -410,6 +441,9 @@ settings-landing-bottom = Onderaan
 settings-attachments = Bijlagen tonen
 settings-attachments-below = Onder het bericht
 settings-attachments-above = Boven het bericht
+settings-file-pictures = Toon miniaturen van bijlagen
+settings-file-pictures-detail = Afbeeldingen, gedownload wanneer je een bericht met maximaal 5 MB aan bijlagen opent. Nooit in Spam.
+settings-file-pictures-detail-pdf = Afbeeldingen en pdf’s, gedownload wanneer je een bericht met maximaal 5 MB aan bijlagen opent. Nooit in Spam.
 settings-original = Toon originele opmaak
 settings-original-detail = Druk op ⇧V om één bericht te wisselen.
 settings-images = Laad externe afbeeldingen
@@ -772,6 +806,9 @@ settings-account-edit = Account bewerken
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Naam
 settings-account-nickname-detail = Staat in de zijbalk in plaats van het adres. Wordt nooit verstuurd.
+settings-account-picture = Afbeelding
+settings-account-site-icon = Websitesymbool gebruiken
+settings-account-site-icon-detail = Gebruikt het symbool van { $site } als afbeelding van dit account. De website ziet je IP-adres, nooit je e-mailadres.
 settings-account-color = Kleur
 settings-account-color-detail = Kleurt de selectie in de zijbalk zolang dit account getoond wordt. Markeert ook de e-mails ervan als Accountkleuren aanstaat, bij Uiterlijk.
 settings-account-avatar-color = Avatarkleur
@@ -907,6 +944,7 @@ settings-assistants-did-change-smart = { $name } vroeg om een slimme postbus te 
 settings-assistants-did-delete-smart = { $name } vroeg om een slimme postbus te verwijderen
 settings-assistants-did-settings = { $name } bekeek je instellingen
 settings-assistants-did-change-setting = { $name } vroeg om een instelling te wijzigen
+settings-assistants-did-change-settings = { $name } vroeg om je instellingen te wijzigen
 settings-assistants-no-activity = Nog niets.
 settings-assistants-was-refused = Geweigerd
 settings-assistants-failed = Mislukt
@@ -1096,8 +1134,8 @@ settings-quick-actions-detail = Meerdere stappen met één toets, zoals markeren
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Schrijf een bericht en kies Bewaren als sjabloon in het menu Sjablonen om een sjabloon te maken. Bewaar de nieuwe versie onder dezelfde naam om het bij te werken.
-settings-templates-rename = Naam wijzigen
+settings-templates-new = Nieuw sjabloon
+settings-templates-edit = Sjabloon bewerken
 settings-templates-delete = Sjabloon verwijderen
 settings-templates-deleted = “{ $name }” verwijderd
 settings-templates-undo = Herstel

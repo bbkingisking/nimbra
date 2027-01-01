@@ -8,8 +8,13 @@ reading-delete = Usuń
 reading-mark-done = Oznacz jako gotowe
 reading-snooze = Odłóż
 reading-star = Oznacz gwiazdką
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Przeczytane
+reading-word-unread = Nieprzeczytane
+reading-word-move = Przenieś
 reading-remove-star = Usuń gwiazdkę
 reading-add-label = Dodaj etykietę
+reading-add-tag = Dodaj znacznik
 reading-move-to = Przenieś do
 reading-move-to-trash = Przenieś do kosza
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Edytuj wersję roboczą
 reading-edit-draft-tip = Otwórz tę wersję roboczą w edytorze
 reading-previous-thread = Poprzedni wątek
 reading-next-thread = Następny wątek
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Znajdź w tym wątku
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } z { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } z { $total }+
+reading-find-none = Brak wyników
+reading-find-previous = Poprzedni wynik
+reading-find-next = Następny wynik
+reading-find-close = Zamknij
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Pokaż wyniki w zwiniętym tekście
 
 ## A message's header
 
@@ -104,6 +122,7 @@ reading-saved-to-downloads = Folder { $folder } nie istnieje, więc zapisano w P
 ## The thread
 
 reading-remove-label = Usuń etykietę
+reading-remove-tag = Usuń znacznik
 reading-in-trash-own-server = W koszu. Twój serwer poczty może ją po pewnym czasie usunąć.
 reading-in-trash-gmail = W koszu. Gmail usunie ją trwale po 30 dniach.
 reading-restore = Przywróć

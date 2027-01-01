@@ -1031,9 +1031,9 @@ impl Nimbra {
     /// `composer`'s message went: sent from a draft, the draft is out of Drafts, as is its
     /// count. Again changes nothing.
     pub(super) fn sent_from_draft(&mut self, composer: &Composer, cx: &mut Context<Self>) {
-        if composer.draft_id.is_none() {
+        let Some(draft) = composer.draft_id.clone() else {
             return;
-        }
+        };
         // Its Drafts row: the one it was opened from or shown as, else the conversation it
         // was saved in (a reply written in its conversation, listed in Drafts by its id).
         let Some(id) = composer
@@ -1046,9 +1046,7 @@ impl Nimbra {
         let account = composer.account.clone();
         self.show_draft_row(account.clone(), &id, false, cx);
         let account = account.unwrap_or_else(|| self.account_id.clone());
-        if let Some(deleted) = self.hidden_drafts.get_mut(&(id, account)) {
-            *deleted = true;
-        }
+        self.draft_row_gone(&account, &id, draft, cx);
     }
 
     /// Gmail answered a send, or could not be reached. Its account may not be the one
@@ -1821,6 +1819,9 @@ impl Nimbra {
 
     /// Send later: saves the draft, then sends it from this Mac at `at`.
     pub(super) fn schedule_send(&mut self, at: i64, cx: &mut Context<Self>) {
+        if self.suggestion_first() {
+            return;
+        }
         let demo = self.is_demo();
         let from = self.compose_from().unwrap_or(self.account_id.clone());
         let no_client = self.client_for(Some(&from)).is_none();
@@ -1857,7 +1858,7 @@ impl Nimbra {
             cx.notify();
             return;
         }
-        if composer.forgot_attachment(remind, Some(at), cx) {
+        if composer.has_unfilled(Some(at), cx) || composer.forgot_something(remind, Some(at), cx) {
             cx.notify();
             return;
         }
@@ -2096,7 +2097,7 @@ impl Nimbra {
     /// runs from the Send button or its shortcut.
     pub(super) fn send_mail(&mut self, cx: &mut Context<Self>) {
         // The menu bar's Send, over the question of a template's name.
-        if self.naming_template() {
+        if self.naming_template() || self.suggestion_first() {
             return;
         }
         let demo = self.is_demo();
@@ -2139,7 +2140,7 @@ impl Nimbra {
         let Some(composer) = &mut self.compose else {
             return;
         };
-        if composer.forgot_attachment(remind, None, cx) {
+        if composer.has_unfilled(None, cx) || composer.forgot_something(remind, None, cx) {
             cx.notify();
             return;
         }

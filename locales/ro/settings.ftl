@@ -313,6 +313,7 @@ settings-inbox-default = Implicit
 settings-inbox-starred-first = Întâi cele cu stea
 settings-reading-pane = Panou de citire
 settings-pane-right = În dreapta listei
+settings-pane-below = Sub listă
 settings-pane-no-split = Fără împărțire
 settings-density = Densitate
 settings-density-default = Implicită
@@ -335,6 +336,19 @@ settings-inbox-zero = Inbox zero
 settings-inbox-zero-daylight = Soare și lună
 settings-inbox-zero-classic = Clasic
 settings-row-buttons = Butoane pe o conversație, până la patru
+settings-worded-buttons = Text pe butoanele barei de instrumente
+settings-worded-buttons-detail = Unde este loc, inclusiv cu Răspunde, Răspunde tuturor și Redirecționează.
+settings-column-titles = Titlurile coloanelor
+settings-column-titles-detail = Expeditor, Subiect și Primit deasupra listei.
+settings-checkboxes = Afișează mereu casetele de selectare
+settings-checkboxes-detail = În locul pozelor expeditorilor, nu doar sub cursor.
+settings-mailbox-names = Numele căsuțelor
+settings-mailbox-names-detail = Cum se numesc Trimise, Finalizate, Spam și Coș de gunoi. Pe server nu se schimbă nimic.
+# The mark on an email to come back to: a star, or a flag as in Apple Mail and Outlook.
+settings-mark = Stea sau steag
+settings-mark-detail = Cum apare un e-mail pe care îl marcați ca să reveniți la el. În alte aplicații de e-mail, ambele sunt același marcaj.
+settings-mark-star = Stea
+settings-mark-flag = Steag
 settings-row-button-done = Marchează ca terminat
 settings-row-button-snooze = Amână
 settings-row-button-remind = Amintește-mi dacă nu primesc răspuns
@@ -348,6 +362,25 @@ settings-conversations = Grupează mesajele în conversații
 settings-conversations-detail = Răspunsurile stau împreună pe un rând. Dezactivat, lista arată fiecare e-mail separat.
 settings-group-by-sender = Grupează e-mailurile după expeditor
 settings-group-by-sender-detail = Conversațiile cu o singură persoană sau un singur serviciu ocupă un singur rând.
+# Settings › Appearance: layouts to start from. { $preset } is one's name: Nimbra, Gmail,
+# Apple Mail or Outlook.
+settings-presets = Presetări
+settings-presets-detail = Un aspect de la care să porniți. Stabilește panoul de citire, lista, bara de instrumente și numele căsuțelor, precum și conversațiile, ordinea mesajelor și locul în care se deschide un mesaj nou. Apoi le puteți schimba pe fiecare.
+settings-presets-changed =
+    { $n ->
+        [one] O setare modificată față de { $preset }
+        [few] { $n } setări modificate față de { $preset }
+       *[other] { $n } de setări modificate față de { $preset }
+    }
+# The dialog before a preset replaces settings changed by hand.
+settings-presets-title = Folosiți presetarea { $preset }?
+settings-presets-confirm = Folosește { $preset }
+settings-presets-asks =
+    { $n ->
+        [one] Înlocuiește singura setare de aspect modificată.
+        [few] Înlocuiește cele { $n } setări de aspect modificate.
+       *[other] Înlocuiește cele { $n } de setări de aspect modificate.
+    }
 settings-deduplicate-mail = Combină e-mailurile duplicat
 settings-deduplicate-mail-detail = Când același e-mail ajunge în mai multe conturi ale dvs., Toate inboxurile îl afișează pe un singur rând și primiți o singură notificare. Ce faceți cu el se aplică tuturor copiilor.
 settings-pictures = Poze de profil
@@ -419,6 +452,9 @@ settings-landing-bottom = Jos
 settings-attachments = Afișează atașamentele
 settings-attachments-below = Sub mesaj
 settings-attachments-above = Deasupra mesajului
+settings-file-pictures = Afișează miniaturile atașamentelor
+settings-file-pictures-detail = Imagini, descărcate când deschideți un mesaj cu atașamente de cel mult 5 MB în total. Niciodată în Spam.
+settings-file-pictures-detail-pdf = Imagini și PDF-uri, descărcate când deschideți un mesaj cu atașamente de cel mult 5 MB în total. Niciodată în Spam.
 settings-original = Afișează formatarea originală
 settings-original-detail = Apăsați ⇧V pentru a comuta un singur mesaj.
 settings-images = Încarcă imaginile externe
@@ -790,6 +826,9 @@ settings-account-edit = Editați contul
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Nume
 settings-account-nickname-detail = Apare în bara laterală în locul adresei. Nu este trimis niciodată.
+settings-account-picture = Poză
+settings-account-site-icon = Folosește pictograma site-ului
+settings-account-site-icon-detail = Folosește pictograma { $site } ca poză a acestui cont. Site-ul vede adresa dvs. IP, niciodată adresa dvs. de e-mail.
 settings-account-color = Culoare
 settings-account-color-detail = Colorează selecția din bara laterală cât timp este afișat acest cont. Marchează și e-mailurile lui când Culorile conturilor este activat, în setările de aspect.
 settings-account-avatar-color = Culoarea avatarului
@@ -925,6 +964,7 @@ settings-assistants-did-change-smart = { $name } a cerut modificarea unei căsu�
 settings-assistants-did-delete-smart = { $name } a cerut ștergerea unei căsuțe poștale inteligente
 settings-assistants-did-settings = { $name } a consultat setările
 settings-assistants-did-change-setting = { $name } a cerut modificarea unei setări
+settings-assistants-did-change-settings = { $name } a cerut modificarea setărilor dvs.
 settings-assistants-no-activity = Nimic încă.
 settings-assistants-was-refused = Refuzat
 settings-assistants-failed = Eșuat
@@ -1118,8 +1158,8 @@ settings-quick-actions-detail = Mai mulți pași cu o singură tastă, cum ar fi
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Pentru a crea un șablon, scrieți un mesaj și alegeți Salvați ca șablon din meniul Șabloane. Pentru a-l actualiza, salvați noua versiune cu același nume.
-settings-templates-rename = Redenumiți
+settings-templates-new = Șablon nou
+settings-templates-edit = Editați șablonul
 settings-templates-delete = Ștergeți șablonul
 settings-templates-deleted = „{ $name }” a fost șters
 settings-templates-undo = Anulați

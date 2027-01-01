@@ -46,6 +46,12 @@ app-view-archive = 보관함
 app-view-important = 중요
 app-view-spam = 스팸
 app-view-trash = 휴지통
+# Settings › Appearance › Mailbox names: what Apple Mail (junk) and Outlook (the others) call
+# Spam, Sent and Trash. Use the words those apps have in your language.
+app-view-junk = 정크
+app-view-junk-email = 정크 메일
+app-view-sent-items = 보낸 편지함
+app-view-deleted-items = 지운 편지함
 app-view-search = 검색
 # A label whose name is not known yet.
 app-view-label = 라벨
@@ -136,6 +142,24 @@ app-assistant-setting-now = 현재
 app-assistant-setting-then = 변경 후
 app-assistant-setting-on = 켬
 app-assistant-setting-off = 끔
+app-assistant-suggest-title = { $name }에서 이 임시 저장 메일의 변경을 제안하도록 허용하겠습니까?
+app-assistant-suggest-body = { $name }에서 { $account } 계정의 “{ $subject }”에 변경을 제안하려고 합니다. 메시지에서 수락하거나 거부할 수 있습니다. Nimbra를 종료할 때까지 이 임시 저장 메일에 입력하는 내용을 읽고 다시 제안할 수 있습니다.
+app-assistant-settings-title = { $n ->
+        [1] { $name }에서 설정을 변경하도록 허용하겠습니까?
+       *[other] { $name }에서 설정 { $n }개를 변경하도록 허용하겠습니까?
+    }
+app-assistant-settings-body = { $n ->
+        [1] { $name }에서 이 설정을 변경하려고 합니다. 설정에서 되돌릴 수 있습니다.
+       *[other] { $name }에서 이 설정들을 한꺼번에 변경하려고 합니다. 설정에서 되돌릴 수 있습니다.
+    }
+# A setting's value now, then the one an assistant would give it: "Off → On".
+app-assistant-settings-change = { $from } → { $to }
+# In place of a value: there is none, such as an action with no keys.
+app-assistant-settings-none = 없음
+# A keyboard shortcut an assistant would change. $action is what it does ("Archive").
+app-assistant-settings-shortcut = 단축키: { $action }
+app-assistant-settings-hide-sidebar = 사이드바 가리기
+app-assistant-settings-hidden-mailboxes = 숨긴 메일함
 app-full-access-title = 권한이 하나 더 필요합니다
 app-full-access-body = 영구적으로 삭제하려면 Google의 전체 메일 접근 권한이 필요하며, Nimbra는 필요할 때까지 이 권한을 요청하지 않습니다. 허용할 수 있도록 브라우저에서 Google이 열리며, 허용하기 전에는 아무것도 삭제되지 않습니다.
 app-full-access-continue = 브라우저에서 계속

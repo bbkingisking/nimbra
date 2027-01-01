@@ -8,8 +8,13 @@ reading-delete = Удалить
 reading-mark-done = Отметить готовым
 reading-snooze = Отложить
 reading-star = Пометить
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Прочитано
+reading-word-unread = Не прочитано
+reading-word-move = Переместить
 reading-remove-star = Снять пометку
 reading-add-label = Добавить ярлык
+reading-add-tag = Добавить тег
 reading-move-to = Переместить
 reading-move-to-trash = Переместить в корзину
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Изменить черновик
 reading-edit-draft-tip = Открыть этот черновик в редакторе
 reading-previous-thread = Предыдущая цепочка
 reading-next-thread = Следующая цепочка
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Найти в этой цепочке
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } из { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } из { $total }+
+reading-find-none = Ничего не найдено
+reading-find-previous = Предыдущее совпадение
+reading-find-next = Следующее совпадение
+reading-find-close = Закрыть
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Показать совпадения в свёрнутом тексте
 
 ## A message's header
 
@@ -104,6 +122,7 @@ reading-saved-to-downloads = Папки «{ $folder }» нет, поэтому �
 ## The thread
 
 reading-remove-label = Убрать ярлык
+reading-remove-tag = Убрать тег
 reading-in-trash-own-server = В корзине. Ваш почтовый сервер может удалить его через какое-то время.
 reading-in-trash-gmail = В корзине. Gmail удалит его навсегда через 30 дней.
 reading-restore = Восстановить

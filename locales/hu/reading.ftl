@@ -8,8 +8,13 @@ reading-delete = Törlés
 reading-mark-done = Késznek jelölés
 reading-snooze = Halasztás
 reading-star = Csillagozás
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Olvasott
+reading-word-unread = Olvasatlan
+reading-word-move = Áthelyezés
 reading-remove-star = Csillag eltávolítása
 reading-add-label = Címke hozzáadása
+reading-add-tag = Kulcsszó hozzáadása
 reading-move-to = Áthelyezés
 reading-move-to-trash = Áthelyezés a Kukába
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Piszkozat szerkesztése
 reading-edit-draft-tip = A piszkozat megnyitása a szerkesztőben
 reading-previous-thread = Előző beszélgetés
 reading-next-thread = Következő beszélgetés
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Keresés ebben a beszélgetésben
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } / { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } / { $total }+
+reading-find-none = Nincs találat
+reading-find-previous = Előző találat
+reading-find-next = Következő találat
+reading-find-close = Bezárás
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Találatok mutatása az összecsukott szövegben
 
 ## A message's header
 
@@ -102,6 +120,7 @@ reading-saved-to-downloads = Nem található: { $folder }, ezért a Letöltések
 ## The thread
 
 reading-remove-label = Címke eltávolítása
+reading-remove-tag = Kulcsszó eltávolítása
 reading-in-trash-own-server = A Kukában van. A levelezőszerver egy idő után törölheti.
 reading-in-trash-gmail = A Kukában van. A Gmail 30 nap után véglegesen törli.
 reading-restore = Visszaállítás

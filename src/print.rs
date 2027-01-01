@@ -554,7 +554,8 @@ color:#8c8a95;break-inside:avoid}";
 const MAIL: &str = ":host{display:block;color:#17161c;overflow-wrap:break-word;\
 font:14px/1.5 Geist,-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;\
 color-scheme:light only}\
-:where(pre,code,tt){font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.92em}";
+:where(pre,code,tt){font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.92em}\
+li:has(>p){white-space:normal!important}";
 
 #[cfg(test)]
 mod tests {
@@ -690,6 +691,11 @@ mod tests {
     }
 
     #[test]
+    fn a_printed_list_items_paragraph_starts_beside_its_bullet() {
+        assert!(MAIL.contains("li:has(>p){white-space:normal!important}"));
+    }
+
+    #[test]
     fn an_email_cannot_leave_its_template() {
         let out = contained(
             "<style>p{}</style></TEMPLATE ><h1>x</h1><template><b></b></template>\
@@ -716,6 +722,7 @@ mod tests {
         let mut styled = plain("Read the docs\nnow");
         styled.spans = vec![
             Span {
+                phone: None,
                 range: 0..4,
                 bold: true,
                 italic: false,
@@ -723,6 +730,7 @@ mod tests {
                 link: None,
             },
             Span {
+                phone: None,
                 range: 9..13,
                 bold: false,
                 italic: false,
@@ -731,6 +739,7 @@ mod tests {
             },
             // Not on a character boundary or out of order: left plain.
             Span {
+                phone: None,
                 range: 2..3,
                 bold: true,
                 italic: false,

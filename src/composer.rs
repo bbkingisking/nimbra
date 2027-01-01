@@ -119,11 +119,18 @@ pub(super) struct Composer {
     pub(super) load: Option<String>,
     /// Bold, italic, underline, bullets, numbers at the cursor.
     pub(super) format: [bool; 8],
-    /// Send (`None`) or Send later (at that time) found an attachment mentioned and none
-    /// attached: the word it found, shown in the reminder above the buttons.
-    pub(super) forgot: Option<(String, Option<i64>)>,
-    /// Send anyway was chosen in that reminder: the next send doesn't ask again.
+    /// Send (`None`) or Send later (at that time) found something missing: what, shown in the
+    /// reminder above the buttons.
+    pub(super) forgot: Option<(Forgot, Option<i64>)>,
+    /// Send anyway was chosen in that reminder, for the attachment or for the subject: the
+    /// next send doesn't ask about it again.
     pub(super) attach_checked: bool,
+    pub(super) subject_checked: bool,
+    /// Send (`Some(None)`) or Send later (at that time) found variables still to fill in
+    /// (`template_variables.rs`), and the reminder above the buttons asks about them.
+    pub(super) ask_unfilled: Option<Option<i64>>,
+    /// The variables Send anyway let through in that reminder.
+    pub(super) sent_unfilled: Vec<String>,
     /// A reply whose message asks for replies somewhere new (`scam::replies_elsewhere`):
     /// its sender, and where it asks replies to go. Said above the buttons while that
     /// address is in To, with a button to reply to the sender instead.
@@ -272,6 +279,8 @@ pub(super) struct AnswerOnLoad {
     kind: ComposeKind,
     /// The message window it is asked for in; none in the main window.
     pub(super) here: Option<gpui::AnyWindowHandle>,
+    /// The template it starts with (`Nimbra::answer_with`).
+    template: Option<String>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -898,21 +907,47 @@ impl Composer {
         }
     }
 
-    /// Asks before it goes (Settings › Composing › Attachment reminder) when what was
-    /// written mentions an attachment and nothing is attached: true, with the word found
-    /// kept for the reminder (`forgot`). Send anyway lets the next try through.
-    pub(super) fn forgot_attachment(&mut self, on: bool, at: Option<i64>, cx: &App) -> bool {
-        if std::mem::take(&mut self.attach_checked)
-            || !on
-            || !self.files.is_empty()
-            || !self.kept.is_empty()
-        {
-            return false;
+    /// Asks before it goes when something was forgotten: true, with what it is kept for the
+    /// reminder (`forgot`). Send anyway lets the next try through. `remind` is Settings ›
+    /// Composing › Attachment reminder.
+    pub(super) fn forgot_something(&mut self, remind: bool, at: Option<i64>, cx: &App) -> bool {
+        self.forgot = if self.forgot_subject(cx) {
+            Some((Forgot::Subject, at))
+        } else {
+            self.forgot_attachment(remind, cx)
+                .map(|word| (Forgot::Attachment(word), at))
+        };
+        if self.forgot.is_none() {
+            // It goes: should it come back (Undo), it is looked at anew.
+            (self.attach_checked, self.subject_checked) = (false, false);
+        }
+        self.forgot.is_some()
+    }
+
+    /// A new message or a forward has no subject. A reply keeps the one of the message it
+    /// answers, which may have none.
+    fn forgot_subject(&self, cx: &App) -> bool {
+        !self.subject_checked
+            && self.reply.is_none()
+            && self.subject.read(cx).text().trim().is_empty()
+    }
+
+    /// The word that mentions an attachment, when nothing is attached.
+    fn forgot_attachment(&self, remind: bool, cx: &App) -> Option<String> {
+        if self.attach_checked || !remind || !self.files.is_empty() || !self.kept.is_empty() {
+            return None;
         }
         // Only what was typed: a signature or a quoted message that speaks of attachments
         // (a disclaimer) must not ask on every send.
-        self.forgot = mentions_attachment(&self.typed(cx)).map(|word| (word, at));
-        self.forgot.is_some()
+        mentions_attachment(&self.typed(cx))
+    }
+
+    /// The reminder to show: gone once what was missing is there.
+    fn still_forgot(&self, cx: &App) -> Option<(Forgot, Option<i64>)> {
+        self.forgot.clone().filter(|(what, _)| match what {
+            Forgot::Subject => self.forgot_subject(cx),
+            Forgot::Attachment(_) => self.files.is_empty() && self.kept.is_empty(),
+        })
     }
 
     /// Which answer it is, for its switch: Reply, Reply all or Forward. None for one with
@@ -1399,6 +1434,7 @@ impl Nimbra {
             message: known.then(|| source.key()),
             kind,
             here,
+            template: self.answer_with.take(),
         });
         self.load_body(id, account, cx);
         true
@@ -1436,12 +1472,15 @@ impl Nimbra {
         let Some(source) = source else {
             return;
         };
+        self.answer_with = answer.template;
         match answer.here {
             Some(here) => self.reply_in_window(answer.kind, Some(source), here, cx),
             None => self.on_desk(None, cx, |this, cx| {
                 this.open_compose_from(answer.kind, Some(source), cx)
             }),
         }
+        // It may not have opened (a dialog is up): not for the next message, then.
+        self.answer_with = None;
     }
 
     /// Opens the composer to reply to, reply to all on, or forward one message. A message
@@ -1480,7 +1519,11 @@ impl Nimbra {
                 ComposeKind::Reply | ComposeKind::ReplyAll | ComposeKind::Forward
             ) && source.as_ref().is_some_and(answering)
             {
-                self.switch_answer(kind, cx);
+                // A template goes into the answer as it is, to whom it goes.
+                if self.answer_with.is_none() {
+                    self.switch_answer(kind, cx);
+                }
+                self.start_with_template(cx);
                 return;
             }
             self.replace_compose(cx);
@@ -1534,6 +1577,9 @@ impl Nimbra {
             format: [false; 8],
             forgot: None,
             attach_checked: false,
+            subject_checked: false,
+            ask_unfilled: None,
+            sent_unfilled: Vec::new(),
             reply_note: None,
             reply_warned: false,
             focus_body: false,
@@ -1690,6 +1736,7 @@ impl Nimbra {
         // Shown in the window it is written in (`desk.rs`), floating there.
         self.compose_host = self.desk_at;
         self.compose_detached = false;
+        self.start_with_template(cx);
         self.dock_opened();
         // Settings › Composing: in a window of its own from the start.
         if self.settings.compose_in_window {
@@ -2111,6 +2158,10 @@ impl Nimbra {
                         composer.suggest = None;
                     }
                     self.composer_changed(cx);
+                }
+                // The page has the message: an assistant's changes can be marked in it.
+                if !edited {
+                    self.on_serial(session, cx, |this, cx| this.start_suggestion(cx));
                 }
             }
             EditorEvent::Format { session, state } => {
@@ -3451,8 +3502,56 @@ impl Nimbra {
         });
     }
 
+    /// The conversation `id` of `account`, in any list here that has it.
+    fn listed_thread(&self, account: &str, id: &str) -> Option<&Mail> {
+        self.mails
+            .iter()
+            .chain(self.cache.values().flatten())
+            .find(|m| m.id.as_deref() == Some(id) && self.account_of(m) == account)
+    }
+
+    /// The draft `draft` of the row `id` in Drafts is gone, deleted or sent: the row is
+    /// hidden until a listing no longer has it. One whose conversation has another draft,
+    /// saved elsewhere since it was listed here, is that one's: shown again.
+    pub(super) fn draft_row_gone(
+        &mut self,
+        account: &str,
+        id: &str,
+        draft: String,
+        cx: &mut Context<Self>,
+    ) {
+        let key = (id.to_string(), account.to_string());
+        let Some(deleted) = self.hidden_drafts.get_mut(&key) else {
+            return;
+        };
+        *deleted = true;
+        let Some(client) = self.client_for(Some(account)) else {
+            return;
+        };
+        cx.spawn(async move |this, cx| {
+            let thread = key.0.clone();
+            let left = cx
+                .background_executor()
+                .spawn(async move { client.draft_for_thread(mail::thread_of_row(&thread)) })
+                .await;
+            if !left.is_ok_and(|left| left.id != draft) {
+                return;
+            }
+            this.update(cx, |this, cx| {
+                // Even when a listing came first, and the row is waited for no longer: it
+                // was left out of that one, and would be of the next.
+                let (id, account) = key;
+                this.show_draft_row(Some(account.clone()), &id, true, cx);
+                this.drafts_changed(&account, cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     /// Hides (or shows again) a discarded draft's row in Drafts while its delete waits out
-    /// the undo delay; the listing after the delete has it gone for good.
+    /// the undo delay; the listing after the delete has it gone for good. A row stands for
+    /// its whole conversation: with another draft in it, it stays, and is still counted.
     pub(super) fn show_draft_row(
         &mut self,
         account: Option<String>,
@@ -3463,6 +3562,10 @@ impl Nimbra {
         let shown = self.account_id.clone();
         let account = account.unwrap_or_else(|| shown.clone());
         let key = (id.to_string(), account.clone());
+        let another = |m: &Mail| crate::tally::drafts_in(&m.message_labels, m.listed_in) > 1;
+        if !show && self.listed_thread(&account, id).is_some_and(another) {
+            return;
+        }
         // Out of Drafts, or back: its count moves with it, and every list of Drafts kept
         // for a return (the account's, every account's) leaves it out until it is undone.
         let moved = if show {
@@ -4178,6 +4281,7 @@ impl Nimbra {
                 .added
                 .retain(|a| chips.iter().flatten().any(|c| c.eq_ignore_ascii_case(a)));
         }
+        composer.variables_changed(cx);
         composer.edits += 1;
         composer.saved = false;
         let (serial, edits) = (composer.serial, composer.edits);
@@ -4757,6 +4861,8 @@ impl Nimbra {
         self.parked_due.remove(&serial);
         // Open again, it is not shown in its conversation as sent or kept.
         self.drop_on_its_way(serial, cx);
+        // Taken back, perhaps to fill in what Send anyway let through: Send asks again.
+        self.parked[pos].1.sent_unfilled.clear();
         // Back in the message window it was discarded in, while that is still open.
         if let Some(home) = self.parked[pos].1.discarded_in.take()
             && self.desk_at != Some(home)
@@ -5561,6 +5667,7 @@ impl Nimbra {
                     });
                     let working = self.writes.begin();
                     cx.spawn(async move |this, cx| {
+                        let gone = id.clone();
                         let result = cx
                             .background_executor()
                             .spawn(async move {
@@ -5594,17 +5701,12 @@ impl Nimbra {
                                 }
                                 Ok(()) => {
                                     // Gone from Gmail: hidden until a listing agrees.
-                                    if let Some(id) = &listed {
-                                        let account = account
-                                            .clone()
-                                            .unwrap_or_else(|| this.account_id.clone());
-                                        if let Some(deleted) =
-                                            this.hidden_drafts.get_mut(&(id.clone(), account))
-                                        {
-                                            *deleted = true;
-                                        }
-                                    }
-                                    if let Some(id) = &listed {
+                                    if let Some(id) = &listed
+                                        && this
+                                            .hidden_drafts
+                                            .contains_key(&(id.clone(), whose.clone()))
+                                    {
+                                        this.draft_row_gone(&whose, id, gone, cx);
                                         for list in this.cache.values_mut() {
                                             list.retain(|m| m.id.as_deref() != Some(id.as_str()));
                                         }
@@ -6724,6 +6826,7 @@ impl Nimbra {
     ) {
         let working = self.writes.begin();
         cx.spawn(async move |this, cx| {
+            let gone = id.clone();
             let result = cx
                 .background_executor()
                 .spawn(async move {
@@ -6747,9 +6850,8 @@ impl Nimbra {
                         }
                     }
                     _ => {
-                        if let Some(deleted) = key.and_then(|key| this.hidden_drafts.get_mut(&key))
-                        {
-                            *deleted = true;
+                        if let Some((row, account)) = key {
+                            this.draft_row_gone(&account, &row, gone, cx);
                         }
                     }
                 }
@@ -8930,28 +9032,64 @@ impl Nimbra {
                     )
                 },
             )
-            // Send found an attachment mentioned and none attached: attach, or send anyway.
+            // Send found variables still to fill in: go back, or send anyway.
+            .when_some(self.unfilled_reminder(t, cx), |d, (said, buttons)| {
+                d.child(
+                    div()
+                        .flex()
+                        .justify_center()
+                        .border_t_1()
+                        .border_color(t.border)
+                        .child(
+                            column(div())
+                                .id("compose-unfilled")
+                                .role(gpui::Role::Alert)
+                                .aria_live(gpui::Live::Assertive)
+                                .aria_label(said.clone())
+                                .px(dp(icons))
+                                .pt(dp(12.))
+                                .child(crate::ui::warning_callout(t, &said, Some(buttons))),
+                        ),
+                )
+            })
+            // Send found something missing: put it in, or send anyway.
             .when_some(
-                composer
-                    .forgot
-                    .clone()
-                    .filter(|_| composer.files.is_empty() && composer.kept.is_empty()),
-                |d, (word, at)| {
-                    let said = t!("compose-forgot-attachment", word = word.as_str());
+                composer.still_forgot(cx),
+                |d, (what, at)| {
+                    let (said, id, fix) = match &what {
+                        Forgot::Subject => (
+                            t!("compose-forgot-subject"),
+                            "forgot-subject",
+                            t!("compose-add-subject"),
+                        ),
+                        Forgot::Attachment(word) => (
+                            t!("compose-forgot-attachment", word = word.as_str()),
+                            "forgot-attach",
+                            t!("compose-attach-files"),
+                        ),
+                    };
+                    let of_subject = what == Forgot::Subject;
                     let buttons = div()
                         .flex()
                         .gap(dp(8.))
                         .pt(dp(10.))
                         .child(
-                            button(t, ButtonKind::Secondary, &t!("compose-attach-files"), None)
-                                .id("forgot-attach")
-                                .a11y_button(t!("compose-attach-files"))
+                            button(t, ButtonKind::Secondary, &fix, None)
+                                .id(id)
+                                .a11y_button(fix)
                                 .press_soft()
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    if let Some(composer) = &mut this.compose {
-                                        composer.forgot = None;
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    let Some(composer) = &mut this.compose else {
+                                        return;
+                                    };
+                                    composer.forgot = None;
+                                    if of_subject {
+                                        let subject = composer.subject.read(cx).focus_handle(cx);
+                                        this.pending_focus = Some(subject);
+                                        cx.notify();
+                                    } else {
+                                        this.pick_files(cx);
                                     }
-                                    this.pick_files(cx);
                                 })),
                         )
                         .child(
@@ -8962,7 +9100,11 @@ impl Nimbra {
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     if let Some(composer) = &mut this.compose {
                                         composer.forgot = None;
-                                        composer.attach_checked = true;
+                                        if of_subject {
+                                            composer.subject_checked = true;
+                                        } else {
+                                            composer.attach_checked = true;
+                                        }
                                     }
                                     match at {
                                         Some(at) => this.schedule_send(at, cx),
@@ -9696,6 +9838,14 @@ fn edited_signature_with(shown: &str, kept: &str, copy: impl Fn(&str) -> Option<
     }
     // The signature's own pictures are shown as `data:` images too: the kept ones again.
     crate::signature::from_message(&html)
+}
+
+/// What a message about to go seems to miss (`Composer::forgot_something`).
+#[derive(Clone, PartialEq)]
+pub(super) enum Forgot {
+    Subject,
+    /// The word that mentions an attachment.
+    Attachment(String),
 }
 
 /// The first of the words that say a file comes with a message (the language's, then

@@ -45,6 +45,11 @@ impl Swiping {
     pub(super) fn swiped_by_mouse(&self) -> bool {
         self.press.is_some_and(|(press, _)| press.swiped())
     }
+
+    /// The mouse's press was not for the row under it: moving on does not swipe that row.
+    pub(super) fn forget_press(&mut self) {
+        self.press = None;
+    }
 }
 
 struct Slid {
@@ -241,7 +246,7 @@ fn buttons_for(
             },
             SwipeAction::Star => Button {
                 action,
-                icon: if mail.starred { "star-minus" } else { "star" },
+                icon: crate::flags::icon(if mail.starred { "star-minus" } else { "star" }),
                 label: if mail.starred {
                     t!("actions-swipe-button-unstar")
                 } else {

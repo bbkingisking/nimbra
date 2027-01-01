@@ -321,6 +321,7 @@ settings-inbox-default = Стандартный
 settings-inbox-starred-first = Сначала помеченные
 settings-reading-pane = Область чтения
 settings-pane-right = Справа от списка
+settings-pane-below = Под списком
 settings-pane-no-split = Без разделения
 settings-density = Плотность
 settings-density-default = Стандартная
@@ -343,6 +344,19 @@ settings-inbox-zero = Пустые входящие
 settings-inbox-zero-daylight = Солнце и луна
 settings-inbox-zero-classic = Классический
 settings-row-buttons = Кнопки у цепочки, не больше четырёх
+settings-worded-buttons = Подписи на кнопках панели инструментов
+settings-worded-buttons-detail = Где хватает места, вместе с кнопками «Ответить», «Ответить всем» и «Переслать».
+settings-column-titles = Заголовки столбцов
+settings-column-titles-detail = «Отправитель», «Тема» и «Получено» над списком.
+settings-checkboxes = Всегда показывать флажки выбора
+settings-checkboxes-detail = На месте фото отправителей, а не только под указателем.
+settings-mailbox-names = Названия ящиков
+settings-mailbox-names-detail = Как называются «Отправленные», «Готово», «Спам» и «Корзина». На сервере ничего не меняется.
+# The mark on an email to come back to: a star, or a flag as in Apple Mail and Outlook.
+settings-mark = Звёздочка или флажок
+settings-mark-detail = Как выглядит письмо, которое вы пометили, чтобы вернуться к нему. В других почтовых приложениях это одна и та же пометка.
+settings-mark-star = Звёздочка
+settings-mark-flag = Флажок
 settings-row-button-done = Отметить как готовое
 settings-row-button-snooze = Отложить
 settings-row-button-remind = Напомнить, если нет ответа
@@ -356,6 +370,26 @@ settings-conversations = Группировать письма в цепочки
 settings-conversations-detail = Ответы собраны в одной строке. Если выключено, список показывает каждое письмо отдельно.
 settings-group-by-sender = Группировать письма по отправителю
 settings-group-by-sender-detail = Цепочки с одним человеком или сервисом занимают одну строку.
+# Settings › Appearance: layouts to start from. { $preset } is one's name: Nimbra, Gmail,
+# Apple Mail or Outlook.
+settings-presets = Готовые макеты
+settings-presets-detail = Макет, с которого можно начать. Задаёт область чтения, список, панель инструментов и названия ящиков, а также цепочки, порядок писем и место, где открывается новое письмо. Потом каждый параметр можно изменить.
+settings-presets-changed =
+    { $n ->
+        [1] Один параметр изменён относительно { $preset }
+       *[other] Параметров изменено относительно { $preset }: { $n }
+    }
+# The dialog before a preset replaces settings changed by hand.
+settings-presets-title = Использовать макет { $preset }?
+settings-presets-confirm = Использовать { $preset }
+settings-presets-asks =
+    { $n ->
+        [1] Он заменит единственный изменённый вами параметр макета.
+        [one] Он заменит { $n } изменённый вами параметр макета.
+        [few] Он заменит { $n } изменённых вами параметра макета.
+        [many] Он заменит { $n } изменённых вами параметров макета.
+       *[other] Он заменит { $n } изменённого вами параметра макета.
+    }
 settings-deduplicate-mail = Объединять дубликаты писем
 settings-deduplicate-mail-detail = Если одно и то же письмо приходит в несколько ваших аккаунтов, во «Всех входящих» оно показано одной строкой, а уведомление приходит один раз. Действия с ним применяются ко всем копиям.
 settings-pictures = Фото профилей
@@ -428,6 +462,9 @@ settings-landing-bottom = Внизу
 settings-attachments = Показывать вложения
 settings-attachments-below = Под письмом
 settings-attachments-above = Над письмом
+settings-file-pictures = Показывать миниатюры вложений
+settings-file-pictures-detail = Изображения; загружаются при открытии письма с вложениями до 5 МБ в сумме. Никогда в Спаме.
+settings-file-pictures-detail-pdf = Изображения и PDF; загружаются при открытии письма с вложениями до 5 МБ в сумме. Никогда в Спаме.
 settings-original = Показывать исходное форматирование
 settings-original-detail = Нажмите ⇧V, чтобы переключить одно письмо.
 settings-images = Загружать внешние изображения
@@ -809,6 +846,9 @@ settings-account-edit = Изменить аккаунт
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Название
 settings-account-nickname-detail = Показывается на боковой панели вместо адреса. Никогда не отправляется.
+settings-account-picture = Изображение
+settings-account-site-icon = Использовать значок сайта
+settings-account-site-icon-detail = Берёт значок сайта { $site } как изображение этого аккаунта. Сайт видит ваш IP-адрес, но не адрес электронной почты.
 settings-account-color = Цвет
 settings-account-color-detail = Окрашивает выделение на боковой панели, пока показан этот аккаунт. Также отмечает его письма, когда в настройках оформления включены «Цвета аккаунтов».
 settings-account-avatar-color = Цвет аватара
@@ -944,6 +984,7 @@ settings-assistants-did-change-smart = { $name }: запрос на измене
 settings-assistants-did-delete-smart = { $name }: запрос на удаление смарт-ящика
 settings-assistants-did-settings = { $name }: просмотр ваших настроек
 settings-assistants-did-change-setting = { $name }: запрос на изменение настройки
+settings-assistants-did-change-settings = { $name }: запрос на изменение ваших настроек
 settings-assistants-no-activity = Пока ничего.
 settings-assistants-was-refused = Отказано
 settings-assistants-failed = Ошибка
@@ -1157,8 +1198,8 @@ settings-quick-actions-detail = Несколько шагов одной кла�
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Чтобы создать шаблон, напишите письмо и выберите «Сохранить как шаблон» в меню «Шаблоны». Чтобы обновить шаблон, сохраните новую версию под тем же названием.
-settings-templates-rename = Переименовать
+settings-templates-new = Новый шаблон
+settings-templates-edit = Изменить шаблон
 settings-templates-delete = Удалить шаблон
 settings-templates-deleted = «{ $name }» удалён
 settings-templates-undo = Отменить

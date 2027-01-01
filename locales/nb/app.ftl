@@ -46,6 +46,12 @@ app-view-archive = Arkiv
 app-view-important = Viktig
 app-view-spam = Søppelpost
 app-view-trash = Papirkurv
+# Settings › Appearance › Mailbox names: what Apple Mail (junk) and Outlook (the others) call
+# Spam, Sent and Trash. Use the words those apps have in your language.
+app-view-junk = Reklame
+app-view-junk-email = Søppelpost
+app-view-sent-items = Sendte elementer
+app-view-deleted-items = Slettede elementer
 app-view-search = Søk
 # A label whose name is not known yet.
 app-view-label = Etikett
@@ -133,6 +139,24 @@ app-assistant-setting-now = Nå
 app-assistant-setting-then = Endres til
 app-assistant-setting-on = På
 app-assistant-setting-off = Av
+app-assistant-suggest-title = La { $name } foreslå endringer i dette utkastet?
+app-assistant-suggest-body = { $name } vil foreslå endringer i «{ $subject }» i { $account }. Du godtar eller avviser dem i meldingen. Til du avslutter Nimbra, kan den lese det du skriver i dette utkastet, og foreslå på nytt.
+app-assistant-settings-title = { $n ->
+        [1] La { $name } endre en innstilling?
+       *[other] La { $name } endre { $n } innstillinger?
+    }
+app-assistant-settings-body = { $n ->
+        [1] { $name } vil endre denne innstillingen. Du kan endre den tilbake i Innstillinger.
+       *[other] { $name } vil endre disse innstillingene, alle samtidig. Du kan endre dem tilbake i Innstillinger.
+    }
+# A setting's value now, then the one an assistant would give it: "Off → On".
+app-assistant-settings-change = { $from } → { $to }
+# In place of a value: there is none, such as an action with no keys.
+app-assistant-settings-none = Ingen
+# A keyboard shortcut an assistant would change. $action is what it does ("Archive").
+app-assistant-settings-shortcut = Snarvei: { $action }
+app-assistant-settings-hide-sidebar = Skjul sidepanelet
+app-assistant-settings-hidden-mailboxes = Skjulte postbokser
 app-full-access-title = Én tillatelse til
 app-full-access-body = Permanent sletting krever full e-posttilgang fra Google, som Nimbra ikke ber om før det trengs. Google åpnes i nettleseren slik at du kan gi tillatelse; ingenting slettes før du gjør det.
 app-full-access-continue = Fortsett i nettleseren

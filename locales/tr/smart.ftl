@@ -29,6 +29,38 @@ smart-include-trash = Çöp Kutusu’ndaki iletileri dahil et
 smart-include-sent = Gönderilenler’deki iletileri dahil et
 smart-save = Kaydet
 
+## Settings › Smart mailboxes
+
+settings-tab-smart = Akıllı posta kutuları
+settings-smart-what = Koşullarına uyan iletileri, nerede olurlarsa olsunlar listeler. Hiçbir şey taşınmaz.
+settings-smart-none = Akıllı posta kutusu yok
+settings-smart-how = Oluşturmak için Yeni akıllı posta kutusu'nu seçin ya da kenar çubuğundaki + düğmesine basın.
+# The conditions of a smart mailbox under its name, when it has several: "From contains dana · Subject begins with [build]".
+settings-smart-any = Herhangi biri: { $conditions }
+settings-smart-all = Tümü: { $conditions }
+settings-smart-delete-detail = Listelediği iletiler oldukları yerde kalır.
+
+## Settings › Smart mailboxes: bringing over Apple Mail's
+
+smart-import = Apple Mail’den içe aktar
+smart-import-what = Bu Mac’teki Mail’de bulunan akıllı posta kutularınızı getirir.
+smart-import-choose = İçe aktar…
+# The button of the window a file is chosen in.
+smart-import-prompt = İçe aktar
+smart-imported = { $n ->
+    [one] Apple Mail’den bir akıllı posta kutusu içe aktarıldı.
+   *[other] Apple Mail’den { $n } akıllı posta kutusu içe aktarıldı.
+}
+smart-import-none = Apple Mail’de zaten burada olmayan bir akıllı posta kutusu yok.
+# After either of the above. $names: some mailboxes' names, one after the other.
+smart-import-left-out = Nimbra’da olmayan bir koşul nedeniyle dışarıda bırakıldı: { $names }.
+smart-import-unreadable = Bu dosya Apple Mail’in akıllı posta kutularını içermiyor. SyncedSmartMailboxes.plist dosyasını seçin.
+# While the window a file is chosen in is open.
+smart-import-which = ~/Library/Mail/V10/MailData içindeki SyncedSmartMailboxes.plist dosyasını seçin. Library klasörü gizlidir: ⇧⌘G tuşlarına basıp yolu yazın.
+# After what an import did, when it read iCloud's copy; the button next to it is smart-import-file.
+smart-import-copy = Bu, iCloud’un sakladığı kopyadır ve biraz geride kalmış olabilir. Bunun yerine Mail’in kendi dosyasını kullanmak için o dosyayı seçin.
+smart-import-file = Dosya seç…
+
 ## What a condition looks at
 
 smart-field-message = İletinin tümü

@@ -30,6 +30,7 @@ const SWIPES: &str = "swipes";
 const SIDEBAR: &str = "sidebar";
 const APP_ICON: &str = "app_icon";
 const LIST: &str = "list";
+const CONVERSATIONS: &str = "conversations";
 const SCROLLBARS: &str = "scrollbars";
 const TRAY: &str = "tray";
 const SAVING: &str = "saving";
@@ -95,13 +96,22 @@ impl Nimbra {
         &self,
         filters: &HashMap<String, Vec<Filter>>,
     ) -> anyhow::Result<Vec<u8>> {
-        let app = app_values(&AppPart {
+        let app = app_values(&self.app_part_now())?;
+        backup::export_with(&self.settings, app, |id| {
+            filters.get(id).cloned().unwrap_or_default()
+        })
+    }
+
+    /// The app's part of the settings, as they are.
+    fn app_part_now(&self) -> AppPart {
+        AppPart {
             shortcuts: Some(crate::shortcuts::current()),
             quick_actions: Some(crate::quick_actions::current()),
             swipes: Some(self.swipes),
             sidebar: Some(self.sidebar_prefs),
             icon: Some(crate::app_icon::current().to_string()),
             list: Some(self.look),
+            conversations: Some(self.settings.conversations),
             scrollbars: Some(crate::scrollbars::ScrollbarPrefs {
                 shown: crate::scrollbars::shown(),
             }),
@@ -115,10 +125,21 @@ impl Nimbra {
                 prefs: crate::display_prefs::current(),
                 interface_size: Some(crate::ui::interface_size(self.settings.interface_zoom)),
             }),
-        })?;
-        backup::export_with(&self.settings, app, |id| {
-            filters.get(id).cloned().unwrap_or_default()
-        })
+        }
+    }
+
+    /// The settings that are no one account's, as a backup's bytes: what the settings file
+    /// holds, and what it leaves out of them (`settings_file::LEFT_OUT`).
+    pub(in crate::app) fn preferences_file(&self) -> anyhow::Result<Vec<u8>> {
+        preferences_of(self.settings.clone(), self.app_part_now())
+    }
+
+    /// `preferences_file` as it would be with `backup` in place: what of it can't be read is
+    /// not there, or is as it was.
+    pub(in crate::app) fn preferences_file_with(&self, backup: &Backup) -> anyhow::Result<Vec<u8>> {
+        let mut settings = self.settings.clone();
+        backup.apply(&mut settings);
+        preferences_of(settings, app_part(&backup.app))
     }
 
     /// Puts a backup in place, and in effect at once.
@@ -127,7 +148,14 @@ impl Nimbra {
         let away = self.shown_away();
         let mut next = self.settings.clone();
         backup.apply(&mut next);
+        // The engine brings the size here to its own steps too, when the file has none.
+        if backup.preferences.interface_zoom.is_none() {
+            next.interface_zoom = self.settings.interface_zoom;
+        }
         // Those that do more than keep a value go through their own setters first.
+        if next.language != self.settings.language {
+            self.set_language(next.language.clone(), cx);
+        }
         self.set_theme(next.theme, cx);
         self.replace_colors(next.theme_colors, next.custom_colors.clone(), cx);
         self.set_interface_zoom(next.interface_zoom, cx);
@@ -147,7 +175,13 @@ impl Nimbra {
             })
             .map(|a| a.id.clone())
             .collect();
+        let hides = next.sidebar_auto_hide;
+        // Changed by the file: hidden or back at once, not from the next launch.
+        let slides = hides != self.settings.sidebar_auto_hide && hides == self.sidebar_open;
         self.settings = next;
+        if slides {
+            self.slide_sidebar(cx);
+        }
         self.save_settings(cx);
         // Each account's window, the backup's for those without one of their own.
         self.apply_keep_mail(cx);
@@ -190,6 +224,10 @@ impl Nimbra {
         }
         if let Some(look) = part.list {
             self.set_look(look, cx);
+        }
+        // Lists the mailbox again when it changes.
+        if let Some(on) = part.conversations {
+            self.set_conversations(on, cx);
         }
         if let Some(prefs) = part.scrollbars {
             crate::scrollbars::set_shown(prefs.shown);
@@ -303,10 +341,30 @@ impl SettingsWindow {
                         .size_0(),
                 )
             });
+        let file = self.setting_row(
+            t,
+            setting!(
+                General,
+                "settings-file",
+                "settings-file-title",
+                "settings-file-detail",
+                keywords = ["json", "preferences", "edit", "dotfiles", "configuration"]
+            ),
+            |id| {
+                button(t, ButtonKind::Secondary, &t!("settings-file-open"), None)
+                    .id(id)
+                    .a11y_button(t!("settings-file-open"))
+                    .stop(self.stops.get(id, cx), t)
+                    .press_soft()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.owner.update(cx, |n, cx| n.open_settings_file(cx));
+                    }))
+            },
+        );
         group(
             t,
             Some(&t!("settings-backup")),
-            vec![stacked_row(t, &title, &detail, buttons)],
+            vec![stacked_row(t, &title, &detail, buttons), file],
         )
     }
 
@@ -513,6 +571,9 @@ struct AppPart {
     icon: Option<String>,
     /// Settings › Appearance: the list's layout and Inbox zero (`list_look.rs`).
     list: Option<crate::list_look::ListLook>,
+    /// Settings › Appearance: messages grouped into conversations. The engine's part of a
+    /// backup doesn't have it.
+    conversations: Option<bool>,
     scrollbars: Option<crate::scrollbars::ScrollbarPrefs>,
     tray: Option<crate::tray::TrayPrefs>,
     /// Where attachments are saved (`SaveTo::here` once read).
@@ -542,6 +603,22 @@ struct DisplayPart {
     interface_size: Option<u16>,
 }
 
+/// What `preferences_file` holds of these settings.
+fn preferences_of(
+    mut settings: nimbra_core::settings::Settings,
+    app: AppPart,
+) -> anyhow::Result<Vec<u8>> {
+    settings.accounts.clear();
+    settings.spaces.clear();
+    settings.templates.clear();
+    let app = app_values(&AppPart {
+        notes: None,
+        color_rules: None,
+        ..app
+    })?;
+    backup::export_with(&settings, app, |_| Vec::new())
+}
+
 /// The app's part of a backup, as `backup_file` writes it: each part that is set.
 fn app_values(
     part: &AppPart,
@@ -556,6 +633,7 @@ fn app_values(
         (SIDEBAR, json(&part.sidebar)?),
         (APP_ICON, json(&part.icon)?),
         (LIST, json(&part.list)?),
+        (CONVERSATIONS, json(&part.conversations)?),
         (SCROLLBARS, json(&part.scrollbars)?),
         (TRAY, json(&part.tray)?),
         (SAVING, json(&part.saving)?),
@@ -593,6 +671,7 @@ fn app_part(app: &std::collections::BTreeMap<String, serde_json::Value>) -> AppP
         sidebar: read(app, SIDEBAR),
         icon: read(app, APP_ICON),
         list: read(app, LIST),
+        conversations: read(app, CONVERSATIONS),
         scrollbars: read(app, SCROLLBARS),
         tray: read(app, TRAY),
         saving: read(app, SAVING),
@@ -1052,6 +1131,7 @@ mod tests {
                 landing: crate::list_look::Landing::Middle,
                 ..Default::default()
             }),
+            conversations: Some(false),
             scrollbars: Some(crate::scrollbars::ScrollbarPrefs { shown: true }),
             tray: Some(crate::tray::TrayPrefs {
                 keep_in_tray: false,

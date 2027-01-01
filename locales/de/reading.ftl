@@ -8,8 +8,13 @@ reading-delete = Löschen
 reading-mark-done = Als erledigt markieren
 reading-snooze = Zurückstellen
 reading-star = Mit Stern markieren
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Gelesen
+reading-word-unread = Ungelesen
+reading-word-move = Verschieben
 reading-remove-star = Stern entfernen
 reading-add-label = Label hinzufügen
+reading-add-tag = Schlagwort hinzufügen
 reading-move-to = Verschieben nach
 reading-move-to-trash = In den Papierkorb
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Entwurf bearbeiten
 reading-edit-draft-tip = Diesen Entwurf im Editor öffnen
 reading-previous-thread = Vorherige Konversation
 reading-next-thread = Nächste Konversation
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = In dieser Konversation suchen
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } von { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } von { $total }+
+reading-find-none = Keine Treffer
+reading-find-previous = Vorheriger Treffer
+reading-find-next = Nächster Treffer
+reading-find-close = Schließen
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Treffer in eingeklapptem Text zeigen
 
 ## A message's header
 
@@ -102,6 +120,7 @@ reading-saved-to-downloads = „{ $folder }“ gibt es nicht, daher wurde er in 
 ## The thread
 
 reading-remove-label = Label entfernen
+reading-remove-tag = Schlagwort entfernen
 reading-in-trash-own-server = Im Papierkorb. Dein Mailserver löscht es eventuell nach einiger Zeit.
 reading-in-trash-gmail = Im Papierkorb. Gmail löscht es nach 30 Tagen endgültig.
 reading-restore = Wiederherstellen

@@ -305,6 +305,7 @@ settings-inbox-default = Oletus
 settings-inbox-starred-first = Tähdelliset ensin
 settings-reading-pane = Lukuruutu
 settings-pane-right = Listan oikealla
+settings-pane-below = Listan alla
 settings-pane-no-split = Ei jakoa
 settings-density = Tiheys
 settings-density-default = Oletus
@@ -327,6 +328,19 @@ settings-inbox-zero = Inbox Zero
 settings-inbox-zero-daylight = Aurinko ja kuu
 settings-inbox-zero-classic = Klassinen
 settings-row-buttons = Keskustelun painikkeet, enintään neljä
+settings-worded-buttons = Tekstit työkalurivin painikkeissa
+settings-worded-buttons-detail = Kun tilaa on, mukana myös Vastaa, Vastaa kaikille ja Välitä.
+settings-column-titles = Sarakeotsikot
+settings-column-titles-detail = Lähettäjä, Aihe ja Vastaanotettu luettelon yläpuolella.
+settings-checkboxes = Näytä valintaruudut aina
+settings-checkboxes-detail = Lähettäjien kuvien paikalla, ei vain osoittimen alla.
+settings-mailbox-names = Postilaatikoiden nimet
+settings-mailbox-names-detail = Millä nimillä Lähetetyt, Valmiit, Roskaposti ja Roskakori näkyvät. Palvelimella mikään ei muutu.
+# The mark on an email to come back to: a star, or a flag as in Apple Mail and Outlook.
+settings-mark = Tähti vai lippu
+settings-mark-detail = Miltä näyttää viesti, jonka merkitset palataksesi siihen. Muissa sähköpostisovelluksissa ne ovat sama merkintä.
+settings-mark-star = Tähti
+settings-mark-flag = Lippu
 settings-row-button-done = Merkitse valmiiksi
 settings-row-button-snooze = Torkuta
 settings-row-button-remind = Muistuta, jos vastausta ei tule
@@ -340,6 +354,23 @@ settings-conversations = Ryhmittele viestit keskusteluiksi
 settings-conversations-detail = Vastaukset ovat yhdessä samalla rivillä. Pois päältä lista näyttää jokaisen viestin erikseen.
 settings-group-by-sender = Ryhmittele viestit lähettäjän mukaan
 settings-group-by-sender-detail = Yhden henkilön tai palvelun kanssa käydyt keskustelut ovat samalla rivillä.
+# Settings › Appearance: layouts to start from. { $preset } is one's name: Nimbra, Gmail,
+# Apple Mail or Outlook.
+settings-presets = Valmiit asettelut
+settings-presets-detail = Asettelu, josta aloittaa. Se määrittää lukuruudun, luettelon, työkalurivin ja postilaatikoiden nimet sekä keskustelut, viestien järjestyksen ja sen, missä uusi viesti avautuu. Voit muuttaa kutakin jälkeenpäin.
+settings-presets-changed =
+    { $n ->
+        [one] Yksi asetus poikkeaa asettelusta { $preset }
+       *[other] { $n } asetusta poikkeaa asettelusta { $preset }
+    }
+# The dialog before a preset replaces settings changed by hand.
+settings-presets-title = Käytetäänkö asettelua { $preset }?
+settings-presets-confirm = Käytä: { $preset }
+settings-presets-asks =
+    { $n ->
+        [one] Se korvaa yhden muuttamasi asetteluasetuksen.
+       *[other] Se korvaa { $n } muuttamaasi asetteluasetusta.
+    }
 settings-deduplicate-mail = Yhdistä kaksoiskappaleet
 settings-deduplicate-mail-detail = Kun sama sähköposti saapuu usealle tilillesi, se näkyy Kaikissa saapuneissa yhtenä rivinä, ja saat siitä vain yhden ilmoituksen. Se, mitä teet sille, koskee kaikkia kopioita.
 settings-pictures = Profiilikuvat
@@ -410,6 +441,9 @@ settings-landing-bottom = Alhaalla
 settings-attachments = Näytä liitteet
 settings-attachments-below = Viestin alla
 settings-attachments-above = Viestin yllä
+settings-file-pictures = Näytä liitteiden pikkukuvat
+settings-file-pictures-detail = Kuvat, jotka ladataan, kun avaat viestin, jossa on enintään 5 Mt liitteitä. Ei koskaan Roskapostissa.
+settings-file-pictures-detail-pdf = Kuvat ja PDF-tiedostot, jotka ladataan, kun avaat viestin, jossa on enintään 5 Mt liitteitä. Ei koskaan Roskapostissa.
 settings-original = Näytä alkuperäinen muotoilu
 settings-original-detail = Vaihda yksittäisen viestin näkymää painamalla ⇧V.
 settings-images = Lataa etäkuvat
@@ -772,6 +806,9 @@ settings-account-edit = Muokkaa tiliä
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Nimi
 settings-account-nickname-detail = Näkyy sivupalkissa osoitteen sijaan. Ei lähde koskaan viestien mukana.
+settings-account-picture = Kuva
+settings-account-site-icon = Käytä sivuston kuvaketta
+settings-account-site-icon-detail = Ottaa sivuston { $site } kuvakkeen tämän tilin kuvaksi. Sivusto näkee IP-osoitteesi, ei koskaan sähköpostiosoitettasi.
 settings-account-color = Väri
 settings-account-color-detail = Värittää sivupalkin valinnan, kun tämä tili on näkyvissä. Merkitsee myös tilin viestit, kun Tilien värit on käytössä Ulkoasu-asetuksissa.
 settings-account-avatar-color = Avatarin väri
@@ -907,6 +944,7 @@ settings-assistants-did-change-smart = { $name } pyysi muuttamaan älykästä po
 settings-assistants-did-delete-smart = { $name } pyysi poistamaan älykkään postilaatikon
 settings-assistants-did-settings = { $name } katsoi asetuksiasi
 settings-assistants-did-change-setting = { $name } pyysi muuttamaan asetusta
+settings-assistants-did-change-settings = { $name } pyysi muuttamaan asetuksiasi
 settings-assistants-no-activity = Ei vielä mitään.
 settings-assistants-was-refused = Estetty
 settings-assistants-failed = Epäonnistui
@@ -1112,8 +1150,8 @@ settings-quick-actions-detail = Useita vaiheita yhdellä näppäimellä, kuten m
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Luo mallipohja kirjoittamalla viesti ja valitsemalla Mallipohjat-valikosta Tallenna mallipohjaksi. Päivitä mallipohja tallentamalla uusi versio samalla nimellä.
-settings-templates-rename = Nimeä uudelleen
+settings-templates-new = Uusi mallipohja
+settings-templates-edit = Muokkaa mallipohjaa
 settings-templates-delete = Poista mallipohja
 settings-templates-deleted = ”{ $name }” poistettu
 settings-templates-undo = Kumoa

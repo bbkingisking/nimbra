@@ -221,7 +221,7 @@ impl std::error::Error for NotWhatItSays {}
 /// Whether a file's first bytes are what its extension says (`viewable`'s types). Some
 /// Linux desktops pick the app from the contents, not the name, so a file sent as a PDF
 /// that is something else would reach that something else's app: it is not opened.
-fn is_what_it_says(name: &str, bytes: &[u8]) -> bool {
+pub(super) fn is_what_it_says(name: &str, bytes: &[u8]) -> bool {
     let ext = name
         .rsplit_once('.')
         .map(|(_, ext)| ext.to_ascii_lowercase())
@@ -940,6 +940,9 @@ const BUTTONS_GAP: f32 = 2.;
 /// each) and the one between the buttons.
 const CARD_FIXED: f32 = 2. + 8. + 6. + 3. * 30. + 2. * 10. + BUTTONS_GAP;
 
+/// The side of the file's tile, its icon on it.
+const TILE: f32 = 30.;
+
 /// The room between a message's attachment cards, across and down.
 const FILES_GAP: f32 = 10.;
 /// The padding at the sides of "+N more", after the attachments over a message's text.
@@ -962,10 +965,21 @@ fn kind_and_size(att: &mail::Attachment) -> (String, String) {
     (kind, file_size(att.size))
 }
 
+/// `CARD_FIXED`, with the file's picture in its tile's place or not.
+fn card_fixed(pictured: bool) -> f32 {
+    CARD_FIXED
+        + if pictured {
+            super::file_pictures::SIDE - TILE
+        } else {
+            0.
+        }
+}
+
 /// How wide an attachment's card is drawn in a row `width` wide: its fixed parts and the
 /// wider of its cut name and its kind and size, at most the card's widest.
-fn card_width(att: &mail::Attachment, width: f32, cx: &App) -> f32 {
-    let room = width.min(CARD_MAX) - CARD_FIXED;
+fn card_width(att: &mail::Attachment, pictured: bool, width: f32, cx: &App) -> f32 {
+    let fixed = card_fixed(pictured);
+    let room = width.min(CARD_MAX) - fixed;
     let (kind, size) = kind_and_size(att);
     let name = text_width_in(
         &fit_name(&att.name, room, cx),
@@ -982,7 +996,7 @@ fn card_width(att: &mail::Attachment, width: f32, cx: &App) -> f32 {
         cx,
     );
     // A point to spare, so rounding never moves a card to another line.
-    (CARD_FIXED + name.max(about)).min(width.min(CARD_MAX)) + 1.
+    (fixed + name.max(about)).min(width.min(CARD_MAX)) + 1.
 }
 
 /// The outline and tint of the file chosen in Files, over its card's border and under what
@@ -1407,7 +1421,7 @@ impl Nimbra {
             || self.new_label.is_some()
             || self.space_sheet_here()
             || self.rule_sheet_here()
-            || self.smart_sheet.is_some()
+            || self.smart_sheet_here()
             || self.space_menu.is_some()
             || self.home_menu.is_some()
             || self.news.is_some()
@@ -2468,6 +2482,19 @@ impl Nimbra {
             ))
     }
 
+    /// Has an email mark what the find bar looks for (`Slot::find`), and brings the one the
+    /// reader is taken to into view when it is in it.
+    fn sought_in(&self, slot: &crate::mail_views::Slot, key: &str) -> Option<Div> {
+        let finding = self.finding.borrow().clone();
+        let Some(finding) = finding else {
+            slot.find("", None);
+            return None;
+        };
+        let nth = finding.in_page(key);
+        slot.find(&finding.words, nth);
+        finding.mark(super::find_bar::Spot::Down(slot.find_at(nth?)?))
+    }
+
     /// The reader's scroll is one for every conversation: when another is shown, it goes
     /// back to the top. Most of the time the new one's first, short drawing (loading, its
     /// emails not yet measured) brought it there anyway, but one already loaded (the next
@@ -2478,6 +2505,8 @@ impl Nimbra {
         if open != self.reader_scrolled_for {
             self.reader_scroll.set_offset(gpui::point(px(0.), px(0.)));
             self.reader_scrolled_for = open;
+            // What was looked for was in the one before.
+            self.find = None;
         }
     }
 
@@ -2752,6 +2781,24 @@ impl Nimbra {
             let highlights = lit.into_iter().fold(highlights, |lit, range| {
                 super::selection::with_selection(lit, Some(range), t.amber.opacity(0.4))
             });
+            // What the find bar found, and the one it takes the reader to.
+            let finding = self.finding.borrow().clone();
+            let at = finding.as_ref().and_then(|f| f.in_block(id));
+            let highlights = match &finding {
+                Some(f) => {
+                    let found = f.marked_in(id, &block.text);
+                    super::selection::with_found(highlights, &found, |range, mut style| {
+                        let here = at.as_ref() == Some(range);
+                        style.background_color = Some(t.amber.opacity(if here { 1. } else { 0.4 }));
+                        // On the solid amber, ink that reads on it in either theme.
+                        if here {
+                            style.color = Some(c(0x111111, 1.));
+                        }
+                        style
+                    })
+                }
+                None => highlights,
+            };
             // The selection (see `selection.rs`), over the spans.
             let selected = self
                 .selection_in(&selectable.place)
@@ -2760,6 +2807,10 @@ impl Nimbra {
                 super::selection::with_selection(highlights, selected, t.violet.opacity(0.3));
             let styled = StyledText::new(words.clone()).with_highlights(highlights);
             let layout = styled.layout().clone();
+            // After the text, which has to be laid out first.
+            let found_here = finding
+                .zip(at)
+                .and_then(|(f, at)| f.mark(super::find_bar::Spot::Text(layout.clone(), at.start)));
             let links: Vec<(std::ops::Range<usize>, String)> = block
                 .spans
                 .iter()
@@ -2789,7 +2840,7 @@ impl Nimbra {
                         .aria_label(words.clone()),
                     None => block.role(gpui::Role::Label).aria_value(said.clone()),
                 };
-                return block.child(styled).into_any_element();
+                return block.child(styled).children(found_here).into_any_element();
             }
             // Links open in the system browser; only http, https and mailto get this far.
             let (ranges, urls): (Vec<_>, Vec<_>) = links.iter().cloned().unzip();
@@ -2878,6 +2929,7 @@ impl Nimbra {
                 }))
                 .child(inner)
                 .children(link_stops)
+                .children(found_here)
                 .into_any_element()
         };
 
@@ -3254,7 +3306,7 @@ impl Nimbra {
             }
             None => (
                 "done",
-                t!("reading-done"),
+                self.done_said(),
                 t!("reading-mark-done"),
                 crate::shortcuts::label("mark-done"),
             ),
@@ -3325,14 +3377,46 @@ impl Nimbra {
         })
     }
 
+    /// Reply, Reply all and Forward on the reading toolbar, after a line: the open
+    /// conversation's latest message, as their keys do (`ToolbarWords`).
+    fn answers(&self, d: Div, t: &Theme, cx: &mut Context<Self>) -> Div {
+        d.child(toolbar_rule(t, 9., 9.))
+            .children(ANSWERS.into_iter().map(|(name, shortcut, kind)| {
+                let word = answer_word(kind);
+                action_button(t, name, &word, true)
+                    .id(SharedString::from(format!("toolbar-{name}")))
+                    .accessibility_id(SharedString::from(format!("reader-{name}")))
+                    .press(t)
+                    .role(gpui::Role::Button)
+                    .labelled_tip(t.dark, word, crate::shortcuts::label(shortcut))
+                    .on_click(cx.listener(move |this, _, _, cx| this.open_compose(kind, cx)))
+            }))
+    }
+
+    /// Which of the reading toolbar's buttons have their words in a pane `pane_w` wide.
+    pub(super) fn toolbar_words(&self, pane_w: f32, cx: &App) -> ToolbarWords {
+        let drafts = self.in_drafts();
+        let first = worded_toolbar(drafts, &self.done_word(), cx)
+            + if self.quick_button() { 32. } else { 0. }
+            + if self.asks() { 32. } else { 0. };
+        let wanted = self.look.worded_buttons && !drafts && !self.in_scheduled();
+        let answers = first + worded_answers(cx);
+        ToolbarWords {
+            first: pane_w >= first,
+            answers: wanted && pane_w >= answers,
+            last: wanted && pane_w >= answers + worded_last(!self.targets_in_folders(), cx),
+        }
+    }
+
     /// Mark as read or unread, Star (lit when `starred`), Label, Move to, quick actions (once there is one)
     /// and More: the reading toolbar's icons on its right, for the open thread or the picked ones. No
-    /// Label where they are in folders.
+    /// Label where they are in folders. The first four with their words when `worded`.
     pub(super) fn last_actions(
         &self,
         d: Div,
         t: &Theme,
         starred: bool,
+        worded: bool,
         cx: &mut Context<Self>,
     ) -> Div {
         // Mark as unread for what is read (an open conversation, nearly always), else Mark as
@@ -3342,10 +3426,25 @@ impl Nimbra {
         } else {
             self.mails.get(self.selected).is_some_and(|m| m.unread)
         };
-        let (read_icon, read_key) = if unread {
-            ("mail-open", "actions-menu-mark-read")
+        let (read_icon, read_key, read_word) = if unread {
+            (
+                "mail-open",
+                "actions-menu-mark-read",
+                t!("reading-word-read"),
+            )
         } else {
-            ("mail-dot", "actions-menu-mark-unread")
+            (
+                "mail-dot",
+                "actions-menu-mark-unread",
+                t!("reading-word-unread"),
+            )
+        };
+        let button = |name: &str, word: SharedString| {
+            if worded {
+                action_button(t, name, &word, true)
+            } else {
+                icon_button(t, name)
+            }
         };
         let star = if starred {
             "reading-remove-star"
@@ -3354,7 +3453,7 @@ impl Nimbra {
         };
         d.when(!self.in_scheduled() && !self.in_drafts(), |d| {
             d.child(
-                icon_button(t, read_icon)
+                button(read_icon, read_word)
                     .id("toggle-read")
                     .accessibility_id("reader-toggle-read")
                     .press(t)
@@ -3368,22 +3467,25 @@ impl Nimbra {
             )
         })
         .child(
-            icon_button(t, if starred { "star-fill" } else { "star" })
-                .id("star")
-                .accessibility_id("reader-star")
-                .press(t)
-                .role(gpui::Role::Button)
-                .labelled_tip(
-                    t.dark,
-                    crate::i18n::lookup(star, None),
-                    crate::shortcuts::label("toggle-star"),
-                )
-                .when(starred, |d| d.bg(t.selected))
-                .on_click(cx.listener(|this, _, _, cx| this.toggle_star(cx))),
+            button(
+                crate::flags::icon(if starred { "star-fill" } else { "star" }),
+                t!("reading-star"),
+            )
+            .id("star")
+            .accessibility_id("reader-star")
+            .press(t)
+            .role(gpui::Role::Button)
+            .labelled_tip(
+                t.dark,
+                crate::i18n::lookup(star, None),
+                crate::shortcuts::label("toggle-star"),
+            )
+            .when(starred, |d| d.bg(t.selected))
+            .on_click(cx.listener(|this, _, _, cx| this.toggle_star(cx))),
         )
         .when(!self.targets_in_folders(), |d| {
             d.child(
-                icon_button(t, "tag")
+                button("tag", t!("list-label"))
                     .id("label")
                     .accessibility_id("reader-label")
                     .aria_expanded(self.menu == Some(Menu::Labels))
@@ -3393,7 +3495,7 @@ impl Nimbra {
                     .role(gpui::Role::Button)
                     .labelled_tip(
                         t.dark,
-                        t!("reading-add-label"),
+                        menus::add_label_words(self.targets_keep_tags()),
                         crate::shortcuts::label("label"),
                     )
                     .when(self.menu == Some(Menu::Labels), |d| d.bg(t.selected))
@@ -3403,7 +3505,7 @@ impl Nimbra {
             )
         })
         .child(
-            icon_button(t, "folder-input")
+            button("folder-input", t!("reading-word-move"))
                 .id("move-to")
                 .accessibility_id("reader-move-to")
                 .aria_expanded(self.menu == Some(Menu::MoveTo))
@@ -3468,10 +3570,8 @@ impl Nimbra {
         // drops them); replying is each message's own (its header's buttons, R, A and F). A narrow
         // pane also drops the previous and next arrows (the list, J and K do that too). Show
         // original is in More actions (and V).
-        let narrow = pane_w
-            < worded_toolbar(self.in_drafts(), &self.done_word(), cx)
-                + if self.quick_button() { 32. } else { 0. }
-                + if self.asks() { 32. } else { 0. };
+        let words = self.toolbar_words(pane_w, cx);
+        let narrow = !words.first;
         // Edit draft leaves no room for Ask in the narrowest pane; its keys still open it.
         let ask_fits = self.mailbox.base() != View::Drafts || pane_w >= list::READER_MIN + 32.;
         let stops = self.stops();
@@ -3501,7 +3601,8 @@ impl Nimbra {
             place: super::selection::Place::Main(self.thread_key(m)),
             layouts: self.reader_layouts.clone(),
         };
-        let conversation = Conversation {
+        let mut conversation = Conversation {
+            finding: None,
             stops: &self.reader_stops,
             mail: m,
             emails: original.then_some((&self.mail_views, thread.as_str())),
@@ -3514,6 +3615,8 @@ impl Nimbra {
             to_latest: (&self.reader_scroll, &self.reader_to_latest),
             written: self.draft_written(m),
         };
+        let find = self.find.as_ref().map(|(bar, _)| bar);
+        conversation.finding = find.and_then(|bar| self.find_in(bar, &conversation, cx));
         // A reply to an earlier message is written under it, in the conversation, its
         // rows as far in as the messages' text (`reply_place`).
         let reply = self.reply_place(m).map(|place| {
@@ -3588,6 +3691,10 @@ impl Nimbra {
             // Toolbar
             .child(
                 toolbar(t)
+                    // Under the list, whose bar is the one the window's buttons are on.
+                    .when(self.below() && self.list_open, |d| {
+                        d.pr(dp(LIST_RIGHT - 7.))
+                    })
                     .child({
                         // No split: back to the list it replaced (Esc). `what` is a
                         // message key.
@@ -3641,8 +3748,9 @@ impl Nimbra {
                         })
                         .child(toolbar_rule(t, 7., if narrow { 7. } else { 9. }))
                         .map(|d| self.first_actions(d, t, narrow, cx))
+                        .when(words.answers, |d| self.answers(d, t, cx))
                         .child(div().flex_1())
-                        .map(|d| self.last_actions(d, t, m.starred, cx))
+                        .map(|d| self.last_actions(d, t, m.starred, words.last, cx))
                         // The previous and next thread (also J and K, and the list).
                         .when(!narrow, |d| {
                             d.child(toolbar_rule(t, 7., 7.))
@@ -3686,6 +3794,7 @@ impl Nimbra {
             )
             // While the message loads, the line the list has while mail is checked.
             .child(self.reader_line.view(t, "reader-loading"))
+            .children(find.map(|bar| super::find_bar::FindBar::view(bar, t, cx)))
             // Conversation (native reader)
             .when(loading, |d| d.child(self.loading_pane(t, m, cx.entity())))
             .when(!loading, |d| {
@@ -3778,8 +3887,10 @@ impl Nimbra {
         conv.stops
             .begin(&format!("{account}\n{id}"), conv.to_latest.0);
         let before = self.stops_now.replace(Some(conv.stops.clone()));
+        let finding = self.finding.replace(conv.finding.clone());
         let drawn = self.conversation_drawn(t, conv, under, over, reply, cx);
         *self.stops_now.borrow_mut() = before;
+        *self.finding.borrow_mut() = finding;
         drawn
     }
 
@@ -4026,7 +4137,7 @@ impl Nimbra {
                                         self.message_files(
                                             t,
                                             m,
-                                            &e.header.attachments,
+                                            &e.header,
                                             (k + 1) * 100,
                                             content_width,
                                             original && e.html.is_some(),
@@ -4090,7 +4201,7 @@ impl Nimbra {
                                 self.message_files(
                                     t,
                                     m,
-                                    &m.header.attachments,
+                                    &m.header,
                                     0,
                                     content_width,
                                     original && m.html.is_some(),
@@ -4213,7 +4324,7 @@ impl Nimbra {
                     self.message_files(
                         t,
                         m,
-                        &m.header.attachments,
+                        &m.header,
                         0,
                         content_width,
                         original && m.html.is_some(),
@@ -5757,21 +5868,20 @@ impl Nimbra {
     }
 
     /// A message's attachments, each with Quick Look and Save, in a row `width` wide (each
-    /// name is cut to fit its card): the first `shown` of them.
+    /// name is cut to fit its card): the first `shown` of them. `pictures`: whether they show
+    /// what they look like (`shows_file_pictures`).
     fn attachment_row(
         &self,
         t: &Theme,
         of: &MessageFiles,
         shown: usize,
+        pictures: bool,
         width: f32,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let (attachments, base) = (&of.files[..shown], of.base);
         let account = of.account.as_deref();
         let all_picked = self.picked_attachments(of);
-        // The room for a name: the card's widest, or the row's width when that is less,
-        // less the card's fixed parts.
-        let name_room = width.min(CARD_MAX) - CARD_FIXED;
         let count = attachments.len();
         div()
             // The message's files, each with its name, kind and size, and its buttons.
@@ -5793,6 +5903,12 @@ impl Nimbra {
                     && (crate::eml_files::is_message(&att.name, &att.mime)
                         || (cfg!(not(target_os = "macos"))
                             && viewable(&att.name, &att.mime).is_some()));
+                let picture = pictures
+                    .then(|| self.file_picture(att, account, cx))
+                    .flatten();
+                // The room for a name: the card's widest, or the row's width when that is
+                // less, less the card's fixed parts.
+                let name_room = width.min(CARD_MAX) - card_fixed(picture.is_some());
                 let key = attachment_key(att);
                 let opening = opens && self.attachment_busy.get(&key) == Some(&Fetch::Open);
                 let (glyph, tint) = file_look(&att.name, &att.mime);
@@ -5883,15 +5999,29 @@ impl Nimbra {
                                 ))
                             })
                             .child({
-                                let tile = file_tile(tint, 30.).child(if opening {
-                                    crate::ui::spinning(
-                                        icon("reload", 15., gpui::white()),
-                                        Duration::from_millis(900),
-                                    )
-                                    .into_any_element()
-                                } else {
-                                    icon(glyph, 16., gpui::white()).into_any_element()
-                                });
+                                let side = match picture {
+                                    Some(_) => super::file_pictures::SIDE,
+                                    None => TILE,
+                                };
+                                let tile = match picture.flatten() {
+                                    Some(picture) if !opening => div()
+                                        .flex_none()
+                                        .size(dp(side))
+                                        .rounded(dp(7.))
+                                        .border_1()
+                                        .border_color(t.border_strong)
+                                        .child(gpui::img(picture).size_full().rounded(dp(6.))),
+                                    _ => file_tile(tint, side).child(if opening {
+                                        crate::ui::spinning(
+                                            icon("reload", side / 2., gpui::white()),
+                                            Duration::from_millis(900),
+                                        )
+                                        .into_any_element()
+                                    } else {
+                                        icon(glyph, (side * 8. / 15.).round(), gpui::white())
+                                            .into_any_element()
+                                    }),
+                                };
                                 if of.many() {
                                     self.attachment_pick_box(t, of, i, picked, tile, cx)
                                         .into_any_element()
@@ -6011,12 +6141,13 @@ impl Nimbra {
         &self,
         t: &Theme,
         m: &Mail,
-        attachments: &[mail::Attachment],
+        header: &Header,
         base: usize,
         width: f32,
         under_email: bool,
         cx: &mut Context<Self>,
     ) -> Option<Stateful<Div>> {
+        let attachments = header.attachments.as_slice();
         if attachments.is_empty() {
             return None;
         }
@@ -6028,10 +6159,11 @@ impl Nimbra {
         let target = attachments.iter().any(|att| self.file_target(att));
         // Save all, after them all, with two or more.
         let save_all = (attachments.len() > 1).then(|| save_all_width(cx));
+        let pictures = self.shows_file_pictures(m, header);
         let shown = if above && !target && !self.all_files.contains(&all) {
             let cards: Vec<f32> = attachments
                 .iter()
-                .map(|att| card_width(att, width, cx))
+                .map(|att| card_width(att, Self::has_file_picture(pictures, att), width, cx))
                 .collect();
             let with_save: Vec<f32> = cards.iter().copied().chain(save_all).collect();
             if two_lines(&with_save, width, FILES_GAP, |_| 0.) == with_save.len() {
@@ -6053,7 +6185,7 @@ impl Nimbra {
             files: attachments.into(),
         };
         let picking = !self.picked_attachments(&of).is_empty();
-        let row = self.attachment_row(t, &of, shown, width, cx);
+        let row = self.attachment_row(t, &of, shown, pictures, width, cx);
         Some(
             row.pl(dp(indent))
                 .when(rest > 0, |d| {
@@ -6135,6 +6267,11 @@ impl Nimbra {
                         .map(|(n, (index, label, tint))| {
                             let hover = t.hover;
                             let id = label.id.clone();
+                            let take_off = if label.is_tag() {
+                                t!("reading-remove-tag")
+                            } else {
+                                t!("reading-remove-label")
+                            };
                             let (key, account) = thread.clone();
                             let name = self.label_shown(&account, &label.name);
                             div()
@@ -6169,7 +6306,7 @@ impl Nimbra {
                                         )
                                         .cursor_pointer()
                                         .role(gpui::Role::Button)
-                                        .labelled_tip(t.dark, t!("reading-remove-label"), "")
+                                        .labelled_tip(t.dark, take_off, "")
                                         .when(listening(), |d| d.aria_description(name.to_string()))
                                         .child(
                                             // The kit's `x` icon, centred as the
@@ -7080,6 +7217,7 @@ impl Nimbra {
                         })
                 };
                 // With history, the gap under the message is under its toggle instead.
+                let sought = self.sought_in(&slot, &key);
                 let found = slot.found();
                 let own_host = hosted(&slot);
                 let own_read = own_host.as_ref().is_some_and(|(_, read)| *read);
@@ -7091,12 +7229,14 @@ impl Nimbra {
                     Some(y) => own.relative().child(self.found_mark(y)),
                     None => own,
                 };
+                let own = own.relative().children(sought);
                 let own = email(own, "email", "own", own_blocks, own_host, own_links);
                 let old = conv
                     .emails
                     .filter(|_| shown)
                     .and_then(|(views, _)| views.slot(&crate::mail_views::history_key(&key)))
                     .map(|slot| {
+                        let sought = self.sought_in(&slot, &crate::mail_views::history_key(&key));
                         let found = slot.found();
                         let old_host = hosted(&slot);
                         let old_read = old_host.as_ref().is_some_and(|(_, read)| *read);
@@ -7112,6 +7252,7 @@ impl Nimbra {
                             Some(y) => old.relative().child(self.found_mark(y)),
                             None => old,
                         };
+                        let old = old.relative().children(sought);
                         email(
                             old,
                             "email-history",
@@ -7919,7 +8060,12 @@ struct TextCut {
     start: Option<Option<std::rc::Rc<[Block]>>>,
     /// Its text for a screen reader (`spoken`), worked out once a screen reader is on.
     spoken: Option<std::rc::Rc<[Spoken]>>,
+    /// What the find bar looks for in it, and where it is.
+    finds: Option<(String, Finds)>,
 }
+
+/// Where a message has the words looked for: the block, and where in its text.
+type Finds = std::rc::Rc<[(usize, std::ops::Range<usize>)]>;
 
 /// Which text a cut was worked out from: a hash of what the cuts read of each block, its
 /// kind, its depth in quoted text and its text. Of the text itself, not where it is in
@@ -7963,6 +8109,7 @@ impl TextCuts {
             history: None,
             start: None,
             spoken: None,
+            finds: None,
         });
         if cut.of != of {
             *cut = TextCut {
@@ -7970,16 +8117,38 @@ impl TextCuts {
                 history: None,
                 start: None,
                 spoken: None,
+                finds: None,
             };
         }
         f(cut)
     }
 
     /// `quoted::history_block` of a message's blocks, worked out once.
-    fn history(&self, key: &str, blocks: &[Block]) -> Option<usize> {
+    pub(super) fn history(&self, key: &str, blocks: &[Block]) -> Option<usize> {
         self.with(key, blocks, |cut| {
             *cut.history
                 .get_or_insert_with(|| crate::quoted::history_block(blocks))
+        })
+    }
+
+    /// Where a message's blocks have `words` (`find_bar::finds`), by block, worked out once
+    /// for what is looked for now.
+    pub(super) fn finds(&self, key: &str, blocks: &[Block], words: &str) -> Finds {
+        self.with(key, blocks, |cut| match &cut.finds {
+            Some((of, finds)) if of == words => finds.clone(),
+            _ => {
+                let finds: Finds = blocks
+                    .iter()
+                    .enumerate()
+                    .flat_map(|(i, block)| {
+                        super::find_bar::finds(&block.text, words)
+                            .into_iter()
+                            .map(move |range| (i, range))
+                    })
+                    .collect();
+                cut.finds = Some((words.to_string(), finds.clone()));
+                finds
+            }
         })
     }
 
@@ -7994,7 +8163,7 @@ impl TextCuts {
     }
 
     /// `shown_start` of a message's blocks, worked out once.
-    fn start(&self, key: &str, blocks: &[Block]) -> Option<std::rc::Rc<[Block]>> {
+    pub(super) fn start(&self, key: &str, blocks: &[Block]) -> Option<std::rc::Rc<[Block]>> {
         self.with(key, blocks, |cut| {
             cut.start
                 .get_or_insert_with(|| shown_start(blocks).map(std::rc::Rc::from))
@@ -8052,6 +8221,8 @@ pub(super) struct Conversation<'a> {
     pub(super) to_latest: (&'a gpui::ScrollHandle, &'a ToLatest),
     /// The draft open in the composer there (`Nimbra::draft_written`).
     pub(super) written: Option<usize>,
+    /// What the place's find bar looks for in it (`Nimbra::find_in`).
+    pub(super) finding: Option<std::rc::Rc<super::find_bar::Finding>>,
     /// The place's stops for the keyboard (`reader_keys`).
     pub(super) stops: &'a super::reader_keys::Scope,
 }
@@ -8120,7 +8291,7 @@ fn aside_line(mail: &Mail) -> Option<String> {
 /// The messages of a conversation as the stack shows them, top to bottom, by their place
 /// (0 the latest, `k + 1` for `earlier[k]`, which is newest first): oldest first and the
 /// latest last, or the latest first (Settings › Appearance).
-fn stack_order(earlier: usize, newest_first: bool) -> Vec<usize> {
+pub(super) fn stack_order(earlier: usize, newest_first: bool) -> Vec<usize> {
     if newest_first {
         (0..=earlier).collect()
     } else {
@@ -8132,7 +8303,7 @@ fn stack_order(earlier: usize, newest_first: bool) -> Vec<usize> {
 /// more hides behind one line: all but the oldest and the one before the latest, until
 /// they are shown (`revealed`). Those from the oldest open one on (unread, which come
 /// open) show.
-fn hidden(m: &Mail, revealed: bool) -> std::ops::Range<usize> {
+pub(super) fn hidden(m: &Mail, revealed: bool) -> std::ops::Range<usize> {
     let end = m.earlier.len().saturating_sub(1);
     let start = (1..end)
         .rev()
@@ -8998,6 +9169,56 @@ pub(super) fn worded_toolbar(draft: bool, done: &str, cx: &App) -> f32 {
         width += 6. + button + after + 3. * 2.;
     }
     width
+}
+
+/// Which of the reading toolbar's buttons have their words, as the pane leaves room for
+/// them (`Nimbra::toolbar_words`): Done, Delete and Snooze; then Reply, Reply all and
+/// Forward, only there with them; then the ones on its right.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct ToolbarWords {
+    pub(super) first: bool,
+    pub(super) answers: bool,
+    pub(super) last: bool,
+}
+
+/// The toolbar's answers: their icon, their shortcut, and what they write.
+pub(super) const ANSWERS: [(&str, &str, ComposeKind); 3] = [
+    ("reply", "reply", ComposeKind::Reply),
+    ("reply-all", "reply-all", ComposeKind::ReplyAll),
+    ("forward", "forward-message", ComposeKind::Forward),
+];
+
+pub(super) fn answer_word(kind: ComposeKind) -> SharedString {
+    match kind {
+        ComposeKind::ReplyAll => t!("compose-answer-reply-all"),
+        ComposeKind::Forward => t!("compose-answer-forward"),
+        _ => t!("compose-answer-reply"),
+    }
+}
+
+/// How wide the toolbar's answers are, with the line before them.
+fn worded_answers(cx: &App) -> f32 {
+    ANSWERS
+        .iter()
+        .map(|(_, _, kind)| worded_action(&answer_word(*kind), cx) + 2.)
+        .sum::<f32>()
+        + rule(9., 9.)
+        + 2.
+}
+
+/// How much wider the actions on the toolbar's right are with their words, Label among
+/// them where there are `labels`.
+pub(super) fn worded_last(labels: bool, cx: &App) -> f32 {
+    [
+        Some(t!("reading-word-unread")),
+        Some(t!("reading-star")),
+        labels.then(|| t!("list-label")),
+        Some(t!("reading-word-move")),
+    ]
+    .iter()
+    .flatten()
+    .map(|word| worded_action(word, cx) - 30.)
+    .sum()
 }
 
 /// The toolbar's Delete as a word: Discard in Drafts, where it deletes the drafts for good.

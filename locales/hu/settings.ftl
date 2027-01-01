@@ -293,6 +293,7 @@ settings-inbox-default = Alapértelmezett
 settings-inbox-starred-first = Csillagozottak elöl
 settings-reading-pane = Olvasóablak
 settings-pane-right = A listától jobbra
+settings-pane-below = A lista alatt
 settings-pane-no-split = Nincs felosztás
 settings-density = Sűrűség
 settings-density-default = Alapértelmezett
@@ -315,6 +316,19 @@ settings-inbox-zero = Inbox Zero
 settings-inbox-zero-daylight = Nap és hold
 settings-inbox-zero-classic = Klasszikus
 settings-row-buttons = Gombok egy beszélgetésen, legfeljebb négy
+settings-worded-buttons = Feliratok az eszköztár gombjain
+settings-worded-buttons-detail = Ahol van hely, köztük ezekkel is: Válasz, Válasz mindenkinek és Továbbítás.
+settings-column-titles = Oszlopcímek
+settings-column-titles-detail = Feladó, Tárgy és Érkezett a lista fölött.
+settings-checkboxes = Jelölőnégyzetek állandó megjelenítése
+settings-checkboxes-detail = A feladók képe helyén, nem csak a mutató alatt.
+settings-mailbox-names = Postafiókok neve
+settings-mailbox-names-detail = Mi legyen ezek neve: Elküldött, Kész, Spam és Kuka. A kiszolgálón semmi sem változik.
+# The mark on an email to come back to: a star, or a flag as in Apple Mail and Outlook.
+settings-mark = Csillag vagy zászló
+settings-mark-detail = Hogyan jelenjen meg az az e-mail, amelyet megjelöl, hogy visszatérjen hozzá. Más levelezőalkalmazásokban a kettő ugyanaz a jelölés.
+settings-mark-star = Csillag
+settings-mark-flag = Zászló
 settings-row-button-done = Késznek jelölés
 settings-row-button-snooze = Elhalasztás
 settings-row-button-remind = Emlékeztessen, ha nem jön válasz
@@ -328,6 +342,23 @@ settings-conversations = Üzenetek csoportosítása beszélgetésekbe
 settings-conversations-detail = A válaszok egy sorban vannak együtt. Kikapcsolva a lista minden e-mailt külön mutat.
 settings-group-by-sender = Levelek csoportosítása feladó szerint
 settings-group-by-sender-detail = Az egy személlyel vagy szolgáltatással folytatott beszélgetések egy sorba kerülnek.
+# Settings › Appearance: layouts to start from. { $preset } is one's name: Nimbra, Gmail,
+# Apple Mail or Outlook.
+settings-presets = Kész elrendezések
+settings-presets-detail = Kiinduló elrendezés. Beállítja az olvasóablakot, a listát, az eszköztárat és a postafiókok nevét, valamint a beszélgetéseket, az üzenetek sorrendjét és azt, hol nyíljon meg az új üzenet. Utána mindegyik külön módosítható.
+settings-presets-changed =
+    { $n ->
+        [one] Egy beállítás eltér ettől: { $preset }
+       *[other] { $n } beállítás eltér ettől: { $preset }
+    }
+# The dialog before a preset replaces settings changed by hand.
+settings-presets-title = Használja ezt az elrendezést: { $preset }?
+settings-presets-confirm = { $preset } használata
+settings-presets-asks =
+    { $n ->
+        [one] Lecseréli az egy módosított elrendezési beállítást.
+       *[other] Lecseréli a(z) { $n } módosított elrendezési beállítást.
+    }
 settings-deduplicate-mail = Ismétlődő e-mailek összevonása
 settings-deduplicate-mail-detail = Ha ugyanaz az e-mail több fiókjába is megérkezik, az Összes bejövő nézetben egyetlen sorként jelenik meg, és csak egy értesítés érkezik róla. Amit vele tesz, az minden másolatra érvényes.
 settings-pictures = Profilképek
@@ -398,6 +429,9 @@ settings-landing-bottom = Alul
 settings-attachments = Mellékletek helye
 settings-attachments-below = Az üzenet alatt
 settings-attachments-above = Az üzenet fölött
+settings-file-pictures = Mellékletek bélyegképeinek mutatása
+settings-file-pictures-detail = Képek, amelyek egy összesen legfeljebb 5 MB melléklettel érkezett üzenet megnyitásakor töltődnek le. A Spamben soha.
+settings-file-pictures-detail-pdf = Képek és PDF-ek, amelyek egy összesen legfeljebb 5 MB melléklettel érkezett üzenet megnyitásakor töltődnek le. A Spamben soha.
 settings-original = Eredeti formázás mutatása
 settings-original-detail = Egy üzenet váltásához nyomja meg a ⇧V billentyűt.
 settings-images = Távoli képek betöltése
@@ -760,6 +794,9 @@ settings-account-edit = Fiók szerkesztése
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Név
 settings-account-nickname-detail = A címe helyett ez látszik az oldalsávon. Soha nem kerül elküldésre.
+settings-account-picture = Kép
+settings-account-site-icon = Weboldal ikonjának használata
+settings-account-site-icon-detail = A(z) { $site } ikonját használja a fiók képeként. A weboldal látja az Ön IP-címét, az e-mail-címét soha.
 settings-account-color = Szín
 settings-account-color-detail = Ezzel a színnel jelöli a kijelölést az oldalsávon, amíg ez a fiók látható. A fiók leveleit is jelöli, ha a megjelenés beállításai között a Fiókszínek be van kapcsolva.
 settings-account-avatar-color = Avatar színe
@@ -895,6 +932,7 @@ settings-assistants-did-change-smart = { $name } egy intelligens postafiók mód
 settings-assistants-did-delete-smart = { $name } egy intelligens postafiók törlését kérte
 settings-assistants-did-settings = { $name } megnézte a beállításait
 settings-assistants-did-change-setting = { $name } egy beállítás módosítását kérte
+settings-assistants-did-change-settings = { $name } a beállításai módosítását kérte
 settings-assistants-no-activity = Még semmi.
 settings-assistants-was-refused = Elutasítva
 settings-assistants-failed = Sikertelen
@@ -1100,8 +1138,8 @@ settings-quick-actions-detail = Több lépés egyetlen billentyűvel, például 
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Sablon létrehozásához írjon egy üzenetet, és a Sablonok menüben válassza a Mentés sablonként lehetőséget. Frissítéshez mentse az új változatot ugyanazzal a névvel.
-settings-templates-rename = Átnevezés
+settings-templates-new = Új sablon
+settings-templates-edit = Sablon szerkesztése
 settings-templates-delete = Sablon törlése
 settings-templates-deleted = „{ $name }” törölve
 settings-templates-undo = Visszavonás

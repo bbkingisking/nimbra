@@ -8,8 +8,13 @@ reading-delete = Smazat
 reading-mark-done = Označit jako hotové
 reading-snooze = Odložit
 reading-star = Označit hvězdičkou
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Přečtené
+reading-word-unread = Nepřečtené
+reading-word-move = Přesunout
 reading-remove-star = Odebrat hvězdičku
 reading-add-label = Přidat štítek
+reading-add-tag = Přidat značku
 reading-move-to = Přesunout do
 reading-move-to-trash = Přesunout do koše
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Upravit koncept
 reading-edit-draft-tip = Otevřít tento koncept v editoru
 reading-previous-thread = Předchozí konverzace
 reading-next-thread = Další konverzace
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Hledat v této konverzaci
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } z { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } z { $total }+
+reading-find-none = Žádné shody
+reading-find-previous = Předchozí shoda
+reading-find-next = Další shoda
+reading-find-close = Zavřít
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Zobrazit shody ve sbaleném textu
 
 ## A message's header
 
@@ -109,6 +127,7 @@ reading-saved-to-downloads = Složka { $folder } neexistuje, takže se uložilo 
 ## The thread
 
 reading-remove-label = Odebrat štítek
+reading-remove-tag = Odebrat značku
 reading-in-trash-own-server = V koši. Tvůj poštovní server to může po čase smazat.
 reading-in-trash-gmail = V koši. Gmail to po 30 dnech smaže natrvalo.
 reading-restore = Obnovit

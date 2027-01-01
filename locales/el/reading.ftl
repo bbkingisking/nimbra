@@ -8,8 +8,13 @@ reading-delete = Διαγραφή
 reading-mark-done = Ολοκλήρωση
 reading-snooze = Αναβολή
 reading-star = Αστέρι
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Αναγνωσμένο
+reading-word-unread = Μη αναγνωσμένο
+reading-word-move = Μετακίνηση
 reading-remove-star = Αφαίρεση αστεριού
 reading-add-label = Προσθήκη ετικέτας
+reading-add-tag = Προσθήκη σήμανσης
 reading-move-to = Μετακίνηση σε
 reading-move-to-trash = Μετακίνηση στον Κάδο
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Επεξεργασία πρόχειρου
 reading-edit-draft-tip = Άνοιγμα αυτού του πρόχειρου στον επεξεργαστή
 reading-previous-thread = Προηγούμενη συζήτηση
 reading-next-thread = Επόμενη συζήτηση
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Εύρεση σε αυτήν τη συζήτηση
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } από { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } από { $total }+
+reading-find-none = Κανένα αποτέλεσμα
+reading-find-previous = Προηγούμενο αποτέλεσμα
+reading-find-next = Επόμενο αποτέλεσμα
+reading-find-close = Κλείσιμο
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Εμφάνιση αποτελεσμάτων στο συμπτυγμένο κείμενο
 
 ## A message's header
 
@@ -102,6 +120,7 @@ reading-saved-to-downloads = Ο φάκελος «{ $folder }» δεν υπάρχ
 ## The thread
 
 reading-remove-label = Αφαίρεση ετικέτας
+reading-remove-tag = Αφαίρεση σήμανσης
 reading-in-trash-own-server = Στον Κάδο. Ο διακομιστής αλληλογραφίας σας μπορεί να το διαγράψει μετά από λίγο καιρό.
 reading-in-trash-gmail = Στον Κάδο. Το Gmail το διαγράφει οριστικά μετά από 30 ημέρες.
 reading-restore = Επαναφορά

@@ -46,6 +46,12 @@ app-view-archive = Arquivo
 app-view-important = Importante
 app-view-spam = Spam
 app-view-trash = Lixo
+# Settings › Appearance › Mailbox names: what Apple Mail (junk) and Outlook (the others) call
+# Spam, Sent and Trash. Use the words those apps have in your language.
+app-view-junk = Lixo eletrónico
+app-view-junk-email = E-mail de Lixo
+app-view-sent-items = Itens Enviados
+app-view-deleted-items = Itens Eliminados
 app-view-search = Pesquisa
 # A label whose name is not known yet.
 app-view-label = Etiqueta
@@ -129,6 +135,24 @@ app-assistant-setting-now = Agora
 app-assistant-setting-then = Muda para
 app-assistant-setting-on = Ativado
 app-assistant-setting-off = Desativado
+app-assistant-suggest-title = Permitir que { $name } sugira alterações neste rascunho?
+app-assistant-suggest-body = { $name } quer sugerir alterações em “{ $subject }”, em { $account }. Pode aceitá-las ou rejeitá-las na mensagem. Até sair do Nimbra, pode ler o que escreve neste rascunho e voltar a sugerir.
+app-assistant-settings-title = { $n ->
+        [1] Permitir que { $name } altere uma definição?
+       *[other] Permitir que { $name } altere { $n } definições?
+    }
+app-assistant-settings-body = { $n ->
+        [1] { $name } quer alterar esta definição. Pode reverter a alteração em Definições.
+       *[other] { $name } quer alterar estas definições, todas de uma vez. Pode reverter as alterações em Definições.
+    }
+# A setting's value now, then the one an assistant would give it: "Off → On".
+app-assistant-settings-change = { $from } → { $to }
+# In place of a value: there is none, such as an action with no keys.
+app-assistant-settings-none = Nada
+# A keyboard shortcut an assistant would change. $action is what it does ("Archive").
+app-assistant-settings-shortcut = Atalho: { $action }
+app-assistant-settings-hide-sidebar = Ocultar barra lateral
+app-assistant-settings-hidden-mailboxes = Caixas ocultas
 app-full-access-title = Mais uma autorização
 app-full-access-body = Eliminar definitivamente exige acesso total ao correio da Google, que o Nimbra só pede quando é preciso. A Google abre no navegador para o autorizar; nada é eliminado até o fazer.
 app-full-access-continue = Continuar no navegador

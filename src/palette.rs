@@ -87,12 +87,14 @@ const COMMANDS: &[(&str, &str, bool)] = &[
     ("label", "tag", true),
     ("reply", "reply", true),
     ("reply-all", "reply-all", true),
+    ("reply-with", "file-text", true),
     ("forward-message", "forward", true),
     ("toggle-star", "star", true),
     ("mark-unread", "mail", true),
     ("trash", "trash", true),
     ("report-spam", "ban", true),
     ("toggle-original", "eye", true),
+    ("find-in-message", "search", true),
     ("ai-summarize", "sparkles", true),
     ("ai-translate", "languages", true),
     ("ai-translate-to", "languages", true),
@@ -235,7 +237,7 @@ pub(super) fn view_icon(view: View) -> &'static str {
         }
         View::Reminders => "bell",
         View::Social => "news",
-        View::Starred => "star",
+        View::Starred => crate::flags::icon("star"),
         View::Important => "pulse",
         View::Snoozed => "clock",
         View::Scheduled => "clock-arrow-up",
@@ -459,6 +461,9 @@ impl Nimbra {
             .filter_map(|&(id, icon, conversation)| {
                 let (name, run) = match id {
                     "move-to" => (t!("palette-move-to"), PaletteRun::MoveMode),
+                    "label" if self.targets_keep_tags() => {
+                        (super::menus::add_label_words(true), PaletteRun::Labels)
+                    }
                     "label" => (t!("palette-label"), PaletteRun::Labels),
                     "snooze" => (t!("palette-snooze"), PaletteRun::Command(id)),
                     // Says what it will do, by the setting it changes.
@@ -469,6 +474,7 @@ impl Nimbra {
                     _ => (crate::shortcuts::find(id)?.name(), PaletteRun::Command(id)),
                 };
                 let key = crate::shortcuts::label(id);
+                let icon = crate::flags::icon(icon);
                 Some((conversation, row(icon, name.to_string(), key, run)))
             })
             .partition(|(conversation, _)| *conversation);

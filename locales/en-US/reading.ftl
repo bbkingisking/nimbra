@@ -8,8 +8,13 @@ reading-delete = Delete
 reading-mark-done = Mark done
 reading-snooze = Snooze
 reading-star = Star
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Read
+reading-word-unread = Unread
+reading-word-move = Move
 reading-remove-star = Remove star
 reading-add-label = Add a label
+reading-add-tag = Add a tag
 reading-move-to = Move to
 reading-move-to-trash = Move to trash
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Edit draft
 reading-edit-draft-tip = Open this draft in the editor
 reading-previous-thread = Previous conversation
 reading-next-thread = Next conversation
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Find in this conversation
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } of { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } of { $total }+
+reading-find-none = No matches
+reading-find-previous = Previous match
+reading-find-next = Next match
+reading-find-close = Close
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Show matches in folded text
 
 ## A message's header
 
@@ -109,6 +127,7 @@ reading-saved-to-downloads = { $folder } isn't there, so it was saved to Downloa
 ## The conversation
 
 reading-remove-label = Remove label
+reading-remove-tag = Remove tag
 reading-in-trash-own-server = In Trash. Your mail server may delete it after a while.
 reading-in-trash-gmail = In Trash. Gmail deletes it for good after 30 days.
 reading-restore = Restore

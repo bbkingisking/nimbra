@@ -305,6 +305,7 @@ settings-inbox-default = Predeterminada
 settings-inbox-starred-first = Destacados primero
 settings-reading-pane = Panel de lectura
 settings-pane-right = A la derecha de la lista
+settings-pane-below = Debajo de la lista
 settings-pane-no-split = Sin dividir
 settings-density = Densidad
 settings-density-default = Predeterminada
@@ -327,6 +328,19 @@ settings-inbox-zero = Inbox Zero
 settings-inbox-zero-daylight = Sol y luna
 settings-inbox-zero-classic = Clásico
 settings-row-buttons = Botones en una conversación, hasta cuatro
+settings-worded-buttons = Texto en los botones de la barra de herramientas
+settings-worded-buttons-detail = Donde haya espacio, con Responder, Responder a todos y Reenviar entre ellos.
+settings-column-titles = Títulos de las columnas
+settings-column-titles-detail = De, Asunto y Recibido sobre la lista.
+settings-checkboxes = Mostrar siempre las casillas
+settings-checkboxes-detail = En lugar de las fotos de los remitentes, no solo bajo el puntero.
+settings-mailbox-names = Nombres de los buzones
+settings-mailbox-names-detail = Cómo se llaman Enviados, Hechos, Spam y Papelera. Nada cambia en el servidor.
+# The mark on an email to come back to: a star, or a flag as in Apple Mail and Outlook.
+settings-mark = Estrella o bandera
+settings-mark-detail = Cómo se muestra un correo que marcas para volver a él. En otras apps de correo ambas son la misma marca.
+settings-mark-star = Estrella
+settings-mark-flag = Bandera
 settings-row-button-done = Marcar como hecho
 settings-row-button-snooze = Posponer
 settings-row-button-remind = Recordarme si no hay respuesta
@@ -340,6 +354,23 @@ settings-conversations = Agrupar mensajes en conversaciones
 settings-conversations-detail = Las respuestas van juntas en una fila. Desactivado, la lista muestra cada correo por separado.
 settings-group-by-sender = Agrupar correos por remitente
 settings-group-by-sender-detail = Las conversaciones con una sola persona o servicio comparten una fila.
+# Settings › Appearance: layouts to start from. { $preset } is one's name: Nimbra, Gmail,
+# Apple Mail or Outlook.
+settings-presets = Preajustes
+settings-presets-detail = Un diseño del que partir. Ajusta el panel de lectura, la lista, la barra de herramientas y los nombres de los buzones, y también las conversaciones, el orden de los mensajes y dónde se abre un mensaje nuevo. Después puedes cambiar cada uno.
+settings-presets-changed =
+    { $n ->
+        [one] Un ajuste cambiado respecto a { $preset }
+       *[other] { $n } ajustes cambiados respecto a { $preset }
+    }
+# The dialog before a preset replaces settings changed by hand.
+settings-presets-title = ¿Usar el preajuste { $preset }?
+settings-presets-confirm = Usar { $preset }
+settings-presets-asks =
+    { $n ->
+        [one] Sustituye el ajuste de diseño que cambiaste.
+       *[other] Sustituye los { $n } ajustes de diseño que cambiaste.
+    }
 settings-deduplicate-mail = Combinar correos duplicados
 settings-deduplicate-mail-detail = Cuando el mismo correo llega a varias de tus cuentas, Todas las bandejas lo muestra en una sola fila y recibes un solo aviso. Lo que hagas con él se aplica a todas las copias.
 settings-pictures = Fotos de perfil
@@ -410,6 +441,9 @@ settings-landing-bottom = Abajo
 settings-attachments = Mostrar adjuntos
 settings-attachments-below = Debajo del mensaje
 settings-attachments-above = Encima del mensaje
+settings-file-pictures = Mostrar miniaturas de los adjuntos
+settings-file-pictures-detail = Imágenes, descargadas al abrir un mensaje con hasta 5 MB de adjuntos. Nunca en Spam.
+settings-file-pictures-detail-pdf = Imágenes y PDF, descargados al abrir un mensaje con hasta 5 MB de adjuntos. Nunca en Spam.
 settings-original = Mostrar el formato original
 settings-original-detail = Pulsa ⇧V para cambiar un solo mensaje.
 settings-images = Cargar imágenes remotas
@@ -772,6 +806,9 @@ settings-account-edit = Editar cuenta
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Nombre
 settings-account-nickname-detail = Se muestra en la barra lateral en lugar de la dirección. Nunca se envía.
+settings-account-picture = Imagen
+settings-account-site-icon = Usar el icono del sitio
+settings-account-site-icon-detail = Usa el icono de { $site } como imagen de esta cuenta. El sitio ve tu dirección IP, nunca tu dirección de correo.
 settings-account-color = Color
 settings-account-color-detail = Tiñe lo seleccionado en la barra lateral mientras se muestra esta cuenta. También marca sus correos cuando Colores de las cuentas está activado, en Apariencia.
 settings-account-avatar-color = Color del avatar
@@ -907,6 +944,7 @@ settings-assistants-did-change-smart = { $name } pidió cambiar un buzón inteli
 settings-assistants-did-delete-smart = { $name } pidió eliminar un buzón inteligente
 settings-assistants-did-settings = { $name } consultó tus ajustes
 settings-assistants-did-change-setting = { $name } pidió cambiar un ajuste
+settings-assistants-did-change-settings = { $name } pidió cambiar tus ajustes
 settings-assistants-no-activity = Nada todavía.
 settings-assistants-was-refused = Rechazado
 settings-assistants-failed = Falló
@@ -1096,8 +1134,8 @@ settings-quick-actions-detail = Varios pasos con una tecla, como marcar como le�
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Para crear una plantilla, escribe un mensaje y elige Guardar como plantilla en el menú Plantillas. Para actualizarla, guarda la nueva versión con el mismo nombre.
-settings-templates-rename = Cambiar nombre
+settings-templates-new = Nueva plantilla
+settings-templates-edit = Editar plantilla
 settings-templates-delete = Eliminar plantilla
 settings-templates-deleted = «{ $name }» eliminada
 settings-templates-undo = Deshacer

@@ -50,6 +50,12 @@ app-view-archive = Archive
 app-view-important = Important
 app-view-spam = Spam
 app-view-trash = Trash
+# Settings › Appearance › Mailbox names: what Apple Mail (junk) and Outlook (the others) call
+# Spam, Sent and Trash. Use the words those apps have in your language.
+app-view-junk = Junk
+app-view-junk-email = Junk Email
+app-view-sent-items = Sent Items
+app-view-deleted-items = Deleted Items
 app-view-search = Search
 # A label whose name is not known yet.
 app-view-label = Label
@@ -143,6 +149,28 @@ app-assistant-setting-now = Now
 app-assistant-setting-then = Changes to
 app-assistant-setting-on = On
 app-assistant-setting-off = Off
+# An assistant asks to suggest changes to a draft the user wrote. { $name } is the assistant,
+# { $subject } the draft's subject, { $account } the address.
+app-assistant-suggest-title = Let { $name } suggest changes to this draft?
+app-assistant-suggest-body = { $name } wants to suggest changes to “{ $subject }” in { $account }. You accept or reject them in the message. Until you quit Nimbra, it can read what you type in this draft and suggest again.
+app-assistant-settings-title = { $n ->
+        [one] Let { $name } change a setting?
+       *[other] Let { $name } change { $n } settings?
+    }
+app-assistant-settings-body = { $n ->
+        [one] { $name } wants to change this setting. You can change it back in Settings.
+       *[other] { $name } wants to change these settings, all together. You can change them back in Settings.
+    }
+# A setting's value now, then the one an assistant would give it: "Off → On".
+app-assistant-settings-change = { $from } → { $to }
+# In place of a value: there is none, such as an action with no keys.
+app-assistant-settings-none = None
+# A keyboard shortcut an assistant would change. $action is what it does ("Archive").
+app-assistant-settings-shortcut = Shortcut: { $action }
+# Two settings an assistant would change, each On or Off or a list: the sidebar out of the way
+# until the pointer is at the window's edge, and the mailboxes it doesn't show.
+app-assistant-settings-hide-sidebar = Hide sidebar
+app-assistant-settings-hidden-mailboxes = Hidden mailboxes
 app-full-access-title = One more permission
 app-full-access-body = Deleting permanently needs Google’s full mail access, which Nimbra does not ask for until it is needed. Google opens in your browser to allow it; nothing is deleted until you do.
 app-full-access-continue = Continue in browser

@@ -29,6 +29,38 @@ smart-include-trash = Medtag beskeder fra Papirkurv
 smart-include-sent = Medtag beskeder fra Sendt
 smart-save = Gem
 
+## Settings › Smart mailboxes
+
+settings-tab-smart = Smarte postkasser
+settings-smart-what = Viser de beskeder, der opfylder dens betingelser, uanset hvor de er. Intet flyttes.
+settings-smart-none = Ingen smarte postkasser
+settings-smart-how = Vælg Ny smart postkasse, eller tryk på + i sidebjælken for at oprette en.
+# The conditions of a smart mailbox under its name, when it has several: "From contains dana · Subject begins with [build]".
+settings-smart-any = Mindst én af: { $conditions }
+settings-smart-all = Alle: { $conditions }
+settings-smart-delete-detail = De beskeder, den viser, bliver, hvor de er.
+
+## Settings › Smart mailboxes: bringing over Apple Mail's
+
+smart-import = Importér fra Apple Mail
+smart-import-what = Henter de smarte postkasser, du har i Mail på denne Mac.
+smart-import-choose = Importér…
+# The button of the window a file is chosen in.
+smart-import-prompt = Importér
+smart-imported = { $n ->
+    [one] Importerede en smart postkasse fra Apple Mail.
+   *[other] Importerede { $n } smarte postkasser fra Apple Mail.
+}
+smart-import-none = Apple Mail har ingen smart postkasse, der ikke allerede er her.
+# After either of the above. $names: some mailboxes' names, one after the other.
+smart-import-left-out = Udeladt på grund af en betingelse, som Nimbra ikke har: { $names }.
+smart-import-unreadable = Den fil indeholder ikke Apple Mails smarte postkasser. Vælg SyncedSmartMailboxes.plist.
+# While the window a file is chosen in is open.
+smart-import-which = Vælg SyncedSmartMailboxes.plist i ~/Library/Mail/V10/MailData. Mappen Library er skjult: Tryk på ⇧⌘G, og skriv stien.
+# After what an import did, when it read iCloud's copy; the button next to it is smart-import-file.
+smart-import-copy = Dette er kopien, som iCloud gemmer, og den kan være lidt bagud. Vælg Mails egen fil for at bruge den i stedet.
+smart-import-file = Vælg fil…
+
 ## What a condition looks at
 
 smart-field-message = Hele beskeden

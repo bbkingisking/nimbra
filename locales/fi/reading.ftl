@@ -8,8 +8,13 @@ reading-delete = Poista
 reading-mark-done = Merkitse valmiiksi
 reading-snooze = Torkuta
 reading-star = Lisää tähti
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Luettu
+reading-word-unread = Lukematon
+reading-word-move = Siirrä
 reading-remove-star = Poista tähti
 reading-add-label = Lisää tunniste
+reading-add-tag = Lisää avainsana
 reading-move-to = Siirrä
 reading-move-to-trash = Siirrä roskakoriin
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Muokkaa luonnosta
 reading-edit-draft-tip = Avaa tämä luonnos editoriin
 reading-previous-thread = Edellinen keskustelu
 reading-next-thread = Seuraava keskustelu
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Etsi tästä keskustelusta
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at }/{ $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at }/{ $total }+
+reading-find-none = Ei osumia
+reading-find-previous = Edellinen osuma
+reading-find-next = Seuraava osuma
+reading-find-close = Sulje
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Näytä osumat tiivistetyssä tekstissä
 
 ## A message's header
 
@@ -102,6 +120,7 @@ reading-saved-to-downloads = Kansiota { $folder } ei löydy, joten liite tallenn
 ## The thread
 
 reading-remove-label = Poista tunniste
+reading-remove-tag = Poista avainsana
 reading-in-trash-own-server = Roskakorissa. Sähköpostipalvelimesi saattaa poistaa sen jonkin ajan kuluttua.
 reading-in-trash-gmail = Roskakorissa. Gmail poistaa sen lopullisesti 30 päivän kuluttua.
 reading-restore = Palauta

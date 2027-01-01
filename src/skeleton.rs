@@ -147,6 +147,7 @@ impl Nimbra {
             })
             .aria_live(gpui::Live::Polite)
             .flex()
+            .when(self.below(), |d| d.flex_col())
             .flex_1()
             .min_w(dp(0.))
             .h_full()
@@ -236,7 +237,7 @@ impl Nimbra {
         let rows = (0..fitting).flat_map(|i| {
             let mail = &MAIL[i % MAIL.len()];
             // Across the window a name is as long as beside the pane, not stretched.
-            let name: gpui::Length = if self.list_fills() {
+            let name: gpui::Length = if self.list_fills() || self.below() {
                 dp(360. * mail.sender).into()
             } else {
                 relative(mail.sender).into()
@@ -337,9 +338,14 @@ impl Nimbra {
             .flex_col()
             .flex_none()
             .w(dp(width))
-            .h_full()
             .overflow_hidden()
-            .border_r_1()
+            .map(|d| {
+                if self.below() {
+                    d.h(dp(self.list_h())).border_b_1()
+                } else {
+                    d.h_full().border_r_1()
+                }
+            })
             .border_color(t.border)
             .child(
                 div()
@@ -394,16 +400,15 @@ impl Nimbra {
     }
 
     fn skeleton_reading(&self, t: &Theme, cx: &App) -> Div {
-        use super::reading::{action_button, toolbar_rule, trash_word, worded_toolbar};
+        use super::reading::{ANSWERS, action_button, answer_word, toolbar_rule, trash_word};
         // As the real toolbar (`reading.rs`), so nothing in it moves as the mail comes.
         let drafts = self.in_drafts();
         let quick = self.quick_button();
-        let needs = worded_toolbar(drafts, &t!("reading-done"), cx)
-            + if quick { 32. } else { 0. }
-            + if self.asks() { 32. } else { 0. };
-        let worded = self.frame.is_none_or(|f| {
-            from_screen(f.size.width) - self.pane_left() - self.ask_room() >= needs
+        let pane_w = self.frame.map_or(f32::MAX, |f| {
+            from_screen(f.size.width) - self.pane_left() - self.ask_room()
         });
+        let words = self.toolbar_words(pane_w, cx);
+        let worded = words.first;
         let labels = !self.only_folders(&self.account_id);
         let tools = div()
             .flex()
@@ -412,30 +417,50 @@ impl Nimbra {
             .size_full()
             .overflow_hidden()
             .pl(dp(LIST_RIGHT - 7.))
-            .pr(dp(LIST_RIGHT - 7. + crate::csd::reserve()))
+            .pr(dp(LIST_RIGHT - 7.
+                + if self.below() && self.list_open {
+                    0.
+                } else {
+                    crate::csd::reserve()
+                }))
             .opacity(WAITING)
             .child(icon_button(t, "list"))
             .child(toolbar_rule(t, 7., if worded { 9. } else { 7. }))
             .when(!drafts, |d| {
-                d.child(action_button(t, "done", &t!("reading-done"), worded))
+                d.child(action_button(t, "done", &self.done_said(), worded))
             })
             .child(action_button(t, "trash", &trash_word(drafts), worded))
             .when(!drafts, |d| {
                 d.child(action_button(t, "clock", &t!("reading-snooze"), worded))
             })
+            .when(words.answers, |d| {
+                d.child(toolbar_rule(t, 9., 9.)).children(
+                    ANSWERS.map(|(name, _, kind)| action_button(t, name, &answer_word(kind), true)),
+                )
+            })
             .child(div().flex_1())
             .children(
                 [
-                    (!drafts).then_some("mail-dot"),
-                    Some("star"),
-                    labels.then_some("tag"),
-                    Some("folder-input"),
-                    quick.then_some("zap"),
-                    Some("more"),
+                    (!drafts).then(|| ("mail-dot", t!("reading-word-unread"))),
+                    Some((crate::flags::icon("star"), t!("reading-star"))),
+                    labels.then(|| ("tag", t!("list-label"))),
+                    Some(("folder-input", t!("reading-word-move"))),
                 ]
                 .into_iter()
                 .flatten()
-                .map(|name| icon_button(t, name)),
+                .map(|(name, word)| {
+                    if words.last {
+                        action_button(t, name, &word, true)
+                    } else {
+                        icon_button(t, name)
+                    }
+                }),
+            )
+            .children(
+                [quick.then_some("zap"), Some("more")]
+                    .into_iter()
+                    .flatten()
+                    .map(|name| icon_button(t, name)),
             )
             .when(worded, |d| {
                 d.child(toolbar_rule(t, 7., 7.))
@@ -447,7 +472,8 @@ impl Nimbra {
             .flex_col()
             .flex_1()
             .min_w(dp(0.))
-            .h_full()
+            .min_h(dp(0.))
+            .when(!self.below(), |d| d.h_full())
             .overflow_hidden()
             .child(
                 div()

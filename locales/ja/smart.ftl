@@ -29,6 +29,37 @@ smart-include-trash = ゴミ箱のメッセージを含める
 smart-include-sent = 送信済みのメッセージを含める
 smart-save = 保存
 
+## Settings › Smart mailboxes
+
+settings-tab-smart = スマートメールボックス
+settings-smart-what = 条件に合うメッセージを、どこにあっても一覧表示します。何も移動されません。
+settings-smart-none = スマートメールボックスはありません
+settings-smart-how = 作成するには、「新規スマートメールボックス」を選ぶか、サイドバーの + を押します。
+# The conditions of a smart mailbox under its name, when it has several: "From contains dana · Subject begins with [build]".
+settings-smart-any = いずれか：{ $conditions }
+settings-smart-all = すべて：{ $conditions }
+settings-smart-delete-detail = 表示されているメッセージは元の場所に残ります。
+
+## Settings › Smart mailboxes: bringing over Apple Mail's
+
+smart-import = Apple Mailから読み込む
+smart-import-what = このMacの「メール」にあるスマートメールボックスを取り込みます。
+smart-import-choose = 読み込む…
+# The button of the window a file is chosen in.
+smart-import-prompt = 読み込む
+smart-imported = { $n ->
+   *[other] Apple Mailから{ $n }個のスマートメールボックスを読み込みました。
+}
+smart-import-none = Apple Mailには、まだここにないスマートメールボックスはありません。
+# After either of the above. $names: some mailboxes' names, one after the other.
+smart-import-left-out = Nimbraにない条件があるため除外：{ $names }。
+smart-import-unreadable = このファイルにはApple Mailのスマートメールボックスがありません。SyncedSmartMailboxes.plist を選択してください。
+# While the window a file is chosen in is open.
+smart-import-which = ~/Library/Mail/V10/MailData にある SyncedSmartMailboxes.plist を選択してください。Library フォルダは非表示です。⇧⌘G を押してパスを入力してください。
+# After what an import did, when it read iCloud's copy; the button next to it is smart-import-file.
+smart-import-copy = これはiCloudが保持しているコピーで、少し古い場合があります。代わりに「メール」自身のファイルを使うには、そのファイルを選択してください。
+smart-import-file = ファイルを選択…
+
 ## What a condition looks at
 
 smart-field-message = メッセージ全体

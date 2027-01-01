@@ -8,8 +8,13 @@ reading-delete = Slett
 reading-mark-done = Marker som ferdig
 reading-snooze = Slumre
 reading-star = Stjernemerk
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Lest
+reading-word-unread = Ulest
+reading-word-move = Flytt
 reading-remove-star = Fjern stjerne
 reading-add-label = Legg til en etikett
+reading-add-tag = Legg til et stikkord
 reading-move-to = Flytt til
 reading-move-to-trash = Flytt til papirkurven
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Rediger utkast
 reading-edit-draft-tip = Åpne dette utkastet i redigeringsprogrammet
 reading-previous-thread = Forrige samtale
 reading-next-thread = Neste samtale
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Finn i denne samtalen
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } av { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } av { $total }+
+reading-find-none = Ingen treff
+reading-find-previous = Forrige treff
+reading-find-next = Neste treff
+reading-find-close = Lukk
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Vis treff i sammenfoldet tekst
 
 ## A message's header
 
@@ -102,6 +120,7 @@ reading-saved-to-downloads = { $folder } finnes ikke, så det ble lagret i Nedla
 ## The thread
 
 reading-remove-label = Fjern etikett
+reading-remove-tag = Fjern stikkord
 reading-in-trash-own-server = I papirkurven. E-posttjeneren din kan slette den etter en stund.
 reading-in-trash-gmail = I papirkurven. Gmail sletter den for godt etter 30 dager.
 reading-restore = Gjenopprett

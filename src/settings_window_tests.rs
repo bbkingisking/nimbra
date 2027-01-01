@@ -734,6 +734,7 @@ fn every_titled_row_drawn_is_in_search() {
         "settings-assistants-no-activity",
         "settings-blocked-none",
         "settings-filters-none",
+        "settings-smart-none",
         "settings-images-from-none",
         "settings-signature-none",
         // The same words as list items drawn as titles: Gmail's All Mail among an
@@ -1358,6 +1359,193 @@ fn account_page(
         .expect("the Settings window is open");
     cx.run_until_parked();
     settings
+}
+
+/// A company site for `use_site_icon`: its icon, none, or no answer; and what was asked.
+struct Site {
+    icon: std::sync::Mutex<Result<Option<Vec<u8>>, ()>>,
+    asked: std::sync::Mutex<Vec<(Vec<nimbra_core::avatars::Source>, String)>>,
+}
+
+impl crate::app::pictures::Lookup for Site {
+    fn stored(
+        &self,
+        _: &[nimbra_core::avatars::Source],
+        _: &nimbra_core::avatars::AvatarRequest,
+    ) -> Option<nimbra_core::avatars::Picture> {
+        None
+    }
+
+    fn fetch(
+        &self,
+        sources: &[nimbra_core::avatars::Source],
+        request: &nimbra_core::avatars::AvatarRequest,
+    ) -> anyhow::Result<Option<nimbra_core::avatars::Picture>> {
+        let asked = (sources.to_vec(), request.address.clone());
+        self.asked.lock().unwrap().push(asked);
+        let icon = self.icon.lock().unwrap().clone();
+        let icon = icon.map_err(|()| anyhow::anyhow!("offline"))?;
+        Ok(icon.map(|bytes| nimbra_core::avatars::Picture {
+            bytes,
+            kind: nimbra_core::rich::ImageKind::Png,
+            source: nimbra_core::avatars::Source::Website,
+        }))
+    }
+
+    fn clear(&self) {}
+}
+
+/// A picture of one color, as a PNG file.
+fn png(color: [u8; 4]) -> Vec<u8> {
+    let mut png = Vec::new();
+    image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(64, 64, image::Rgba(color)))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    png
+}
+
+#[test]
+fn an_account_takes_its_company_sites_icon_only_once_asked() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@mail.shop.com", "w1")]);
+    let site = std::sync::Arc::new(Site {
+        icon: std::sync::Mutex::new(Err(())),
+        asked: Default::default(),
+    });
+    let id = nimbra.update(cx, |n, _| {
+        n.pictures = crate::app::pictures::Pictures::new(site.clone(), None);
+        n.account_id.clone()
+    });
+    let settings = account_page(&nimbra, cx);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    let press = |scx: &mut VisualTestContext| {
+        settings
+            .update(scx, |s, window, cx| {
+                s.stops.handle("account-site-icon", cx).focus(window, cx);
+            })
+            .unwrap();
+        settle(scx, 1);
+        keys(settings, scx, "enter");
+        release(settings, scx, "enter");
+        settle(scx, 3);
+    };
+    settle(&mut scx, 2);
+    let asked = || {
+        let asked = site.asked.lock().unwrap().clone();
+        let website = nimbra_core::avatars::Source::Website;
+        asked.iter().filter(|(from, _)| *from == [website]).count()
+    };
+    assert_eq!(asked(), 0, "opening the page asks nothing");
+
+    // No answer, then no icon: each is said, naming the site, and the button works again.
+    press(&mut scx);
+    let said = |scx: &mut VisualTestContext| {
+        nimbra.read_with(scx, |n, _| {
+            assert!(!n.asks_site_icon(&id));
+            assert!(!n.chosen_photos.contains(&id));
+            n.picture_error.clone().expect("said").1.to_string()
+        })
+    };
+    assert_eq!(
+        said(&mut scx),
+        t!("accounts-site-not-reached", site = "shop.com")
+    );
+    *site.icon.lock().unwrap() = Ok(None);
+    press(&mut scx);
+    assert_eq!(
+        said(&mut scx),
+        t!("accounts-site-no-icon", site = "shop.com")
+    );
+
+    // A see-through icon: kept as the account's own picture, laid onto white.
+    *site.icon.lock().unwrap() = Ok(Some(png([0; 4])));
+    press(&mut scx);
+    assert_eq!(asked(), 3);
+    let store = nimbra.read_with(&scx, |n, _| {
+        assert!(n.picture_error.is_none());
+        assert!(n.chosen_photos.contains(&id) && n.photos.contains_key(&id));
+        n.store_of(&id).expect("a store")
+    });
+    let (_, kept) = nimbra_core::accounts::chosen_photo(&store).expect("kept");
+    let kept = image::load_from_memory(&kept).unwrap().to_rgba8();
+    assert_eq!(kept.get_pixel(5, 5).0, [255; 4]);
+}
+
+#[test]
+fn a_newer_choice_of_picture_outlives_a_slow_sites_icon() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@shop.com", "w1")]);
+    let site = std::sync::Arc::new(Site {
+        icon: std::sync::Mutex::new(Ok(Some(png([0, 0, 255, 255])))),
+        asked: Default::default(),
+    });
+    let (id, store) = nimbra.update(cx, |n, _| {
+        n.pictures = crate::app::pictures::Pictures::new(site, None);
+        let id = n.account_id.clone();
+        let store = n.store_of(&id).expect("a store");
+        (id, store)
+    });
+    let kept = || nimbra_core::accounts::chosen_photo(&store).map(|(_, bytes)| bytes);
+    // More than once: the order what is asked and what is kept run in is the scheduler's.
+    for _ in 0..8 {
+        // Removed while the site is asked.
+        nimbra.update(cx, |n, cx| {
+            n.use_site_icon(id.clone(), cx);
+            assert!(n.asks_site_icon(&id));
+            n.remove_account_picture(id.clone(), cx);
+            assert!(!n.asks_site_icon(&id), "it can be asked again at once");
+        });
+        cx.run_until_parked();
+        assert!(kept().is_none());
+        nimbra.read_with(cx, |n, _| assert!(!n.chosen_photos.contains(&id)));
+    }
+    let file = crate::folders::data()
+        .expect("the tests' folder")
+        .join("face.png");
+    let face = png([255, 0, 0, 255]);
+    std::fs::write(&file, &face).expect("a file in the tests' folder");
+    for _ in 0..8 {
+        // A file picked while the site is asked.
+        nimbra.update(cx, |n, cx| {
+            n.use_site_icon(id.clone(), cx);
+            n.choose_account_picture(id.clone(), cx);
+        });
+        let picked = file.clone();
+        cx.simulate_path_prompt_response(move |_| Some(vec![picked]));
+        cx.run_until_parked();
+        assert!(kept().as_ref() == Some(&face), "the file stays");
+    }
+    // Asked, removed, and asked again: the second answer is kept, and the asking ends.
+    nimbra.update(cx, |n, cx| {
+        n.use_site_icon(id.clone(), cx);
+        n.remove_account_picture(id.clone(), cx);
+    });
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| n.use_site_icon(id.clone(), cx));
+    cx.run_until_parked();
+    assert!(kept().is_some_and(|icon| icon != face));
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.chosen_photos.contains(&id) && !n.asks_site_icon(&id));
+    });
+}
+
+#[test]
+fn only_an_address_at_a_companys_domain_has_a_site() {
+    use crate::app::accounts::site_of;
+    assert_eq!(site_of("me@shop.com").as_deref(), Some("shop.com"));
+    assert_eq!(
+        site_of(" Me@Mail.Shop.co.uk ").as_deref(),
+        Some("shop.co.uk")
+    );
+    for none in [
+        "me@gmail.com",
+        "me@hotmail.fr",
+        "me@icloud.com",
+        "me",
+        "me@localhost",
+    ] {
+        assert_eq!(site_of(none), None, "{none}");
+    }
 }
 
 /// `address` typed in Shared mailboxes, and Return.
@@ -3556,4 +3744,398 @@ fn where_the_next_message_lands_is_picked_under_reading() {
     assert_eq!(landing(cx), Landing::Middle);
     press(settings, cx, "landing", "left");
     assert_eq!(landing(cx), Landing::Top);
+}
+
+/// The Settings window on Composing, with templates "Lunch" and "Thanks" there.
+fn with_templates(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut VisualTestContext,
+) -> WindowHandle<SettingsWindow> {
+    nimbra.update(cx, |n, cx| {
+        for (name, subject) in [("Lunch", "Lunch in {{month}}"), ("Thanks", "")] {
+            n.settings
+                .save_template(name, "Untitled", subject, "<div>Hi {{to_first_name}}</div>")
+                .expect("the template is saved");
+        }
+        n.save_settings(cx);
+    });
+    let settings = open_settings(nimbra, cx);
+    keys(settings, cx, "secondary-5");
+    settings
+}
+
+/// The first template as saved on disk: its name, subject and HTML.
+fn first_template() -> (String, String, String) {
+    let template = saved().templates.remove(0);
+    (template.name, template.subject, template.html)
+}
+
+/// The field focused, all of it picked, and `text` typed over it.
+fn retype(
+    settings: WindowHandle<SettingsWindow>,
+    cx: &mut VisualTestContext,
+    field: fn(&SettingsWindow) -> &Entity<TextInput>,
+    text: &str,
+) {
+    settings
+        .update(cx, |s, window, cx| {
+            let input = field(s).clone();
+            input.update(cx, |input, cx| input.select_all_text(cx));
+            window.focus(&input.read(cx).focus_handle(cx), cx);
+        })
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    if text.is_empty() {
+        keys(settings, cx, "backspace");
+    }
+    cx.cx.simulate_input(settings.into(), text);
+    cx.run_until_parked();
+}
+
+/// What the page's editor reports once `html` is typed in it (tests have no web view).
+fn write_text(settings: WindowHandle<SettingsWindow>, cx: &mut VisualTestContext, html: &str) {
+    settings
+        .update(cx, |s, _, cx| {
+            s.sig_loaded = s.sig_editor_wanted(cx);
+            let event = crate::editor::EditorEvent::Content {
+                session: s.sig_session,
+                html: html.to_string(),
+                text: String::new(),
+                edited: true,
+            };
+            s.signature_editor_event(event, cx);
+        })
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+}
+
+fn template_errors(
+    settings: WindowHandle<SettingsWindow>,
+    cx: &mut VisualTestContext,
+) -> (Option<SharedString>, Option<SharedString>) {
+    settings
+        .read_with(cx, |s, _| {
+            let editing = s.template_editing.as_ref().expect("the page is open");
+            editing.errors()
+        })
+        .expect("the Settings window is open")
+}
+
+#[test]
+fn a_templates_name_subject_and_text_are_changed_on_its_page() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = with_templates(&nimbra, cx);
+    press(settings, cx, ("template-edit", 0usize), "space");
+    retype(settings, cx, |s| &s.template_name, "Dinner");
+    retype(
+        settings,
+        cx,
+        |s| &s.template_subject,
+        "Dinner on {{weekday}}",
+    );
+    write_text(settings, cx, "<div>Dear <b>{{to_name|you}}</b></div>");
+    let (name, subject, html) = first_template();
+    assert_eq!(
+        (name.as_str(), subject.as_str()),
+        ("Dinner", "Dinner on {{weekday}}")
+    );
+    assert!(html.contains("<b>{{to_name|you}}</b>"), "{html}");
+    assert_eq!(saved().templates.len(), 2);
+    // Escape goes back to the list, with the keyboard at the same template.
+    keys(settings, cx, "escape");
+    settings
+        .update(cx, |s, window, cx| {
+            assert!(s.template_editing.is_none());
+            let pencil = s.stops.handle(("template-edit", 0usize), cx);
+            assert!(pencil.is_focused(window));
+        })
+        .expect("the Settings window is still open");
+}
+
+#[test]
+fn a_template_keeps_its_name_while_the_one_typed_is_taken_or_empty() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = with_templates(&nimbra, cx);
+    press(settings, cx, ("template-edit", 0usize), "space");
+    retype(settings, cx, |s| &s.template_name, "thanks");
+    assert_eq!(first_template().0, "Lunch");
+    assert_eq!(
+        template_errors(settings, cx).0,
+        Some(t!("compose-templates-taken"))
+    );
+    cx.cx.simulate_input(settings.into(), " a lot");
+    cx.run_until_parked();
+    assert_eq!(first_template().0, "thanks a lot");
+    assert_eq!(template_errors(settings, cx).0, None);
+    retype(settings, cx, |s| &s.template_name, "");
+    assert_eq!(first_template().0, "Lunch");
+}
+
+#[test]
+fn a_template_left_empty_keeps_its_last_text_and_says_so() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = with_templates(&nimbra, cx);
+    press(settings, cx, ("template-edit", 0usize), "space");
+    let before = first_template().2;
+    write_text(settings, cx, "<div><br></div>");
+    assert_eq!(first_template().2, before);
+    assert_eq!(
+        template_errors(settings, cx).1,
+        Some(t!("compose-templates-empty"))
+    );
+    // The subject is saved all the same, and does not hide what is wrong with the text.
+    retype(settings, cx, |s| &s.template_subject, "Hello");
+    assert_eq!(first_template().1, "Hello");
+    assert!(template_errors(settings, cx).1.is_some());
+    write_text(settings, cx, "<div>Hello</div>");
+    assert!(first_template().2.contains("Hello"));
+    assert_eq!(template_errors(settings, cx).1, None);
+}
+
+#[test]
+fn a_picture_in_a_template_is_saved_inside_it() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = with_templates(&nimbra, cx);
+    press(settings, cx, ("template-edit", 0usize), "space");
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbaImage::from_pixel(2, 2, image::Rgba([120, 80, 230, 255]))
+        .write_to(&mut png, image::ImageFormat::Png)
+        .expect("a picture");
+    let picture = crate::paste_media::prepare_image(png.get_ref()).expect("a picture");
+    // The editor holds it by its id.
+    let whole = format!("<div>Logo <img src=\"{}\"></div>", picture.data_uri);
+    let held = settings
+        .update(cx, |s, _, _| {
+            crate::paste_media::ingest_data_images(&whole, &mut s.sig_images)
+        })
+        .expect("the Settings window is open");
+    assert!(!held.contains("data:image/"), "{held}");
+    write_text(settings, cx, &held);
+    assert!(first_template().2.contains(&picture.data_uri));
+}
+
+#[test]
+fn leaving_composing_closes_a_templates_page() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = with_templates(&nimbra, cx);
+    press(settings, cx, ("template-edit", 1usize), "space");
+    keys(settings, cx, "secondary-1");
+    keys(settings, cx, "secondary-5");
+    let (open, wanted) = settings
+        .read_with(cx, |s, cx| {
+            let wanted = s.sig_editor_wanted(cx);
+            (
+                s.template_editing.is_some(),
+                matches!(wanted, Some(Edited::Template(_))),
+            )
+        })
+        .expect("the Settings window is open");
+    assert_eq!((open, wanted), (false, false));
+}
+
+#[test]
+fn a_template_replaced_from_the_composer_is_read_again() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = with_templates(&nimbra, cx);
+    let replace = |cx: &mut VisualTestContext, subject: &str| {
+        nimbra.update(cx, |n, cx| {
+            n.settings
+                .save_template("Lunch", "Untitled", subject, "<div>New</div>")
+                .expect("the template is saved");
+            cx.notify();
+        });
+        cx.run_until_parked();
+    };
+    let shown = |cx: &mut VisualTestContext| {
+        settings
+            .read_with(cx, |s, cx| {
+                (s.template_subject.read(cx).text(), s.sig_loaded.is_some())
+            })
+            .expect("the Settings window is open")
+    };
+    press(settings, cx, ("template-edit", 0usize), "space");
+    // What the page saves itself is not read again: the editor keeps its cursor.
+    write_text(settings, cx, "<div>Old</div>");
+    assert!(shown(cx).1);
+    // Replaced while its page is open.
+    replace(cx, "One");
+    assert_eq!(shown(cx), ("One".to_string(), false));
+    // Replaced while the list shows, the editor still holding the text from before.
+    write_text(settings, cx, "<div>Old</div>");
+    keys(settings, cx, "escape");
+    replace(cx, "Two");
+    press(settings, cx, ("template-edit", 0usize), "space");
+    assert_eq!(shown(cx), ("Two".to_string(), false));
+}
+
+#[test]
+fn a_new_template_is_kept_from_its_first_text() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = with_templates(&nimbra, cx);
+    let kept = || {
+        let templates = saved().templates;
+        let names = templates.into_iter().map(|t| (t.name, t.subject));
+        names.skip(2).collect::<Vec<_>>()
+    };
+    // Left without a text, none is made, and the keyboard is back at the button.
+    press(settings, cx, "template-new", "space");
+    retype(settings, cx, |s| &s.template_name, "Dinner");
+    keys(settings, cx, "escape");
+    assert_eq!(kept(), []);
+    let at_button = settings
+        .update(cx, |s, window, cx| {
+            s.stops.handle("template-new", cx).is_focused(window)
+        })
+        .expect("the Settings window is open");
+    assert!(at_button);
+    // With one, it is made once, and typing on changes that one.
+    press(settings, cx, "template-new", "space");
+    retype(settings, cx, |s| &s.template_name, "Dinner");
+    retype(settings, cx, |s| &s.template_subject, "On {{date}}");
+    write_text(settings, cx, "<div>H</div>");
+    let reloads = settings
+        .read_with(cx, |s, cx| s.sig_loaded != s.sig_editor_wanted(cx))
+        .expect("the Settings window is open");
+    assert!(!reloads, "the editor keeps its cursor");
+    write_text(settings, cx, "<div>Hi</div>");
+    retype(settings, cx, |s| &s.template_name, "Supper");
+    assert_eq!(kept(), [("Supper".to_string(), "On {{date}}".to_string())]);
+}
+
+#[test]
+fn a_new_template_never_replaces_another() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = with_templates(&nimbra, cx);
+    let before = first_template();
+    for typed in ["lunch", ""] {
+        press(settings, cx, "template-new", "space");
+        retype(settings, cx, |s| &s.template_name, typed);
+        write_text(settings, cx, "<div>Other</div>");
+        let taken = template_errors(settings, cx).0.is_some();
+        assert_eq!(taken, !typed.is_empty());
+        keys(settings, cx, "escape");
+    }
+    assert_eq!(first_template(), before);
+    let names: Vec<_> = saved().templates.into_iter().map(|t| t.name).collect();
+    let untitled = t!("compose-templates-untitled");
+    let second = format!("{untitled} 2");
+    assert_eq!(
+        names,
+        ["Lunch", "Thanks", untitled.as_ref(), second.as_str()]
+    );
+}
+
+#[test]
+fn a_layout_preset_asks_first_over_settings_changed_by_hand() {
+    use crate::shortcuts::Preset;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    settings
+        .update(cx, |s, _, cx| {
+            s.show(Tab::Appearance, None, cx);
+            cx.notify();
+        })
+        .unwrap();
+    cx.run_until_parked();
+    let nearest =
+        |cx: &mut VisualTestContext| nimbra.read_with(cx, |n, _| Layout::now(n).nearest());
+    let place = |app: Preset| Layout::PRESETS.iter().position(|a| *a == app).unwrap();
+    let asks = |cx: &mut VisualTestContext| settings.read_with(cx, |s, _| s.confirm_layout);
+    // Nothing changed by hand: at once.
+    press(
+        settings,
+        cx,
+        ("layout-preset", place(Preset::Gmail)),
+        "enter",
+    );
+    assert_eq!(asks(cx).unwrap(), None);
+    assert_eq!(nearest(cx), (Preset::Gmail, 0));
+    nimbra.update(cx, |n, cx| {
+        let look = ListLook {
+            checkboxes: false,
+            ..n.look
+        };
+        n.set_look(look, cx);
+    });
+    cx.run_until_parked();
+    press(
+        settings,
+        cx,
+        ("layout-preset", place(Preset::Outlook)),
+        "enter",
+    );
+    assert_eq!(asks(cx).unwrap(), Some(Preset::Outlook));
+    assert_eq!(nearest(cx), (Preset::Gmail, 1));
+    keys(settings, cx, "escape");
+    assert_eq!(asks(cx).unwrap(), None);
+    assert_eq!(nearest(cx), (Preset::Gmail, 1));
+    // The keyboard is back where it was.
+    let on_outlook = |cx: &mut VisualTestContext| {
+        settings
+            .update(cx, |s, window, cx| {
+                s.stops
+                    .handle(("layout-preset", place(Preset::Outlook)), cx)
+                    .is_focused(window)
+            })
+            .unwrap()
+    };
+    assert!(on_outlook(cx));
+    press(
+        settings,
+        cx,
+        ("layout-preset", place(Preset::Outlook)),
+        "enter",
+    );
+    keys(settings, cx, "enter");
+    assert_eq!(asks(cx).unwrap(), None);
+    assert_eq!(nearest(cx), (Preset::Outlook, 0));
+    assert!(on_outlook(cx));
+}
+
+#[test]
+fn every_setting_a_preset_sets_is_changed_with_the_keyboard() {
+    use crate::shortcuts::Preset;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    // Column titles are only for rows of one line, as Outlook's are.
+    nimbra.update(cx, |n, cx| n.use_layout(Preset::Outlook, cx));
+    let settings = open_settings(&nimbra, cx);
+    settings
+        .update(cx, |s, _, cx| {
+            s.show(Tab::Appearance, None, cx);
+            cx.notify();
+        })
+        .unwrap();
+    cx.run_until_parked();
+    let look = |cx: &mut VisualTestContext| nimbra.read_with(cx, |n, _| n.look);
+    let on = |cx: &mut VisualTestContext| {
+        let look = look(cx);
+        [look.column_titles, look.checkboxes, look.worded_buttons]
+    };
+    for (i, id) in ["column-titles", "checkboxes", "worded-buttons"]
+        .into_iter()
+        .enumerate()
+    {
+        let mut wanted = on(cx);
+        wanted[i] = !wanted[i];
+        press(settings, cx, id, "space");
+        assert_eq!(on(cx), wanted, "{id}");
+    }
+    assert_eq!(look(cx).mark, Mark::Flag);
+    press(settings, cx, "star-or-flag", "left");
+    assert_eq!(look(cx).mark, Mark::Star);
+    press(settings, cx, "star-or-flag", "right");
+    assert_eq!(look(cx).mark, Mark::Flag);
+    assert_eq!(look(cx).names, MailboxNames::Outlook);
+    press(settings, cx, "mailbox-names", "left");
+    assert_eq!(look(cx).names, MailboxNames::AppleMail);
 }

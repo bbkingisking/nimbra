@@ -46,6 +46,12 @@ app-view-archive = Archiv
 app-view-important = Wichtig
 app-view-spam = Spam
 app-view-trash = Papierkorb
+# Settings › Appearance › Mailbox names: what Apple Mail (junk) and Outlook (the others) call
+# Spam, Sent and Trash. Use the words those apps have in your language.
+app-view-junk = Werbung
+app-view-junk-email = Junk-E-Mail
+app-view-sent-items = Gesendete Elemente
+app-view-deleted-items = Gelöschte Elemente
 app-view-search = Suche
 # A label whose name is not known yet.
 app-view-label = Label
@@ -129,6 +135,24 @@ app-assistant-setting-now = Jetzt
 app-assistant-setting-then = Wird zu
 app-assistant-setting-on = Ein
 app-assistant-setting-off = Aus
+app-assistant-suggest-title = Darf { $name } Änderungen an diesem Entwurf vorschlagen?
+app-assistant-suggest-body = { $name } möchte Änderungen an „{ $subject }“ in { $account } vorschlagen. Du nimmst sie in der Nachricht an oder lehnst sie ab. Bis du Nimbra beendest, kann { $name } lesen, was du in diesem Entwurf schreibst, und weitere Vorschläge machen.
+app-assistant-settings-title = { $n ->
+        [1] Darf { $name } eine Einstellung ändern?
+       *[other] Darf { $name } { $n } Einstellungen ändern?
+    }
+app-assistant-settings-body = { $n ->
+        [1] { $name } möchte diese Einstellung ändern. Du kannst sie in den Einstellungen wieder zurückändern.
+       *[other] { $name } möchte diese Einstellungen ändern, alle zusammen. Du kannst sie in den Einstellungen wieder zurückändern.
+    }
+# A setting's value now, then the one an assistant would give it: "Off → On".
+app-assistant-settings-change = { $from } → { $to }
+# In place of a value: there is none, such as an action with no keys.
+app-assistant-settings-none = Ohne
+# A keyboard shortcut an assistant would change. $action is what it does ("Archive").
+app-assistant-settings-shortcut = Kurzbefehl: { $action }
+app-assistant-settings-hide-sidebar = Seitenleiste ausblenden
+app-assistant-settings-hidden-mailboxes = Ausgeblendete Postfächer
 app-full-access-title = Noch eine Berechtigung
 app-full-access-body = Endgültiges Löschen braucht den vollen E-Mail-Zugriff bei Google, den Nimbra erst anfragt, wenn er nötig ist. Google öffnet sich in deinem Browser, um ihn zu erlauben; bis dahin wird nichts gelöscht.
 app-full-access-continue = Im Browser fortfahren

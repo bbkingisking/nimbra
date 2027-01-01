@@ -2159,7 +2159,16 @@ impl Nimbra {
     /// (`done_instead`): how wide the toolbar is with it.
     pub(super) fn done_word(&self) -> SharedString {
         self.done_instead(&self.targets())
-            .map_or_else(|| t!("reading-done"), |(_, word)| word)
+            .map_or_else(|| self.done_said(), |(_, word)| word)
+    }
+
+    /// Done's word on the toolbar: Archive with another mail app's names, which have that
+    /// for the mailbox it goes to.
+    pub(super) fn done_said(&self) -> SharedString {
+        self.look
+            .names
+            .called(View::Done)
+            .unwrap_or_else(|| t!("reading-done"))
     }
 
     /// Whether Done, for these rows, moves them to the inbox (`move_to_inbox`) instead of
@@ -2937,11 +2946,13 @@ impl Nimbra {
             if !mail.labels.contains(&from) {
                 mail.labels.push(from.clone());
             }
-            if mail.unread {
-                self.shift_counts(&account, &[(to.clone(), -1, 0), (from.clone(), 1, 0)]);
+            let now = mail.clone();
+            if self.counts_in_labels(&now) {
+                let mut back = vec![(from.clone(), 1, 0)];
+                back.extend(part.is_none().then(|| (to.clone(), -1, 0)));
+                self.shift_counts(&account, &back);
             }
             if account == self.account_id {
-                let now = self.mails[index].clone();
                 let at = |label: &str| self.labels.iter().position(|l| l.id == label);
                 if let Some(position) = at(&to).filter(|_| part.is_none()) {
                     self.pending
@@ -2951,10 +2962,24 @@ impl Nimbra {
                     self.pending.add(View::Label(position), &account, &now);
                 }
             }
-            let order = (after.get(&account).cloned(), Some(done.clone()));
+            let several = self
+                .client_for(Some(&account))
+                .is_some_and(|client| !client.folders_only());
+            if several && let Some(db) = self.db_of(&account) {
+                let off = part.is_none().then(|| to.clone()).into_iter().collect();
+                db.relabel_soon(&thread, vec![from.clone()], off);
+            }
+            let mut order = (after.get(&account).cloned(), Some(done.clone()));
+            // All of it left the folder, with what was in the other one before: that goes
+            // back too, and only what the move put there comes out again.
+            if several && part.is_some() {
+                let (id, from) = (thread.clone(), from.clone());
+                let back = self.relabel_on_server(&account, id, from, None, order, cx);
+                order = (Some(back), Some(done.clone()));
+            }
             for id in part.unwrap_or_else(|| vec![thread]) {
                 let (from, to, order) = (from.clone(), to.clone(), order.clone());
-                self.relabel_on_server(&account, id, from, to, order, cx);
+                drop(self.relabel_on_server(&account, id, from, Some(to), order, cx));
             }
             return;
         }

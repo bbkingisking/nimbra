@@ -8,8 +8,13 @@ reading-delete = Verwijder
 reading-mark-done = Markeer als klaar
 reading-snooze = Stel uit
 reading-star = Markeer met ster
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Gelezen
+reading-word-unread = Ongelezen
+reading-word-move = Verplaats
 reading-remove-star = Verwijder ster
 reading-add-label = Voeg een label toe
+reading-add-tag = Voeg een tag toe
 reading-move-to = Verplaats naar
 reading-move-to-trash = Verplaats naar prullenmand
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Wijzig concept
 reading-edit-draft-tip = Open dit concept in de editor
 reading-previous-thread = Vorig gesprek
 reading-next-thread = Volgend gesprek
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Zoek in dit gesprek
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } van { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } van { $total }+
+reading-find-none = Geen overeenkomsten
+reading-find-previous = Vorige overeenkomst
+reading-find-next = Volgende overeenkomst
+reading-find-close = Sluit
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Toon overeenkomsten in ingeklapte tekst
 
 ## A message's header
 
@@ -102,6 +120,7 @@ reading-saved-to-downloads = { $folder } bestaat niet, dus het is bewaard in Dow
 ## The thread
 
 reading-remove-label = Verwijder label
+reading-remove-tag = Verwijder tag
 reading-in-trash-own-server = In de prullenmand. Je mailserver kan het na een tijd verwijderen.
 reading-in-trash-gmail = In de prullenmand. Gmail verwijdert het na 30 dagen definitief.
 reading-restore = Zet terug

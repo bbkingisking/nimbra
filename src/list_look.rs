@@ -2,6 +2,8 @@
 //! across the window (no split), how tall its rows are, what sets them apart, and whether
 //! the inbox lists its starred threads first. Kept next to the settings.
 
+use gpui::SharedString;
+use nimbra_core::mail::View;
 use serde::{Deserialize, Serialize};
 
 /// How tall a list row is: Default has the sender above the subject. Comfortable and
@@ -72,6 +74,54 @@ impl<'de> Deserialize<'de> for ZeroLook {
     }
 }
 
+/// What the mailboxes every account has are called: Nimbra's names, or those another mail
+/// app gave them. Nothing moves on the server.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MailboxNames {
+    #[default]
+    Nimbra,
+    AppleMail,
+    Outlook,
+}
+
+impl MailboxNames {
+    pub const ALL: [MailboxNames; 3] = [
+        MailboxNames::Nimbra,
+        MailboxNames::AppleMail,
+        MailboxNames::Outlook,
+    ];
+
+    /// What `view` is called in the app these names come from, where it is not as Nimbra
+    /// calls it.
+    pub fn called(self, view: View) -> Option<SharedString> {
+        use MailboxNames::{AppleMail, Nimbra, Outlook};
+        Some(match (self, view) {
+            (Nimbra, _) => return None,
+            (AppleMail | Outlook, View::Done) => t!("app-view-archive"),
+            (AppleMail, View::Spam) => t!("app-view-junk"),
+            (Outlook, View::Spam) => t!("app-view-junk-email"),
+            (Outlook, View::Sent) => t!("app-view-sent-items"),
+            (Outlook, View::Trash) => t!("app-view-deleted-items"),
+            _ => return None,
+        })
+    }
+}
+
+/// The mark on an email to come back to: Nimbra's star, or a flag as in Apple Mail and
+/// Outlook (`flags`). Mail servers have one mark for both.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mark {
+    #[default]
+    Star,
+    Flag,
+}
+
+impl Mark {
+    pub const ALL: [Mark; 2] = [Mark::Star, Mark::Flag];
+}
+
 impl ZeroLook {
     pub const ALL: [ZeroLook; 2] = [ZeroLook::Daylight, ZeroLook::Classic];
 }
@@ -81,6 +131,10 @@ impl ZeroLook {
 pub struct ListLook {
     /// The list across the window; an opened conversation takes its place until Esc.
     pub no_split: bool,
+    /// The reading pane under the list rather than on its right. No split wins over it.
+    pub below: bool,
+    /// How tall the list was dragged over the reading pane, in points; None until it is.
+    pub list_height: Option<f32>,
     pub density: Density,
     pub separation: Separation,
     /// Inbox type: the inbox's starred threads in a section of their own, above the rest.
@@ -98,6 +152,8 @@ pub struct ListLook {
     pub zero: ZeroLook,
     /// Conversations' notes only in the reader, not under their rows (`notes`).
     pub hide_row_notes: bool,
+    /// Attached files with their icon in their cards, not their picture (`file_pictures`).
+    pub no_file_pictures: bool,
     /// The notes' colour, as `0xrrggbb` from the labels' colours; None for yellow.
     pub note_color: Option<u32>,
     /// In every account's inboxes, the same email in several accounts is one row
@@ -109,6 +165,22 @@ pub struct ListLook {
     pub group_by_sender: bool,
     /// Where a row stepped to past the bottom lands.
     pub landing: Landing,
+    /// The reading toolbar's buttons with their words, and Reply, Reply all and Forward
+    /// among them, where there is room.
+    pub worded_buttons: bool,
+    /// Over rows of one line, what each column is.
+    pub column_titles: bool,
+    /// Each row's checkbox in its picture's place, not only under the pointer.
+    pub checkboxes: bool,
+    pub names: MailboxNames,
+    pub mark: Mark,
+}
+
+impl ListLook {
+    /// Rows as wide as the window: with no split, and over the reading pane.
+    pub fn across(&self) -> bool {
+        self.no_split || self.below
+    }
 }
 
 fn path() -> Option<std::path::PathBuf> {
@@ -148,8 +220,11 @@ mod tests {
         assert!(!none.no_split);
         let kept: ListLook =
             serde_json::from_str(r#"{"no_split":true,"density":"compact"}"#).unwrap();
-        assert!(kept.no_split);
+        assert!(kept.no_split && !kept.below);
         assert_eq!(kept.density, Density::Compact);
+        let kept: ListLook = serde_json::from_str(r#"{"below":true,"list_height":280.0}"#).unwrap();
+        assert!(kept.below && kept.across());
+        assert_eq!(kept.list_height, Some(280.));
         assert!(!kept.starred_first);
         assert_eq!(kept.separation, Separation::None);
         let kept: ListLook = serde_json::from_str(r#"{"separation":"stripes"}"#).unwrap();

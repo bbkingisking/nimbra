@@ -308,6 +308,7 @@ settings-inbox-default = E parazgjedhur
 settings-inbox-starred-first = Të preferuarat në krye
 settings-reading-pane = Paneli i leximit
 settings-pane-right = Djathtas listës
+settings-pane-below = Poshtë listës
 settings-pane-no-split = Pa ndarje
 settings-density = Dendësia
 settings-density-default = E parazgjedhur
@@ -330,6 +331,19 @@ settings-inbox-zero = Inbox Zero
 settings-inbox-zero-daylight = Dielli dhe hëna
 settings-inbox-zero-classic = Klasik
 settings-row-buttons = Butonat te një bisedë, deri në katër
+settings-worded-buttons = Fjalë te butonat e shiritit të veglave
+settings-worded-buttons-detail = Ku ka vend, bashkë me Përgjigju, Përgjigju të gjithëve dhe Përcill.
+settings-column-titles = Titujt e kolonave
+settings-column-titles-detail = Dërguesi, Subjekti dhe Marrë më mbi listë.
+settings-checkboxes = Shfaq gjithmonë kutitë e zgjedhjes
+settings-checkboxes-detail = Në vend të fotove të dërguesve, jo vetëm nën kursor.
+settings-mailbox-names = Emrat e kutive
+settings-mailbox-names-detail = Si quhen Të dërguarat, Kryer, Spam dhe Koshi. Në server nuk ndryshon asgjë.
+# The mark on an email to come back to: a star, or a flag as in Apple Mail and Outlook.
+settings-mark = Yll apo flamur
+settings-mark-detail = Si shfaqet një email që e shënoni për t’iu kthyer. Në aplikacionet e tjera të postës të dyja janë e njëjta shenjë.
+settings-mark-star = Yll
+settings-mark-flag = Flamur
 settings-row-button-done = Shëno si të kryer
 settings-row-button-snooze = Shtyje
 settings-row-button-remind = Më kujto nëse nuk ka përgjigje
@@ -343,6 +357,23 @@ settings-conversations = Grupo mesazhet në biseda
 settings-conversations-detail = Përgjigjet qëndrojnë bashkë në një rresht. Kur është çaktivizuar, lista tregon çdo mesazh më vete.
 settings-group-by-sender = Grupo emailet sipas dërguesit
 settings-group-by-sender-detail = Bisedat me një person ose shërbim ndajnë një rresht.
+# Settings › Appearance: layouts to start from. { $preset } is one's name: Nimbra, Gmail,
+# Apple Mail or Outlook.
+settings-presets = Paracaktimet
+settings-presets-detail = Një paraqitje nga e cila të nisni. Cakton panelin e leximit, listën, shiritin e veglave dhe emrat e kutive, si dhe bisedat, renditjen e mesazheve dhe ku hapet një mesazh i ri. Pastaj mund të ndryshoni secilën.
+settings-presets-changed =
+    { $n ->
+        [one] Një cilësim i ndryshuar nga { $preset }
+       *[other] { $n } cilësime të ndryshuara nga { $preset }
+    }
+# The dialog before a preset replaces settings changed by hand.
+settings-presets-title = Të përdoret paracaktimi { $preset }?
+settings-presets-confirm = Përdor { $preset }
+settings-presets-asks =
+    { $n ->
+        [one] Zëvendëson cilësimin e paraqitjes që ndryshuat.
+       *[other] Zëvendëson { $n } cilësimet e paraqitjes që ndryshuat.
+    }
 settings-deduplicate-mail = Bashko emailet e dyfishta
 settings-deduplicate-mail-detail = Kur i njëjti email arrin në disa nga llogaritë e tua, te Të gjitha kutitë hyrëse shfaqet si një rresht dhe njoftohesh vetëm një herë. Çfarë bën me të vlen për çdo kopje.
 settings-pictures = Fotot e profilit
@@ -413,6 +444,9 @@ settings-landing-bottom = Në fund
 settings-attachments = Shfaq bashkëngjitjet
 settings-attachments-below = Poshtë mesazhit
 settings-attachments-above = Sipër mesazhit
+settings-file-pictures = Shfaq miniaturat e bashkëngjitjeve
+settings-file-pictures-detail = Imazhe, të shkarkuara kur hapni një mesazh me deri në 5 MB bashkëngjitje. Asnjëherë në Spam.
+settings-file-pictures-detail-pdf = Imazhe dhe PDF, të shkarkuara kur hapni një mesazh me deri në 5 MB bashkëngjitje. Asnjëherë në Spam.
 settings-original = Shfaq formatimin origjinal
 settings-original-detail = Shtypni ⇧V për ta ndërruar në një mesazh.
 settings-images = Ngarko imazhet në distancë
@@ -775,6 +809,9 @@ settings-account-edit = Ndrysho llogarinë
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Emri
 settings-account-nickname-detail = Shfaqet në shiritin anësor në vend të adresës. Nuk dërgohet kurrë.
+settings-account-picture = Foto
+settings-account-site-icon = Përdor ikonën e faqes
+settings-account-site-icon-detail = Merr ikonën e { $site } si foto të kësaj llogarie. Faqja sheh adresën tuaj IP, kurrë adresën tuaj të emailit.
 settings-account-color = Ngjyra
 settings-account-color-detail = Ngjyros përzgjedhjen në shiritin anësor sa kohë shfaqet kjo llogari. Shënon edhe mesazhet e saj kur Ngjyrat e llogarive është aktiv, te Pamja.
 settings-account-avatar-color = Ngjyra e avatarit
@@ -910,6 +947,7 @@ settings-assistants-did-change-smart = { $name } kërkoi të ndryshojë një kut
 settings-assistants-did-delete-smart = { $name } kërkoi të fshijë një kuti inteligjente
 settings-assistants-did-settings = { $name } pa preferencat tuaja
 settings-assistants-did-change-setting = { $name } kërkoi të ndryshojë një preferencë
+settings-assistants-did-change-settings = { $name } kërkoi të ndryshojë preferencat tuaja
 settings-assistants-no-activity = Ende asgjë.
 settings-assistants-was-refused = U refuzua
 settings-assistants-failed = Dështoi
@@ -1099,8 +1137,8 @@ settings-quick-actions-detail = Disa hapa me një tast, si shënimi si të lexua
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Për të krijuar një shabllon, shkruani një mesazh dhe zgjidhni Ruaje si shabllon te menyja Shabllonet. Për ta përditësuar, ruajeni versionin e ri me të njëjtin emër.
-settings-templates-rename = Riemërtoje
+settings-templates-new = Shabllon i ri
+settings-templates-edit = Përpunoje shabllonin
 settings-templates-delete = Fshije shabllonin
 settings-templates-deleted = “{ $name }” u fshi
 settings-templates-undo = Zhbëje

@@ -29,6 +29,38 @@ smart-include-trash = Sisällytä roskakorin viestit
 smart-include-sent = Sisällytä lähetetyt viestit
 smart-save = Tallenna
 
+## Settings › Smart mailboxes
+
+settings-tab-smart = Älykkäät postilaatikot
+settings-smart-what = Näyttää ehtonsa täyttävät viestit, olivatpa ne missä tahansa. Mitään ei siirretä.
+settings-smart-none = Ei älykkäitä postilaatikoita
+settings-smart-how = Luo sellainen valitsemalla Uusi älykäs postilaatikko tai painamalla sivupalkin +-painiketta.
+# The conditions of a smart mailbox under its name, when it has several: "From contains dana · Subject begins with [build]".
+settings-smart-any = Vähintään yksi: { $conditions }
+settings-smart-all = Kaikki: { $conditions }
+settings-smart-delete-detail = Sen näyttämät viestit pysyvät paikoillaan.
+
+## Settings › Smart mailboxes: bringing over Apple Mail's
+
+smart-import = Tuo Apple Mailista
+smart-import-what = Tuo älykkäät postilaatikot, jotka sinulla on tämän Macin Mailissa.
+smart-import-choose = Tuo…
+# The button of the window a file is chosen in.
+smart-import-prompt = Tuo
+smart-imported = { $n ->
+    [one] Apple Mailista tuotiin älykäs postilaatikko.
+   *[other] Apple Mailista tuotiin { $n } älykästä postilaatikkoa.
+}
+smart-import-none = Apple Mailissa ei ole älykästä postilaatikkoa, joka ei olisi jo täällä.
+# After either of the above. $names: some mailboxes' names, one after the other.
+smart-import-left-out = Jätetty pois ehdon vuoksi, jota Nimbrassa ei ole: { $names }.
+smart-import-unreadable = Tiedosto ei sisällä Apple Mailin älykkäitä postilaatikoita. Valitse SyncedSmartMailboxes.plist.
+# While the window a file is chosen in is open.
+smart-import-which = Valitse SyncedSmartMailboxes.plist kansiosta ~/Library/Mail/V10/MailData. Library-kansio on piilotettu: paina ⇧⌘G ja kirjoita polku.
+# After what an import did, when it read iCloud's copy; the button next to it is smart-import-file.
+smart-import-copy = Tämä on iCloudin säilyttämä kopio, joka voi olla hieman jäljessä. Valitse Mailin oma tiedosto, jos haluat käyttää sitä.
+smart-import-file = Valitse tiedosto…
+
 ## What a condition looks at
 
 smart-field-message = Koko viesti

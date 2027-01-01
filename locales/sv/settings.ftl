@@ -305,6 +305,7 @@ settings-inbox-default = Standard
 settings-inbox-starred-first = Stjärnmärkt först
 settings-reading-pane = Läsruta
 settings-pane-right = Till höger om listan
+settings-pane-below = Under listan
 settings-pane-no-split = Ingen delning
 settings-density = Täthet
 settings-density-default = Standard
@@ -327,6 +328,19 @@ settings-inbox-zero = Inbox zero
 settings-inbox-zero-daylight = Sol och måne
 settings-inbox-zero-classic = Klassisk
 settings-row-buttons = Knappar på en konversation, upp till fyra
+settings-worded-buttons = Text på verktygsfältets knappar
+settings-worded-buttons-detail = Där det finns plats, även med Svara, Svara alla och Vidarebefordra.
+settings-column-titles = Kolumnrubriker
+settings-column-titles-detail = Avsändare, Ämne och Mottaget ovanför listan.
+settings-checkboxes = Visa alltid kryssrutor
+settings-checkboxes-detail = I stället för avsändarnas bilder, inte bara under pekaren.
+settings-mailbox-names = Brevlådornas namn
+settings-mailbox-names-detail = Vad Skickat, Klart, Skräppost och Papperskorg kallas. Inget ändras på servern.
+# The mark on an email to come back to: a star, or a flag as in Apple Mail and Outlook.
+settings-mark = Stjärna eller flagga
+settings-mark-detail = Hur ett mejl som du märker för att återkomma till visas. I andra mejlappar är de samma markering.
+settings-mark-star = Stjärna
+settings-mark-flag = Flagga
 settings-row-button-done = Markera som klar
 settings-row-button-snooze = Snooza
 settings-row-button-remind = Påminn mig om inget svar kommer
@@ -340,6 +354,23 @@ settings-conversations = Gruppera meddelanden i konversationer
 settings-conversations-detail = Svar hamnar tillsammans på en rad. Avstängt visar listan varje mejl för sig.
 settings-group-by-sender = Gruppera e-post efter avsändare
 settings-group-by-sender-detail = Konversationer med en person eller tjänst delar en rad.
+# Settings › Appearance: layouts to start from. { $preset } is one's name: Nimbra, Gmail,
+# Apple Mail or Outlook.
+settings-presets = Förval
+settings-presets-detail = En layout att börja med. Den ställer in läsrutan, listan, verktygsfältet och brevlådornas namn, och även konversationer, meddelandenas ordning och var ett nytt meddelande öppnas. Du kan ändra var och en efteråt.
+settings-presets-changed =
+    { $n ->
+        [one] En inställning ändrad från { $preset }
+       *[other] { $n } inställningar ändrade från { $preset }
+    }
+# The dialog before a preset replaces settings changed by hand.
+settings-presets-title = Använda förvalet { $preset }?
+settings-presets-confirm = Använd { $preset }
+settings-presets-asks =
+    { $n ->
+        [one] Det ersätter den layoutinställning du ändrade.
+       *[other] Det ersätter de { $n } layoutinställningar du ändrade.
+    }
 settings-deduplicate-mail = Slå ihop duplicerade mejl
 settings-deduplicate-mail-detail = När samma mejl når flera av dina konton visas det som en rad i Alla inkorgar och du aviseras bara en gång. Det du gör med det gäller alla kopior.
 settings-pictures = Profilbilder
@@ -410,6 +441,9 @@ settings-landing-bottom = Längst ned
 settings-attachments = Visa bilagor
 settings-attachments-below = Under meddelandet
 settings-attachments-above = Ovanför meddelandet
+settings-file-pictures = Visa miniatyrer av bilagor
+settings-file-pictures-detail = Bilder, som hämtas när du öppnar ett meddelande med upp till 5 MB bilagor. Aldrig i Skräppost.
+settings-file-pictures-detail-pdf = Bilder och PDF-filer, som hämtas när du öppnar ett meddelande med upp till 5 MB bilagor. Aldrig i Skräppost.
 settings-original = Visa originalformat
 settings-original-detail = Tryck på ⇧V för att växla för ett meddelande.
 settings-images = Läs in fjärrbilder
@@ -772,6 +806,9 @@ settings-account-edit = Redigera konto
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Namn
 settings-account-nickname-detail = Visas i sidofältet i stället för adressen. Skickas aldrig.
+settings-account-picture = Bild
+settings-account-site-icon = Använd webbplatsens ikon
+settings-account-site-icon-detail = Använder ikonen för { $site } som bild för det här kontot. Webbplatsen ser din IP-adress, aldrig din e-postadress.
 settings-account-color = Färg
 settings-account-color-detail = Färgar det markerade i sidofältet medan det här kontot visas. Markerar även dess mejl när Kontofärger är på, under Utseende.
 settings-account-avatar-color = Avatarfärg
@@ -907,6 +944,7 @@ settings-assistants-did-change-smart = { $name } bad om att ändra en smart brev
 settings-assistants-did-delete-smart = { $name } bad om att radera en smart brevlåda
 settings-assistants-did-settings = { $name } tittade på dina inställningar
 settings-assistants-did-change-setting = { $name } bad om att ändra en inställning
+settings-assistants-did-change-settings = { $name } bad om att ändra dina inställningar
 settings-assistants-no-activity = Inget än.
 settings-assistants-was-refused = Nekad
 settings-assistants-failed = Misslyckades
@@ -1096,8 +1134,8 @@ settings-quick-actions-detail = Flera steg med en tangent, som att markera som l
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Skapa en mall genom att skriva ett meddelande och välja Spara som mall i menyn Mallar. Uppdatera en mall genom att spara den nya versionen med samma namn.
-settings-templates-rename = Byt namn
+settings-templates-new = Ny mall
+settings-templates-edit = Redigera mall
 settings-templates-delete = Radera mall
 settings-templates-deleted = ”{ $name }” raderad
 settings-templates-undo = Ångra

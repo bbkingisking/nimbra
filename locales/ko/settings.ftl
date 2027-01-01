@@ -288,6 +288,7 @@ settings-inbox-default = 기본
 settings-inbox-starred-first = 별표 표시 우선
 settings-reading-pane = 읽기 패널
 settings-pane-right = 목록 오른쪽
+settings-pane-below = 목록 아래
 settings-pane-no-split = 분할 안 함
 settings-density = 밀도
 settings-density-default = 기본
@@ -310,6 +311,19 @@ settings-inbox-zero = 받은 편지함 비움
 settings-inbox-zero-daylight = 해와 달
 settings-inbox-zero-classic = 클래식
 settings-row-buttons = 대화의 버튼, 최대 4개
+settings-worded-buttons = 도구 막대 버튼에 글자 표시
+settings-worded-buttons-detail = 공간이 있을 때 표시되며 답장, 전체 답장, 전달 버튼도 함께 나타납니다.
+settings-column-titles = 열 제목
+settings-column-titles-detail = 목록 위에 보낸 사람, 제목, 받은 날짜를 표시합니다.
+settings-checkboxes = 체크상자 항상 표시
+settings-checkboxes-detail = 포인터를 올렸을 때만이 아니라 항상 보낸 사람 사진 자리에 표시합니다.
+settings-mailbox-names = 메일함 이름
+settings-mailbox-names-detail = 보낸 편지함, 완료, 스팸, 휴지통의 이름입니다. 서버에서는 아무것도 바뀌지 않습니다.
+# The mark on an email to come back to: a star, or a flag as in Apple Mail and Outlook.
+settings-mark = 별표 또는 플래그
+settings-mark-detail = 나중에 다시 보려고 표시한 이메일이 보이는 방식입니다. 다른 메일 앱에서는 둘 다 같은 표시입니다.
+settings-mark-star = 별표
+settings-mark-flag = 플래그
 settings-row-button-done = 완료로 표시
 settings-row-button-snooze = 다시 알림
 settings-row-button-remind = 답장이 없으면 알림
@@ -323,6 +337,21 @@ settings-conversations = 메시지를 대화로 묶기
 settings-conversations-detail = 답장이 한 줄에 함께 표시됩니다. 끄면 목록에 이메일이 하나씩 따로 표시됩니다.
 settings-group-by-sender = 보낸 사람별로 메일 묶기
 settings-group-by-sender-detail = 한 사람 또는 한 서비스와 주고받은 대화를 한 줄로 표시합니다.
+# Settings › Appearance: layouts to start from. { $preset } is one's name: Nimbra, Gmail,
+# Apple Mail or Outlook.
+settings-presets = 프리셋
+settings-presets-detail = 시작점으로 삼을 레이아웃입니다. 읽기 패널, 목록, 도구 막대, 메일함 이름과 함께 대화, 메시지 순서, 새 메시지가 열리는 위치도 설정합니다. 이후 각각 바꿀 수 있습니다.
+settings-presets-changed =
+    { $n ->
+       *[other] { $preset } 기준에서 설정 { $n }개 변경됨
+    }
+# The dialog before a preset replaces settings changed by hand.
+settings-presets-title = { $preset } 프리셋을 사용하겠습니까?
+settings-presets-confirm = { $preset } 사용
+settings-presets-asks =
+    { $n ->
+       *[other] 변경한 레이아웃 설정 { $n }개가 바뀝니다.
+    }
 settings-deduplicate-mail = 중복 이메일 합치기
 settings-deduplicate-mail-detail = 같은 이메일이 여러 계정에 도착하면 모든 받은 편지함에서 한 줄로 표시하고 알림은 한 번만 보냅니다. 이 이메일에 한 작업은 모든 사본에 적용됩니다.
 settings-pictures = 프로필 사진
@@ -392,6 +421,9 @@ settings-landing-bottom = 아래
 settings-attachments = 첨부 파일 표시 위치
 settings-attachments-below = 메시지 아래
 settings-attachments-above = 메시지 위
+settings-file-pictures = 첨부 파일 축소판 보기
+settings-file-pictures-detail = 이미지에 표시되며, 첨부 파일이 총 5MB 이하인 메시지를 열 때 다운로드됩니다. 스팸에서는 표시되지 않습니다.
+settings-file-pictures-detail-pdf = 이미지와 PDF에 표시되며, 첨부 파일이 총 5MB 이하인 메시지를 열 때 다운로드됩니다. 스팸에서는 표시되지 않습니다.
 settings-original = 원본 서식 보기
 settings-original-detail = 메시지 하나만 전환하려면 ⇧V를 누르십시오.
 settings-images = 원격 이미지 불러오기
@@ -745,6 +777,9 @@ settings-account-edit = 계정 편집
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = 이름
 settings-account-nickname-detail = 사이드바에 주소 대신 표시됩니다. 보내지지 않습니다.
+settings-account-picture = 사진
+settings-account-site-icon = 사이트 아이콘 사용
+settings-account-site-icon-detail = { $site }의 아이콘을 이 계정의 사진으로 사용합니다. 사이트에 사용자의 IP 주소는 노출되지만 이메일 주소는 노출되지 않습니다.
 settings-account-color = 색상
 settings-account-color-detail = 이 계정을 보는 동안 사이드바의 선택 항목을 이 색으로 표시합니다. 화면 모드 설정에서 ‘계정 색상’이 켜져 있으면 이 계정의 이메일에도 표시됩니다.
 settings-account-avatar-color = 아바타 색상
@@ -880,6 +915,7 @@ settings-assistants-did-change-smart = { $name }에서 스마트 메일함 변�
 settings-assistants-did-delete-smart = { $name }에서 스마트 메일함 삭제를 요청했습니다
 settings-assistants-did-settings = { $name }에서 설정을 확인했습니다
 settings-assistants-did-change-setting = { $name }에서 설정 변경을 요청했습니다
+settings-assistants-did-change-settings = { $name }에서 사용자의 설정 변경을 요청했습니다
 settings-assistants-no-activity = 아직 없습니다.
 settings-assistants-was-refused = 거부됨
 settings-assistants-failed = 실패
@@ -1065,8 +1101,8 @@ settings-quick-actions-detail = 읽음으로 표시, 라벨 추가, 이동 같�
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = 템플릿을 만들려면 메시지를 쓴 다음 템플릿 메뉴에서 템플릿으로 저장을 선택하세요. 업데이트하려면 새 버전을 같은 이름으로 저장하세요.
-settings-templates-rename = 이름 변경
+settings-templates-new = 새 템플릿
+settings-templates-edit = 템플릿 편집
 settings-templates-delete = 템플릿 삭제
 settings-templates-deleted = “{ $name }” 삭제됨
 settings-templates-undo = 실행 취소

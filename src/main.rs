@@ -25,6 +25,7 @@ mod csd;
 mod data;
 mod daylight;
 mod dedup;
+mod smart_import;
 mod smart_mailboxes;
 // How the interface follows the system's text size and contrast (Settings › Appearance).
 mod display_prefs;
@@ -36,6 +37,7 @@ mod edge_scroll;
 mod editor;
 mod eml_files;
 mod erase;
+mod flags;
 mod folders;
 mod frames;
 #[cfg(target_os = "linux")]
@@ -77,6 +79,7 @@ mod pending;
 mod picker;
 mod place;
 mod popup;
+mod primary;
 mod print;
 #[cfg(target_os = "linux")]
 mod print_linux;
@@ -157,14 +160,14 @@ use gpui::{
 
 use app::{
     AboutNimbra, ActualSize, CheckForUpdates, Compose, Diagnostics, Dismiss, DockDrafts, DockInbox,
-    DockSent, DockSnoozed, DockStarred, GoNumber, HideApp, HideOthers, HideWindow,
-    MenuCommandPalette, MenuCompose, MenuForwardAsAttachment, MenuForwardMessage, MenuMarkDone,
-    MenuMarkUnread, MenuMoveTo, MenuReload, MenuReply, MenuReplyAll, MenuReportSpam, MenuSearch,
-    MenuShortcuts, MenuSnooze, MenuStar, MenuToggleList, MenuToggleOriginal, MenuToggleSidebar,
-    MenuToggleTheme, MenuTrash, MenuUndo, MenuViewSource, Minimize, Nimbra, OpenSettings,
-    OpenSidebarRow, Print, PrintMessage, Quit, ReleaseNotes, Reload, ReportProblem, ShowAll,
-    TextBigger, TextDefault, TextSmaller, ToggleList, ToggleTheme, UseDarkAppearance,
-    UseLightAppearance, UseSystemAppearance, ZoomIn, ZoomOut,
+    DockSent, DockSnoozed, DockStarred, FindInMessage, FindPrev, GoNumber, HideApp, HideOthers,
+    HideWindow, MenuCommandPalette, MenuCompose, MenuFindInMessage, MenuForwardAsAttachment,
+    MenuForwardMessage, MenuMarkDone, MenuMarkUnread, MenuMoveTo, MenuReload, MenuReply,
+    MenuReplyAll, MenuReportSpam, MenuSearch, MenuShortcuts, MenuSnooze, MenuStar, MenuToggleList,
+    MenuToggleOriginal, MenuToggleSidebar, MenuToggleTheme, MenuTrash, MenuUndo, MenuViewSource,
+    Minimize, Nimbra, OpenSettings, OpenSidebarRow, Print, PrintMessage, Quit, ReleaseNotes,
+    Reload, ReportProblem, ShowAll, TextBigger, TextDefault, TextSmaller, ToggleList, ToggleTheme,
+    UseDarkAppearance, UseLightAppearance, UseSystemAppearance, ZoomIn, ZoomOut,
 };
 
 /// Icons are compiled into the binary so the app has no runtime file dependencies.
@@ -202,6 +205,9 @@ static ICONS: &[(&str, &[u8])] = icons![
     "star",
     "star-fill",
     "star-minus",
+    "flag",
+    "flag-fill",
+    "flag-off",
     "clock",
     "clock-arrow-up",
     "send",
@@ -461,6 +467,8 @@ pub fn fixed_bindings() -> Vec<KeyBinding> {
     let mut bindings = vec![
         // Copies text selected in the reader.
         crate::shortcuts::fixed("secondary-c", input::Copy, Some("Mail")),
+        // In the bar that finds words in a conversation, as Return goes to the next.
+        KeyBinding::new("shift-enter", FindPrev, Some("FindBar")),
         KeyBinding::new("ctrl-c", input::Copy, Some("Mail")),
         // Windows' and Linux's older key for it (`input::insert_keys`).
         #[cfg(not(target_os = "macos"))]
@@ -665,6 +673,12 @@ fn app_menus() -> Vec<gpui::Menu> {
                 ),
                 MenuItem::separator(),
                 MenuItem::action(t!("menu-edit-find-mail"), MenuSearch),
+                shortcut_item(
+                    t!("shortcuts-action-find-in-message"),
+                    "find-in-message",
+                    FindInMessage,
+                    MenuFindInMessage,
+                ),
                 MenuItem::action(
                     with_key(t!("menu-edit-command-palette"), "command-palette"),
                     MenuCommandPalette,

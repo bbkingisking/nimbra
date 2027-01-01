@@ -8,8 +8,13 @@ reading-delete = 削除
 reading-mark-done = 完了にする
 reading-snooze = スヌーズ
 reading-star = スターを付ける
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = 既読
+reading-word-unread = 未読
+reading-word-move = 移動
 reading-remove-star = スターを外す
 reading-add-label = ラベルを追加
+reading-add-tag = タグを追加
 reading-move-to = 移動
 reading-move-to-trash = ゴミ箱に入れる
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = 下書きを編集
 reading-edit-draft-tip = この下書きをエディタで開く
 reading-previous-thread = 前の会話
 reading-next-thread = 次の会話
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = この会話内を検索
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } / { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } / { $total }+
+reading-find-none = 一致する項目はありません
+reading-find-previous = 前の一致
+reading-find-next = 次の一致
+reading-find-close = 閉じる
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = 折りたたまれたテキスト内の一致を表示
 
 ## A message's header
 
@@ -101,6 +119,7 @@ reading-saved-to-downloads = { $folder }が見つからないため、ダウン�
 ## The thread
 
 reading-remove-label = ラベルを外す
+reading-remove-tag = タグを外す
 reading-in-trash-own-server = ゴミ箱にあります。一定期間後にメールサーバーが削除する場合があります。
 reading-in-trash-gmail = ゴミ箱にあります。30日後にGmailが完全に削除します。
 reading-restore = 復元
